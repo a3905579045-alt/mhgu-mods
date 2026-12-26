@@ -31,11 +31,11 @@
 
 摘要显示 EX 和连携积蓄倍率。按 X 后左右翻到「穿龙棍 · 连携」，查看各连携等级对应的威力加成。[面板绘制](src/newtype.rs)由本插件注册。
 
-加载 [Newtype](../equipment-newtype/README.md) 后，在「铁匠工房 → 生产武器 → 穿龙棍」打开武器树。试作型穿龙棍 Lv.5 可派生为死兆･加利。保留直接生产，ZL / ZR 切换来源。
+加载 [Newtype](../equipment-newtype/README.md) 后，在「铁匠工房 → 生产武器 → 穿龙棍」打开武器树。试作型穿龙棍Ⅴ 可派生为死兆･加利Ⅰ。保留直接生产，ZL / ZR 切换来源。
 
 在「装备客制 → 穿龙棍」按编号选择武器，直接进入方案列表。按 A 客制或撤销所选方案，按 Y 查看武器特性。可分别调节连携积蓄与 EX 积蓄。本体在命中和回避时按原规则取整，再用各自的客制倍率结算。EX 禁止积蓄的动作、共鸣和上限保持原规则。默认倍率为 100%。同类型武器可以互换武器外观。Classic 的实例、强化和数值独立保留。
 
-本插件的 [newtype.json](newtype.json) 定义独立型号、强化、客制配方与参数标签。`build.rs` 编译后嵌入本插件 NRO，武器注册成功后通过 [Newtype API](../../crates/equipment-newtype-api/README.md) 排队登记。没有启用 Newtype 时沿用原插件行为。
+本插件的 [newtype.json](newtype.json) 定义装备节点、分组、派生、客制配方与参数标签。罗马数字只用于命名。多个节点可以共用同一模型。`build.rs` 编译后嵌入本插件 NRO，武器注册成功后通过 [Newtype API](../../crates/equipment-newtype-api/README.md) 排队登记。没有启用 Newtype 时沿用原插件行为。
 
 ## 操作
 

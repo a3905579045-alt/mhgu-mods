@@ -74,3 +74,14 @@ test('换装后回到该部位，登记后选中新行，切页放弃未登记�
   assert.equal(read('presetIndex'),0)
   assert.equal(read('savedPresets.length'),4)
 })
+
+test('装备名称只用于展示，防具单独显示强化等级',()=>{
+  const {read}=menu('equip')
+  assert.match(read('detail(0)'), /<h2>装备详情<\/h2>/)
+  assert.match(read('detail(2)'), /<h2>装备详情<span>Lv\.1<\/span><\/h2>/)
+  assert.match(read('detail(6)'), /<h2>装备详情<\/h2><h3>攻击护石Ⅰ/)
+  const before=read('JSON.stringify([totals().skills,totals().element])')
+  read("for(const gear of sets[0])gear[1]='同名'")
+  assert.equal(read('JSON.stringify([totals().skills,totals().element])'),before)
+  assert.equal(read("statsFor([...sets[0].slice(0,6),gearById.T2]).raw[4]"),4)
+})

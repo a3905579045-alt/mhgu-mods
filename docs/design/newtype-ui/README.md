@@ -1,6 +1,6 @@
 # Newtype 装备界面交互稿
 
-在本地浏览器打开 [index.html](index.html) 即可操作。整个目录可以离线使用，无需构建或启动游戏。演示数据只保存在当前页面，刷新即可还原。游戏内已实现的功能见[插件说明](../../../plugins/equipment-newtype/README.md)。
+在本地浏览器打开 [index.html](index.html) 即可操作。整个目录可以离线使用，无需构建或启动游戏。演示数据只保存在当前页面，刷新即可还原。样例按装备 ID 计算技能和系列件数，Newtype 详情页仅在防具上显示强化等级。游戏内已实现的功能见[插件说明](../../../plugins/equipment-newtype/README.md)。
 
 ## 试用
 

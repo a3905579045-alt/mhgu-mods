@@ -4,11 +4,11 @@
 
 每件装备可以在 `definitions.equipment` 的型号定义中设置 `rarity`，取值为 1 到 11 的整数。省略时，原版使用本体模型所在表行的稀有度，扩展武器读取武器插件登记的稀有度，无模型的装备默认使用第 1 档。该字段只影响图标颜色，不写入实例或战斗属性。
 
-每个型号在 `definitions.equipment` 中有稳定的 ID。武器使用 `slot: "weapon"`，`stats` 保存本体攻击、防御、会心、技能、孔位与属性，`features` 保存特性。每个内建特性的值都是 `{"version": 1, "data": {...}}`。编辑 JSON 后重建所属插件。两件同款武器共享定义，各自保留强化、客制、镶珠和实例号。
+每个型号在 `definitions.equipment` 中有稳定的 ID。武器使用 `slot: "weapon"`，`stats` 保存本体攻击、防御、会心、技能、孔位与属性，`features` 保存特性。每个内建特性的值都是 `{"version": 1, "data": {...}}`。编辑 JSON 后重建所属插件。两件同款武器共享定义，各自保留客制、镶珠和实例号。派生后只有选中的实例改用目标定义。
 
 ## 本体和外观
 
-原生 `model.kind` 是 GU 装备类别，`row` 是该类的装备行。可用行由本地表和已注册的原生扩展行决定。等级根据实例计算，模型的 `level` 保持省略或 0。
+原生 `model.kind` 是 GU 装备类别，`row` 是该类的装备行。可用行由本地表和已注册的原生扩展行决定。多个节点可以共用同一模型。Newtype 将当前节点的面板写入一条私有 GU 表行，模型无 `level` 字段。
 
 | GU 类别 | 武器 | GU 类别 | 武器 |
 | --- | --- | --- | --- |
@@ -22,35 +22,52 @@
 
 `model.registered: true` 表示 SDK 注册的独立武器。此时 `kind` 指类型 ID，`row` 指装备 ID。例如 `{"registered": true, "kind": 17, "row": 4353}` 是穿龙棍。只有注册标志和类别同时相同的武器才能互用外观。实际装备提供攻击、技能、属性、锋利度、弹表、猎虫、改造、专属资源参数和风格。武器外观只选择可见模型、颜色与明确标记为外观来源的视听表现。
 
-## 武器树与派生配方
+## 装备分组与派生配方
 
-每个节点由型号 ID 和等级确定。生产配方 `craft` 指向该型号 Lv.1。同型号 `upgrade` 从 `level` 到下一级。指定 `into` 后，从来源型号的指定等级派生到目标型号 Lv.1。来源等级必须相等。派生双方要有相同的武器类型和注册来源。多条路线可以指向同一节点。派生连接不能形成环。
+武器和护石的每个阶段都是 `definitions.equipment` 中的一个完整定义。用稳定的装备 ID 引用节点。名称、罗马数字、稀有度和模型都可以重复。每个节点直接写出最终基础属性和特性，派生时不会叠加上一节点的属性。
 
-在 `definitions.recipes` 中声明路线，沿用普通配方的金钱、素材和进度限制。例如下列配方和 `make_steel_ls` 可同时存在。
+- `definitions.groups` 用稳定 ID 定义分组。每件装备必填 `group`。行标题取 `name`，按 `order` 升序排列，默认 0，同序按组 ID 排列。不同组可以同名。同一组只能包含同类武器、护石或防具中的一类。
+- `craft.equipment` 指定可以直接生产的节点。`derive.from` 和 `derive.into` 指向来源和目标装备 ID。只有派生配方会产生连线。同一节点可有多个来源，也可直接生产。来源必须是同类武器或同为护石，武器的 `registered` 和 `kind` 都要匹配。
+- 同组节点沿一条链横排。分叉时给另一条路线单独分组。跨组连线也支持汇合，列号取最长前置路径。内容校验会拒绝循环、组内分叉和断开的同组路线。
+- 防具以 `group` 排行，`slot` 排列头、身、腕、腰、脚。只有防具使用 `armor_growth` 和 `upgrade_armor`。例如 `{"kind":"upgrade_armor","equipment":"rathalos_chest","level":1}` 将这件胸甲从 Lv.1 强化到 Lv.2。套装件数仍取 `series.members`。
+- `augment.group` 是每件装备独立保存的客制栏。例如同一把弩可同时改枪口和瞄准镜。这个字段和装备定义的 `group` 分别管理客制和工房行。
+
+以下片段取自 [base.json](content/base.json) 的 `definitions`。技能表沿用同一文件的 `skills`。
 
 ```json
 {
-  "derive_iron_ls_steel_ls": {
-    "cost": {"money": 180, "materials": {"318": 1}},
-    "product": {"kind": "upgrade", "equipment": "iron_ls", "level": 1, "into": "steel_ls"}
+  "groups": {
+    "charm_attack": {"name": "攻击护石", "order": 10}
+  },
+  "equipment": {
+    "attack_charm": {"slot": "charm", "group": "charm_attack", "name": "攻击护石Ⅰ", "stats": {"skill.attack_boost": 1}},
+    "attack_charm_ii": {"slot": "charm", "group": "charm_attack", "name": "攻击护石Ⅱ", "stats": {"skill.attack_boost": 2}}
+  },
+  "recipes": {
+    "make_attack_charm": {
+      "cost": {"money": 300, "materials": {"318": 3}},
+      "product": {"kind": "craft", "equipment": "attack_charm"}
+    },
+    "derive_attack_charm_ii": {
+      "cost": {"money": 100, "materials": {"318": 2}},
+      "product": {"kind": "derive", "from": "attack_charm", "into": "attack_charm_ii"}
+    }
   }
 }
 ```
 
-工房按配方类型分配操作。「装备强化」只接受未指定 `into` 的 `upgrade`。武器树展示同型号成长节点，交易只接受 `craft` 和指定 `into` 的跨型号派生。「装备客制」使用 `augment`，按装备实例过滤可用方案。
-
-只定义 `growth` 会提供等级属性，连接节点还需要相应配方。改名、改变稀有度或更换外观都不会改变连线。扩展武器由各自插件的 `newtype.json` 声明派生。GU 原表不参与 Newtype 的定价、开放或路线生成。
+[铁制太刀与钢制太刀](content/weapons.json)使用同样的结构。两把武器都能直接生产，另有 `{"kind":"derive","from":"iron_ls","into":"steel_ls"}`。扩展武器由各自插件的 `newtype.json` 声明派生。价格、解锁条件和路线只读 Newtype 配方。
 
 | 来源 | 目标 | 派生费用 |
 | --- | --- | --- |
-| 初始大剑 Lv.1 | 火龙大剑 | 200 z、铁矿石 ×2 |
-| 铁制轻弩 Lv.1 | 火龙轻弩 | 300 z、铁矿石 ×2 |
-| 其余 12 类铁制武器 Lv.1 | 同类钢制武器 | 180 z、铁矿石 ×1 |
-| [试作型穿龙棍](../tonfa/newtype.json) Lv.5 | 死兆･加利 | 748450 z、沿用目标生产素材 |
-| [试作型磁斩锤－α](../magnet-spike/newtype.json) Lv.5 | 幻影神威 | 28450 z、沿用目标生产素材 |
-| [试作型爆速斧](../accel-axe/newtype.json) Lv.2 | 豪火爆速斧或迅雷爆速斧 | 100 z、回复药 ×1 |
-| 试作型爆速斧 Lv.3 | 霸玉･冰牙爆速斧 | 100 z、回复药 ×1 |
-| 豪火爆速斧或迅雷爆速斧 Lv.2 | 分别对应霸玉･极炎或霸玉･天翔 | 100 z、回复药 ×1 |
+| 初始大剑 | 火龙大剑 | 200 z、铁矿石 ×2 |
+| 铁制轻弩 | 火龙轻弩 | 300 z、铁矿石 ×2 |
+| 其余 12 类铁制武器 | 同类钢制武器 | 180 z、铁矿石 ×1 |
+| [试作型穿龙棍Ⅴ](../tonfa/newtype.json) | 死兆･加利Ⅰ | 748450 z、沿用目标生产素材 |
+| [试作型磁斩锤－αⅤ](../magnet-spike/newtype.json) | 幻影神威Ⅰ | 28450 z、沿用目标生产素材 |
+| [试作型爆速斧Ⅱ](../accel-axe/newtype.json) | 豪火爆速斧Ⅰ 或迅雷爆速斧Ⅰ | 100 z、回复药 ×1 |
+| 试作型爆速斧Ⅲ | 霸玉･冰牙爆速斧Ⅰ | 100 z、回复药 ×1 |
+| 豪火爆速斧Ⅱ 或迅雷爆速斧Ⅱ | 分别对应霸玉･极炎爆速斧Ⅰ 或霸玉･天翔爆速斧Ⅰ | 100 z、回复药 ×1 |
 
 ## 武器面板
 
@@ -126,4 +143,4 @@ GU 通过 `0xDC9D4 → 0x11B2A4` 读取弓等级行从偏移 23 开始的瓶位�
 
 同组替换，不同组并存。撤销使用同一 `group` 和空 `modifiers`。每一组只保存当前生效的操作，改基础值后仍可重新结算。已应用的方案或不改变结果的重复操作不会再次扣款。配方省略 `group` 时使用原有单一客制栏。
 
-工房将同一实例、同一组中与已保存 `modifiers` 一致的方案标为「已客制」。选中它时用该组的撤销配方计算预览和费用，确认后执行撤销。未提供撤销配方时该项置暗。内容更新后若原方案已移除，仍可使用保留的对应撤销配方。方案名称只用于显示。
+工房将同一实例、同一组中与已保存 `modifiers` 一致的方案标为「已客制」。选中它时用该组的撤销配方计算预览和费用，确认后执行撤销。未提供撤销配方时该项置暗。内容更新后若原方案已移除，仍可使用保留的对应撤销配方。客制选项按组 ID 和配方 ID 排列。方案名称原样显示，操作名由当前状态决定。

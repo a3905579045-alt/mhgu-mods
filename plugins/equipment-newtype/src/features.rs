@@ -1,7 +1,11 @@
 //! Weapon feature display. Both views consume the settled instance, never its skin.
 use super::bowgun;
 use alloc::{format, string::String, vec::Vec};
-use equipment_newtype_core::{content::Table, feature::Feature, view};
+use equipment_newtype_core::{
+    content::Table,
+    feature::Feature,
+    view::{self, Row},
+};
 use mhgu_sdk::weapon::native;
 
 pub const KINSECT_ELEMENTS: [&str; 5] = ["火", "水", "雷", "龙", "冰"];
@@ -160,7 +164,7 @@ fn affixes(feature: &Feature) -> [Option<String>; 2] {
     [named, special]
 }
 
-fn affix_rows(out: &mut Vec<String>, feature: &Feature, before: Option<&Table<Feature>>) {
+fn affix_rows(out: &mut Vec<Row>, feature: &Feature, before: Option<&Table<Feature>>) {
     let active = affixes(feature);
     if let Some(before) = before {
         let old = before
@@ -169,16 +173,16 @@ fn affix_rows(out: &mut Vec<String>, feature: &Feature, before: Option<&Table<Fe
             .unwrap_or_default();
         for (from, to) in old.into_iter().zip(active) {
             match (from, to) {
-                (None, Some(name)) => out.push(format!("+ {name}")),
-                (Some(name), None) => out.push(format!("- {name}")),
-                (Some(a), Some(b)) if a != b => out.push(format!("{a} → {b}")),
+                (None, Some(name)) => out.push(Row::Text(format!("+ {name}"))),
+                (Some(name), None) => out.push(Row::Text(format!("- {name}"))),
+                (Some(a), Some(b)) if a != b => out.push(Row::Text(format!("{a} → {b}"))),
                 _ => {}
             }
         }
     } else {
         let names = active.into_iter().flatten().collect::<Vec<_>>();
         if !names.is_empty() {
-            out.push(format!("词条  {}", names.join(" · ")));
+            out.push(Row::Text(format!("词条  {}", names.join(" · "))));
         }
     }
 }
@@ -188,7 +192,7 @@ pub fn rows(
     catalog: &equipment_newtype_core::content::Catalog,
     features: &Table<Feature>,
     before: Option<&Table<Feature>>,
-) -> Vec<String> {
+) -> Vec<Row> {
     let mut result = Vec::new();
     for (id, f) in features {
         let old = before.and_then(|table| table.get(id)).map(|o| &o.data);
@@ -245,7 +249,7 @@ pub fn compare(
     catalog: &equipment_newtype_core::content::Catalog,
     old: &Table<Feature>,
     new: &Table<Feature>,
-) -> Vec<String> {
+) -> Vec<Row> {
     let mut lines = rows(kind, catalog, new, Some(old));
     if old.get("bowgun:ammo") != new.get("bowgun:ammo") {
         lines.extend(bowgun::compare(old, new));

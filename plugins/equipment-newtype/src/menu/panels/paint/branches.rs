@@ -1,5 +1,5 @@
 //! Draw only the visible lanes. All links and actionable routes come from
-//! the same recipe graph, including upgrades that share a destination.
+//! the same recipe graph, including routes that share a destination.
 use super::*;
 use crate::menu::panels::tree::{COLUMNS, LANES};
 use equipment_newtype_core::view::tree::Node;
@@ -7,7 +7,7 @@ use equipment_newtype_core::view::tree::Node;
 const STEP: i32 = 79;
 const LINE: i32 = 83;
 const FIRST: i32 = 286;
-const TOP: i32 = 164;
+const TOP: i32 = 132;
 
 fn connect(c: &mut Canvas, (x, y): (i32, i32), (u, v): (i32, i32), bounds: Rect, lit: bool) {
     let Rect(left, top, width, height) = bounds;
@@ -51,7 +51,10 @@ impl Panels {
         let r = Rect(24, 74, 789, 570);
         let Rect(_, _, width, h) = r;
         panel(c, r);
-        let title = format!("武器树 · {}", category.label());
+        let (title, slot) = match category {
+            Category::Part(Slot::Charm) => ("护石树".into(), Slot::Charm),
+            _ => (format!("武器树 · {}", category.label()), Slot::Weapon),
+        };
         header(c, r, &title, "");
         let Some(selected) = graph.nodes.get(self.current.index) else {
             c.label(
@@ -63,12 +66,12 @@ impl Panels {
             );
             return;
         };
-        let equipped = d.save().and_then(|s| s.outfit.equipped.get(&Slot::Weapon));
+        let equipped = d.save().and_then(|s| s.outfit.equipped.get(&slot));
         ownership_legend(c, r);
         let xy = |node: &Node| {
             (
                 FIRST + (node.column as i32 - tree.first_col as i32) * STEP,
-                TOP + (node.row as i32 - tree.first_row as i32) * LINE,
+                TOP + (node.row as i32 - tree.first_row as i32) * LINE + LINE / 2,
             )
         };
         let lanes = graph
@@ -78,13 +81,14 @@ impl Panels {
             .skip(tree.first_row)
             .take(LANES);
         for (j, row) in lanes.clone() {
-            let y = 132 + (j - tree.first_row) as i32 * LINE;
+            let y = TOP + (j - tree.first_row) as i32 * LINE;
             let active_row = j == selected.row;
             if active_row {
                 c.gradient(Rect(36, y, width - 24, LINE - 2), 0xe34c4d21, 0x33484b21);
-                marker(c, 39, y + 40, LIME);
+                marker(c, 39, y + LINE / 2, LIME);
             }
-            let label = equipment_name(d.catalog, &graph.nodes[row[0]].equipment);
+            let first = &d.catalog.equipment[&graph.nodes[row[0]].equipment];
+            let label = &d.catalog.groups[&first.group].name;
             c.label(
                 Rect(53, y, 181, LINE - 2),
                 19,
@@ -95,7 +99,7 @@ impl Panels {
             rule(c, 37, y + LINE - 2, width - 26);
         }
         c.fill(Rect(241, 133, 1, h - 73), HAIR);
-        let bounds = Rect(244, 132, width - 231, h - 67);
+        let bounds = Rect(244, TOP, width - 231, h - 67);
         let mut path = Vec::new();
         let mut cur = self.current.index;
         let mut from = tree.selected(selected).and_then(|(r, _)| r.from);
@@ -121,26 +125,25 @@ impl Panels {
                 }
                 let (x, y) = xy(node);
                 let current = i == self.current.index;
-                let piece = d.catalog.equipment.get(&node.equipment);
+                let piece = &d.catalog.equipment[&node.equipment];
                 let held = &tree.owned[i];
                 let ready = node.routes.iter().any(|route| {
-                    let source = route.from.is_none_or(|parent| {
-                        graph.nodes[parent].equipment != node.equipment
-                            && !tree.owned[parent].is_empty()
-                    });
+                    let source = route
+                        .from
+                        .is_none_or(|parent| !tree.owned[parent].is_empty());
                     source
                         && d.catalog
                             .recipes
                             .get(&route.recipe)
                             .is_some_and(&mut ready_to_make)
                 });
-                c.hits.add(Rect(x - 29, y - 26, 58, 72), Target::Row(i));
+                c.hits.add(Rect(x - 32, y - 32, 64, 64), Target::Row(i));
                 let rect = Rect(x - 21, y - 21, 42, 42);
                 if current {
                     c.fill(Rect(x - 26, y - 26, 52, 52), 0x7ca8b944);
                     c.border(Rect(x - 24, y - 24, 48, 48), LIME, 2.);
                 }
-                self.icons.draw(c, Slot::Weapon, piece, rect, current);
+                self.icons.draw(c, slot, Some(piece), rect, current);
                 if !ready && held.is_empty() {
                     c.fill(Rect(x - 19, y - 19, 38, 38), 0xa0050403);
                 }
@@ -156,22 +159,6 @@ impl Panels {
                         },
                     );
                 }
-                let tint = if current {
-                    LIME
-                } else if !held.is_empty() {
-                    MINT
-                } else if ready {
-                    WHITE
-                } else {
-                    DIM
-                };
-                c.label(
-                    Rect(x - 35, y + 24, 70, 24),
-                    16,
-                    tint,
-                    Center,
-                    &format!("Lv.{}", node.level),
-                );
             }
         }
         if graph.columns > COLUMNS {
@@ -209,12 +196,23 @@ impl Panels {
             return;
         };
         panel(c, r);
-        let name = equipment_name(d.catalog, &node.equipment);
-        header(c, r, name, &format!("Lv.{}", node.level));
+        let piece = &d.catalog.equipment[&node.equipment];
+        header(c, r, &piece.name, "");
         let x = r.0 + 19;
         let w = r.2 - 38;
         let mut source_y = 350;
-        if let Some(s) = self.display.as_ref() {
+        if piece.slot == Slot::Charm {
+            let stats = self
+                .preview
+                .as_ref()
+                .and_then(Preview::item)
+                .map_or(&piece.stats, |(_, panel)| &panel.stats);
+            let previous = self
+                .inspected_copy()
+                .and_then(|id| d.panel(id))
+                .map(|p| &p.stats);
+            smithy_skills(c, d, stats, previous, Rect(x, 133, w, source_y - 143));
+        } else if let Some(s) = self.display.as_ref() {
             let y = details::attack(c, &s.weapon_stats, x, 133, w, 28);
             let y = details::sharpness(c, s, x, y, w, 29);
             let y =
@@ -265,19 +263,15 @@ impl Panels {
                     let p = &tree.graph.nodes[from];
                     let before = equipment_name(d.catalog, &p.equipment);
                     match target {
-                        Some(id) => (format!("派生  {before} #{id:02}  Lv.{}", p.level), LIME),
-                        None => (format!("需要  {before}  Lv.{}", p.level), PALE),
+                        Some(id) => (format!("派生  {before} #{id:02}"), LIME),
+                        None => (format!("需要  {before}"), PALE),
                     }
                 } else {
                     ("直接生产".into(), LIME)
                 }
             }
             None if !tree.owned[i].is_empty() => (format!("持有  ×{}", tree.owned[i].len()), MINT),
-            None if node.level > 1 => (
-                format!("装备强化  Lv.{} → {}", node.level - 1, node.level),
-                PALE,
-            ),
-            None => ("起始武器".into(), PALE),
+            None => ("起始装备".into(), PALE),
         };
         c.fill(Rect(x, source_y, w, 44), 0xba0c0b07);
         if tree.has_options() {

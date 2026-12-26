@@ -1,6 +1,6 @@
 //! One list for every equipment type. A fitted option previews its reset.
 use super::*;
-use equipment_newtype_core::weapon::Weapon;
+use equipment_newtype_core::{view::Row, weapon::Weapon};
 
 impl Panels {
     pub(super) fn augment(&self, c: &mut Canvas, d: &Data, id: Id) {
@@ -59,7 +59,7 @@ impl Panels {
             17,
             PALE,
             Right,
-            &format!("Lv.{}", item.level),
+            &armor_badge(item),
         );
         let mut y = 133;
         rule(c, x, y, w);
@@ -76,26 +76,22 @@ impl Panels {
             y += 36;
         }
         let tint = if row.current { RED } else { MINT };
-        for text in lines {
-            // Align short numeric comparisons without interpreting the label
-            // or using displayed values to select a recipe.
-            if let Some((left, after)) = text.rsplit_once(" → ")
-                && let Some((label, before)) = left.rsplit_once(' ')
-                && before.parse::<i32>().is_ok()
-                && after.parse::<i32>().is_ok()
+        for line in lines {
+            if let Row::Change {
+                label,
+                before,
+                after,
+            } = line
+                && [before, after]
+                    .iter()
+                    .all(|v| Canvas::lines(v, 55, 19).len() == 1)
             {
-                c.label(
-                    Rect(x, y, w - 147, line_h),
-                    19,
-                    WHITE,
-                    Left,
-                    label.trim_end(),
-                );
+                c.label(Rect(x, y, w - 147, line_h), 19, WHITE, Left, label);
                 c.label(Rect(x + w - 147, y, 55, line_h), 19, WHITE, Right, before);
                 c.label(Rect(x + w - 90, y, 34, line_h), 19, GOLD, Center, "→");
                 c.label(Rect(x + w - 55, y, 55, line_h), 19, tint, Left, after);
             } else {
-                c.label(Rect(x, y, w, line_h), 18, tint, Left, text);
+                c.label(Rect(x, y, w, line_h), 18, tint, Left, &line.to_string());
             }
             y += line_h;
             rule(c, x, y, w);

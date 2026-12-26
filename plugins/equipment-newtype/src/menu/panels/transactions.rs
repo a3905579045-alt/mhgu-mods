@@ -224,7 +224,8 @@ impl Panels {
                     } = cmd
                         && matches!(
                             self.view(),
-                            Workshop(_, Operation::Upgrade) | Modify(_, Operation::Upgrade)
+                            Workshop(_, Operation::UpgradeArmor)
+                                | Modify(_, Operation::UpgradeArmor)
                         )
                     {
                         let item = session
@@ -232,11 +233,8 @@ impl Panels {
                             .and_then(|s| s.instances.get(&id))
                             .ok_or("找不到这件装备")?;
                         let name = rows::equipment_name(catalog, &item.equipment);
-                        format!(
-                            "强化  {name} #{id:02}  Lv.{} → {}",
-                            item.level,
-                            item.level + 1
-                        )
+                        let level = item.armor_level.ok_or("只有防具可以强化")?;
+                        format!("强化  {name} #{id:02}  Lv.{level} → {}", level + 1)
                     } else if let Command::Switch(s) = cmd {
                         format!("恢复 {s:?} 的穿戴、镶嵌与外观")
                     } else {

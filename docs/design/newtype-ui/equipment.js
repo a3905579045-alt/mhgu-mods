@@ -17,7 +17,7 @@ const sets=[
     ['腕部','铠裂腕甲',[2],[0],45],
     ['腰部','铠裂腰甲',[1],[0],45],
     ['脚部','铠裂腿甲',[3],[0],45],
-    ['护石','攻击护石',[],[],0]
+    ['护石','攻击护石Ⅰ',[],[],0]
   ],
   [
     ['武器','铁刀',[1],[0],120],['头部','猎人头盔',[],[],28],['身体','猎人铠甲',[1],[0],36],['腕部','猎人腕甲',[],[],32],['腰部','猎人腰甲',[1],[0],34],['脚部','猎人腿甲',[],[],38],['护石','防御护石',[],[],0]
@@ -65,7 +65,7 @@ const icon=(n,j,k)=>n?slot(n,gemSize(j),k?'armor':'weapon',jewelTint(j)):'━'
 const key=(b,l,fn)=>'<button class="footkey" data-cmd="'+fn+'"><span class="key k'+b+'">'+b+'</span>'+l+'</button>'
 
 // Values for the local design sample, extracted from equipment-newtype/content/base.json.
-const rules={"caps":[0,7,3,0,4,2,1,1],"attack":[0,3,6,9,12],"atkAffinity":[0,0,0,0,5],"weak":[0,15,30,50],"zone":45,"eye":[0,5,10,15,20,25,30,35],"restore":5,"innate":{"火龙头盔":{"attack_boost":2},"火龙胸甲":{"weakness_exploit":2},"铠裂腕甲":{"guard":1},"攻击护石":{"attack_boost":1}},"series":{"rathalos":["火龙头盔","火龙胸甲"],"ceanataur":["铠裂腕甲","铠裂腿甲","铠裂腰甲"]}}
+const rules={"caps":[0,7,3,0,4,2,1,1],"attack":[0,3,6,9,12],"atkAffinity":[0,0,0,0,5],"weak":[0,15,30,50],"zone":45,"eye":[0,5,10,15,20,25,30,35],"restore":5,"innate":{"R1":{"attack_boost":2},"R2":{"weakness_exploit":2},"R3":{"guard":1},"R6":{"attack_boost":1},"T2":{"attack_boost":2}},"series":{"rathalos":["R1","R2"],"ceanataur":["R3","R4","R5"]}}
 const skill=['','看破','弱点特效','匠','攻击','防御性能','会心击【属性】','锋利度回复','拔刀术【属性】','高速磨刀','体术','回避性能','回避距离','超会心','集中','纳刀术','耳塞','耐震']
 const skillKey={critical_eye:1,weakness_exploit:2,attack_boost:4,guard:5,critical_element:6,draw_element:8}
 let skillFocus=0,focusRight=false,showSources=false,bagLevel=0
@@ -114,8 +114,9 @@ rules.skillText={3:'延长武器的锋利度槽。',5:'减轻格挡时受到的�
  9:'缩短磨刀时间。',10:'减少回避等动作的耐力消耗。',11:'延长回避时的无敌时间。',
  12:'增加回避时的移动距离。',13:'提高会心攻击造成的伤害。',14:'加快蓄力与计量槽积蓄。',
  15:'加快收刀速度。',16:'减轻怪物咆哮的影响。',17:'减轻地面震动的影响。'}
-rules.innate['火龙大剑·改']={draw_element:1}
-const weaponElements={'火龙大剑·改':{key:'fire',value:30}}
+rules.innate['01']=rules.innate['02']={draw_element:1}
+const fireBlade={key:'fire',value:30}
+const weaponElements={'01':fireBlade,'02':fireBlade}
 function totals(m=mode,preview=false){return statsFor(sets[m],m,preview)}
 function statsFor(v,m=0,preview=false){
  const raw=skill.map(()=>0), sources=skill.map(()=>[]),members=v.map(e=>e[1])
@@ -125,21 +126,21 @@ function statsFor(v,m=0,preview=false){
    if(part>=0)parts[part].push({id,n,who,hole})
  }
  v.forEach((e,i)=>{
-  if(!m)for(const [key,n] of Object.entries(rules.innate[e[1]]||{}))add(skillKey[key],n,e[1],i)
+  if(!m)for(const [key,n] of Object.entries(rules.innate[e.id]||{}))add(skillKey[key],n,e[1],i)
   e[3].forEach((set,j)=>{
    const gem=preview&&i===item&&j===socket?choice:set
    if(gem){const d=jewelDefs[gem];add(d.skillId,d.points,d.name,i,j)}
   })
  })
  const series=m?[]:setBonuses.map(def=>{
-   const activeParts=members.flatMap((name,idx)=>def.gear.includes(name)?[idx]:[])
+   const activeParts=v.flatMap((gear,idx)=>def.gear.includes(gear.id)?[idx]:[])
    const count=activeParts.length, active=count>=def.min
    if(active)add(def.id,1,def.name+' '+def.min+' 件')
    return {...def,activeParts,contributors:activeParts.map(i=>members[i]),count,active}
  })
  const skills=raw.map((n,k)=>rules.caps[k]?Math.min(rules.caps[k],n):n)
  const resists=Object.fromEntries(elements.map(([key])=>[key,v.reduce((sum,row)=>sum+(row[5]?.[key]??0),0)]))
- return {parts,series,weapon:v[0][1],resists,health:150,stamina:150,attack:v[0][4]+rules.attack[skills[4]],def:v.slice(1).reduce((a,e)=>a+e[4],0),crit:rules.eye[skills[1]]+rules.atkAffinity[skills[4]],skills,raw,sources,element:weaponElements[v[0][1]]}
+ return {parts,series,weapon:v[0][1],resists,health:150,stamina:150,attack:v[0][4]+rules.attack[skills[4]],def:v.slice(1).reduce((a,e)=>a+e[4],0),crit:rules.eye[skills[1]]+rules.atkAffinity[skills[4]],skills,raw,sources,element:weaponElements[v[0].id]}
 }
 function viewedStats(){
  if(view==='presets')return statsFor(compareRows(preset()))
@@ -195,8 +196,10 @@ Object.assign(gearById,{
  S2:['身体','霜白胸甲',[3,1],[0,0],66],
  S3:['腕部','霜白腕甲',[2],[0],52],
  S4:['腰部','霜白腰甲',[2,1],[0,0],50],
- S5:['脚部','霜白护腿',[3],[0],54]
+ S5:['脚部','霜白护腿',[3],[0],54],
+ T2:['护石','攻击护石Ⅱ',[],[],0]
 })
+for(const [id,gear] of Object.entries(gearById))gear.id=id
 const ember=['01','R1','R2','R3','R4','R5','R6'], snow=['02','S1','S2','S3','S4','S5','R6']
 let gearIds=ember.slice(), armorLook=[0,0,0,0,0], bladeLook={'01':0,'02':1}
 let presetIndex=0, regName='', report=''
@@ -219,7 +222,7 @@ function namedArmor(parts,part=0){
  const focus=view==='looks'&&armorLibrary&&armorChoice>0&&armorMenu!==2?selectedLook():null
  return protectedName(focus?.name||armorPresets[armorStyleOf(parts,0)-1]?.name||'自选混搭')
 }
-const defaultArmor=ids=>ids.slice(1,6).map(id=>id[0]==='R'?1:2)
+const defaultArmor=ids=>ids.slice(1,6).map((id,i)=>id===ember[i+1]?1:2)
 const presentArmor=(a,ids)=>defaultArmor(ids).map((v,i)=>a[i]||v)
 const slotsOf=ids=>ids.map(id=>gearById[id][3].slice())
 const breaker=['02',...ember.slice(1)]
@@ -227,7 +230,12 @@ const savedPresets=[['火龙混装',ember],['雪岭狩猎',snow],['弱点特效'
 const preset=()=>savedPresets[presetIndex]
 const serial=n=>String(n+1).padStart(2,'0')
 const isPicker=()=>['presets','record','looks','weapon','pick','bag'].includes(view)
-const compareRows=p=>p.ids.map((id,i)=>gearById[id].map((f,k)=>k===3?p.slots[i].slice():f))
+const compareRows=p=>p.ids.map((id,i)=>{
+ const row=gearById[id].slice()
+ row.id=id
+ row[3]=p.slots[i].slice()
+ return row
+})
 const protectedName=x=>x.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 Object.assign(places,{looks:'道具箱　〉 防具幻化',weapon:'装备详情　〉 武器外观',presets:'道具箱　〉 装备组合',record:'装备组合　〉 登记当前配装',pick:'道具箱　〉 更换武器'})
 function targetLook(p=view==='presets'?preset():null){
@@ -388,8 +396,6 @@ const currentCandidate=()=>gearIds.map((id,n)=>n===item?pickId:id)
 const homeRows=()=>mode?[['equip','更换装备'],['mode','切换装备系统']]:[['equip','更换装备'],['presets','装备组合'],['looks','防具幻化'],['bag','装饰品'],['mode','切换装备系统']]
 const commands=()=>[['pick',gearLabel()],...(item===0?[['weapon','武器外观']]:[]),...(equip()[2].length?[['sockets','编辑装饰品']]:[])]
 Object.assign(places,{home:'道具箱　〉 装备管理',commands:'道具箱　〉 更换装备',weapon:'更换装备　〉 武器外观'})
-gearById.T2=['护石','攻击护石Ⅱ',[],[],0]
-rules.innate['攻击护石Ⅱ']={attack_boost:2}
 function selectPart(n){
  slotHistory[item]=socket
  if(item!==n)commandIndex=0
@@ -750,11 +756,13 @@ function loadout(){
  return `<aside class="panel loadout" aria-label="装备与镶嵌">${inventory().map(([name,title],i)=>`<div class="gear${item===i&&!(view==='status'&&(focusRight||mode))?' active':''}${sourceClass(stats,i)}"><button class="gitem" data-item="${i}" aria-label="${name} ${title}${i===0&&!mode?' #'+gearIds[0]:''}">${gearIcon(i)}<span class="gname">${title}${!i&&!mode?` <span class="serial">#${gearIds[0]}</span>`:''}</span></button><div class="vslots">${[0,1,2].map(j=>slotButton(i,j,true)).join('')}</div></div>`).join('')}</aside>`
 }
 function detail(index=item,snapshot=viewedStats()){
- const [,title,slots,gems,stat]=inventory()[index]
- const rows=index===0?ask('攻击力',stat)+ask('会心率','0%')+elementRow(weaponElements[title])+ask('锋利度','<span class="sharp"></span>'):index<6?ask('防御力',stat)+(mode?ask('系列',title.slice(0,2)):''):mode?ask('装备技能','防御'):''
+ const gear=inventory()[index]
+ const [,title,slots,gems,stat]=gear
+ const level=mode||(index>0&&index<6)?'<span>Lv.1</span>':''
+ const rows=index===0?ask('攻击力',stat)+ask('会心率','0%')+elementRow(weaponElements[gear.id])+ask('锋利度','<span class="sharp"></span>'):index<6?ask('防御力',stat)+(mode?ask('系列','猎人'):''):mode?ask('装备技能','防御'):''
  const selectedGem=socketEdit&&!pickingGem()&&gems[socket]?'<span class="socketName">'+jewels[gems[socket]]+'</span>':''
  const cells=slots.length?sec('镶嵌槽'+selectedGem)+`<div class="bigslots">${[0,1,2].map(i=>slotButton(index,i)).join('')}</div>`:''
- return `<aside class="panel detail itemDetail"><h2>装备详情<span>Lv.${title==='攻击护石Ⅱ'?2:1}</span></h2><h3>${title}${!mode&&!index?` <span class="serial">#${gearIds[0]}</span>`:''}</h3>${rows?'<div class="stats">'+rows+'</div>':''}${cells}${pieceEffects(inventory()[index],index,snapshot)}</aside>`
+ return `<aside class="panel detail itemDetail"><h2>装备详情${level}</h2><h3>${title}${!mode&&!index?` <span class="serial">#${gearIds[0]}</span>`:''}</h3>${rows?'<div class="stats">'+rows+'</div>':''}${cells}${pieceEffects(inventory()[index],index,snapshot)}</aside>`
 }
 
 function jewelPicker(){
@@ -990,7 +998,7 @@ function homeView(){
 }
 function pickView(){
  const id=pickId, gear=currentCandidate().map(key=>gearById[key]), g=gear[item]
- const stats=item===0?previewSource(id,ownBlade(id))+elementRow(weaponElements[g[1]]):ask(g[0],g[1])+(item===6?'':ask('防御力',g[4]))
+ const stats=item===0?previewSource(id,ownBlade(id))+elementRow(weaponElements[g.id]):ask(g[0],g[1])+(item===6?'':ask('防御力',g[4]))
  return `<aside class="panel wing leftWing compact"><h2>${gearLabel()}</h2>${possibleItems().map(x=>`<button class="opt lineup ${x===id?'active':''}" data-pick="${x}" aria-pressed="${id===x}">${item?gearIcon(item):miniArt(ownBlade(x),0,true)}<span><b>${gearById[x][1]}${!item?'　#'+x:''}</b>${item?'':`<small class="sub">${bladeNames[ownBlade(x)]}</small>`}</span>${x===gearIds[item]?'<small class="plus">穿戴中</small>':''}</button>`).join('')}</aside>
  <aside class="panel wing rightWing compact compareItem"><h2>装备详情</h2>${stats}${combatPreview('换装后')}${!g[2].length?'':sec('镶嵌槽')+`<div class="bigslots">${g[2].map((cap,j)=>`<span class="socket">${icon(cap,g[3][j],item)}</span>`).join('')}</div>`}${pieceEffects(g,item,viewedStats())}</aside>${skillPanel()}`
 }

@@ -1,16 +1,19 @@
 use super::*;
 use details::{sharpness, value};
+use equipment_newtype_core::view::Row;
 
 pub(super) fn help(c: &mut Canvas) {
     let rect = Rect(228, 74, 824, 570);
     panel(c, rect);
     header(c, rect, "操作说明", "Newtype");
-    for (i, line) in include_str!("../../../manual.txt").lines().enumerate() {
+    let lines = include_str!("../../../manual.txt").lines();
+    let height = (500 / lines.clone().count().max(1) as i32).min(45);
+    for (i, line) in lines.enumerate() {
         let (topic, hint) = line.split_once('\t').unwrap_or(("", line));
-        let y = 133 + i as i32 * 45;
-        c.label(Rect(253, y, 156, 44), 20, GOLD, Left, topic);
-        c.label(Rect(409, y, 617, 44), 20, WHITE, Left, hint);
-        rule(c, 253, y + 44, 773);
+        let y = 133 + i as i32 * height;
+        c.label(Rect(253, y, 156, height), 20, GOLD, Left, topic);
+        c.label(Rect(409, y, 617, height), 20, WHITE, Left, hint);
+        rule(c, 253, y + height - 1, 773);
     }
 }
 
@@ -194,7 +197,7 @@ impl Panels {
         &self,
         session: &Session,
         catalog: &Catalog,
-    ) -> Vec<String> {
+    ) -> Vec<Row> {
         let Some((id, next)) = self.preview.as_ref().and_then(Preview::item) else {
             return Vec::new();
         };
@@ -224,9 +227,9 @@ impl Panels {
                     _ => stat_name(stat),
                 };
                 rows.push(if old.is_some() {
-                    format!("{label}  {previous} → {n}")
+                    Row::change(label, previous, n)
                 } else {
-                    format!("{label}  {n}")
+                    Row::Text(format!("{label}  {n}"))
                 });
             }
         }
@@ -238,7 +241,7 @@ impl Panels {
                         Stat::Skill(id) => skill_name(catalog, id).into(),
                         _ => stat_name(stat),
                     };
-                    rows.push(format!("{label}  {previous} → 0"));
+                    rows.push(Row::change(label, previous, 0));
                 }
             }
         }

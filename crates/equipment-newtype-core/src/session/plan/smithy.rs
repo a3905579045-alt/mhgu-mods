@@ -1,5 +1,5 @@
 //! Recipe validation and per-instance changes. Incompatible jewels are refunded
-//! in the same patch as the upgrade, never while browsing a recipe.
+//! in the same patch as the equipment change, never while browsing a recipe.
 use super::*;
 
 impl Draft<'_> {
@@ -22,30 +22,32 @@ impl Draft<'_> {
                 if self.save.instances.len() >= CAPACITY || self.save.next_id == Id::MAX {
                     return Err("box full".into());
                 }
-                Some(Instance::new(self.save.next_id, equipment))
+                let slot = self
+                    .catalog
+                    .equipment
+                    .get(equipment)
+                    .ok_or("missing equipment")?
+                    .slot;
+                Some(Instance::new(self.save.next_id, equipment, slot))
             }
             (Product::Decorate { jewel }, None) => {
                 grant(self.request.patch.stock(self.save), jewel)?;
                 None
             }
-            (
-                Product::Upgrade {
-                    equipment,
-                    level,
-                    into,
-                },
-                Some(id),
-            ) => {
+            (Product::Derive { from, into }, Some(id)) => {
                 let mut next = self.item(id)?.clone();
-                if next.equipment != *equipment || next.level != *level {
-                    return Err("wrong upgrade target".into());
+                if next.equipment != *from {
+                    return Err("wrong derivation source".into());
                 }
-                if let Some(to) = into {
-                    next.equipment = to.clone();
-                    next.level = 1;
-                } else {
-                    next.level = next.level.checked_add(1).ok_or("invalid level")?;
+                next.equipment.clone_from(into);
+                Some(next)
+            }
+            (Product::UpgradeArmor { equipment, level }, Some(id)) => {
+                let mut next = self.item(id)?.clone();
+                if next.equipment != *equipment || next.armor_level != Some(*level) {
+                    return Err("wrong armor upgrade target".into());
                 }
+                next.armor_level = Some(level.checked_add(1).ok_or("invalid armor level")?);
                 Some(next)
             }
             (
@@ -102,7 +104,7 @@ impl Draft<'_> {
             .model
             .filter(|m| m.registered)
         {
-            world.weapon_slots(model, edited.level, 0)?;
+            world.weapon_slots(model, 0)?;
         }
         let panel = self.panels.get(self.catalog, &edited)?;
         if previous_panel == Some(&panel) {

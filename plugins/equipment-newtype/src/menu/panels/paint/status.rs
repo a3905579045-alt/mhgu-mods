@@ -125,7 +125,7 @@ impl Panels {
         heading(c, left, 201, w, "攻击状态");
         if let Some(s) = d.snapshot {
             let weapon = s.outfit.equipped.get(&Slot::Weapon).copied();
-            let key = if matches!(self.view(), Tree(_)) {
+            let key = if matches!(self.view(), Tree(Category::Weapon { .. })) {
                 self.tree
                     .graph
                     .nodes
@@ -149,8 +149,8 @@ impl Panels {
                     20,
                     WHITE,
                     Left,
-                    &if let Tree(_) = self.view() {
-                        format!("{label}  Lv.{}", s.weapon_level)
+                    &if let Tree(Category::Weapon { .. }) = self.view() {
+                        label.to_string()
                     } else {
                         format!("{label} #{:02}", weapon.unwrap_or(0))
                     },

@@ -157,6 +157,78 @@ fn sell(jewel: &str, quantity: u32) -> Command {
 }
 
 #[test]
+fn derive_one_charm_in_place_without_spending_twice_or_changing_the_other_copy() {
+    let (mut s, mut w) = (start(None), Gu::new());
+    run(&mut s, &mut w, Switch(System::Newtype));
+    let worn = make(&mut s, &mut w, "attack_charm");
+    let stored = make(&mut s, &mut w, "attack_charm");
+    run(&mut s, &mut w, Equip(worn));
+    run(&mut s, &mut w, Remember("护石".into()));
+    let before = s.saved().unwrap().clone();
+    let wallet = (w.money, w.items[&ORE], w.debits);
+    let derive = |id| smith("derive_attack_charm_ii", Some(id));
+    let weapon = before.outfit.equipped[&Slot::Weapon];
+    assert!(s.preview(derive(weapon), &w).is_err());
+    assert!(
+        s.preview(smith("derive_attack_charm_ii", None), &w)
+            .is_err()
+    );
+    assert!(
+        s.preview(smith("upgrade_rathalos_chest_1", Some(worn)), &w)
+            .is_err()
+    );
+    assert!(s.inspect_node("attack_charm_ii", Some(weapon)).is_err());
+    let candidate = s.inspect_node("attack_charm_ii", Some(stored)).unwrap();
+    assert_eq!(candidate.skills["attack_boost"].active, 2);
+    let preview = s.preview(derive(stored), &w).unwrap();
+    assert_eq!(preview.edited(stored).unwrap().equipment, "attack_charm_ii");
+    assert_eq!(s.fitting_snapshot(&preview).unwrap(), candidate);
+    s.cancel();
+    assert!(s.confirm(&preview, &mut w).is_err());
+    let preview = s.preview(derive(stored), &w).unwrap();
+    w.items.insert(ORE, 1);
+    assert!(s.confirm(&preview, &mut w).is_err());
+    w.items.insert(ORE, wallet.1);
+    assert_eq!((w.money, w.items[&ORE], w.debits), wallet);
+    assert_eq!(s.saved().unwrap(), &before);
+    let paid = s.preview(derive(stored), &w).unwrap();
+    s.confirm(&paid, &mut w).unwrap();
+    assert!(s.confirm(&paid, &mut w).is_err());
+    assert!(s.preview(derive(stored), &w).is_err());
+    assert_eq!(
+        (w.money, w.items[&ORE], w.debits),
+        (wallet.0 - 100, wallet.1 - 2, wallet.2 + 1)
+    );
+    assert_eq!(s.snapshot().unwrap().skills["attack_boost"].active, 1);
+    assert_eq!(s.saved().unwrap().instances[&worn], before.instances[&worn]);
+    run(&mut s, &mut w, derive(worn));
+    assert_eq!(s.snapshot().unwrap().skills["attack_boost"].active, 2);
+    let after = s.pending_save().unwrap().unwrap();
+    assert_eq!(after.next_id, before.next_id);
+    assert_eq!(after.loadouts, before.loadouts);
+    for id in [worn, stored] {
+        let item = &after.instances[&id];
+        assert_eq!(
+            (item.id, item.armor_level, item.equipment.as_str()),
+            (id, None, "attack_charm_ii")
+        );
+    }
+    let mut restored = start(Some(
+        save::decode(&save::encode(&after).unwrap(), 123456).unwrap(),
+    ));
+    run(&mut restored, &mut w, Equip(stored));
+    run(&mut restored, &mut w, Apply(0));
+    assert_eq!(
+        restored.snapshot().unwrap().outfit.equipped[&Slot::Charm],
+        worn
+    );
+    assert_eq!(
+        restored.snapshot().unwrap().skills["attack_boost"].active,
+        2
+    );
+}
+
+#[test]
 fn switch_trade_save_resume_and_rollback() {
     let (mut s, mut w) = (start(None), Gu::new());
     assert_eq!(s.active(), System::Classic);
@@ -833,8 +905,8 @@ fn exact_operations_and_rebalance() {
     };
     assert!(settle(&base, [&bad]).is_err());
     let mut cat = catalog();
-    let mut a = Instance::new(1001, "rathalos_chest");
-    a.level = 5;
+    let mut a = Instance::new(1001, "rathalos_chest", Slot::Chest);
+    a.armor_level = Some(5);
     let mut b = a.clone();
     b.id = 1002;
     b.modifiers.push(Modifier {
@@ -1132,7 +1204,7 @@ fn armor_skills_and_battle_triggers() {
     run(
         &mut s,
         &mut w,
-        smith("upgrade_attack_charm_1", Some(ids["attack_charm"])),
+        smith("derive_attack_charm_ii", Some(ids["attack_charm"])),
     );
     run(&mut s, &mut w, Remember("set".into()));
     run(&mut s, &mut w, socket(arms, 1, None));
@@ -1319,7 +1391,7 @@ fn lazy_box_full_cache_eviction_and_cross_character_commands() {
     for id in 7..=10_000 {
         saved
             .instances
-            .insert(id, Instance::new(id, "starter_blade"));
+            .insert(id, Instance::new(id, "starter_blade", Slot::Weapon));
     }
     saved.next_id = 10_001;
     let mut full = start(Some(saved));
@@ -1385,7 +1457,7 @@ fn content_binary_and_external_schema_binding() {
         templates: std::mem::take(&mut content.definitions.templates),
         ..Default::default()
     };
-    let item = Instance::new(1, "rathalos_lbg");
+    let item = Instance::new(1, "rathalos_lbg", Slot::Weapon);
     let mut a = Registry::default();
     a.register(content.clone()).unwrap();
     assert!(a.bind().unwrap().panel(&item).is_err());
@@ -1423,7 +1495,11 @@ fn content_binary_and_external_schema_binding() {
     mixed.register(external).unwrap();
     let combined = mixed.bind().unwrap();
     assert!(combined.panel(&item).is_err());
-    assert!(combined.panel(&Instance::new(2, "starter_blade")).is_ok());
+    assert!(
+        combined
+            .panel(&Instance::new(2, "starter_blade", Slot::Weapon))
+            .is_ok()
+    );
     let mut modded = item.clone();
     let equipment_newtype_core::content::Product::Augment { modifiers, .. } =
         &assembled.recipes["normal_up"].product
@@ -1478,9 +1554,6 @@ fn armor_presets_save_drafts_without_equipping_them() {
     use equipment_newtype_core::character::ArmorPreset;
     let (mut s, mut w) = (start(None), Gu::new());
     run(&mut s, &mut w, Switch(System::Newtype));
-    let mut old = serde_json::to_value(s.saved().unwrap()).unwrap();
-    old.as_object_mut().unwrap().remove("armor_presets");
-    let mut s = start(Some(serde_json::from_value(old).unwrap()));
     assert!(s.saved().unwrap().armor_presets.is_empty());
     make(&mut s, &mut w, "rathalos_head_beta");
     make(&mut s, &mut w, "ceanataur_arms");
@@ -1576,7 +1649,10 @@ fn armor_pieces_share_series_but_keep_their_own_progress_and_looks() {
     assert_eq!(snap.skills["weakness_exploit"].active, 3);
     assert_eq!(snap.counts["rathalos"], 2);
     let items = &s.saved().unwrap().instances;
-    assert_eq!((items[&alpha].level, items[&beta].level), (1, 2));
+    assert_eq!(
+        (items[&alpha].armor_level, items[&beta].armor_level),
+        (Some(1), Some(2))
+    );
     assert!(items[&alpha].sockets.is_empty());
     assert_eq!(items[&beta].sockets[&2], "tenderizer");
 }
@@ -1698,7 +1774,8 @@ fn an_external_weapon_owns_its_schema_tags_and_appearance_namespace() {
             "units":{"type":"int","parameter":"TEST","label":"Energy","default":-7,"min":-10,"max":30,
             "modifiable":true,"operations":["Add"]}
         }}},
-        "equipment":{"example:tool":{"slot":"weapon","model":{"registered":true,"kind":17,"row":1234},
+        "groups":{"example:tools":{"name":"Tools"}},
+        "equipment":{"example:tool":{"slot":"weapon","group":"example:tools","model":{"registered":true,"kind":17,"row":1234},
           "name":"External","stats":{"attack":131},"features":{
             "example:energy":{"version":1,"data":{}},
             "melee:sharpness":{"version":1,"data":{"level":3}}

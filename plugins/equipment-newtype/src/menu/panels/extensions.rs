@@ -117,7 +117,7 @@ impl Extension {
                 read,
                 position,
                 [bounds.2, bounds.3],
-                [model.kind, model.row, s.weapon_level],
+                [model.kind, model.row],
                 model.registered,
             )
         };

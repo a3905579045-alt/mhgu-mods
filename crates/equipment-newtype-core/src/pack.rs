@@ -208,6 +208,7 @@ impl Registry {
                 )+}
             }
             check!(
+                groups,
                 equipment,
                 skills,
                 series,
@@ -234,6 +235,7 @@ impl Registry {
                 )+}
             }
             merge!(
+                groups,
                 equipment,
                 skills,
                 series,

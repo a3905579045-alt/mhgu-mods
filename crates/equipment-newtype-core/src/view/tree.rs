@@ -1,23 +1,21 @@
-//! The recipe graph for one weapon type. Instance and wallet choices are
-//! deliberately resolved later, so each model/level occupies exactly one cell.
+//! One graph for weapon and charm recipes. A group names and orders a row.
+//! Only a derive recipe creates an edge. A craft recipe never duplicates a node.
 use crate::{
     Result,
-    character::Slot,
     content::{Catalog, Equipment, Product},
 };
-use alloc::{collections::BTreeMap, string::String, vec::Vec};
+use alloc::{collections::BTreeMap, format, string::String, vec, vec::Vec};
 
 #[derive(Debug)]
 pub struct Route {
     pub recipe: String,
-    /// None is an independent production recipe for this same node.
+    /// None denotes direct production, even when this node also has parents.
     pub from: Option<usize>,
 }
 
 #[derive(Debug)]
 pub struct Node {
     pub equipment: String,
-    pub level: u16,
     pub column: usize,
     pub row: usize,
     pub routes: Vec<Route>,
@@ -25,66 +23,45 @@ pub struct Node {
 }
 
 #[derive(Debug, Default)]
-pub struct WeaponTree {
+pub struct EquipmentTree {
     pub nodes: Vec<Node>,
     pub rows: Vec<Vec<usize>>,
     pub columns: usize,
 }
 
-impl WeaponTree {
-    /// Build only declared production and upgrade routes. A growth array by
-    /// itself describes stats, not a right to purchase those levels.
-    pub fn build(catalog: &Catalog, include: impl Fn(&Equipment, u16) -> bool) -> Result<Self> {
+impl EquipmentTree {
+    pub fn build(catalog: &Catalog, include: impl Fn(&Equipment) -> bool) -> Result<Self> {
         let mut tree = Self::default();
-        let mut ids = BTreeMap::new();
-        let accepted = |id: &str, level| {
-            catalog
-                .equipment
-                .get(id)
-                .is_some_and(|e| e.slot == Slot::Weapon && include(e, level))
-        };
+        // Some filters query the game registry. Evaluate them once per definition.
+        let mut ids: BTreeMap<_, _> = catalog
+            .equipment
+            .iter()
+            .filter(|(_, def)| !def.slot.is_armor() && include(def))
+            .map(|(id, _)| (id, None))
+            .collect();
         for (key, recipe) in &catalog.recipes {
-            let (src, dest) = match &recipe.product {
-                Product::Craft { equipment } => (None, (equipment.as_str(), 1)),
-                Product::Upgrade {
-                    equipment,
-                    level,
-                    into,
-                } => {
-                    if !accepted(equipment, *level) {
-                        continue;
-                    }
-                    let target = if let Some(into) = into {
-                        (into.as_str(), 1)
-                    } else {
-                        (
-                            equipment.as_str(),
-                            level.checked_add(1).ok_or("invalid level")?,
-                        )
-                    };
-                    (Some((equipment.as_str(), *level)), target)
-                }
+            let (source, dest) = match &recipe.product {
+                Product::Craft { equipment } => (None, equipment),
+                Product::Derive { from, into } if ids.contains_key(from) => (Some(from), into),
                 _ => continue,
             };
-            if !accepted(dest.0, dest.1) {
+            if !ids.contains_key(dest) {
                 continue;
             }
-            let mut index = |(equipment, level): (&str, u16)| {
-                *ids.entry((String::from(equipment), level))
-                    .or_insert_with(|| {
-                        let i = tree.nodes.len();
-                        tree.nodes.push(Node {
-                            equipment: equipment.into(),
-                            level,
-                            column: usize::from(level - 1),
-                            row: usize::MAX,
-                            routes: Vec::new(),
-                            children: Vec::new(),
-                        });
-                        i
-                    })
+            let mut index = |id: &String| {
+                *ids.get_mut(id).unwrap().get_or_insert_with(|| {
+                    let i = tree.nodes.len();
+                    tree.nodes.push(Node {
+                        equipment: id.clone(),
+                        column: 0,
+                        row: 0,
+                        routes: Vec::new(),
+                        children: Vec::new(),
+                    });
+                    i
+                })
             };
-            let from = src.map(&mut index);
+            let from = source.map(&mut index);
             let to = index(dest);
             if let Some(i) = from
                 && !tree.nodes[i].children.contains(&to)
@@ -96,31 +73,32 @@ impl WeaponTree {
                 from,
             });
         }
-        tree.layout()?;
+        tree.layout(catalog)?;
         Ok(tree)
     }
 
-    fn layout(&mut self) -> Result<()> {
-        // The longest predecessor path sets the column. Alternate forge
-        // recipes neither create duplicate roots nor hide an incoming edge.
-        let mut incoming = alloc::vec![0usize; self.nodes.len()];
-        for node in &self.nodes {
+    fn layout(&mut self, catalog: &Catalog) -> Result<()> {
+        // Longest predecessor path, including a second incoming path to a
+        // directly craftable node. Duplicate recipes count as a single edge.
+        let mut incoming = vec![0usize; self.nodes.len()];
+        let mut groups = BTreeMap::<_, Vec<usize>>::new();
+        for (i, node) in self.nodes.iter().enumerate() {
+            let key = &catalog.equipment[&node.equipment].group;
+            let group = catalog.groups.get(key).ok_or("missing equipment group")?;
+            groups.entry((group.order, key)).or_default().push(i);
             for &child in &node.children {
                 incoming[child] += 1;
             }
         }
-        let roots: Vec<_> = (0..self.nodes.len())
-            .rev()
+        let mut pending: Vec<_> = (0..self.nodes.len())
             .filter(|&i| incoming[i] == 0)
             .collect();
-        let mut pending = roots.clone();
         while let Some(i) = pending.pop() {
-            let column = self.nodes[i].column;
-            self.columns = self.columns.max(column + 1);
+            let next = self.nodes[i].column + 1;
+            self.columns = self.columns.max(next);
             for j in 0..self.nodes[i].children.len() {
                 let child = self.nodes[i].children[j];
-                let next = &mut self.nodes[child];
-                next.column = next.column.max(column + 1);
+                self.nodes[child].column = self.nodes[child].column.max(next);
                 incoming[child] -= 1;
                 if incoming[child] == 0 {
                     pending.push(child);
@@ -128,32 +106,31 @@ impl WeaponTree {
             }
         }
         if incoming.iter().any(|&n| n != 0) {
-            return Err("武器派生路线存在循环".into());
+            return Err("装备派生路线存在循环".into());
         }
 
-        // Keep each level chain horizontal. Visit the continuation first,
-        // then give its deeper forks the nearest free lanes. No recursion
-        // even for large user-supplied catalogs.
-        let mut pending = roots;
-        while let Some(i) = pending.pop() {
-            if self.nodes[i].row != usize::MAX {
-                continue;
+        // A row is one chain. Splits belong in distinct groups and merges
+        // are free to have other parents from different rows.
+        for ((_, key), mut row) in groups {
+            row.sort_by_key(|&i| self.nodes[i].column);
+            for (pos, &i) in row.iter().enumerate() {
+                let mut next = self.nodes[i].children.iter().filter(|&&child| {
+                    &catalog.equipment[&self.nodes[child].equipment].group == key
+                });
+                if next.next() != row.get(pos + 1) || next.next().is_some() {
+                    return Err(format!("装备分组 {key} 存在并行或断开的路线"));
+                }
+                self.nodes[i].row = self.rows.len();
             }
-            let mut children = core::mem::take(&mut self.nodes[i].children);
-            children.sort_by_key(|&j| self.nodes[j].equipment != self.nodes[i].equipment);
-            pending.extend(children.iter().rev().copied());
-            self.nodes[i].children = children;
-            let previous = self.nodes[i]
-                .routes
-                .iter()
-                .filter_map(|r| r.from)
-                .find(|&j| self.nodes[j].equipment == self.nodes[i].equipment);
-            let row = previous.map(|j| self.nodes[j].row).unwrap_or_else(|| {
-                self.rows.push(Vec::new());
-                self.rows.len() - 1
-            });
-            self.nodes[i].row = row;
-            self.rows[row].push(i);
+            self.rows.push(row);
+        }
+        // Horizontal selection follows the current group before a fork,
+        // independently of recipe IDs and pack registration order.
+        let rows: Vec<_> = self.nodes.iter().map(|node| node.row).collect();
+        for node in &mut self.nodes {
+            let priority = |i: usize| (rows[i] != node.row, rows[i]);
+            node.children.sort_by_key(|&i| priority(i));
+            node.routes.sort_by_key(|route| route.from.map(priority));
         }
         Ok(())
     }

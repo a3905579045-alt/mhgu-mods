@@ -231,7 +231,6 @@ impl Weapon {
     ) -> Result<Self> {
         if model.row == 0
             || (model.registered && (model.kind < 16 || model.row < 256))
-            || model.level != 0
             || (!model.registered
                 && (!(7..=21).contains(&model.kind) || model.kind == 12 || model.row > 255))
         {

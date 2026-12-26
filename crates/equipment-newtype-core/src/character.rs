@@ -45,9 +45,6 @@ impl Slot {
     }
 }
 
-fn first() -> u16 {
-    1
-}
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Instance {
@@ -55,8 +52,8 @@ pub struct Instance {
     pub equipment: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub weapon_appearance: Option<String>,
-    #[serde(default = "first")]
-    pub level: u16,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub armor_level: Option<u16>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub modifiers: Vec<Modifier>,
     /// Replacing an augmentation never discards independently earned affixes.
@@ -68,12 +65,12 @@ pub struct Instance {
     pub sockets: Sockets,
 }
 impl Instance {
-    pub fn new(id: Id, equipment: &str) -> Self {
+    pub fn new(id: Id, equipment: &str, slot: Slot) -> Self {
         Self {
             id,
             equipment: equipment.into(),
             weapon_appearance: None,
-            level: 1,
+            armor_level: slot.is_armor().then_some(1),
             modifiers: Vec::new(),
             augment: Vec::new(),
             tuning: BTreeMap::new(),
@@ -223,7 +220,7 @@ impl Save {
             migrations: BTreeMap::new(),
         };
         for (&slot, definition) in starter {
-            let item = Instance::new(save.next_id, definition);
+            let item = Instance::new(save.next_id, definition, slot);
             save.outfit.equipped.insert(slot, item.id);
             save.instances.insert(item.id, item);
             save.next_id += 1;
@@ -259,7 +256,7 @@ impl Save {
                     .weapon_appearance
                     .as_ref()
                     .is_some_and(String::is_empty)
-                || item.level == 0
+                || item.armor_level == Some(0)
                 || item
                     .sockets
                     .iter()

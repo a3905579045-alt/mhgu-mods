@@ -120,7 +120,7 @@ impl Panels {
             && let Some(node) = self.tree.graph.nodes.get(self.current.index)
         {
             self.display = session
-                .inspect_weapon(&node.equipment, node.level, self.inspected_copy())
+                .inspect_node(&node.equipment, self.inspected_copy())
                 .ok();
         }
     }

@@ -22,7 +22,7 @@ impl Panels {
             );
             return;
         };
-        c.label(Rect(52, 126, 126, 40), 18, GOLD, Left, "系列");
+        c.label(Rect(52, 126, 126, 40), 18, GOLD, Left, "分组");
         for (i, label) in PARTS[1..=5].iter().enumerate() {
             let x = FIRST + i as i32 * STEP;
             if part == i {
@@ -156,51 +156,7 @@ impl Panels {
         }
         let space = if self.problem.is_some() { 140 } else { 104 };
         let price_top = (r.1 + r.3 - space - 30 * recipe.cost.materials.len() as i32).min(476);
-        let mut skills = stats
-            .iter()
-            .filter_map(|(stat, &n)| match stat {
-                Stat::Skill(id) if n > 0 => Some((id, n)),
-                _ => None,
-            })
-            .peekable();
-        if skills.peek().is_some() {
-            heading(c, x, y + 9, w, "装备技能");
-            y += 42;
-            for (id, n) in skills {
-                if y + 29 > price_top {
-                    break;
-                }
-                c.label(
-                    Rect(x, y, w - 70, 28),
-                    18,
-                    WHITE,
-                    Left,
-                    skill_name(d.catalog, id),
-                );
-                c.label(
-                    Rect(x + w - 70, y, 70, 28),
-                    18,
-                    MINT,
-                    Right,
-                    &format!("+{n}"),
-                );
-                y += 29;
-                if let Some((_, reward)) = d
-                    .catalog
-                    .skills
-                    .get(id)
-                    .and_then(|s| s.levels.range(..=n as u16).next_back())
-                {
-                    for text in Canvas::lines(&reward.description, w, 17) {
-                        if y + 23 > price_top {
-                            break;
-                        }
-                        c.label(Rect(x, y, w, 22), 17, PALE, Left, text);
-                        y += 23;
-                    }
-                }
-            }
-        }
+        y = smithy_skills(c, d, stats, None, Rect(x, y, w, price_top - y));
         Self::series_detail(c, d, key, Rect(x, y, w, price_top - y));
         self.price(c, x, price_top, w, recipe);
     }

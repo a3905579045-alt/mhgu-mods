@@ -2,12 +2,19 @@
 //! an inventory ID, a socket number or a saved loadout reference.
 use super::*;
 use alloc::collections::BTreeSet;
+use equipment_newtype_core::character::Instance;
 use equipment_newtype_core::content::{Equipment as Definition, Panel};
 
-pub(super) fn available(piece: &Definition, level: u16) -> bool {
-    piece.model.is_none_or(|m| {
-        !m.registered || host::registered(m.kind, m.row, level.saturating_sub(1)).is_some()
-    })
+pub(super) fn available(piece: &Definition) -> bool {
+    piece
+        .model
+        .is_none_or(|m| !m.registered || host::registered(m.kind, m.row, 0).is_some())
+}
+
+pub(super) fn armor_badge(item: &Instance) -> String {
+    item.armor_level
+        .map(|level| format!("Lv.{level}"))
+        .unwrap_or_default()
 }
 
 pub(super) fn jewel_skill(catalog: &Catalog, jewel: &Decoration) -> String {
@@ -128,7 +135,7 @@ impl Panels {
                 }
                 _ => return None,
             };
-            let disabled = !available(piece, item.level);
+            let disabled = !available(piece);
             if disabled && view != Replace {
                 return None;
             }
@@ -136,7 +143,7 @@ impl Panels {
             Some(Entry {
                 gear: Some(id),
                 current: save.outfit.equipped.get(&piece.slot) == Some(&id),
-                badge: format!("Lv.{}", item.level),
+                badge: armor_badge(item),
                 disabled,
                 ..Entry::new(&piece.name, intent)
             })
@@ -313,7 +320,7 @@ impl Panels {
                     };
                     if piece.can_wear_appearance(base)
                         && item.equipment != gear.equipment
-                        && available(piece, 1)
+                        && available(piece)
                         && seen.insert(&item.equipment)
                     {
                         let mut row = Entry::plan(
@@ -400,9 +407,17 @@ impl Panels {
                     Categories(Section::Weapons),
                 ));
                 rows.push(Entry::go("生产防具", ForgeArmor));
-                rows.push(Entry::go("生产护石", Craft(Category::Part(Slot::Charm))));
+                let charms = Category::Part(Slot::Charm);
+                rows.push(Entry::go(
+                    "生产护石",
+                    if self.origin == host::SHOP {
+                        Craft(charms)
+                    } else {
+                        Tree(charms)
+                    },
+                ));
                 if self.origin != host::SHOP {
-                    for operation in [Operation::Upgrade, Operation::Augment] {
+                    for operation in [Operation::UpgradeArmor, Operation::Augment] {
                         rows.push(Entry::go(
                             operation.title(),
                             Categories(Section::Owned(operation)),

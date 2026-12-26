@@ -65,7 +65,7 @@ def verify_details(image, replay, capture):
             passthrough()  # Classic
             g.equip_file(
                 "iron_hh",
-                extra=[dict(id=2, equipment="starter_head")],
+                extra=[dict(id=2, equipment="starter_head", armor_level=1)],
                 armor={"head": 2},
             )
             g.cpu.mem_write(g.manager + 40028, b"\x01")

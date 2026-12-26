@@ -351,7 +351,7 @@ impl Panels {
             c,
             r,
             category.as_deref().unwrap_or("装备详情"),
-            &format!("Lv.{}", gear.level),
+            &armor_badge(gear),
         );
         c.label(Rect(x + 16, y + 57, w - 32, 35), 22, WHITE, Left, &title);
         let x = x + 17;

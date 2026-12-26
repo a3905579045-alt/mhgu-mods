@@ -1,8 +1,25 @@
 {
   "manifest": {"namespace": "weapons", "version": 1},
   "definitions": {
+    "groups": {
+      "rathalos_lbg_path": {"name": "火龙派生", "order": 20},
+      "ore_sns": {"name": "矿石派生", "order": 10},
+      "ore_hammer": {"name": "矿石派生", "order": 10},
+      "ore_lance": {"name": "矿石派生", "order": 10},
+      "ore_hbg": {"name": "矿石派生", "order": 10},
+      "ore_lbg": {"name": "矿石派生", "order": 10},
+      "ore_ls": {"name": "矿石派生", "order": 10},
+      "ore_sa": {"name": "矿石派生", "order": 10},
+      "ore_gl": {"name": "矿石派生", "order": 10},
+      "ore_bow": {"name": "矿石派生", "order": 10},
+      "ore_db": {"name": "矿石派生", "order": 10},
+      "ore_hh": {"name": "矿石派生", "order": 10},
+      "ore_ig": {"name": "矿石派生", "order": 10},
+      "ore_cb": {"name": "矿石派生", "order": 10}
+    },
     "equipment": {
       "rathalos_lbg": {
+        "group": "rathalos_lbg_path",
         "slot": "weapon",
         "name": "火龙轻弩",
         "model": {"kind": 13, "row": 36},
@@ -23,6 +40,7 @@
         }
       },
       "iron_sns": {
+        "group": "ore_sns",
         "slot": "weapon",
         "name": "铁制片手剑",
         "model": {"kind": 8, "row": 1},
@@ -33,6 +51,7 @@
         }
       },
       "steel_sns": {
+        "group": "ore_sns",
         "slot": "weapon",
         "name": "钢制片手剑",
         "model": {"kind": 8, "row": 2},
@@ -43,6 +62,7 @@
         }
       },
       "iron_hammer": {
+        "group": "ore_hammer",
         "slot": "weapon",
         "name": "铁制大锤",
         "model": {"kind": 9, "row": 1},
@@ -53,6 +73,7 @@
         }
       },
       "steel_hammer": {
+        "group": "ore_hammer",
         "slot": "weapon",
         "name": "钢制大锤",
         "model": {"kind": 9, "row": 2},
@@ -63,6 +84,7 @@
         }
       },
       "iron_lance": {
+        "group": "ore_lance",
         "slot": "weapon",
         "name": "铁制长枪",
         "model": {"kind": 10, "row": 1},
@@ -73,6 +95,7 @@
         }
       },
       "steel_lance": {
+        "group": "ore_lance",
         "slot": "weapon",
         "name": "钢制长枪",
         "model": {"kind": 10, "row": 2},
@@ -83,6 +106,7 @@
         }
       },
       "iron_hbg": {
+        "group": "ore_hbg",
         "slot": "weapon",
         "name": "铁制重弩",
         "model": {"kind": 11, "row": 1},
@@ -104,6 +128,7 @@
         }
       },
       "steel_hbg": {
+        "group": "ore_hbg",
         "slot": "weapon",
         "name": "钢制重弩",
         "model": {"kind": 11, "row": 2},
@@ -125,6 +150,7 @@
         }
       },
       "iron_lbg": {
+        "group": "ore_lbg",
         "slot": "weapon",
         "name": "铁制轻弩",
         "model": {"kind": 13, "row": 1},
@@ -146,6 +172,7 @@
         }
       },
       "iron_ls": {
+        "group": "ore_ls",
         "slot": "weapon",
         "name": "铁制太刀",
         "model": {"kind": 14, "row": 1},
@@ -156,6 +183,7 @@
         }
       },
       "steel_ls": {
+        "group": "ore_ls",
         "slot": "weapon",
         "name": "钢制太刀",
         "model": {"kind": 14, "row": 2},
@@ -166,6 +194,7 @@
         }
       },
       "iron_sa": {
+        "group": "ore_sa",
         "slot": "weapon",
         "name": "铁制斩斧",
         "model": {"kind": 15, "row": 1},
@@ -177,6 +206,7 @@
         }
       },
       "steel_sa": {
+        "group": "ore_sa",
         "slot": "weapon",
         "name": "钢制斩斧",
         "model": {"kind": 15, "row": 2},
@@ -188,6 +218,7 @@
         }
       },
       "iron_gl": {
+        "group": "ore_gl",
         "slot": "weapon",
         "name": "铁制铳枪",
         "model": {"kind": 16, "row": 1},
@@ -199,6 +230,7 @@
         }
       },
       "steel_gl": {
+        "group": "ore_gl",
         "slot": "weapon",
         "name": "钢制铳枪",
         "model": {"kind": 16, "row": 2},
@@ -210,6 +242,7 @@
         }
       },
       "iron_bow": {
+        "group": "ore_bow",
         "slot": "weapon",
         "name": "铁制弓",
         "model": {"kind": 17, "row": 1},
@@ -221,6 +254,7 @@
         }
       },
       "steel_bow": {
+        "group": "ore_bow",
         "slot": "weapon",
         "name": "钢制弓",
         "model": {"kind": 17, "row": 2},
@@ -232,6 +266,7 @@
         }
       },
       "iron_db": {
+        "group": "ore_db",
         "slot": "weapon",
         "name": "铁制双剑",
         "model": {"kind": 18, "row": 1},
@@ -242,6 +277,7 @@
         }
       },
       "steel_db": {
+        "group": "ore_db",
         "slot": "weapon",
         "name": "钢制双剑",
         "model": {"kind": 18, "row": 2},
@@ -252,6 +288,7 @@
         }
       },
       "iron_hh": {
+        "group": "ore_hh",
         "slot": "weapon",
         "name": "铁制狩猎笛",
         "model": {"kind": 19, "row": 1},
@@ -263,6 +300,7 @@
         }
       },
       "steel_hh": {
+        "group": "ore_hh",
         "slot": "weapon",
         "name": "钢制狩猎笛",
         "model": {"kind": 19, "row": 2},
@@ -274,6 +312,7 @@
         }
       },
       "iron_ig": {
+        "group": "ore_ig",
         "slot": "weapon",
         "name": "铁制操虫棍",
         "model": {"kind": 20, "row": 1},
@@ -285,6 +324,7 @@
         }
       },
       "steel_ig": {
+        "group": "ore_ig",
         "slot": "weapon",
         "name": "钢制操虫棍",
         "model": {"kind": 20, "row": 2},
@@ -296,6 +336,7 @@
         }
       },
       "iron_cb": {
+        "group": "ore_cb",
         "slot": "weapon",
         "name": "铁制盾斧",
         "model": {"kind": 21, "row": 1},
@@ -307,6 +348,7 @@
         }
       },
       "steel_cb": {
+        "group": "ore_cb",
         "slot": "weapon",
         "name": "钢制盾斧",
         "model": {"kind": 21, "row": 2},
@@ -319,19 +361,19 @@
       }
     },
     "recipes": {
-      "derive_iron_ls_steel_ls": {"cost": {"money": 180, "materials": {"318": 1}}, "product": {"kind": "upgrade", "equipment": "iron_ls", "level": 1, "into": "steel_ls"}},
-      "derive_iron_sns_steel_sns": {"cost": {"money": 180, "materials": {"318": 1}}, "product": {"kind": "upgrade", "equipment": "iron_sns", "level": 1, "into": "steel_sns"}},
-      "derive_iron_db_steel_db": {"cost": {"money": 180, "materials": {"318": 1}}, "product": {"kind": "upgrade", "equipment": "iron_db", "level": 1, "into": "steel_db"}},
-      "derive_iron_hammer_steel_hammer": {"cost": {"money": 180, "materials": {"318": 1}}, "product": {"kind": "upgrade", "equipment": "iron_hammer", "level": 1, "into": "steel_hammer"}},
-      "derive_iron_hh_steel_hh": {"cost": {"money": 180, "materials": {"318": 1}}, "product": {"kind": "upgrade", "equipment": "iron_hh", "level": 1, "into": "steel_hh"}},
-      "derive_iron_lance_steel_lance": {"cost": {"money": 180, "materials": {"318": 1}}, "product": {"kind": "upgrade", "equipment": "iron_lance", "level": 1, "into": "steel_lance"}},
-      "derive_iron_gl_steel_gl": {"cost": {"money": 180, "materials": {"318": 1}}, "product": {"kind": "upgrade", "equipment": "iron_gl", "level": 1, "into": "steel_gl"}},
-      "derive_iron_sa_steel_sa": {"cost": {"money": 180, "materials": {"318": 1}}, "product": {"kind": "upgrade", "equipment": "iron_sa", "level": 1, "into": "steel_sa"}},
-      "derive_iron_cb_steel_cb": {"cost": {"money": 180, "materials": {"318": 1}}, "product": {"kind": "upgrade", "equipment": "iron_cb", "level": 1, "into": "steel_cb"}},
-      "derive_iron_ig_steel_ig": {"cost": {"money": 180, "materials": {"318": 1}}, "product": {"kind": "upgrade", "equipment": "iron_ig", "level": 1, "into": "steel_ig"}},
-      "derive_iron_hbg_steel_hbg": {"cost": {"money": 180, "materials": {"318": 1}}, "product": {"kind": "upgrade", "equipment": "iron_hbg", "level": 1, "into": "steel_hbg"}},
-      "derive_iron_bow_steel_bow": {"cost": {"money": 180, "materials": {"318": 1}}, "product": {"kind": "upgrade", "equipment": "iron_bow", "level": 1, "into": "steel_bow"}},
-      "derive_iron_lbg_rathalos_lbg": {"cost": {"money": 300, "materials": {"318": 2}}, "product": {"kind": "upgrade", "equipment": "iron_lbg", "level": 1, "into": "rathalos_lbg"}},
+      "derive_iron_ls_steel_ls": {"cost": {"money": 180, "materials": {"318": 1}}, "product": {"kind": "derive", "from": "iron_ls", "into": "steel_ls"}},
+      "derive_iron_sns_steel_sns": {"cost": {"money": 180, "materials": {"318": 1}}, "product": {"kind": "derive", "from": "iron_sns", "into": "steel_sns"}},
+      "derive_iron_db_steel_db": {"cost": {"money": 180, "materials": {"318": 1}}, "product": {"kind": "derive", "from": "iron_db", "into": "steel_db"}},
+      "derive_iron_hammer_steel_hammer": {"cost": {"money": 180, "materials": {"318": 1}}, "product": {"kind": "derive", "from": "iron_hammer", "into": "steel_hammer"}},
+      "derive_iron_hh_steel_hh": {"cost": {"money": 180, "materials": {"318": 1}}, "product": {"kind": "derive", "from": "iron_hh", "into": "steel_hh"}},
+      "derive_iron_lance_steel_lance": {"cost": {"money": 180, "materials": {"318": 1}}, "product": {"kind": "derive", "from": "iron_lance", "into": "steel_lance"}},
+      "derive_iron_gl_steel_gl": {"cost": {"money": 180, "materials": {"318": 1}}, "product": {"kind": "derive", "from": "iron_gl", "into": "steel_gl"}},
+      "derive_iron_sa_steel_sa": {"cost": {"money": 180, "materials": {"318": 1}}, "product": {"kind": "derive", "from": "iron_sa", "into": "steel_sa"}},
+      "derive_iron_cb_steel_cb": {"cost": {"money": 180, "materials": {"318": 1}}, "product": {"kind": "derive", "from": "iron_cb", "into": "steel_cb"}},
+      "derive_iron_ig_steel_ig": {"cost": {"money": 180, "materials": {"318": 1}}, "product": {"kind": "derive", "from": "iron_ig", "into": "steel_ig"}},
+      "derive_iron_hbg_steel_hbg": {"cost": {"money": 180, "materials": {"318": 1}}, "product": {"kind": "derive", "from": "iron_hbg", "into": "steel_hbg"}},
+      "derive_iron_bow_steel_bow": {"cost": {"money": 180, "materials": {"318": 1}}, "product": {"kind": "derive", "from": "iron_bow", "into": "steel_bow"}},
+      "derive_iron_lbg_rathalos_lbg": {"cost": {"money": 300, "materials": {"318": 2}}, "product": {"kind": "derive", "from": "iron_lbg", "into": "rathalos_lbg"}},
       "make_rathalos_lbg": {"cost": {"money": 480, "materials": {"318": 3}}, "product": {"kind": "craft", "equipment": "rathalos_lbg"}},
       "normal_up": {
         "name": "通常弹2 +2",
@@ -342,7 +384,7 @@
           "modifiers": [{"stat": {"feature": "bowgun:ammo", "path": ["ammo", "normal_2", "capacity"]}, "operations": [{"op": "Add", "value": 2}]}]
         }
       },
-      "reset_shells": {"name": "撤销客制", "cost": {"money": 50, "materials": {"318": 1}}, "product": {"kind": "augment", "equipment": "rathalos_lbg", "modifiers": []}},
+      "reset_shells": {"name": "原有方案", "cost": {"money": 50, "materials": {"318": 1}}, "product": {"kind": "augment", "equipment": "rathalos_lbg", "modifiers": []}},
       "make_iron_sns": {"cost": {"money": 180, "materials": {"318": 1}}, "product": {"kind": "craft", "equipment": "iron_sns"}},
       "make_steel_sns": {"cost": {"money": 360, "materials": {"318": 2}}, "product": {"kind": "craft", "equipment": "steel_sns"}},
       "make_iron_hammer": {"cost": {"money": 180, "materials": {"318": 1}}, "product": {"kind": "craft", "equipment": "iron_hammer"}},
@@ -388,7 +430,7 @@
           "modifiers": [{"stat": {"feature": "melee:sharpness", "path": ["level"]}, "operations": [{"op": "Override", "value": 12}]}]
         }
       },
-      "sharp_remove": {"name": "撤销锋利度等级", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "melee:sharpness"}, "group": "sharp", "modifiers": []}},
+      "sharp_remove": {"name": "锋利度等级", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "melee:sharpness"}, "group": "sharp", "modifiers": []}},
       "edge_fixed": {
         "name": "七色锋利度",
         "cost": {"money": 110},
@@ -407,7 +449,7 @@
           ]
         }
       },
-      "edge_remove": {"name": "撤销七色锋利度", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "melee:sharpness"}, "group": "edge", "modifiers": []}},
+      "edge_remove": {"name": "七色锋利度", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "melee:sharpness"}, "group": "edge", "modifiers": []}},
       "deviant_1": {
         "name": "二名狩技槽加成",
         "cost": {"money": 110},
@@ -418,7 +460,7 @@
           "modifiers": [{"stat": {"feature": "native:special", "path": ["named"]}, "operations": [{"op": "Override", "value": 1}]}]
         }
       },
-      "deviant_remove": {"name": "撤销二名加成", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "native:special"}, "group": "deviant", "modifiers": []}},
+      "deviant_remove": {"name": "二名加成", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "native:special"}, "group": "deviant", "modifiers": []}},
       "scale": {
         "name": "回避回复锋利度",
         "cost": {"money": 110},
@@ -452,7 +494,7 @@
           ]
         }
       },
-      "special_remove": {"name": "撤销固有效果", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "native:special"}, "group": "special", "modifiers": []}},
+      "special_remove": {"name": "固有效果", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "native:special"}, "group": "special", "modifiers": []}},
       "heavy_barrel_1": {
         "name": "盾牌",
         "cost": {"money": 110},
@@ -473,7 +515,7 @@
           "modifiers": [{"stat": {"feature": "bowgun:mods", "path": ["barrel"]}, "operations": [{"op": "Override", "value": 2}]}]
         }
       },
-      "heavy_barrel_remove": {"name": "撤销枪口改造", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bowgun:mods", "kind": 11}, "group": "heavy_barrel", "modifiers": []}},
+      "heavy_barrel_remove": {"name": "枪口改造", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bowgun:mods", "kind": 11}, "group": "heavy_barrel", "modifiers": []}},
       "light_barrel_1": {
         "name": "消音器",
         "cost": {"money": 110},
@@ -494,7 +536,7 @@
           "modifiers": [{"stat": {"feature": "bowgun:mods", "path": ["barrel"]}, "operations": [{"op": "Override", "value": 2}]}]
         }
       },
-      "light_barrel_remove": {"name": "撤销枪口改造", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bowgun:mods", "kind": 13}, "group": "light_barrel", "modifiers": []}},
+      "light_barrel_remove": {"name": "枪口改造", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bowgun:mods", "kind": 13}, "group": "light_barrel", "modifiers": []}},
       "scope_1": {
         "name": "安装瞄准镜",
         "cost": {"money": 110},
@@ -505,7 +547,7 @@
           "modifiers": [{"stat": {"feature": "bowgun:mods", "path": ["scope"]}, "operations": [{"op": "Override", "value": 1}]}]
         }
       },
-      "scope_remove": {"name": "撤销瞄准镜", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bowgun:mods"}, "group": "scope", "modifiers": []}},
+      "scope_remove": {"name": "瞄准镜", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bowgun:mods"}, "group": "scope", "modifiers": []}},
       "recoil_5": {
         "name": "反动调校 5",
         "cost": {"money": 110},
@@ -516,7 +558,7 @@
           "modifiers": [{"stat": {"feature": "bowgun:ammo", "path": ["recoil"]}, "operations": [{"op": "Override", "value": 5}]}]
         }
       },
-      "recoil_remove": {"name": "撤销反动改造", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bowgun:ammo"}, "group": "recoil", "modifiers": []}},
+      "recoil_remove": {"name": "反动改造", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bowgun:ammo"}, "group": "recoil", "modifiers": []}},
       "reload_speed_7": {
         "name": "装填调校 7",
         "cost": {"money": 110},
@@ -527,7 +569,7 @@
           "modifiers": [{"stat": {"feature": "bowgun:ammo", "path": ["reload_speed"]}, "operations": [{"op": "Override", "value": 7}]}]
         }
       },
-      "reload_speed_remove": {"name": "撤销装填改造", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bowgun:ammo"}, "group": "reload_speed", "modifiers": []}},
+      "reload_speed_remove": {"name": "装填改造", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bowgun:ammo"}, "group": "reload_speed", "modifiers": []}},
       "deviation_0": {
         "name": "偏移归零",
         "cost": {"money": 110},
@@ -538,7 +580,7 @@
           "modifiers": [{"stat": {"feature": "bowgun:ammo", "path": ["deviation"]}, "operations": [{"op": "Override", "value": 0}]}]
         }
       },
-      "deviation_remove": {"name": "撤销偏移改造", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bowgun:ammo"}, "group": "deviation", "modifiers": []}},
+      "deviation_remove": {"name": "偏移改造", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bowgun:ammo"}, "group": "deviation", "modifiers": []}},
       "internal_6": {
         "name": "内藏弹仓 6发",
         "cost": {"money": 110},
@@ -549,7 +591,7 @@
           "modifiers": [{"stat": {"feature": "bowgun:internal", "path": ["capacity", "0"]}, "operations": [{"op": "Override", "value": 6}]}]
         }
       },
-      "internal_remove": {"name": "撤销内藏弹", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bowgun:internal"}, "group": "internal", "modifiers": []}},
+      "internal_remove": {"name": "内藏弹", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bowgun:internal"}, "group": "internal", "modifiers": []}},
       "siege_2": {
         "name": "通常弹2 蹲射",
         "cost": {"money": 110},
@@ -560,7 +602,7 @@
           "modifiers": [{"stat": {"feature": "bowgun:siege", "path": ["rows", "0"]}, "operations": [{"op": "Override", "value": 2}]}]
         }
       },
-      "siege_remove": {"name": "撤销蹲射", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bowgun:siege"}, "group": "siege", "modifiers": []}},
+      "siege_remove": {"name": "蹲射", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bowgun:siege"}, "group": "siege", "modifiers": []}},
       "rapid_2": {
         "name": "通常弹2 速射",
         "cost": {"money": 110},
@@ -571,7 +613,7 @@
           "modifiers": [{"stat": {"feature": "bowgun:rapid", "path": ["rows", "0"]}, "operations": [{"op": "Override", "value": 2}]}]
         }
       },
-      "rapid_remove": {"name": "撤销速射", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bowgun:rapid"}, "group": "rapid", "modifiers": []}},
+      "rapid_remove": {"name": "速射", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bowgun:rapid"}, "group": "rapid", "modifiers": []}},
       "burst": {
         "name": "通常弹2 四连发",
         "cost": {"money": 110},
@@ -582,7 +624,7 @@
           "modifiers": [{"stat": {"feature": "bowgun:ammo", "path": ["ammo", "normal_2", "burst_count"]}, "operations": [{"op": "Override", "value": 4}]}]
         }
       },
-      "burst_remove": {"name": "撤销连发改造", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": "rathalos_lbg", "group": "burst", "modifiers": []}},
+      "burst_remove": {"name": "连发改造", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": "rathalos_lbg", "group": "burst", "modifiers": []}},
       "shell_type_1": {
         "name": "扩散型炮击",
         "cost": {"money": 110},
@@ -603,7 +645,7 @@
           "modifiers": [{"stat": {"feature": "gunlance:shelling", "path": ["type"]}, "operations": [{"op": "Override", "value": 2}]}]
         }
       },
-      "shell_type_remove": {"name": "撤销炮击类型", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "gunlance:shelling"}, "group": "shell_type", "modifiers": []}},
+      "shell_type_remove": {"name": "炮击类型", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "gunlance:shelling"}, "group": "shell_type", "modifiers": []}},
       "shell_level_5": {
         "name": "炮击等级 5",
         "cost": {"money": 110},
@@ -614,7 +656,7 @@
           "modifiers": [{"stat": {"feature": "gunlance:shelling", "path": ["level"]}, "operations": [{"op": "Override", "value": 5}]}]
         }
       },
-      "shell_level_remove": {"name": "撤销炮击等级", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "gunlance:shelling"}, "group": "shell_level", "modifiers": []}},
+      "shell_level_remove": {"name": "炮击等级", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "gunlance:shelling"}, "group": "shell_level", "modifiers": []}},
       "sa_phial_1": {
         "name": "强属性瓶",
         "cost": {"money": 110},
@@ -641,7 +683,7 @@
           ]
         }
       },
-      "sa_phial_remove": {"name": "撤销斩斧瓶", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "switch_axe:phial"}, "group": "sa_phial", "modifiers": []}},
+      "sa_phial_remove": {"name": "斩斧瓶", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "switch_axe:phial"}, "group": "sa_phial", "modifiers": []}},
       "cb_phial_0": {
         "name": "榴弹瓶",
         "cost": {"money": 110},
@@ -662,7 +704,7 @@
           "modifiers": [{"stat": {"feature": "charge_blade:phial", "path": ["type"]}, "operations": [{"op": "Override", "value": 1}]}]
         }
       },
-      "cb_phial_remove": {"name": "撤销盾斧瓶", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "charge_blade:phial"}, "group": "cb_phial", "modifiers": []}},
+      "cb_phial_remove": {"name": "盾斧瓶", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "charge_blade:phial"}, "group": "cb_phial", "modifiers": []}},
       "notes_2": {
         "name": "旋律组 2",
         "cost": {"money": 110},
@@ -683,7 +725,7 @@
           "modifiers": [{"stat": {"feature": "hunting_horn:melody", "path": ["song"]}, "operations": [{"op": "Override", "value": 5}]}]
         }
       },
-      "notes_remove": {"name": "撤销旋律", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "hunting_horn:melody"}, "group": "notes", "modifiers": []}},
+      "notes_remove": {"name": "旋律", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "hunting_horn:melody"}, "group": "notes", "modifiers": []}},
       "kinsect_2": {
         "name": "猎虫 2",
         "cost": {"money": 110},
@@ -704,7 +746,7 @@
           "modifiers": [{"stat": {"feature": "insect_glaive:kinsect", "path": ["id"]}, "operations": [{"op": "Override", "value": 13}]}]
         }
       },
-      "kinsect_remove": {"name": "撤销猎虫", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "insect_glaive:kinsect"}, "group": "kinsect", "modifiers": []}},
+      "kinsect_remove": {"name": "猎虫", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "insect_glaive:kinsect"}, "group": "kinsect", "modifiers": []}},
       "speed_12": {
         "name": "猎虫速度 12",
         "cost": {"money": 110},
@@ -715,7 +757,7 @@
           "modifiers": [{"stat": {"feature": "insect_glaive:kinsect", "path": ["speed"]}, "operations": [{"op": "Override", "value": 12}]}]
         }
       },
-      "speed_remove": {"name": "撤销猎虫速度", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "insect_glaive:kinsect"}, "group": "speed", "modifiers": []}},
+      "speed_remove": {"name": "猎虫速度", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "insect_glaive:kinsect"}, "group": "speed", "modifiers": []}},
       "bow_arc_2": {
         "name": "曲射类型 2",
         "cost": {"money": 110},
@@ -726,7 +768,7 @@
           "modifiers": [{"stat": {"feature": "bow:charge", "path": ["arc"]}, "operations": [{"op": "Override", "value": 2}]}]
         }
       },
-      "bow_arc_remove": {"name": "撤销曲射", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bow:charge"}, "group": "bow_arc", "modifiers": []}},
+      "bow_arc_remove": {"name": "曲射", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bow:charge"}, "group": "bow_arc", "modifiers": []}},
       "bow_level_4": {
         "name": "解锁四段蓄力",
         "cost": {"money": 110},
@@ -737,7 +779,7 @@
           "modifiers": [{"stat": {"feature": "bow:charge", "path": ["levels"]}, "operations": [{"op": "Override", "value": 4}]}]
         }
       },
-      "bow_level_remove": {"name": "撤销蓄力段数", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bow:charge"}, "group": "bow_level", "modifiers": []}},
+      "bow_level_remove": {"name": "蓄力段数", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bow:charge"}, "group": "bow_level", "modifiers": []}},
       "bow_shot_14": {
         "name": "三段箭种 14",
         "cost": {"money": 110},
@@ -748,7 +790,7 @@
           "modifiers": [{"stat": {"feature": "bow:charge", "path": ["shots", "2"]}, "operations": [{"op": "Override", "value": 14}]}]
         }
       },
-      "bow_shot_remove": {"name": "撤销三段箭种", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bow:charge"}, "group": "bow_shot", "modifiers": []}},
+      "bow_shot_remove": {"name": "三段箭种", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bow:charge"}, "group": "bow_shot", "modifiers": []}},
       "close_2": {
         "name": "强化接击瓶",
         "cost": {"money": 110},
@@ -759,7 +801,7 @@
           "modifiers": [{"stat": {"feature": "bow:coating", "path": ["bottles", "4"]}, "operations": [{"op": "Override", "value": 2}]}]
         }
       },
-      "close_remove": {"name": "撤销接击瓶", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bow:coating"}, "group": "close", "modifiers": []}},
+      "close_remove": {"name": "接击瓶", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bow:coating"}, "group": "close", "modifiers": []}},
       "poison_2": {
         "name": "强化毒瓶",
         "cost": {"money": 110},
@@ -770,7 +812,7 @@
           "modifiers": [{"stat": {"feature": "bow:coating", "path": ["bottles", "5"]}, "operations": [{"op": "Override", "value": 2}]}]
         }
       },
-      "poison_remove": {"name": "撤销毒瓶", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bow:coating"}, "group": "poison", "modifiers": []}},
+      "poison_remove": {"name": "毒瓶", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bow:coating"}, "group": "poison", "modifiers": []}},
       "power_1": {
         "name": "强击瓶 Lv.2",
         "cost": {"money": 110},
@@ -781,11 +823,11 @@
           "modifiers": [{"stat": {"feature": "bow:coating", "path": ["bottles", "1"]}, "operations": [{"op": "Override", "value": 1}]}]
         }
       },
-      "power_remove": {"name": "撤销强击瓶", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bow:coating"}, "group": "power", "modifiers": []}},
+      "power_remove": {"name": "强击瓶", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bow:coating"}, "group": "power", "modifiers": []}},
       "pair_iron_db": {"name": "副手毒 +8", "cost": {"money": 110}, "product": {"kind": "augment", "equipment": "iron_db", "group": "second", "modifiers": [{"stat": "secondary_ailment.poison", "operations": [{"op": "Add", "value": 8}]}]}},
-      "pair_remove_iron_db": {"name": "撤销副手客制", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": "iron_db", "group": "second", "modifiers": []}},
+      "pair_remove_iron_db": {"name": "副手客制", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": "iron_db", "group": "second", "modifiers": []}},
       "pair_steel_db": {"name": "副手毒 +8", "cost": {"money": 110}, "product": {"kind": "augment", "equipment": "steel_db", "group": "second", "modifiers": [{"stat": "secondary_ailment.poison", "operations": [{"op": "Add", "value": 8}]}]}},
-      "pair_remove_steel_db": {"name": "撤销副手客制", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": "steel_db", "group": "second", "modifiers": []}},
+      "pair_remove_steel_db": {"name": "副手客制", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": "steel_db", "group": "second", "modifiers": []}},
       "sa_phial_0": {
         "name": "强击瓶",
         "cost": {"money": 110},
@@ -848,7 +890,7 @@
           "modifiers": [{"stat": {"feature": "bow:coating", "path": ["bottles", "0"]}, "operations": [{"op": "Override", "value": 1}]}]
         }
       },
-      "bottle_0_remove": {"name": "撤销强击瓶 Lv.1", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bow:coating"}, "group": "bottle_0", "modifiers": []}},
+      "bottle_0_remove": {"name": "强击瓶 Lv.1", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bow:coating"}, "group": "bottle_0", "modifiers": []}},
       "bottle_2_1": {
         "name": "属性强化瓶 Lv.1",
         "cost": {"money": 110},
@@ -859,7 +901,7 @@
           "modifiers": [{"stat": {"feature": "bow:coating", "path": ["bottles", "2"]}, "operations": [{"op": "Override", "value": 1}]}]
         }
       },
-      "bottle_2_remove": {"name": "撤销属性强化瓶 Lv.1", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bow:coating"}, "group": "bottle_2", "modifiers": []}},
+      "bottle_2_remove": {"name": "属性强化瓶 Lv.1", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bow:coating"}, "group": "bottle_2", "modifiers": []}},
       "bottle_3_1": {
         "name": "属性强化瓶 Lv.2",
         "cost": {"money": 110},
@@ -870,7 +912,7 @@
           "modifiers": [{"stat": {"feature": "bow:coating", "path": ["bottles", "3"]}, "operations": [{"op": "Override", "value": 1}]}]
         }
       },
-      "bottle_3_remove": {"name": "撤销属性强化瓶 Lv.2", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bow:coating"}, "group": "bottle_3", "modifiers": []}},
+      "bottle_3_remove": {"name": "属性强化瓶 Lv.2", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bow:coating"}, "group": "bottle_3", "modifiers": []}},
       "bottle_6_2": {
         "name": "强化麻痹瓶",
         "cost": {"money": 110},
@@ -881,7 +923,7 @@
           "modifiers": [{"stat": {"feature": "bow:coating", "path": ["bottles", "6"]}, "operations": [{"op": "Override", "value": 2}]}]
         }
       },
-      "bottle_6_remove": {"name": "撤销强化麻痹瓶", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bow:coating"}, "group": "bottle_6", "modifiers": []}},
+      "bottle_6_remove": {"name": "强化麻痹瓶", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bow:coating"}, "group": "bottle_6", "modifiers": []}},
       "bottle_7_2": {
         "name": "强化睡眠瓶",
         "cost": {"money": 110},
@@ -892,7 +934,7 @@
           "modifiers": [{"stat": {"feature": "bow:coating", "path": ["bottles", "7"]}, "operations": [{"op": "Override", "value": 2}]}]
         }
       },
-      "bottle_7_remove": {"name": "撤销强化睡眠瓶", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bow:coating"}, "group": "bottle_7", "modifiers": []}},
+      "bottle_7_remove": {"name": "强化睡眠瓶", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bow:coating"}, "group": "bottle_7", "modifiers": []}},
       "bottle_8_1": {
         "name": "减气瓶",
         "cost": {"money": 110},
@@ -903,7 +945,7 @@
           "modifiers": [{"stat": {"feature": "bow:coating", "path": ["bottles", "8"]}, "operations": [{"op": "Override", "value": 1}]}]
         }
       },
-      "bottle_8_remove": {"name": "撤销减气瓶", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bow:coating"}, "group": "bottle_8", "modifiers": []}},
+      "bottle_8_remove": {"name": "减气瓶", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bow:coating"}, "group": "bottle_8", "modifiers": []}},
       "bottle_9_1": {
         "name": "爆破瓶",
         "cost": {"money": 110},
@@ -914,7 +956,7 @@
           "modifiers": [{"stat": {"feature": "bow:coating", "path": ["bottles", "9"]}, "operations": [{"op": "Override", "value": 1}]}]
         }
       },
-      "bottle_9_remove": {"name": "撤销爆破瓶", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bow:coating"}, "group": "bottle_9", "modifiers": []}},
+      "bottle_9_remove": {"name": "爆破瓶", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bow:coating"}, "group": "bottle_9", "modifiers": []}},
       "insect_power_12": {
         "name": "猎虫力量 12",
         "cost": {"money": 110},
@@ -925,7 +967,7 @@
           "modifiers": [{"stat": {"feature": "insect_glaive:kinsect", "path": ["power"]}, "operations": [{"op": "Override", "value": 12}]}]
         }
       },
-      "insect_power_remove": {"name": "撤销猎虫力量", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "insect_glaive:kinsect"}, "group": "insect_power", "modifiers": []}},
+      "insect_power_remove": {"name": "猎虫力量", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "insect_glaive:kinsect"}, "group": "insect_power", "modifiers": []}},
       "insect_stamina_12": {
         "name": "猎虫耐力 12",
         "cost": {"money": 110},
@@ -936,7 +978,7 @@
           "modifiers": [{"stat": {"feature": "insect_glaive:kinsect", "path": ["stamina"]}, "operations": [{"op": "Override", "value": 12}]}]
         }
       },
-      "insect_stamina_remove": {"name": "撤销猎虫耐力", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "insect_glaive:kinsect"}, "group": "insect_stamina", "modifiers": []}},
+      "insect_stamina_remove": {"name": "猎虫耐力", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "insect_glaive:kinsect"}, "group": "insect_stamina", "modifiers": []}},
       "insect_level_12": {
         "name": "猎虫等级 12",
         "cost": {"money": 110},
@@ -947,7 +989,7 @@
           "modifiers": [{"stat": {"feature": "insect_glaive:kinsect", "path": ["level"]}, "operations": [{"op": "Override", "value": 12}]}]
         }
       },
-      "insect_level_remove": {"name": "撤销猎虫等级", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "insect_glaive:kinsect"}, "group": "insect_level", "modifiers": []}},
+      "insect_level_remove": {"name": "猎虫等级", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "insect_glaive:kinsect"}, "group": "insect_level", "modifiers": []}},
       "insect_attr_6": {
         "name": "猎虫火属性 6",
         "cost": {"money": 110},
@@ -958,7 +1000,7 @@
           "modifiers": [{"stat": {"feature": "insect_glaive:kinsect", "path": ["elements", "0"]}, "operations": [{"op": "Override", "value": 6}]}]
         }
       },
-      "insect_attr_remove": {"name": "撤销猎虫属性", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "insect_glaive:kinsect"}, "group": "insect_attr", "modifiers": []}},
+      "insect_attr_remove": {"name": "猎虫属性", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "insect_glaive:kinsect"}, "group": "insect_attr", "modifiers": []}},
       "gun_enable_1": {
         "name": "解锁散弹1",
         "cost": {"money": 110},
@@ -969,7 +1011,7 @@
           "modifiers": [{"stat": {"feature": "bowgun:ammo", "path": ["ammo", "shell_6", "enabled"]}, "operations": [{"op": "Override", "value": 1}]}]
         }
       },
-      "gun_enable_remove": {"name": "撤销散弹改造", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bowgun:ammo"}, "group": "gun_enable", "modifiers": []}},
+      "gun_enable_remove": {"name": "散弹改造", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bowgun:ammo"}, "group": "gun_enable", "modifiers": []}},
       "gun_capacity_6": {
         "name": "贯通弹2 装填6发",
         "cost": {"money": 110},
@@ -980,7 +1022,7 @@
           "modifiers": [{"stat": {"feature": "bowgun:ammo", "path": ["ammo", "pierce_2", "capacity"]}, "operations": [{"op": "Override", "value": 6}]}]
         }
       },
-      "gun_capacity_remove": {"name": "撤销贯通弹改造", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bowgun:ammo"}, "group": "gun_capacity", "modifiers": []}}
+      "gun_capacity_remove": {"name": "贯通弹改造", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "bowgun:ammo"}, "group": "gun_capacity", "modifiers": []}}
     }
   }
 }

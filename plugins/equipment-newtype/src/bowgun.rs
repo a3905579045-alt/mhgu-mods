@@ -1,6 +1,6 @@
 //! Stable content IDs bind to GU's shell indices, independent of schema map order.
 use alloc::{format, string::String, vec::Vec};
-use equipment_newtype_core::{content::Table, feature::Feature};
+use equipment_newtype_core::{content::Table, feature::Feature, view::Row};
 use mhgu_ui::{
     ColumnSpec, CompareDirection, RowSortOrder, TableComparison, TableRow, TableSnapshot,
 };
@@ -57,7 +57,7 @@ pub(super) fn name(key: &str) -> &str {
     equipment_newtype_core::weapon::shell_id(key).map_or(key, |i| NAMES[i])
 }
 
-pub(super) fn compare(old: &Table<Feature>, new: &Table<Feature>) -> Vec<String> {
+pub(super) fn compare(old: &Table<Feature>, new: &Table<Feature>) -> Vec<Row> {
     let columns = [
         ColumnSpec::field("capacity", "capacity").with_compare(CompareDirection::HigherIsBetter)
     ];
@@ -73,12 +73,11 @@ pub(super) fn compare(old: &Table<Feature>, new: &Table<Feature>) -> Vec<String>
         .filter(|row| row.cells[0].is_changed())
         .map(|row| {
             let cap = &row.cells[0];
-            format!(
-                "{}  {} → {}",
-                name(&row.key),
-                cap.display_current(),
-                cap.display_candidate()
-            )
+            Row::Change {
+                label: name(&row.key).into(),
+                before: cap.display_current(),
+                after: cap.display_candidate(),
+            }
         })
         .collect()
 }

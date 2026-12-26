@@ -73,7 +73,7 @@ def verify_icons(image, replay, file, uid, capture=None):
 
     slots = ["weapon", "head", "chest", "arms", "waist", "legs"]
     items = [
-        dict(id=i, equipment="starter_" + part) for i, part in enumerate(slots[1:], 2)
+        dict(id=i, equipment="starter_" + part, armor_level=1) for i, part in enumerate(slots[1:], 2)
     ]
     items += [
         dict(id=7, equipment="accel_axe_4865", sockets={"1": "eye"}),
@@ -137,7 +137,7 @@ def verify_icons(image, replay, file, uid, capture=None):
 
     start_ui(g)
     rows = step(g, 0)
-    assert "霸玉･冰牙爆速斧 #07" in rows and g.snapshot()[3] == 7, rows
+    assert "霸玉･冰牙爆速斧Ⅰ #07" in rows and g.snapshot()[3] == 7, rows
     original = pixels(48, 98, 42)
     assert original and any((c & 255) > ((c >> 16) & 255) * 2 for *_, c in original)
     assert any(
@@ -153,7 +153,7 @@ def verify_icons(image, replay, file, uid, capture=None):
     verify_status(g, on_open=status_icon)
     g.open_menu()
     step(g, 0, A, DOWN, A, DOWN, A)
-    assert "试作型爆速斧" in step(g, A, DOWN, A)
+    assert "试作型爆速斧Ⅰ" in step(g, A, DOWN, A)
     g.save()
     saved = json.loads(
         subprocess.run(

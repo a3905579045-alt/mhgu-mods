@@ -122,9 +122,7 @@ impl<'a> Draft<'a> {
                     self.outfit.sp &= self.outfit.sp.wrapping_neg();
                 }
             }
-            let slots = world
-                .weapon_slots(model, selected.level, self.outfit.style)?
-                .min(3);
+            let slots = world.weapon_slots(model, self.outfit.style)?.min(3);
             self.outfit.arts.truncate(usize::from(slots));
             self.outfit.sp &= (1 << slots) - 1;
             let art_kind = if model.registered { 0 } else { model.kind };
@@ -275,7 +273,7 @@ impl<'a> Draft<'a> {
             && (model.registered || snapshot.outfit.style > 5)
         {
             let kind = if model.registered { 0 } else { model.kind };
-            let slots = world.weapon_slots(model, snapshot.weapon_level, snapshot.outfit.style)?;
+            let slots = world.weapon_slots(model, snapshot.outfit.style)?;
             if (model.registered && snapshot.outfit.style != 0)
                 || snapshot.outfit.arts.len() > usize::from(slots)
                 || snapshot
@@ -295,7 +293,7 @@ impl<'a> Draft<'a> {
                 && let Some(&look) = snapshot.models.get(&Slot::Weapon)
                 && look != model
             {
-                world.weapon_slots(look, 1, 0)?;
+                world.weapon_slots(look, 0)?;
             }
         }
         Ok(())

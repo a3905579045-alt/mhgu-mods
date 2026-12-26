@@ -273,7 +273,10 @@ impl Panels {
                     };
                     self.populate(session, catalog, false)?;
                 }
-                (Workshop(_, Operation::Upgrade) | Modify(..) | Craft(_) | MakeJewels, ZL | ZR) => {
+                (
+                    Workshop(_, Operation::UpgradeArmor) | Modify(..) | Craft(_) | MakeJewels,
+                    ZL | ZR,
+                ) => {
                     let n = self.changes(session, catalog).len().max(1).div_ceil(6);
                     self.detail_page = circle(self.detail_page, step, n);
                 }

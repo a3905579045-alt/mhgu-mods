@@ -8,7 +8,7 @@
 
 | 影响范围 | 从这里检查 | 观察结果 |
 | --- | --- | --- |
-| Newtype 和私有装备会话 | [完整回放](../plugins/equipment-newtype/README.md#离线回放) · [高编号混装](../plugins/equipment-newtype/tests/verify_coexistence.py) | SDK 单独加载、两种加载顺序、私有表与高编号共存、两套装备往返、失败重试、缺少内容包、战斗和试穿清理 |
+| Newtype 和私有装备会话 | [完整回放](../plugins/equipment-newtype/README.md#离线回放) · [高编号混装](../plugins/equipment-newtype/tests/verify_coexistence.py) | SDK 单独加载、两种加载顺序、私有表与高编号共存、两套装备往返、武器和护石派生、防具分组与强化、失败重试、缺少内容包、战斗和试穿清理 |
 | 猎人伤害事件与浮字 | [实用插件验证](../plugins/mhgu-utilities/README.md#验证) · [成品回放](../plugins/mhgu-utilities/tests/verify_damage_numbers.py) | 原生结算、同帧多段、会心、部位回调共存、队友默认关闭、密集排版和淡出 |
 | 猎人攻击结算链 | [阶段与部位回放](../plugins/mhgu-sdk-runtime/tests/verify_hit_lifecycle.py) · [接口迁移](../crates/mhgu-sdk/docs/migration.md#猎人攻击结算迁移) | 原生顺序、最佳斩击与打击肉质、最高眩晕系数、禁用和越界、共享碰撞数据只读、原版双刀逐轮去重、旧回调、零伤害、遍历前和会心阶段的嵌套命中、直接伤害与归属 |
 | 风格近战的斩打判定 | [原表对照](../tools/mhfz-weapon-port/README.md#武器的斩打权重) · [肉质回放](../plugins/mhgu-sdk-runtime/tests/verify_strike_hitzones.py) · [磁斩锤](../plugins/magnet-spike/tests/verify_battle.py) · [穿龙棍](../plugins/tonfa/tests/verify_port.py) | 原版大剑和大锤对照、八把武器的斩打权重、剑盾双槽、弱点特效、部位与眩晕积蓄、两种磁缚终结、独立波、固定炮击和队友换装 |

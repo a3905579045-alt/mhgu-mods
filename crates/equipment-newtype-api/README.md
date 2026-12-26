@@ -28,14 +28,16 @@ equipment-newtype-api = { path = "../../crates/equipment-newtype-api" }
 
 1. 在 `build.rs` 的 Switch 构建路径调用 `equipment_newtype_api::build_pack("newtype.json");`。修改清单时 Cargo 会重建嵌入包。
 2. 在插件 `registry::when_ready` 的初始化函数中完成原有注册，成功后调用 `equipment_newtype_api::register_embedded_pack!();`。服务提前或延后加载均可。主插件没有独立武器列表。
-3. 清单中类型使用 `model.registered = true`，`kind` 和 `row` 对应 SDK 武器类型和装备 ID。强化从 Lv.1 开始。类型、装备、等级和模型需要已由 SDK 注册。每个包独立提供模板、成长、配方及客制组，保持对外 ID 稳定。同类武器可以通过 [`upgrade.into`](../../plugins/equipment-newtype/weapons.md#武器树与派生配方) 登记跨型号派生，在原有直接生产入口之外增加一条武器树路线。
+3. 清单中使用 `model.registered = true`，`kind` 和 `row` 对应已在 SDK 注册的武器类型和装备 ID。每个派生节点有独立的装备 ID、完整属性和 `group`，多个节点可共用同一模型。各包通过 [`craft` 和 `derive`](../../plugins/equipment-newtype/weapons.md#装备分组与派生配方) 声明直接生产和派生，独立提供模板和客制组。
 4. 特性模板的 `registered_kind` 指定所属类型。顶层整数字段可填 `label` 与四字节可打印 ASCII `parameter`。每把武器最多导出 8 个不同的键，值须能表示为 `i32`。插件在创建本机武器状态时调用 `mhgu_sdk::equipment_session::parameter(actor, *b"TFEX")` 等查询。未绑定时返回 `None`，插件自行使用原值。参数单位、默认值和动作规则均由武器插件定义。
 
 使用 1% 至 500% 且缺省为 100% 的倍率时，可用 `Percent::new(*b"TFEX", "EX")` 在武器插件中声明一次键与名称。`for_actor(actor)` 只读该猎人正在使用的参数。面板的 `Region::percent_pair(left, right)` 只读当前预览，两项都存在才绘制。武器插件自行决定取值时机、取整、消耗和回复规则。其他单位或范围继续用原始参数查询。
 
 ## 武器专用面板
 
-[绘制接口](src/panel.rs)由可选服务 `equipment-newtype::PanelsV1`（`NUI1`）提供。旧版提供方只登记内容包，`panel::register` 返回 `false` 时，武器和配方仍可使用。插件在原来的初始化函数里调用 `equipment_newtype_api::register_embedded_pack!(crate::newtype::register)`，内容登记成功后才会调用绘制注册函数。示例见[穿龙棍](../../plugins/tonfa/src/newtype.rs)。
+`Region::new` 的模型参数为 `[kind, row]`。注册标志单独传递。各节点的面板值通过当前试穿或生效实例查询，武器没有强化等级。
+
+[绘制接口](src/panel.rs)由可选服务 `equipment-newtype::PanelsV1`（`NUI1`）提供。缺少面板服务时，`panel::register` 返回 `false`，武器和配方仍可使用。插件在原来的初始化函数里调用 `equipment_newtype_api::register_embedded_pack!(crate::newtype::register)`，内容登记成功后才会调用绘制注册函数。示例见[穿龙棍](../../plugins/tonfa/src/newtype.rs)。
 
 ```rust
 use equipment_newtype_api::panel::{self, Region};

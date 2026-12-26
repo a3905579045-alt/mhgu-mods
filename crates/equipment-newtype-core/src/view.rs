@@ -9,12 +9,48 @@ use alloc::{
 };
 use serde_json::{Map, Value};
 
+/// Keep values separate until the caller chooses a one-line or column layout.
+pub enum Row {
+    Text(String),
+    Change {
+        label: String,
+        before: String,
+        after: String,
+    },
+}
+
+impl Row {
+    pub fn change(label: impl Into<String>, before: impl ToString, after: impl ToString) -> Self {
+        Self::Change {
+            label: label.into(),
+            before: before.to_string(),
+            after: after.to_string(),
+        }
+    }
+}
+
+impl core::fmt::Display for Row {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Row::Text(text) => f.write_str(text),
+            Row::Change {
+                label,
+                before,
+                after,
+            } => write!(f, "{label} {before} → {after}"),
+        }
+    }
+}
+
 pub fn rows(
     data: &serde_json::Value,
     before: Option<&serde_json::Value>,
     label: impl Fn(&[&str]) -> String,
 ) -> Vec<(String, String)> {
     rows_with(data, before, label, |_, v| v)
+        .into_iter()
+        .map(|(path, row)| (path, row.to_string()))
+        .collect()
 }
 
 pub fn rows_with(
@@ -22,7 +58,7 @@ pub fn rows_with(
     before: Option<&Value>,
     label: impl Fn(&[&str]) -> String,
     display: impl Fn(&[&str], String) -> String,
-) -> Vec<(String, String)> {
+) -> Vec<(String, Row)> {
     let mut ctx = Ctx {
         display: &display,
         diff: before.is_some(),
@@ -39,7 +75,7 @@ struct Ctx<'a, F, D> {
     diff: bool,
     label: &'a F,
     path: Vec<String>,
-    out: Vec<(String, String)>,
+    out: Vec<(String, Row)>,
 }
 
 impl<F: Fn(&[&str]) -> String, D: Fn(&[&str], String) -> String> Ctx<'_, F, D> {
@@ -94,14 +130,18 @@ impl<F: Fn(&[&str]) -> String, D: Fn(&[&str], String) -> String> Ctx<'_, F, D> {
             v.map(|x| (self.display)(&segs, x))
                 .unwrap_or_else(|| "—".into())
         };
-        let text = if self.diff {
-            format!("{} → {}", show(old), show(new))
+        let row = if self.diff {
+            Row::Change {
+                label: name,
+                before: show(old),
+                after: show(new),
+            }
         } else if let Some(v) = new {
-            (self.display)(&segs, v)
+            Row::Text(format!("{name} {}", (self.display)(&segs, v)))
         } else {
             return;
         };
-        self.out.push((pointer(&segs), format!("{name} {text}")));
+        self.out.push((pointer(&segs), row));
     }
 }
 

@@ -34,7 +34,6 @@ pub struct Snapshot {
     pub outfit: Outfit,
     /// Actual GU identities. The appearance maps below may only affect rendering.
     pub equipment_models: BTreeMap<Slot, Model>,
-    pub weapon_level: u16,
     pub weapon: crate::weapon::Weapon,
     pub weapon_stats: Stats,
     /// Display overrides for this candidate only. Never copied into an outfit or preset.
@@ -64,7 +63,7 @@ impl Panels {
     pub fn get(&mut self, catalog: &Catalog, item: &Instance) -> Result<Arc<Panel>> {
         if let Some((saved, panel)) = self.rows.get(&item.id)
             && saved.equipment == item.equipment
-            && saved.level == item.level
+            && saved.armor_level == item.armor_level
             && saved.modifiers == item.modifiers
             && saved.augment == item.augment
             && saved.tuning == item.tuning
@@ -141,7 +140,6 @@ impl Snapshot {
             let panel = panels.get(catalog, item)?;
             result.contribute(&panel.stats, Contributor::Item(id))?;
             if slot == Slot::Weapon {
-                result.weapon_level = item.level;
                 result.weapon_stats = panel.stats.clone();
                 barrel_bonus = panel.barrel_bonus;
                 if let Some(raw) = result.weapon_stats.get_mut(&Stat::Attack) {

@@ -357,6 +357,9 @@ def showcase(image, replay, capture=None):
     ]
     slots = ["weapon", "head", "chest", "arms", "waist", "legs", "charm"]
     items = [dict(id=i, equipment=k) for i, k in enumerate(pieces, 1)]
+    for item in items:
+        if config["equipment"].get(item["equipment"], {}).get("slot") in slots[1:6]:
+            item["armor_level"] = 1
     items[0]["sockets"] = {"2": "eye"}
     items[7]["weapon_appearance"] = "starter_blade"
     # Nonzero mixed signs also detect swapped GU ice/dragon ordering.
@@ -463,7 +466,7 @@ def showcase(image, replay, capture=None):
     g.ui.display(1280, 720)
     assert "技能来源" in step(g, ZR)
     sources = take("equipment-sources", A)
-    assert "火龙头盔α +2" in "".join(sources) and "攻击护石 +1" in "".join(sources), (
+    assert "火龙头盔α +2" in "".join(sources) and "攻击护石Ⅰ +1" in "".join(sources), (
         sources
     )
     assert "第2孔 +1" in "".join(step(g, DOWN))
@@ -659,7 +662,7 @@ def showcase(image, replay, capture=None):
         g.open_menu()
         assert "装饰品详情" in step(g, 0, R, R, R)
     forge = take("forge", R)
-    assert {"装备客制", "装备强化"} <= set(forge)
+    assert {"装备客制", "防具强化"} <= set(forge)
     assert "出售装饰品" not in forge
     # No registered packs in this replay. Do not leave an empty third page.
     assert "< 1/2 >" in choose(g, "生产武器")

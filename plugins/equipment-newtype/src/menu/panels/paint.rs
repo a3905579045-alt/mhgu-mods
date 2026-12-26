@@ -121,6 +121,64 @@ fn ownership_legend(c: &mut Canvas, Rect(x, y, w, _): Rect) {
     }
 }
 
+// Both the charm tree and armor grid show skills from the selected item,
+// independent of the hunter's total skill ranks.
+fn smithy_skills(
+    c: &mut Canvas,
+    d: &Data,
+    stats: &Stats,
+    previous: Option<&Stats>,
+    area: Rect,
+) -> i32 {
+    let Rect(x, mut y, w, h) = area;
+    let bottom = y + h;
+    let mut skills = stats
+        .iter()
+        .filter_map(|(stat, &n)| match stat {
+            Stat::Skill(id) if n > 0 => Some((id, n)),
+            _ => None,
+        })
+        .peekable();
+    if skills.peek().is_some() {
+        heading(c, x, y + 9, w, "装备技能");
+        y += 42;
+        for (id, n) in skills {
+            if y + 29 > bottom {
+                break;
+            }
+            c.label(
+                Rect(x, y, w - 70, 28),
+                18,
+                WHITE,
+                Left,
+                skill_name(d.catalog, id),
+            );
+            let stat = Stat::Skill(id.clone());
+            let value = match previous.and_then(|s| s.get(&stat)) {
+                Some(old) if *old != n => format!("{old} → {n}"),
+                _ => format!("+{n}"),
+            };
+            c.label(Rect(x + w - 70, y, 70, 28), 18, MINT, Right, &value);
+            y += 29;
+            if let Some((_, reward)) = d
+                .catalog
+                .skills
+                .get(id)
+                .and_then(|s| s.levels.range(..=n as u16).next_back())
+            {
+                for text in Canvas::lines(&reward.description, w, 17) {
+                    if y + 23 > bottom {
+                        break;
+                    }
+                    c.label(Rect(x, y, w, 22), 17, PALE, Left, text);
+                    y += 23;
+                }
+            }
+        }
+    }
+    y
+}
+
 fn affordability() -> impl FnMut(&Recipe) -> bool {
     let balance = host::balance();
     let rank = host::progress();

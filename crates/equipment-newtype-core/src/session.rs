@@ -77,7 +77,7 @@ pub enum Command {
 pub trait World {
     fn rank(&self) -> u16;
     fn allows_art(&self, kind: u16, art: u16) -> bool;
-    fn weapon_slots(&self, _model: crate::content::Model, _level: u16, _style: u16) -> Result<u8> {
+    fn weapon_slots(&self, _model: crate::content::Model, _style: u16) -> Result<u8> {
         Ok(3)
     }
     fn check(&self, cost: &Cost) -> Result<()>;

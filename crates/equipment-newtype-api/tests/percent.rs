@@ -44,7 +44,7 @@ unsafe extern "C" fn emit(
 }
 
 fn draw(preview: &mut Preview) -> bool {
-    let mut region = unsafe { Region::new(preview, emit, read, DETAIL, [201, 26], [0; 3], true) };
+    let mut region = unsafe { Region::new(preview, emit, read, DETAIL, [201, 26], [0; 2], true) };
     region.percent_pair(COST, GAIN)
 }
 

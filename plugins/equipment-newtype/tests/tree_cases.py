@@ -69,7 +69,7 @@ def verify_tree(image, replay, player, file, unpack, capture=None):
     after = saved()
     a, b = after["instances"]
     assert a["equipment"] == "iron_lbg" and b["equipment"] == "rathalos_lbg"
-    assert b["id"] == 2 and b["level"] == 1 and after["next_id"] == 3
+    assert b["id"] == 2 and "level" not in b and "armor_level" not in b and after["next_id"] == 3
     assert not b.get("sockets") and after["decorations"] == {"eye": 1}
     assert b["tuning"] == tuning("scope_1") and g.snapshot()[3:] == initial
     assert stock() == (4700, 68, 10)
@@ -84,13 +84,13 @@ def verify_tree(image, replay, player, file, unpack, capture=None):
 
     # Actual fork. The first vertical move lands on a short, deeper row;
     # the next one still targets the beginning of the intended branch.
-    g.equip_file("accel_axe_4609", level=2, tuning=tuning("axe_cost_80"))
+    g.equip_file("accel_axe_4609_ii", tuning=tuning("axe_cost_80"))
     rows = step(g, 0, L, L, A, LEFT, DOWN, DOWN, A)
     assert "武器树 · 爆速斧" in rows, rows
     assert "直接生产" in step(g, RIGHT, DOWN, DOWN)
     ls = step(g, ZR)
-    assert "豪火爆速斧" in ls and "170" in ls and "100 z" in ls, ls
-    assert any("试作型爆速斧 #01" in r for r in ls), ls
+    assert "豪火爆速斧Ⅰ" in ls and "170" in ls and "100 z" in ls, ls
+    assert any("试作型爆速斧Ⅱ #01" in r for r in ls), ls
     shot("fork")
     assert "140" in step(g, LEFT)
     assert step(g, DOWN, DOWN, ZR) == ls
@@ -100,31 +100,30 @@ def verify_tree(image, replay, player, file, unpack, capture=None):
     new = saved()
     weapon = new["instances"][0]
     assert new["equipped"]["weapon"] == 1 and weapon["equipment"] == "accel_axe_4610"
-    assert weapon["level"] == 1 and weapon["tuning"] == tuning("axe_cost_80")
+    assert "level" not in weapon and "armor_level" not in weapon and weapon["tuning"] == tuning("axe_cost_80")
     assert g.snapshot()[-3] == 170 and stock() == (4120, 65, 9)
-    # The tree keeps the next level as a preview but cannot sell it,
-    # even when the owned weapon meets the recipe's requirements.
-    growth = step(g, RIGHT)
-    assert "装备强化  Lv.1 → 2" in growth and "A" not in growth, growth
-    assert step(g, A, ZR, ZL) == growth and stock() == (4120, 65, 9)
-    step(g, B, B)
-    offer = choose(g, "装备强化", "爆速斧")
-    assert "强化  Lv.1 → 2" in offer and "200 z" in offer, offer
-    assert "强化  豪火爆速斧 #01  Lv.1 → 2" in step(g, A)
+    # Same-group and cross-group links both use the tree's paid derive action.
+    offer = step(g, RIGHT)
+    assert "豪火爆速斧Ⅱ" in offer and "200 z" in offer and "派生" in offer, offer
+    assert any("派生 #01" in line for line in step(g, A))
     assert step(g, B) == offer and stock() == (4120, 65, 9)
-    followup = step(g, A, A)
-    assert "强化  Lv.2 → 3" in followup and followup.count("强化") == 1, followup
+    step(g, A, A)
     assert g.snapshot()[-3] == 230 and stock() == (3920, 65, 8)
     upgraded = saved()["instances"]
-    assert upgraded[0]["level"] == 2
+    assert upgraded[0]["equipment"] == "accel_axe_4610_ii"
+    assert upgraded[0]["tuning"] == tuning("axe_cost_80")
+    assert "level" not in upgraded[0] and "armor_level" not in upgraded[0]
+    locked = g.draw_ui()
+    assert "A" not in locked and step(g, A) == locked
+    assert stock() == (3920, 65, 8)
 
     # Scroll beyond column seven. Browsing a locked, unaffordable route
     # still shows its stats and required materials, without a pending debit.
     step(g, B, B)
     choose(g, "生产武器", "穿龙棍")
     lines = step(g, *([RIGHT] * 7))
-    assert "武器树 · 穿龙棍" in lines and "Lv.8" in lines, lines
-    assert "装备强化  Lv.7 → 8" in lines and "A" not in lines
+    assert "武器树 · 穿龙棍" in lines and "试作型穿龙棍Ⅷ" in lines, lines
+    assert "需要  试作型穿龙棍Ⅶ" in lines and "A" not in lines, lines
     assert step(g, A) == lines
     shot("scroll")
     step(g, *([LEFT] * 7), DOWN)
@@ -136,5 +135,5 @@ def verify_tree(image, replay, player, file, unpack, capture=None):
     assert stock() == (3920, 65, 8)
     assert saved()["instances"] == upgraded
     print(
-        "Newtype weapon trees: fork navigation, ZL/ZR copy, cancel, refund, tuning, direct production, equipped upgrade and locked nodes passed"
+        "Newtype weapon trees: fork navigation, ZL/ZR copy, cancel, refund, tuning, direct production, same-group derivation and locked nodes passed"
     )

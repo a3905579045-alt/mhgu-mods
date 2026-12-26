@@ -25,11 +25,16 @@ impl Session {
         let Product::Craft { equipment } = &recipe.product else {
             return Err("not an armor recipe".into());
         };
-        let candidate = Instance::new(save.next_id, equipment);
-        let slot = self.catalog.definition(&candidate)?.slot;
+        let slot = self
+            .catalog
+            .equipment
+            .get(equipment)
+            .ok_or("missing armor")?
+            .slot;
         if !slot.is_armor() {
             return Err("not an armor recipe".into());
         }
+        let candidate = Instance::new(save.next_id, equipment, slot);
         let mut looks = save.armor_appearances.clone();
         looks.remove(&slot);
         self.fit_item(&candidate, Some(&looks))
@@ -37,32 +42,27 @@ impl Session {
 
     /// Inspect a recipe node without making a purchase request or granting an item.
     /// Used when no matching predecessor exists or the price cannot be paid yet.
-    pub fn inspect_weapon(
-        &mut self,
-        equipment: &str,
-        level: u16,
-        source: Option<Id>,
-    ) -> Result<Snapshot> {
+    pub fn inspect_node(&mut self, equipment: &str, source: Option<Id>) -> Result<Snapshot> {
         let save = self.save.as_ref().ok_or("no inventory")?;
+        let target = self
+            .catalog
+            .equipment
+            .get(equipment)
+            .ok_or("missing equipment")?;
+        if target.slot.is_armor() {
+            return Err("not a tree node".into());
+        }
         let mut candidate = if let Some(id) = source {
             let original = save.instances.get(&id).ok_or("missing instance")?;
+            if !self.catalog.definition(original)?.same_kind(target) {
+                return Err("incompatible derivation".into());
+            }
             let mut next = original.clone();
             next.equipment = equipment.into();
-            if !self
-                .catalog
-                .definition(original)?
-                .same_kind(self.catalog.definition(&next)?)
-            {
-                return Err("incompatible weapon".into());
-            }
             next
         } else {
-            Instance::new(save.next_id, equipment)
+            Instance::new(save.next_id, equipment, target.slot)
         };
-        candidate.level = level;
-        if self.catalog.definition(&candidate)?.slot != Slot::Weapon {
-            return Err("not a weapon".into());
-        }
         if !candidate.sockets.is_empty() {
             let panel = self.panels.get(&self.catalog, &candidate)?;
             for (slot, jewel) in candidate.sockets.clone() {

@@ -379,8 +379,8 @@ class Replay(StrictGame):
         for addr in (0x1943A4, 0x1943D4, 0x3F8634, 0x3F8678):
             self.stub(addr, lambda *_: 0)
 
-    def equip_file(self, name, *, look=None, tuning=None, level=1, extra=(), armor=()):
-        weapon = dict(id=1, equipment=name, level=level, tuning=tuning or {})
+    def equip_file(self, name, *, look=None, tuning=None, extra=(), armor=()):
+        weapon = dict(id=1, equipment=name, tuning=tuning or {})
         if look:
             weapon["weapon_appearance"] = look
         data = dict(
@@ -535,6 +535,9 @@ def verify_trade_save(image, g):
         1,
         UID,
     )
+    assert file["version"] == 1
+    assert all("level" not in item for item in file["instances"])
+    assert [i["id"] for i in file["instances"] if "armor_level" in i] == list(range(2, 8))
     assert file["equipped"]["chest"] == 7 and len(file["instances"]) == 7
     assert FILE + ".tmp" not in g.files and FILE + ".bak" not in g.files
     assert "newtype" not in g.files.get(SDK_FILE, b"").decode()
@@ -869,7 +872,9 @@ def verify_styles(image, capture=None):
     assert g.run(0x268818, g.actor) == 1
     assert g.run(0xE79C8, eq + 4, 0) == 11 and g.run(0xE7A6C, eq + 4, 0)
     step(g, 0, L, L)
-    choose(g, "生产武器", "轻弩", "火龙轻弩")
+    choose(g, "生产武器", "轻弩")
+    assert "火龙轻弩" in step(g, RIGHT)
+    step(g, A)
     g.check([A], "是否立即穿戴？将卸下不兼容的狩技")
     assert g.snapshot()[3] == 1 and g.run(0xE79C8, eq + 4, 0) == 11
     g.check([B, B, B, R, R, A, A], "更换装备")
@@ -1062,7 +1067,10 @@ def verify_armor(image, capture=None):
     g.equip_file(
         "starter_blade",
         armor=zip(slots, actual),
-        extra=[dict(id=i, equipment=k) for i, k in enumerate(inventory, 2)],
+        extra=[
+            dict(id=i, equipment=k, armor_level=1) if k in alpha + beta else dict(id=i, equipment=k)
+            for i, k in enumerate(inventory, 2)
+        ],
     )
     start_ui(g)
     models = []
@@ -1225,7 +1233,7 @@ def verify_wardrobe(image, capture=None):
         choose(g, "装备客制", "身体", "#08")
 
     step(g, L, L)
-    choose(g, "装备强化", "身体")
+    choose(g, "防具强化", "身体")
     focus(g, "#08")
     offers = g.draw_ui()
     assert "强化" in offers and "②号孔 +1" not in offers
@@ -1273,9 +1281,9 @@ def verify_wardrobe(image, capture=None):
     g.save()
     initial = unpack(g.files[FILE])
     one, two = initial["instances"][-2:]
-    assert one["id"] == 7 and one["level"] == 1 and "sockets" not in one
+    assert one["id"] == 7 and one["armor_level"] == 1 and "sockets" not in one
     assert (
-        two["id"] == 8 and two["level"] == 2 and two["sockets"] == {"1": "tenderizer"}
+        two["id"] == 8 and two["armor_level"] == 2 and two["sockets"] == {"1": "tenderizer"}
     )
     assert initial["decorations"] == {"tenderizer": 1}
     assert initial["armor_appearances"]["chest"] == "starter_chest"
@@ -1319,7 +1327,7 @@ def verify_battle(image, files=None, level=1):
             equipped={"chest": 1},
             armor_appearances={},
             next_id=2,
-            instances=[dict(id=1, equipment="rathalos_chest")],
+            instances=[dict(id=1, equipment="rathalos_chest", armor_level=1)],
             decorations={},
             loadouts=[],
             plugin_data={},
@@ -1334,7 +1342,10 @@ def verify_battle(image, files=None, level=1):
     ]:
         key = data["next_id"]
         data["next_id"] += 1
-        data["instances"].append({"id": key, "equipment": item, "level": 1})
+        instance = {"id": key, "equipment": item}
+        if part != "weapon":
+            instance["armor_level"] = 1
+        data["instances"].append(instance)
         data["equipped"][part] = key
         if part == "weapon":
             data["instances"][-1]["sockets"] = {
@@ -1577,7 +1588,9 @@ def verify_ammo(image):
     g = Replay(image, ["plugin", "sdk"])
     start_ui(g)
     step(g, X, DOWN, A, A, L, L)
-    choose(g, "生产武器", "轻弩", "火龙轻弩")
+    choose(g, "生产武器", "轻弩")
+    assert "火龙轻弩" in step(g, RIGHT)
+    step(g, A)
     g.check([A, B, A, A, B, B, B, R, R], "装备详情")
 
     def equip(number, count):

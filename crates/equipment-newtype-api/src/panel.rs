@@ -33,7 +33,6 @@ pub struct Region<'a> {
     pub height: i32,
     pub kind: u16,
     pub row: u16,
-    pub level: u16,
     pub registered: u8,
     context: *mut c_void,
     emit: Emit,
@@ -52,7 +51,7 @@ impl<'a> Region<'a> {
         read: Read,
         position: u32,
         size: [i32; 2],
-        model: [u16; 3],
+        model: [u16; 2],
         registered: bool,
     ) -> Self {
         Self {
@@ -64,7 +63,6 @@ impl<'a> Region<'a> {
             height: size[1],
             kind: model[0],
             row: model[1],
-            level: model[2],
             registered: registered as u8,
             lifetime: PhantomData,
         }

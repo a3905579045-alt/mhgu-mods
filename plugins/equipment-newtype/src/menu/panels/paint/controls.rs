@@ -76,7 +76,7 @@ impl Panels {
             Equipment => "操作",
             Modify(_, Operation::Augment) if self.selected().is_some_and(|r| r.current) => "撤销",
             Modify(_, Operation::Augment) => "客制",
-            Workshop(_, Operation::Upgrade)
+            Workshop(_, Operation::UpgradeArmor)
                 if self.selected().and_then(Entry::recipe).is_some() =>
             {
                 "强化"

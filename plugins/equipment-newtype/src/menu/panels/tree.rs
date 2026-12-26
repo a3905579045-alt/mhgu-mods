@@ -1,20 +1,20 @@
 //! Bind the recipe graph to this hunter. Node indices are never payment targets.
 use super::*;
 use alloc::collections::BTreeMap;
-use equipment_newtype_core::view::tree::{Node, Route, WeaponTree};
+use equipment_newtype_core::view::tree::{EquipmentTree, Node, Route};
 
 pub(super) const COLUMNS: usize = 7;
 pub(super) const LANES: usize = 6;
 
 #[derive(Default)]
 pub(super) struct State {
-    pub graph: WeaponTree,
+    pub graph: EquipmentTree,
     pub owned: Vec<Vec<Id>>,
     // (incoming recipe, particular source instance). A missing instance on
-    // an upgrade is useful for inspection, but can never authorize a trade.
+    // a derivation is useful for inspection, but can never authorize a trade.
     choices: Vec<(usize, Option<Id>)>,
     pub(super) choice: usize,
-    // Do not let a short lane pull later vertical moves into another level.
+    // Do not let a short lane pull later vertical moves into another column.
     column: usize,
     pub first_row: usize,
     pub first_col: usize,
@@ -67,8 +67,7 @@ impl State {
         self.first_row = window(self.first_row, node.row, LANES);
         self.first_col = window(self.first_col, node.column, COLUMNS);
         self.choices.clear();
-        // Same-model links retain their position in the graph for browsing.
-        // Only crafting and cross-model derivations can be bought here.
+        // Direct production first, then owned sources, then missing prerequisites.
         for (j, route) in node.routes.iter().enumerate() {
             if route.from.is_none() {
                 self.choices.push((j, None));
@@ -77,9 +76,6 @@ impl State {
         let mut missing = Vec::new();
         for (j, route) in node.routes.iter().enumerate() {
             let Some(from) = route.from else { continue };
-            if self.graph.nodes[from].equipment == node.equipment {
-                continue;
-            }
             if self.owned[from].is_empty() {
                 missing.push((j, None));
             } else {
@@ -106,18 +102,18 @@ impl Panels {
         category: Category,
         first: bool,
     ) -> Result<Vec<Entry>> {
-        let graph = WeaponTree::build(catalog, |piece, level| {
-            Category::of(piece) == category && rows::available(piece, level)
+        let graph = EquipmentTree::build(catalog, |piece| {
+            Category::of(piece) == category && rows::available(piece)
         })?;
         let mut owned = vec![Vec::new(); graph.nodes.len()];
         let ids: BTreeMap<_, _> = graph
             .nodes
             .iter()
             .enumerate()
-            .map(|(i, node)| ((node.equipment.as_str(), node.level), i))
+            .map(|(i, node)| (node.equipment.as_str(), i))
             .collect();
         for (&id, item) in &save.instances {
-            if let Some(&i) = ids.get(&(item.equipment.as_str(), item.level)) {
+            if let Some(&i) = ids.get(item.equipment.as_str()) {
                 owned[i].push(id);
             }
         }

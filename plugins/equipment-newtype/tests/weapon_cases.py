@@ -5,14 +5,14 @@ import struct
 from pathlib import Path
 
 from verify_equipment_registry import find_service
-from panel_cases import A, B, X, Y, L, R, DOWN, RIGHT, ZR, choose, focus, start_ui, step
+from panel_cases import A, B, X, Y, L, R, DOWN, RIGHT, ZL, ZR, choose, focus, start_ui, step
 
 CONTENT = Path(__file__).resolve().parents[1] / "content"
 
 
 def definitions(name):
     if name == "extended":
-        result = {"equipment": {}, "recipes": {}}
+        result = {"equipment": {}, "recipes": {}, "groups": {}}
         for slug in ["magnet-spike", "tonfa", "accel-axe"]:
             pack = json.loads((CONTENT.parents[1] / slug / "newtype.json").read_text())[
                 "definitions"
@@ -321,11 +321,13 @@ def verify_extended(g):
     out = g.alloc(16)
     peer = g.alloc(5200)
     check_model = mesh_binding(g, registry)
-    for key, w in definitions("extended")["equipment"].items():
+    equipment = definitions("extended")["equipment"]
+    assert len(equipment) == 42
+    for key, w in equipment.items():
         model = w["model"]
         kind, ident = model["kind"], model["row"]
         assert g.run(registered, kind, ident, 0) == 3, (key, g.logs[-6:])
-        assert g.run(registered, kind, ident, len(w["growth"]) + 1) == 0xFFFFFFFF
+        assert "growth" not in w and "armor_growth" not in w
         keys = {
             16: ["magnet_cost_80", "magnet_gain_150"],
             17: ["tonfa_ex_150", "tonfa_combo_125"],
@@ -334,15 +336,14 @@ def verify_extended(g):
         look = next(
             (
                 k
-                for k, d in definitions("extended")["equipment"].items()
-                if d["model"]["kind"] == kind and k != key
+                for k, d in equipment.items()
+                if d["model"]["kind"] == kind and d["model"]["row"] != ident
             )
         )
-        level = 1 + len(w["growth"])
         eq = g.equip_file(
-            key, level=level, look=look, tuning=tuning(*keys, "sharp_10", "edge_fixed")
+            key, look=look, tuning=tuning(*keys, "sharp_10", "edge_fixed")
         )
-        check_model(definitions("extended")["equipment"][look]["model"]["row"])
+        check_model(equipment[look]["model"]["row"])
         actual = g.run(g.get(registry + 4)), g.run(g.get(styles + 4), 0x10000 | kind)
         assert actual == (0x10000 | kind, kind), (
             key,
@@ -352,21 +353,21 @@ def verify_extended(g):
             g.run(parameter, g.actor, int.from_bytes(b"MGCT", "little"), out),
         )
         assert g.run(g.get(registry + 16), 0, out) == 0
-        assert g.run(0xDB028, eq + 24) == level
+        assert g.run(0xDB028, eq + 24) == 1
         assert g.run(0xDB900, eq + 24) == 10
         assert g.run(0x29CDFC, g.actor, 356) == 6
-        original = g.run(g.get(registry + 28), ident, level - 1)
-        # The Classic and private progressions are independent. In particular
-        # the trial Magnet Spike reaches 320 in Classic and 300 in Newtype.
-        growth = next(m for m in w["growth"][-1] if m["stat"] == "attack")
-        (addition,) = growth["operations"]
-        assert addition["op"] == "Add"
-        expected = w["stats"]["attack"] + addition["value"]
+        # Newtype supplies one private row, regardless of Classic upgrades.
+        expected = w["stats"]["attack"]
         assert g.run(0xDB7E0, eq + 24) == g.half(eq + 830) == expected, key
         slug = {16: "magnet-spike", 17: "tonfa", 18: "accel-axe"}[kind]
         classic = json.loads((CONTENT.parents[1] / slug / "equipment.json").read_text())
         base = next(i for i in classic["equipments"] if i["id"] == ident)
-        assert g.half(original) == base["levels"][level - 1]["attack"], key
+        last = len(base["levels"]) - 1
+        assert g.run(registered, kind, ident, last+1) == 0xFFFFFFFF
+        original = g.run(g.get(registry + 28), ident, last)
+        assert g.half(original) == base["levels"][last]["attack"], key
+        if key == "magnet_spike_4097_viii":
+            assert expected == 300 and g.half(original) == 320
         for tag, value in {
             16: [("MGCT", 80), ("MGRG", 150)],
             17: [("TFEX", 150), ("TFCB", 125)],
@@ -384,7 +385,7 @@ def verify_extended(g):
             g.put(g.actor + 5060, eq)
             assert g.run(parameter, g.actor, code, out) and g.get(out) == value
     print(
-        "10 registered weapons: SDK-owned model and style, independent upgrades, tuning and private resources"
+        "42 independent nodes, 10 registered models, unchanged Classic rows, private stats and tuning"
     )
     g.put(0x2126A64, 0)
     verify_gauges(g)
@@ -549,15 +550,16 @@ def verify_registration(image, game, player, file, sdk_file, unpack):
         g.check([B], "武器树 · 穿龙棍")
     assert g.get(player + 36) == 4700
     copies = g.check([B, B, R, R, A, A], "更换装备")
-    assert copies.count("试作型穿龙棍") == 2 and "#07" in copies and "#08" in copies, (
+    assert copies.count("试作型穿龙棍Ⅰ") == 2 and "#07" in copies and "#08" in copies, (
         copies
     )
     choose(g, "#07")
     assert g.snapshot()[3] == 7
     step(g, L, L)
-    choose(g, "装备强化", "穿龙棍")
-    focus(g, "#07")
-    assert "强化  Lv.1 → 2" in g.draw_ui()
+    choose(g, "生产武器", "穿龙棍")
+    assert any("试作型穿龙棍Ⅰ #07" in line for line in step(g, RIGHT))
+    assert any("试作型穿龙棍Ⅰ #08" in line for line in step(g, ZR))
+    assert any("试作型穿龙棍Ⅰ #07" in line for line in step(g, ZL))
     step(g, A, A, B, B)
     assert g.snapshot()[-3] == 110, g.draw_ui()
     options = choose(g, "装备客制", "穿龙棍", "#07")
@@ -580,8 +582,9 @@ def verify_registration(image, game, player, file, sdk_file, unpack):
     assert "选择风格" not in lines and "公会" not in lines
     g.save()
     first, second = unpack(g.files[file])["instances"][-2:]
-    assert first["level"] == 2 and list(first["tuning"]) == ["tonfa_ex"]
-    assert second["level"] == 1 and "tuning" not in second
+    assert first["equipment"] == "tonfa_4353_ii" and list(first["tuning"]) == ["tonfa_ex"]
+    assert second["equipment"] == "tonfa_4353" and "tuning" not in second
+    assert all("level" not in item and "armor_level" not in item for item in (first, second))
     if sdk_file in g.files:
         assert (
             not json.loads(g.files[sdk_file])["data"]
@@ -607,5 +610,5 @@ def verify_registration(image, game, player, file, sdk_file, unpack):
     )
     assert restored.get(value) == 150
     print(
-        "Weapon-owned NTC: both startup orders, duplicate copies, forge, upgrade, independent groups, save, disabled plugin and re-enable"
+        "Weapon-owned NTC: both startup orders, duplicate copies, forge, derive, independent groups, save, disabled plugin and re-enable"
     )

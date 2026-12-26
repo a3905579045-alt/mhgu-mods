@@ -24,14 +24,21 @@ pub struct Model {
     /// SDK weapon type and equipment ID, in a namespace separate from GU categories.
     #[serde(default)]
     pub registered: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EquipmentGroup {
+    pub name: String,
     #[serde(default)]
-    pub level: u8,
+    pub order: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Equipment {
     pub slot: Slot,
+    pub group: String,
     pub name: String,
     /// One-based GU icon rarity. By default the base model supplies it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -40,9 +47,9 @@ pub struct Equipment {
     pub model: Option<Model>,
     #[serde(default)]
     pub stats: Stats,
-    /// Entry zero is the cumulative upgrade for Lv.2.
-    #[serde(default)]
-    pub growth: Vec<Vec<Modifier>>,
+    /// Cumulative changes from Lv.2 onwards, for armor only.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub armor_growth: Vec<Vec<Modifier>>,
     #[serde(default)]
     pub socket_rules: BTreeMap<u16, SocketRule>,
     #[serde(default)]
@@ -196,11 +203,13 @@ pub enum Product {
     Decorate {
         jewel: String,
     },
-    Upgrade {
+    Derive {
+        from: String,
+        into: String,
+    },
+    UpgradeArmor {
         equipment: String,
         level: u16,
-        #[serde(default)]
-        into: Option<String>,
     },
     Augment {
         equipment: Target,
@@ -214,9 +223,6 @@ pub enum Product {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Recipe {
-    /// Optional armor smithy row label. Has no bearing on set bonuses.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub forge_series: Option<String>,
     #[serde(default)]
     pub name: Option<String>,
     pub cost: Cost,
@@ -229,6 +235,7 @@ pub struct Recipe {
 #[serde(default, deny_unknown_fields)]
 pub struct Catalog {
     pub starter: BTreeMap<Slot, String>,
+    pub groups: Table<EquipmentGroup>,
     pub equipment: Table<Equipment>,
     pub decorations: Table<Decoration>,
     pub skills: Table<Skill>,
@@ -367,15 +374,12 @@ impl Catalog {
             stats: definition.stats.clone(),
             features: definition.features.clone(),
         };
-        if item.level == 0 {
-            return Err("invalid upgrade level".into());
-        }
-        if item.level > 1 {
-            let mods = definition
-                .growth
-                .get(usize::from(item.level) - 2)
-                .ok_or("invalid upgrade level")?;
-            panel.apply(self, mods, false)?;
+        if let Some(level @ 2..) = item.armor_level {
+            let growth = definition
+                .armor_growth
+                .get(usize::from(level - 2))
+                .ok_or("invalid armor level")?;
+            panel.apply(self, growth, false)?;
         }
         let all = item
             .modifiers
@@ -421,7 +425,6 @@ impl Catalog {
                 .checked_add(panel.barrel_bonus)
                 .ok_or("攻击力超出范围")?;
             if !(0..=32767).contains(&attack)
-                || item.level > 32
                 || !(-128..=127).contains(panel.stats.get(&Stat::Affinity).unwrap_or(&0))
                 || !(0..=255).contains(panel.stats.get(&Stat::Defense).unwrap_or(&0))
             {
@@ -446,6 +449,26 @@ impl Catalog {
                 .is_none_or(|r| r.categories.is_empty() || r.categories.contains(&jewel.category)))
     }
 
+    fn validate_groups(&self) -> Result<()> {
+        for (id, group) in &self.groups {
+            if id.trim().is_empty() || group.name.trim().is_empty() {
+                return Err(format!("invalid equipment group {id}"));
+            }
+        }
+        let mut examples = BTreeMap::new();
+        for (id, def) in &self.equipment {
+            if !self.groups.contains_key(&def.group) {
+                return Err(format!("{id}: missing equipment group {}", def.group));
+            }
+            // Armor shares a row across slots. Each tree is for a single weapon kind or charms.
+            let first = examples.entry(&def.group).or_insert(def);
+            if !(first.same_kind(def) || first.slot.is_armor() && def.slot.is_armor()) {
+                return Err(format!("{id}: incompatible equipment group {}", def.group));
+            }
+        }
+        Ok(())
+    }
+
     pub fn validate(&mut self) -> Result<()> {
         self.validate_migrations()?;
         for (name, template) in &self.templates {
@@ -468,7 +491,11 @@ impl Catalog {
                 return Err(format!("invalid starter {id}"));
             }
         }
+        self.validate_groups()?;
         for (id, def) in &mut self.equipment {
+            if !def.slot.is_armor() && !def.armor_growth.is_empty() {
+                return Err(format!("{id}: only armor has upgrade levels"));
+            }
             if id.is_empty() || def.name.is_empty() {
                 return Err("empty equipment id or name".into());
             }
@@ -508,7 +535,7 @@ impl Catalog {
             for effect in &def.effects {
                 effect.validate(&[Source::Equipment, Source::Appearance])?;
             }
-            for mods in &def.growth {
+            for mods in &def.armor_growth {
                 for m in mods {
                     m.validate()?;
                     if let Stat::SocketLevel(key) = m.stat
@@ -522,9 +549,12 @@ impl Catalog {
         }
         for (id, def) in &self.equipment {
             if def.bound(&self.templates) {
-                let mut item = Instance::new(1, id);
-                for index in 0..=def.growth.len() {
-                    item.level = u16::try_from(index + 1).map_err(|_| "too many levels")?;
+                let mut item = Instance::new(1, id, def.slot);
+                for index in 0..=def.armor_growth.len() {
+                    if def.slot.is_armor() {
+                        item.armor_level =
+                            Some(u16::try_from(index + 1).map_err(|_| "too many armor levels")?);
+                    }
                     self.panel(&item).map_err(|e| format!("{id}: {e}"))?;
                 }
             }
@@ -580,20 +610,18 @@ impl Catalog {
                 Product::Decorate { jewel } => {
                     self.decorations.get(jewel).ok_or_else(invalid)?;
                 }
-                Product::Upgrade {
-                    equipment,
-                    level,
-                    into,
-                } => {
+                Product::Derive { from, into } => {
+                    let source = self.equipment.get(from).ok_or_else(invalid)?;
+                    let target = self.equipment.get(into).ok_or_else(invalid)?;
+                    if from == into || source.slot.is_armor() || !source.same_kind(target) {
+                        return Err(invalid());
+                    }
+                }
+                Product::UpgradeArmor { equipment, level } => {
                     let def = self.equipment.get(equipment).ok_or_else(invalid)?;
-                    if *level == 0
-                        || usize::from(*level) > def.growth.len() + usize::from(into.is_some())
-                        || into.as_ref().is_some_and(|to| {
-                            self.equipment.get(to).is_none_or(|target| {
-                                !def.same_kind(target)
-                                    || (def.slot == Slot::Weapon && to == equipment)
-                            })
-                        })
+                    if !def.slot.is_armor()
+                        || *level == 0
+                        || usize::from(*level) > def.armor_growth.len()
                     {
                         return Err(invalid());
                     }
@@ -613,7 +641,7 @@ impl Catalog {
                         }
                         matched = true;
                         if def.bound(&self.templates) {
-                            let mut item = Instance::new(1, name);
+                            let mut item = Instance::new(1, name, def.slot);
                             item.augment = modifiers.clone();
                             self.panel(&item).map_err(|e| format!("{id}.{name}: {e}"))?;
                         }
@@ -624,6 +652,7 @@ impl Catalog {
                 }
             }
         }
+        crate::view::tree::EquipmentTree::build(self, |_| true)?;
         Ok(())
     }
 }

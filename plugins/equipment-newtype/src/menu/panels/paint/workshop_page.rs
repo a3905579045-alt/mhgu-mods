@@ -94,7 +94,7 @@ impl Panels {
             y += 77;
         } else {
             let title = match &offer.product {
-                Product::Upgrade { level, .. } => &format!("强化  Lv.{level} → {}", level + 1),
+                Product::UpgradeArmor { level, .. } => &format!("强化  Lv.{level} → {}", level + 1),
                 _ => "装备详情",
             };
             heading(c, x, y, w, title);
@@ -111,7 +111,7 @@ impl Panels {
             }
             y += 38;
             for line in changes.iter().skip(self.detail_page * 6).take(6) {
-                c.label(Rect(x, y, w, 31), 18, WHITE, Left, line);
+                c.label(Rect(x, y, w, 31), 18, WHITE, Left, &line.to_string());
                 y += 32;
                 rule(c, x, y, w);
             }

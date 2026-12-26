@@ -61,7 +61,7 @@ def verify_smithy_scene(g, visit=None, cancel=None):
             )
         ), (title, text)
         assert ("出售装饰品" in text) == (kind == 2), text
-        for label in ("装备强化", "装备客制"):
+        for label in ("防具强化", "装备客制"):
             assert (label in text) == (kind == 3), text
         assert not any(byte(p + 24) for p in panels)
 
@@ -265,8 +265,16 @@ def verify_categories(image, replay, player, file, unpack, capture=None):
     assert "装备详情" in step(g, X, DOWN, A, A)
     assert not step(g, B)
     expected = defaultdict(list)
+    groups = defaultdict(dict)
     for source in ("base", "weapons", "extended"):
         pack = definitions(source)
+        for piece in pack["equipment"].values():
+            if piece["slot"] == "weapon":
+                model = piece["model"]
+                key = model.get("registered", False), model["kind"]
+                group = piece["group"]
+                info = pack["groups"][group]
+                groups[key][(info["order"],group)] = info["name"]
         for recipe in pack["recipes"].values():
             product = recipe["product"]
             if product["kind"] != "craft":
@@ -303,7 +311,7 @@ def verify_categories(image, replay, player, file, unpack, capture=None):
             assert label in go(A)
             result = go(A)
             assert "操作未完成" not in result
-            if label == "攻击护石":
+            if label == "攻击护石Ⅰ":
                 assert "是否立即穿戴？" in result
                 assert "是否立即穿戴？" not in go(A)
             else:
@@ -332,7 +340,7 @@ def verify_categories(image, replay, player, file, unpack, capture=None):
             assert "68" in g.draw_ui()
             go(B)
             g.put(g.chest + 26, stash)
-            assert "攻击护石" in go(B, DOWN, A)
+            assert "攻击护石Ⅰ" in go(B, DOWN, A) and "护石树" not in g.draw_ui()
             go(B)
             return
         shot("home")
@@ -385,8 +393,8 @@ def verify_categories(image, replay, player, file, unpack, capture=None):
                     and 128 < r[3] < 644
                     and r[2] < 240
                 ]
-                models = items + (["初始大剑"] if label == "大剑" else [])
-                assert sorted(lanes) == sorted(models), (label, lanes, models)
+                expected_rows = [name for _, name in sorted(groups[page == 2, category].items())]
+                assert lanes == expected_rows, (label, lanes, expected_rows)
                 assert f"< {page + 1}/3 >" in go(B)
                 assert sorted(names(True)) == items
                 go(DOWN)
@@ -443,13 +451,32 @@ def verify_categories(image, replay, player, file, unpack, capture=None):
         go(RIGHT)
         craft("铠裂腿甲α")
         shot("armor-owned")
-        go(B, DOWN, A)
-        assert names() == expected["charm"]
+        charm = go(B, DOWN, A)
+        assert {"护石树", "攻击护石", "攻击护石Ⅰ", "直接生产"} <= set(charm), charm
+        assert not {"Ⅰ", "Ⅱ", "Lv.1", "Lv.2"}.intersection(charm)
         shot("charm")
-        buy("攻击护石")
+        assert "攻击护石Ⅰ" in go(A)
+        assert "是否立即穿戴？" in go(A)
+        go(B)
+        offer = go(RIGHT)
+        assert "攻击护石Ⅱ" in offer and "1 → 2" in offer and "攻击" in offer, offer
+        assert "派生  攻击护石Ⅰ #12" in offer
+        shot("charm-derive")
+        wallet = g.get(player + 36), g.half(g.chest + 32)
+        assert go(A, B) == offer and wallet == (
+            g.get(player + 36),
+            g.half(g.chest + 32),
+        )
+        result = go(A, A)
+        assert "是否立即穿戴？" not in result and "攻击护石Ⅱ" in result
+        assert "A" not in result and go(A) == result
+        assert (g.get(player + 36), g.half(g.chest + 32)) == (
+            wallet[0] - 100,
+            wallet[1] - 2,
+        )
         go(B, DOWN, A)
-        assert names() == ["大剑", *labels, "护石"]
-        go(DOWN, DOWN)
+        assert names() == labels, names()
+        go(DOWN)
         assert names(True) == ["初始胸甲", "火龙胸甲β"]
         shot("owned")
         assert "查看" in go(ZR, DOWN)
@@ -462,24 +489,6 @@ def verify_categories(image, replay, player, file, unpack, capture=None):
         assert "#03" in go(A)
         assert "#08" in go(DOWN)
         assert "强化" in g.draw_ui() and "②号孔 +1" not in g.draw_ui()
-        go(B, DOWN, DOWN, DOWN, DOWN, A)
-        assert names() == ["攻击护石"] and "#12" in g.draw_ui()
-        offer = g.draw_ui()
-        assert "强化  Lv.1 → 2" in offer and "攻击  1 → 2" in offer, offer
-        assert "客制预览" not in offer
-        shot("charm-upgrade")
-        wallet = g.get(player + 36), g.half(g.chest + 32)
-        assert go(A, B) == offer and wallet == (
-            g.get(player + 36),
-            g.half(g.chest + 32),
-        )
-        result = go(A, A)
-        assert "是否立即穿戴？" not in result and "#12" in result
-        assert "Lv.2" in result and go(A) == result
-        assert (g.get(player + 36), g.half(g.chest + 32)) == (
-            wallet[0] - 100,
-            wallet[1] - 2,
-        )
         go(B, B, DOWN, A)
         assert "护石" not in names() and "身体" in names(), names()
         go(B, DOWN, A)
@@ -501,13 +510,14 @@ def verify_categories(image, replay, player, file, unpack, capture=None):
         "ceanataur_arms",
         "ceanataur_waist",
         "ceanataur_legs",
-        "attack_charm",
+        "attack_charm_ii",
     ]
-    assert state["instances"][-1]["level"] == 2
+    charm = state["instances"][-1]
+    assert charm["id"] == 12 and "level" not in charm and "armor_level" not in charm
     assert state["decorations"] == {"attack": 1}
     assert state["equipped"] == dict(
         zip(("weapon", "head", "chest", "arms", "waist", "legs"), range(1, 7))
     )
     print(
-        "Hub smithy and shop: 17 weapon types, armor series and 5 part columns, charm, owned copies, payment and inventory passed"
+        "Hub smithy and shop: 17 weapon types, armor groups and 5 part columns, charm tree, owned copies, payment and inventory passed"
     )
