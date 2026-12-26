@@ -1716,7 +1716,60 @@ fn every_native_class_keeps_its_actual_item_under_both_skins() {
 }
 
 #[test]
-fn bowgun_derivation_keeps_supported_tuning_and_never_spends_on_missing_ammo() {
+fn derive_rechecks_jewels_after_whole_tuning_groups_are_removed() {
+    use Stat::{Defense, SocketLevel};
+    let (mut s, mut g) = (start(None), Gu::new());
+    run(&mut s, &mut g, Switch(System::Newtype));
+    let id = make(&mut s, &mut g, "attack_charm");
+    run(&mut s, &mut g, Equip(id));
+    let mut c = catalog();
+    for key in ["attack_charm", "attack_charm_ii"] {
+        let piece = c.equipment.get_mut(key).unwrap();
+        piece
+            .stats
+            .extend([(SocketLevel(1), 1), (SocketLevel(2), 1)]);
+    }
+    let target = c.equipment.get_mut("attack_charm_ii").unwrap();
+    target.socket_rules = serde_json::from_str(r#"{"1":{"min":1,"max":1}}"#).unwrap();
+    c.validate().unwrap();
+
+    let mut save = s.saved().unwrap().clone();
+    let item = save.instances.get_mut(&id).unwrap();
+    let add = |stat, n| Modifier {
+        stat,
+        operations: vec![Operation::Add(n)],
+    };
+    item.modifiers.push(add(Defense, 3));
+    item.tuning.insert(
+        "first".into(),
+        vec![add(SocketLevel(1), 1), add(Defense, 5)],
+    );
+    item.tuning
+        .insert("second".into(), vec![add(SocketLevel(2), 1)]);
+    item.sockets = [(1, "guard".into()), (2, "guard".into())].into();
+
+    let mut s = Session::open(Arc::new(c), 123456, Some(save)).unwrap();
+    s.set_place(Place::Village);
+    let request = || smith("derive_attack_charm_ii", Some(id));
+    g.items.insert(ORE, 0);
+    assert!(s.preview(request(), &g).is_err());
+    let fitted = s.inspect_node("attack_charm_ii", Some(id)).unwrap();
+    assert!(s.saved().unwrap().decorations.is_empty());
+    g.items.insert(ORE, 2);
+    let preview = s.preview(request(), &g).unwrap();
+    assert_eq!(preview.snapshot(), Some(&fitted));
+    assert_eq!(preview.removed_tuning(), 1);
+    assert_eq!(preview.returned(), &[(id, 1, "guard".into())]);
+    assert_eq!(preview.item().unwrap().1.stats[&Defense], 3);
+    s.confirm(&preview, &mut g).unwrap();
+    assert!(s.confirm(&preview, &mut g).is_err());
+    let save = s.saved().unwrap();
+    assert_eq!(save.instances[&id].sockets, [(2, "guard".into())].into());
+    assert_eq!(save.decorations["guard"], 1);
+}
+
+#[test]
+fn deriving_a_bowgun_drops_only_incompatible_tuning_on_confirmation() {
     let mut s = Session::open(with_weapons(None), 123456, None).unwrap();
     let mut g = Gu::new();
     s.set_place(Place::Village);
@@ -1728,22 +1781,50 @@ fn bowgun_derivation_keeps_supported_tuning_and_never_spends_on_missing_ammo() {
         run(&mut s, &mut g, forge(recipe));
     }
 
-    // The target has no pellet slot. A failed fitting must not discard the paid option.
+    // Only the new weapon lacks the pellet slot. Keep the other groups,
+    // even when this target has no recipe for buying that same tuning.
     let derive = || forge("derive_iron_lbg_rathalos_lbg");
     let before = s.saved().unwrap().clone();
     let wallet = (g.money, g.items[&ORE], g.debits);
-    assert!(s.preview(derive(), &g).is_err());
-    assert_eq!(s.saved(), Some(&before));
-    assert_eq!((g.money, g.items[&ORE], g.debits), wallet);
-
-    run(&mut s, &mut g, forge("gun_enable_remove"));
+    let original = s.snapshot().unwrap().clone();
     let fitted = s.inspect_node("rathalos_lbg", Some(id)).unwrap();
+    let gun = fitted.weapon.gun.as_ref().unwrap();
+    assert_eq!(
+        (gun.enabled[6], gun.modifications, gun.special[0]),
+        (0, 8, 2)
+    );
     let preview = s.preview(derive(), &g).unwrap();
     assert_eq!(preview.snapshot(), Some(&fitted));
-    s.confirm(&preview, &mut g).unwrap();
+    assert_eq!(preview.removed_tuning(), 1);
+    assert!(
+        !preview
+            .edited(id)
+            .unwrap()
+            .tuning
+            .contains_key("gun_enable")
+    );
+    s.cancel();
+    assert!(s.confirm(&preview, &mut g).is_err());
+    for failure in ["bind", "debit"] {
+        let preview = s.preview(derive(), &g).unwrap();
+        g.fail = Some(failure);
+        assert!(s.confirm(&preview, &mut g).is_err());
+        assert_eq!(s.saved(), Some(&before));
+        assert_eq!(g.active.as_ref(), Some(&original));
+        assert_eq!((g.money, g.items[&ORE], g.debits), wallet);
+    }
+    g.fail = None;
+    run(&mut s, &mut g, derive());
     let item = &s.saved().unwrap().instances[&id];
     assert_eq!(item.equipment, "rathalos_lbg");
-    assert_eq!(item.tuning.len(), 2);
+    assert_eq!(
+        item.tuning.keys().map(String::as_str).collect::<Vec<_>>(),
+        ["rapid", "scope"]
+    );
+    assert_eq!(
+        (g.money, g.items[&ORE], g.debits),
+        (wallet.0 - 300, wallet.1 - 2, wallet.2 + 1)
+    );
     for (recipe, row) in [("burst", 3), ("rapid_remove", 2)] {
         run(&mut s, &mut g, forge(recipe));
         let gun = s.snapshot().unwrap().weapon.gun.as_ref().unwrap();

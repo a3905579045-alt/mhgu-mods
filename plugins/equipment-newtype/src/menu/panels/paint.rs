@@ -431,16 +431,8 @@ impl Panels {
         );
         if let Some(err) = &self.problem {
             c.label(Rect(x, y + 36, w, 34), 17, RED, Left, err);
-        } else if let Some(p) = &self.preview
-            && !p.returned().is_empty()
-        {
-            c.label(
-                Rect(x, y + 36, w, 34),
-                17,
-                GOLD,
-                Left,
-                &format!("退还 {} 颗装饰品", p.returned().len()),
-            );
+        } else if let Some(p) = &self.preview {
+            c.label(Rect(x, y + 36, w, 34), 17, GOLD, Left, &adjustment_text(p));
         }
     }
 
@@ -555,13 +547,10 @@ impl Panels {
                 Some((self.cancel_selected(), ["是", "否"])),
             );
         } else if let Some(Question::Confirm(s)) = self.question.as_ref().map(|q| &q.command) {
-            let mut text = String::new();
-            if let Some(request) = &self.preview {
-                text = cost_text(request.cost());
-                if !request.returned().is_empty() {
-                    text.push_str(&format!("  退还 {} 颗装饰品", request.returned().len()));
-                }
-            }
+            let text = self
+                .preview
+                .as_ref()
+                .map_or_else(String::new, confirmation_text);
             Self::dialog(
                 &mut c,
                 s,
@@ -579,7 +568,17 @@ impl Panels {
         panel(c, Rect(366, 244, 548, 222));
         c.label(Rect(391, 263, 498, 46), 24, GOLD, Center, title);
         rule(c, 389, 317, 502);
-        c.label(Rect(389, 334, 502, 39), 19, WHITE, Center, message);
+        let lines = message.lines();
+        let height = if lines.clone().count() > 1 { 28 } else { 60 };
+        for (i, text) in lines.take(2).enumerate() {
+            c.label(
+                Rect(389, 323 + height * i as i32, 502, height),
+                19,
+                WHITE,
+                Center,
+                text,
+            );
+        }
         if let Some((cancel, labels)) = choices {
             for (i, s) in labels.into_iter().enumerate() {
                 let r = Rect(406 + i as i32 * 247, 390, 221, 49);
@@ -598,7 +597,17 @@ impl Panels {
         }
     }
 }
-fn cost_text(cost: &equipment_newtype_core::content::Cost) -> String {
+fn adjustment_text(request: &Preview) -> String {
+    match (request.removed_tuning(), request.returned().len()) {
+        (0, 0) => String::new(),
+        (0, jewels) => format!("退还 {jewels} 颗装饰品"),
+        (groups, 0) => format!("自动撤销 {groups} 组客制"),
+        (groups, jewels) => format!("自动撤销 {groups} 组客制  退还 {jewels} 颗装饰品"),
+    }
+}
+
+fn confirmation_text(request: &Preview) -> String {
+    let cost = request.cost();
     let mut text = if cost.money > 0 {
         format!("{} z", cost.money)
     } else {
@@ -606,6 +615,13 @@ fn cost_text(cost: &equipment_newtype_core::content::Cost) -> String {
     };
     for (&id, n) in &cost.materials {
         text.push_str(&format!("  {} ×{n}", material(id)));
+    }
+    let note = adjustment_text(request);
+    if !note.is_empty() {
+        if !text.is_empty() {
+            text.push('\n');
+        }
+        text.push_str(&note);
     }
     text
 }

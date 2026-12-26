@@ -155,12 +155,8 @@ impl Catalog {
                 .get_mut(&id)
                 .ok_or("missing migration target")?;
             let panel = self.panel(item)?;
-            for (socket, jewel) in core::mem::take(&mut item.sockets) {
-                if self.fits(item, &panel, socket, &jewel)? {
-                    item.sockets.insert(socket, jewel);
-                } else {
-                    grant(&mut save.decorations, &jewel)?;
-                }
+            for (_, _, jewel) in self.detach_unfit(item, &panel)? {
+                grant(&mut save.decorations, &jewel)?;
             }
         }
         save.validate(original.character_id)?;

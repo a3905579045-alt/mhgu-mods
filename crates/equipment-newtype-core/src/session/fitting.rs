@@ -57,19 +57,13 @@ impl Session {
             if !self.catalog.definition(original)?.same_kind(target) {
                 return Err("incompatible derivation".into());
             }
-            let mut next = original.clone();
-            next.equipment = equipment.into();
-            next
+            derive_item(&self.catalog, &mut self.panels, original, equipment)?
         } else {
             Instance::new(save.next_id, equipment, target.slot)
         };
         if !candidate.sockets.is_empty() {
             let panel = self.panels.get(&self.catalog, &candidate)?;
-            for (slot, jewel) in candidate.sockets.clone() {
-                if !self.catalog.fits(&candidate, &panel, slot, &jewel)? {
-                    candidate.sockets.remove(&slot);
-                }
-            }
+            self.catalog.detach_unfit(&mut candidate, &panel)?;
         }
         self.fit_item(&candidate, None)
     }

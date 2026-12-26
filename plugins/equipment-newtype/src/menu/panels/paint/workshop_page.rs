@@ -116,44 +116,6 @@ impl Panels {
                 rule(c, x, y, w);
             }
         }
-        if let Some(reason) = &self.problem {
-            c.label(Rect(x, y + 4, w, 36), 18, RED, Left, reason);
-            y += 44;
-        }
-        heading(c, x, y + 7, w, "所需素材");
-        y += 43;
-        for (&item, &amount) in &offer.cost.materials {
-            let have = host::stock(item);
-            field(
-                c,
-                Rect(x, y, w, 32),
-                &material(item),
-                &format!("{have} / {amount}"),
-                if have < amount { RED } else { WHITE },
-            );
-            y += 32;
-        }
-        field(
-            c,
-            Rect(x, y, w, 34),
-            "费用",
-            &format!("{} z", offer.cost.money),
-            if host::balance() < offer.cost.money {
-                RED
-            } else {
-                GOLD
-            },
-        );
-        if let Some(p) = &self.preview
-            && !p.returned().is_empty()
-        {
-            c.label(
-                Rect(x, y + 38, w, 32),
-                17,
-                GOLD,
-                Left,
-                &format!("退还 {} 颗装饰品", p.returned().len()),
-            );
-        }
+        self.price(c, x, y + 7, w, offer);
     }
 }

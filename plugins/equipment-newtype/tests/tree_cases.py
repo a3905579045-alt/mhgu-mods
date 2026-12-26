@@ -38,15 +38,18 @@ def verify_tree(image, replay, player, file, unpack, capture=None):
         g.save()
         return unpack(g.files[file])
 
-    # One stored copy has a scope and jewel. Deriving it must leave the
-    # other copy, the actor's active weapon and the next free ID alone.
+    # The target has neither the pellet slot nor the jewel socket. The
+    # scope and regular rapid-fire tuning are still valid on the new node.
+    kept = tuning("scope_1", "rapid_2")
+    original = tuning("scope_1", "rapid_2", "gun_enable_1")
     g.equip_file(
         "iron_lbg",
+        tuning=tuning("light_barrel_1"),
         extra=[
             dict(
                 id=2,
                 equipment="iron_lbg",
-                tuning=tuning("scope_1"),
+                tuning=original,
                 sockets={"1": "eye"},
             )
         ],
@@ -56,22 +59,32 @@ def verify_tree(image, replay, player, file, unpack, capture=None):
     choose(g, "生产武器", "轻弩")
     ls = step(g, RIGHT)
     assert "直接生产" in ls and "480 z" in ls and "70 / 3" in ls, ls
-    assert any("铁制轻弩 #01" in r for r in step(g, ZR))
+    first = step(g, ZR)
+    assert any("铁制轻弩 #01" in r for r in first)
+    assert "自动撤销" not in " ".join(first)
     other = step(g, ZR)
     assert any("铁制轻弩 #02" in r for r in other) and "300 z" in other, other
-    assert "退还 1 颗装饰品" in other
+    note = "自动撤销 1 组客制  退还 1 颗装饰品"
+    assert note in other, other
     shot("source")
     assert "完整能力值" in step(g, X)
     assert step(g, B) == other
-    assert any("派生 #02" in r for r in step(g, A))
+    confirm = step(g, A)
+    assert any("派生 #02" in r for r in confirm) and confirm.count(note) == 2, confirm
+    shot("confirm")
     assert step(g, B) == other and stock() == (5000, 70, 10)
+    cancelled = saved()
+    assert cancelled["instances"][1]["tuning"] == original
+    assert cancelled["instances"][1]["sockets"] == {"1": "eye"}
+    assert not cancelled["decorations"]
     assert "是否立即穿戴？" not in step(g, A, A)
     after = saved()
     a, b = after["instances"]
     assert a["equipment"] == "iron_lbg" and b["equipment"] == "rathalos_lbg"
     assert b["id"] == 2 and "level" not in b and "armor_level" not in b and after["next_id"] == 3
     assert not b.get("sockets") and after["decorations"] == {"eye": 1}
-    assert b["tuning"] == tuning("scope_1") and g.snapshot()[3:] == initial
+    assert b["tuning"] == kept and g.snapshot()[3:] == initial
+    assert a == cancelled["instances"][0], (a, cancelled["instances"][0])
     assert stock() == (4700, 68, 10)
     assert "直接生产" in step(g, ZR, ZL)
     offer = step(g, A, A)
@@ -135,5 +148,5 @@ def verify_tree(image, replay, player, file, unpack, capture=None):
     assert stock() == (3920, 65, 8)
     assert saved()["instances"] == upgraded
     print(
-        "Newtype weapon trees: fork navigation, ZL/ZR copy, cancel, refund, tuning, direct production, same-group derivation and locked nodes passed"
+        "Newtype weapon trees: fork navigation, ZL/ZR copy, cancel, jewel refund, automatic tuning removal, direct production, same-group derivation and locked nodes passed"
     )

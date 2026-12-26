@@ -677,6 +677,7 @@ def verify_menu(image):
     highlighted("Classic")
     guide = step(g, Y)
     assert "操作说明" in guide and "切回 Classic 并正常保存" in guide
+    assert "不兼容的客制自动撤销，装不下的珠子退回库存" in guide
     assert step(g, L, R, DOWN, A) == guide and g.snapshot()[1] == 0
     assert "切换装备系统" in step(g, B)
     highlighted("Classic")

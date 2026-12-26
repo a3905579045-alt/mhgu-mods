@@ -191,6 +191,7 @@ pub struct Preview {
     snapshot: Option<Arc<Snapshot>>,
     candidate: Option<(Id, Arc<Panel>)>,
     returned: Vec<(Id, u16, String)>,
+    removed_tuning: usize,
     rank: u16,
     cost: Cost,
     sale: Option<Sale>,
@@ -209,6 +210,10 @@ impl Preview {
     }
     pub fn returned(&self) -> &[(Id, u16, String)] {
         &self.returned
+    }
+    /// Number of incompatible groups automatically cleared by this derivation.
+    pub fn removed_tuning(&self) -> usize {
+        self.removed_tuning
     }
     pub fn cost(&self) -> &Cost {
         &self.cost
@@ -236,6 +241,33 @@ pub struct Session {
     ticket: Option<Arc<()>>,
     revision: u64,
     dirty: bool,
+}
+
+/// Fitting and forging both validate the carried operations against the target.
+/// Buying a recipe and keeping an existing customization are separate decisions.
+fn derive_item(
+    catalog: &Catalog,
+    panels: &mut Panels,
+    source: &Instance,
+    target: &str,
+) -> Result<Instance> {
+    let mut next = source.clone();
+    next.equipment = target.into();
+    if next.tuning.is_empty() || panels.get(catalog, &next).is_ok() {
+        return Ok(next);
+    }
+
+    // Keep a valid combination intact on the fast path. On failure, check
+    // the base first, then restore whole groups in stable order.
+    let groups = core::mem::take(&mut next.tuning);
+    catalog.panel(&next)?;
+    for (key, modifiers) in groups {
+        next.tuning.insert(key.clone(), modifiers);
+        if panels.get(catalog, &next).is_err() {
+            next.tuning.remove(&key);
+        }
+    }
+    Ok(next)
 }
 
 // Native styles are shared. An extra style belongs to one weapon class,
@@ -364,6 +396,7 @@ impl Session {
             snapshot: None,
             candidate: None,
             returned: Vec::new(),
+            removed_tuning: 0,
             cost: Cost::default(),
             sale: None,
             rank: 0,

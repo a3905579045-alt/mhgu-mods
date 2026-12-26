@@ -49,7 +49,7 @@
 
 `Instance::new(id, equipment, slot)` 仅为防具初始化 `armor_level = Some(1)`。`Product::UpgradeArmor` 校验来源防具和当前等级，保留装备 ID。武器和护石只保存当前节点的装备 ID。计算单件面板时才应用该件防具的强化值。
 
-`Session::inspect_node(equipment, source)` 为缺料或缺前置的节点提供只读试穿。选择来源时按实例 ID 绑定。实际生产、派生和防具强化统一走 `Command::Forge`。派生更换定义，保留实例 ID、可用的客制和外观，退还不适配的珠子。参见[分组与派生配方](../../plugins/equipment-newtype/weapons.md#装备分组与派生配方)与[装备树测试](tests/equipment_tree.rs)。
+`Session::inspect_node(equipment, source)` 为缺料或缺前置的节点提供只读试穿。选择来源时按实例 ID 绑定。实际生产、派生和防具强化统一走 `Command::Forge`。试穿和交易共用目标节点的结算规则，保留实例 ID、外观和独立词条。优先保留全部客制，若整件装备无法结算，先验证不带客制的目标，再按组 ID 顺序恢复可用组。基础定义或独立词条出错仍会中止。最终孔位决定哪些珠子需要退还。`Preview::removed_tuning()` 返回自动撤销的组数，`Preview::returned()` 列出退回的珠子。确认派生时只收派生费用，取消或失败不改动原件。参见[分组与派生配方](../../plugins/equipment-newtype/weapons.md#装备分组与派生配方)与[装备树测试](tests/equipment_tree.rs)。
 
 [`view::Row`](src/view.rs) 在比较特性时分别保存标签、原值和新值。`view::rows` 将原始字段路径交给标签和值的格式化函数，工房可直接分列绘制。单行展示由 `Display` 格式化。
 

@@ -35,11 +35,12 @@ impl Draft<'_> {
                 None
             }
             (Product::Derive { from, into }, Some(id)) => {
-                let mut next = self.item(id)?.clone();
-                if next.equipment != *from {
+                let source = self.item(id)?;
+                if source.equipment != *from {
                     return Err("wrong derivation source".into());
                 }
-                next.equipment.clone_from(into);
+                let next = derive_item(self.catalog, self.panels, source, into)?;
+                self.request.removed_tuning = source.tuning.len() - next.tuning.len();
                 Some(next)
             }
             (Product::UpgradeArmor { equipment, level }, Some(id)) => {
@@ -100,16 +101,9 @@ impl Draft<'_> {
         if previous_panel == Some(&panel) {
             return Err("已应用该客制".into());
         }
-        for (&socket, jewel) in &edited.sockets {
-            if !self.catalog.fits(&edited, &panel, socket, jewel)? {
-                self.request
-                    .returned
-                    .push((edited.id, socket, jewel.clone()));
-                grant(self.request.patch.stock(self.save), jewel)?;
-            }
-        }
-        for (_, key, _) in &self.request.returned {
-            edited.sockets.remove(key);
+        self.request.returned = self.catalog.detach_unfit(&mut edited, &panel)?;
+        for (_, _, jewel) in &self.request.returned {
+            grant(self.request.patch.stock(self.save), jewel)?;
         }
         self.request.candidate = Some((edited.id, panel));
         self.request.patch.edited.insert(edited.id, edited);

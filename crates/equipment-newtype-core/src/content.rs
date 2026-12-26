@@ -2,7 +2,7 @@
 use crate::{
     Result,
     battle::{Effect, Source},
-    character::{Instance, Slot},
+    character::{Id, Instance, Slot},
     feature::{Feature, FeatureTemplate},
     stat::{Modifier, Stat, Stats, settle},
 };
@@ -450,6 +450,23 @@ impl Catalog {
         Ok(panel.socket(id).is_some_and(|level| level >= jewel.level)
             && rule
                 .is_none_or(|r| r.categories.is_empty() || r.categories.contains(&jewel.category)))
+    }
+
+    /// A fitting discards the detached jewels. Only the pending trade credits them.
+    pub(crate) fn detach_unfit(
+        &self,
+        item: &mut Instance,
+        panel: &Panel,
+    ) -> Result<Vec<(Id, u16, String)>> {
+        let mut returned = Vec::new();
+        for (socket, jewel) in core::mem::take(&mut item.sockets) {
+            if self.fits(item, panel, socket, &jewel)? {
+                item.sockets.insert(socket, jewel);
+            } else {
+                returned.push((item.id, socket, jewel));
+            }
+        }
+        Ok(returned)
     }
 
     fn validate_groups(&self) -> Result<()> {

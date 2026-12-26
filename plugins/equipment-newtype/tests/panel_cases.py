@@ -745,7 +745,8 @@ def showcase(image, replay, capture=None):
     assert "技能来源" in step(g, DOWN, ZR)
     assert "收起来源" in take("system-sources", A)
     assert g.snapshot()[1] == 1 and step(g, B, UP) == switching
-    assert "操作说明" in take("controls", Y)
+    guide = take("controls", Y)
+    assert "操作说明" in guide and "不兼容的客制自动撤销，装不下的珠子退回库存" in guide
     assert step(g, B) == switching
     totals = take("classic", X)
     for field, value in (
