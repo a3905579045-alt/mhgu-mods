@@ -70,6 +70,9 @@ def _status_values(g, getter, eq):
     g.run(0xE174C, eq + 4, 15, 193)
     check((193, *expected[1:]))  # Live modifier without a new projection.
 
+    g.cpu.mem_write(g.net + 1598, b"\1")
+    check((193, *expected[1:]))
+    g.cpu.mem_write(g.net + 1598, b"\0")
     arena = g.alloc(128)
     g.put(arena + 44, 3)
     for address, replacement in (
@@ -82,7 +85,6 @@ def _status_values(g, getter, eq):
         (g.manager + 36, bytes(4)),  # local actor left slot 2
         (g.scene + 48, struct.pack("<I", 4)),
         (g.manager + 40028, b"\x01"),
-        (g.net + 1598, b"\x01"),
         (g.get(0x188AD90) + 164, struct.pack("<I", arena)),
     ):
         original = bytes(g.cpu.mem_read(address, len(replacement)))

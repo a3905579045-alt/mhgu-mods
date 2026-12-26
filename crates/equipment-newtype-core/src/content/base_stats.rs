@@ -20,7 +20,7 @@ struct BaseStats {
     sockets: BTreeMap<u16, i32>,
 }
 
-pub(super) fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Stats, D::Error> {
+pub(crate) fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Stats, D::Error> {
     let base = BaseStats::deserialize(d)?;
     let mut stats = base.scalars;
     stats.extend(base.element.into_iter().map(|(e, n)| (Stat::Element(e), n)));
@@ -39,7 +39,7 @@ pub(super) fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Stats, D::E
     Ok(stats)
 }
 
-pub(super) fn serialize<S: Serializer>(stats: &Stats, s: S) -> Result<S::Ok, S::Error> {
+pub(crate) fn serialize<S: Serializer>(stats: &Stats, s: S) -> Result<S::Ok, S::Error> {
     let mut base = BaseStats::default();
     for (stat, &n) in stats {
         match stat {

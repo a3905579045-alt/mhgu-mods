@@ -1,7 +1,8 @@
 //! Optional GU box page and private cEquip overrides. No changes to the save's seven slots.
-use super::{gu, inventory, quest_equipment, read, set, style};
+use super::{gu, inventory, profile::public, quest_equipment, read, set, style};
 use crate::equipment::private_weapon;
 use crate::save::extension;
+use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use mhgu_sdk::{
     equipment_session::{self as api, Loadout},
     sync::Shared,
@@ -16,6 +17,7 @@ mod preview;
 mod scene_menu;
 pub(super) mod smithy_menu;
 mod status_menu;
+pub(super) use status_menu::close_roster;
 mod vitals;
 pub(crate) use box_menu::input;
 pub(crate) use scene_menu::{native_back, publish_menus};
@@ -28,9 +30,18 @@ pub(crate) struct Projected {
     extra: Option<&'static style::Entry>,
 }
 
+impl PartialEq for Projected {
+    fn eq(&self, other: &Self) -> bool {
+        self.view == other.view && self.extra.map(|e| e.style.id) == other.extra.map(|e| e.style.id)
+    }
+}
+
 static ACTIVE: Shared<Option<Projected>> = Shared::new(None);
+static CHANGED: AtomicBool = AtomicBool::new(false);
 
 pub(crate) fn reset() {
+    CHANGED.store(false, Relaxed);
+    public::reset();
     scene_menu::reset();
     smithy_menu::reset();
     battle::reset();
@@ -43,6 +54,24 @@ pub(crate) fn reset() {
 
 fn global(offset: u32) -> u32 {
     unsafe { read(forge::mem::text_addr(), offset) }
+}
+
+fn local_scene() -> Option<(u8, bool)> {
+    let scene = global(0x188ca48);
+    if scene == 0 {
+        return None;
+    }
+    // 276278 indexes the manager with 3F8398's local room slot.
+    let slot = unsafe { read::<u32>(scene, 48) };
+    if slot >= 4 {
+        return None;
+    }
+    let quest = match unsafe { read::<u32>(scene, 28) } {
+        2..=4 => false,
+        5 | 6 | 8 => true, // 3F8634
+        _ => return None,
+    };
+    Some((slot as u8, quest))
 }
 
 fn flags() -> u32 {
@@ -355,10 +384,9 @@ fn apply(next: Option<Projected>) -> bool {
     if next.as_ref().is_some_and(|view| !valid(view)) {
         return false;
     }
-    fn identity(p: &Projected) -> (&Loadout, Option<u32>) {
-        (&p.view, p.extra.map(|e| e.style.id))
-    }
-    if ACTIVE.with(|a| a.as_ref().map(identity) == next.as_ref().map(identity)) {
+    // Even equal GU views may have different provider details.
+    CHANGED.store(true, Relaxed);
+    if ACTIVE.with(|a| *a == next) {
         return true;
     }
     if !quest_equipment::refresh(next.as_ref()) {
@@ -374,24 +402,47 @@ fn apply(next: Option<Projected>) -> bool {
     true
 }
 
-pub(crate) extern "C" fn projected() -> bool {
-    ACTIVE.with(|v| v.is_some())
-        && !online()
-        && inventory::hunter_equipment().is_some()
-        && !matches!(
-            mhgu_sdk::scene::Scene::quest_rank(),
-            Some(mhgu_sdk::monster::QuestRank::Arena)
-        )
+/// A provider may bind, debit and roll back during one callback. Publish once
+/// after it returns, when both the private view and the provider agree.
+pub(crate) fn commit() {
+    if CHANGED.swap(false, Relaxed) && public::enabled() {
+        public::commit(ACTIVE.with(|v| *v), online());
+    }
 }
 
-pub(super) fn selected(source: u32) -> Option<Projected> {
-    if !projected()
-        || (inventory::hunter_equipment() != Some(source)
-            && !unsafe { inventory::is_local_room(source) })
-    {
-        return None;
-    }
-    ACTIVE.with(|v| *v)
+// A local rebuild can lose its model table between maps. Keep the provider's
+// saved preference, but stop advertising a view the hunter could not bind.
+pub(super) fn unavailable() {
+    ACTIVE.with(|v| *v = None);
+    public::commit(None, online());
+}
+
+fn fixed_outfit() -> bool {
+    matches!(
+        mhgu_sdk::scene::Scene::quest_rank(),
+        Some(mhgu_sdk::monster::QuestRank::Arena)
+    )
+}
+
+fn permitted() -> bool {
+    (public::enabled() || !online()) && inventory::hunter_equipment().is_some() && !fixed_outfit()
+}
+
+pub(crate) extern "C" fn projected() -> bool {
+    ACTIVE.with(|v| v.is_some()) && permitted()
+}
+
+pub(super) fn local_source(source: u32) -> bool {
+    permitted()
+        && (inventory::hunter_equipment() == Some(source)
+            || unsafe { inventory::is_local_room(source) })
+}
+
+pub(super) fn selected(slot: u32, source: u32) -> Option<Projected> {
+    let selected = ACTIVE.with(|v| *v)?;
+    let scene = global(0x188ca48);
+    (slot < 4 && scene != 0 && unsafe { gu!(0x3f8398, scene) } == slot && local_source(source))
+        .then_some(selected)
 }
 
 // Keep native inventory queries independent of the hunter manager during startup.

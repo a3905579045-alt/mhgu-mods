@@ -1,9 +1,10 @@
 //! GU 1.4 personal status, reached from the two Start menu controllers.
 //! The roster (794344) shares 672C88 and 673ADC but uses 672D98 for input.
-//! Hook the personal dispatcher only, even when the roster selects our slot.
-use super::{global, scene_menu};
+//! Keep the personal controller and a remote player's read-only page separate.
+use super::{fixed_outfit, local_scene, scene_menu};
 use crate::gu::{gu, read};
-use mhgu_sdk::equipment_session::STATUS;
+use crate::weapon::profile::public;
+use mhgu_sdk::{equipment_session::STATUS, sync::Shared};
 
 pub(super) fn install(base: u32) {
     forge::install_hook!(base, update);
@@ -11,6 +12,80 @@ pub(super) fn install(base: u32) {
     forge::install_hook!(base, details);
     forge::install_hook!(base, close_details);
     forge::install_hook!(base, destroy_menu);
+    if public::enabled() {
+        forge::install_hook!(base, roster);
+        forge::install_hook!(base, roster_input);
+    }
+}
+
+// The GU controller owns the selection. A scene transition also changes
+// the source of the displayed equipment, even if the slot stays the same.
+static ROSTER: Shared<Option<(u32, u32, bool)>> = Shared::new(None);
+
+pub(in crate::weapon) fn close_roster(slot: Option<u32>) {
+    let old = ROSTER.with(|p| p.take_if(|current| slot.is_none_or(|i| i == current.1)));
+    if let Some((_, slot, _)) = old {
+        public::close(slot);
+    }
+}
+
+fn close_owner(owner: u32) {
+    if ROSTER.with(|r| r.is_some_and(|current| current.0 == owner)) {
+        close_roster(None);
+    }
+}
+
+unsafe fn roster_target(owner: u32) -> Option<(u32, u32, bool)> {
+    unsafe {
+        if !matches!(read::<u32>(owner, 152), 3 | 4) || read::<u32>(owner, 112) != 0 {
+            return None;
+        }
+        let (local, quest) = local_scene()?;
+        let slot = read::<u8>(owner, 1718);
+        let list = gu!(0x65cb3c, owner, 46);
+        (slot != local && list != 0 && read::<u32>(list, 96) == 0 && !fixed_outfit()).then_some((
+            owner,
+            u32::from(slot),
+            quest,
+        ))
+    }
+}
+
+// GU selects the member, handles switching to a Palico and closes on B.
+// Its own status is always initialized underneath, including on fallback.
+#[forge::hook(offset = 0x794344)]
+unsafe fn roster(owner: u32) -> u32 {
+    let out = original!(owner);
+    let target = unsafe { roster_target(owner) };
+    let current = ROSTER.with(|r| *r);
+    if current != target {
+        close_roster(None);
+    }
+    if let Some((_, slot, quest)) = target {
+        let keys = if current == target {
+            scene_menu::buttons().unwrap_or(0)
+        } else {
+            0
+        };
+        if public::inspect(slot, quest, keys) {
+            ROSTER.with(|r| *r = target);
+        } else {
+            close_roster(None);
+        }
+    }
+    out
+}
+
+#[forge::hook(offset = 0x672d98)]
+unsafe fn roster_input(owner: u32) -> u32 {
+    if ROSTER.with(|p| {
+        p.is_some_and(|(id, slot, _)| {
+            id == owner && slot == u32::from(unsafe { read::<u8>(owner, 1718) })
+        })
+    }) {
+        return 0;
+    }
+    original!(owner)
 }
 
 fn hide_hint() {
@@ -28,16 +103,9 @@ fn page(owner: u32, scene: u32) -> Option<u32> {
     let opened = scene_menu::owns(owner, scene);
     if scene == STATUS && !opened {
         // 672B98 gets the target from the local actor, not the roster.
-        let session = global(0x188ca48);
-        if session == 0 {
-            return None;
-        }
-        let slot = unsafe { read::<u32>(session, 48) };
-        if slot >= 4 {
-            return None;
-        }
+        let (slot, _) = local_scene()?;
         let actor = unsafe { crate::weapon::local_hunter() };
-        if actor == 0 || u32::from(unsafe { read::<u8>(actor, 4177) }) != slot {
+        if actor == 0 || unsafe { read::<u8>(actor, 4177) } != slot {
             return None;
         }
     }
@@ -92,6 +160,7 @@ unsafe fn close_details(owner: u32) -> u32 {
 
 #[forge::hook(offset = 0x672dac)]
 unsafe fn close_status(owner: u32) -> u32 {
+    close_owner(owner);
     scene_menu::close(owner, STATUS);
     original!(owner)
 }
@@ -99,6 +168,7 @@ unsafe fn close_status(owner: u32) -> u32 {
 // Both derived menus release their widgets via the common base destructor.
 #[forge::hook(offset = 0x66e3ac)]
 unsafe fn destroy_menu(owner: u32) -> u32 {
+    close_owner(owner);
     scene_menu::close(owner, scene_menu::DETAILS);
     scene_menu::close(owner, STATUS);
     original!(owner)

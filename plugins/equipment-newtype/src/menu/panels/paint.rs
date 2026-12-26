@@ -22,6 +22,7 @@ mod details;
 mod hunting;
 mod list;
 mod pages;
+pub(super) mod peer;
 mod status;
 mod weapon;
 mod workshop_page;
@@ -443,11 +444,7 @@ impl Panels {
                 20,
                 WHITE,
                 Center,
-                if session.place() == Place::OnlineHub {
-                    "请先退出联机"
-                } else {
-                    "请先取消出发准备"
-                },
+                "请先取消出发准备",
             );
         } else if self.stats {
             self.abilities(&mut c, &data);

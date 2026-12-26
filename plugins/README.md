@@ -10,7 +10,7 @@
 
 ## 可选装备系统
 
-[Newtype](equipment-newtype/README.md)提供离线独立配装、工房和状态页。初次使用保持 Classic，在「道具箱 → 装备管理」切换。两套装备共用角色金钱与普通素材。联机前切回 Classic 并保存。
+[Newtype](equipment-newtype/README.md)提供独立配装、工房和状态页。初次使用保持 Classic，在「道具箱 → 装备管理」切换。两套装备共用角色金钱与普通素材。支持 [Classic 与 Newtype 混队](equipment-newtype/README.md#联机与队友装备)，在成员列表查看队友装备。
 
 ## 武器
 

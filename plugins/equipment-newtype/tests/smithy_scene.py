@@ -195,15 +195,17 @@ def verify_smithy_scene(g, visit=None, cancel=None):
 
                 # Invalidate a live projection. The native cursor must resume
                 # on this very frame. Prowler equipment also bypasses the page.
-                owner, panels, viewer, _ = enter(False)
+                owner, panels, viewer, _ = enter(True)
                 g.run(0x65CB74, owner, 1)  # an already-hidden page stays hidden
                 frame()
                 body()
                 g.cpu.mem_write(g.net + 1598, b"\x01")
+                assert frame() == viewer
+                body()
+                g.cpu.mem_write(g.manager + 40028, b"\x01")
                 assert frame(DOWN) == viewer and byte(owner + cursor + 13) == 1
                 assert [byte(p + 24) for p in panels] == [1, 0, 1] and not g.draw_ui()
                 g.cpu.mem_write(g.net + 1598, b"\0")
-                g.cpu.mem_write(g.manager + 40028, b"\x01")
                 assert frame(B) == viewer and byte(owner + 4) == exit_phase
                 assert not g.draw_ui()
                 frame()

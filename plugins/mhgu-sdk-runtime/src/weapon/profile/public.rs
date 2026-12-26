@@ -1,0 +1,217 @@
+//! Optional equipment provider data. Keep the native profile and its opaque
+//! attachment together through GU's existing message, room and quest slots.
+use super::{PLAYERS, ROOM, selection_changed};
+use crate::{
+    gu::{gu, read, set},
+    weapon::projection::{self, Projected},
+};
+use alloc::sync::Arc;
+use mhgu_sdk::{equipment_session::Profile, sync::Shared};
+
+type Details = Option<Arc<[u8]>>;
+type Published = (Projected, Details);
+static PROVIDER: Shared<Option<Profile>> = Shared::new(None);
+static PUBLISHED: Shared<Option<Published>> = Shared::new(None);
+
+// GU 1.4 BBABF4 creates a stream over a 2048-byte stack allocation.
+// Append only within the actual remaining space, never substitute a shorter
+// native record or carry the previous attachment if this one does not fit.
+const CAPACITY: usize = 2048;
+const HEADER: usize = 6;
+
+pub(crate) fn enabled() -> bool {
+    PROVIDER.with(|p| p.is_some())
+}
+
+pub(crate) fn reset() {
+    PUBLISHED.with(|p| *p = None);
+    projection::close_roster(None);
+}
+
+unsafe extern "C" fn collect(ctx: *mut (), bytes: *const u8, len: u32) {
+    if !bytes.is_null() && (1..=CAPACITY - HEADER).contains(&(len as usize)) {
+        let body = unsafe { core::slice::from_raw_parts(bytes, len as usize) };
+        unsafe { *ctx.cast::<Details>() = Some(body.into()) };
+    }
+}
+
+pub(crate) fn commit(view: Option<Projected>, online: bool) {
+    let Some(provider) = PROVIDER.with(|p| *p) else {
+        return;
+    };
+    let next = view.map(|v| {
+        let mut bytes: Details = None;
+        unsafe { (provider.snapshot)((&mut bytes as *mut Details).cast(), collect) };
+        (v, bytes)
+    });
+    let changed = PUBLISHED.with(|current| {
+        if *current == next {
+            return false;
+        }
+        *current = next;
+        true
+    });
+    if changed && online {
+        selection_changed();
+    }
+}
+
+pub(super) fn outgoing(source: u32) -> Option<Published> {
+    let current = PUBLISHED.with(|p| p.clone())?;
+    projection::local_source(source).then_some(current)
+}
+
+static SENDING: Shared<Details> = Shared::new(None);
+
+pub(super) fn sending(data: Details, send: impl FnOnce() -> u32) -> u32 {
+    let previous = SENDING.with(|p| core::mem::replace(p, data));
+    let result = send();
+    SENDING.with(|p| *p = previous);
+    result
+}
+
+// netPlData vtable +24. Only append inside a projected broadcast or reply.
+#[forge::hook(offset = 0x1e4d14)]
+unsafe fn encode(packet: u32, stream: u32) -> u32 {
+    let result = original!(packet, stream);
+    let Some(data) = SENDING.with(|p| p.clone()) else {
+        return result;
+    };
+    let Some(provider) = PROVIDER.with(|p| *p) else {
+        return result;
+    };
+    unsafe {
+        if read::<u32>(stream, 0) != forge::mem::text_addr() + 0x1787d88
+            || read::<u32>(stream, 16) != 2
+        {
+            return result;
+        }
+        let buf: u32 = read(stream, 4);
+        let used: u32 = read(stream, 8);
+        let cap: u32 = read(stream, 12);
+        let size = (HEADER + data.len()) as u32;
+        if buf == 0 || cap as usize > CAPACITY || cap.saturating_sub(used) < size {
+            return result;
+        }
+        let at = buf + used;
+        set(at, 0, provider.tag);
+        set(at, 4, data.len() as u16);
+        core::ptr::copy_nonoverlapping(data.as_ptr(), (at + HEADER as u32) as *mut u8, data.len());
+        set(stream, 8, used + size);
+    }
+    result
+}
+
+// Never retain a native pointer outside its BB98EC dispatch. Some GU
+// messages have no matching procedure and never reach the room writer.
+#[derive(Default)]
+struct Dispatch {
+    sender: u32,
+    buffer: u32,
+    len: u32,
+    packet: u32,
+    details: Details,
+}
+static DISPATCH: Shared<Option<Dispatch>> = Shared::new(None);
+
+#[forge::hook(offset = 0xbb98ec)]
+unsafe fn dispatch(router: u32, sender: u32, buffer: u32, len: u32) -> u32 {
+    let previous = DISPATCH.with(|p| {
+        p.replace(Dispatch {
+            sender,
+            buffer,
+            len,
+            ..Dispatch::default()
+        })
+    });
+    let result = original!(router, sender, buffer, len);
+    DISPATCH.with(|p| *p = previous);
+    result
+}
+
+// GU has consumed the route, type and all native fields. The cursor gives
+// the actual end, so the provider never has to know GU's serialized size.
+#[forge::hook(offset = 0x1e4f84)]
+unsafe fn decode(packet: u32, stream: u32) -> u32 {
+    let result = original!(packet, stream);
+    let Some(provider) = PROVIDER.with(|p| *p) else {
+        return result;
+    };
+    DISPATCH.with(|p| unsafe {
+        let Some(d) = p else { return };
+        if d.buffer == 0
+            || d.len as usize > CAPACITY
+            || read::<u32>(stream, 0) != forge::mem::text_addr() + 0x1787d88
+            || read::<u32>(stream, 4) != d.buffer
+            || read::<u32>(stream, 12) != d.len
+        {
+            return;
+        }
+        let used: u32 = read(stream, 8);
+        let remain = d.len.saturating_sub(used) as usize;
+        if remain <= HEADER
+            || read::<[u8; 4]>(d.buffer, used) != provider.tag
+            || usize::from(read::<u16>(d.buffer, used + 4)) != remain - HEADER
+        {
+            return;
+        }
+        d.packet = packet;
+        d.details = Some(
+            core::slice::from_raw_parts(
+                (d.buffer + used + HEADER as u32) as *const u8,
+                remain - HEADER,
+            )
+            .into(),
+        );
+    });
+    result
+}
+
+pub(super) fn incoming(packet: u32, sender: u32) -> Details {
+    DISPATCH.with(|p| {
+        p.as_mut()
+            .filter(|d| d.packet == packet && d.sender == sender)?
+            .details
+            .take()
+    })
+}
+
+pub(in crate::weapon) fn inspect(slot: u32, quest: bool, keys: u32) -> bool {
+    if slot as usize >= PLAYERS || crate::weapon::party::simulated_slot(slot as usize) {
+        return false;
+    }
+    let manager = unsafe { read::<u32>(forge::mem::text_addr(), super::MANAGER) };
+    if manager == 0 || unsafe { gu!(0x27617c, manager, slot) } == 0 {
+        return false;
+    }
+    let data = ROOM.with(|room| {
+        let member = &room[slot as usize];
+        let profile = if quest {
+            member.departure.as_ref()?
+        } else {
+            &member.profile
+        };
+        profile
+            .details
+            .as_ref()
+            .filter(|_| profile.manager == manager)
+            .cloned()
+    });
+    let (Some(bytes), Some(provider)) = (data, PROVIDER.with(|p| *p)) else {
+        return false;
+    };
+    unsafe { (provider.inspect)(slot, keys, bytes.as_ptr(), bytes.len() as u32) }
+}
+
+pub(in crate::weapon) fn close(slot: u32) {
+    if let Some(provider) = PROVIDER.with(|p| *p) {
+        unsafe { (provider.inspect)(slot, 0, core::ptr::null(), 0) };
+    }
+}
+
+pub(crate) fn install(base: u32, provider: Profile) {
+    PROVIDER.with(|p| *p = Some(provider));
+    forge::install_hook!(base, encode);
+    forge::install_hook!(base, dispatch);
+    forge::install_hook!(base, decode);
+}

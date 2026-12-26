@@ -1,11 +1,6 @@
 //! A single checksummed Zstandard frame containing ordinary UTF-8 JSON.
-use crate::{Result, character::Save};
+use crate::{Result, character::Save, frame};
 use alloc::{string::ToString, vec::Vec};
-use ruzstd::{
-    decoding::{BlockDecodingStrategy, FrameDecoder},
-    encoding::{CompressionLevel, compress_to_vec},
-};
-
 pub const FILE_LIMIT: usize = 2 * 1024 * 1024;
 const JSON_LIMIT: usize = 8 * 1024 * 1024;
 const WINDOW_LIMIT: u64 = 2 * 1024 * 1024;
@@ -16,45 +11,18 @@ pub fn encode(save: &Save) -> Result<Vec<u8>> {
     if json.len() > JSON_LIMIT {
         return Err("save JSON too large".into());
     }
-    let frame = compress_to_vec(json.as_slice(), CompressionLevel::Fastest);
+    let frame = frame::compress(&json);
     if frame.len() > FILE_LIMIT {
         return Err("compressed save too large".into());
     }
     Ok(frame)
 }
 
-pub fn decode(mut bytes: &[u8], character_id: u64) -> Result<Save> {
+pub fn decode(bytes: &[u8], character_id: u64) -> Result<Save> {
     if bytes.len() > FILE_LIMIT {
         return Err("compressed save too large".into());
     }
-    let mut decoder = FrameDecoder::new();
-    decoder.set_max_window_size(WINDOW_LIMIT);
-    decoder
-        .init(&mut bytes)
-        .map_err(|_| "invalid Zstd header or window")?;
-    let size = decoder.content_size();
-    if size > JSON_LIMIT as u64 {
-        return Err("save JSON too large".into());
-    }
-    let mut json = Vec::with_capacity(size as usize);
-    while !decoder.is_finished() {
-        decoder
-            .decode_blocks(&mut bytes, BlockDecodingStrategy::UptoBlocks(1))
-            .map_err(|_| "invalid Zstd block")?;
-        if decoder.can_collect() > JSON_LIMIT - json.len() {
-            return Err("save JSON too large".into());
-        }
-        decoder
-            .collect_to_writer(&mut json)
-            .map_err(|_| "Zstd output failed")?;
-    }
-    if !bytes.is_empty()
-        || (size != 0 && size != json.len() as u64)
-        || decoder.get_checksum_from_data().is_none()
-        || decoder.get_checksum_from_data() != decoder.get_calculated_checksum()
-    {
-        return Err("invalid frame size or checksum".into());
-    }
+    let json = frame::decompress(bytes, WINDOW_LIMIT, JSON_LIMIT)?;
     let save: Save = serde_json::from_slice(&json).map_err(|e| e.to_string())?;
     save.validate(character_id)?;
     Ok(save)

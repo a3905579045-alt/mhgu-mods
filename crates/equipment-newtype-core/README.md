@@ -22,7 +22,7 @@
 
 ## 角色外观与组合
 
-在村庄或离线集会所调用 `Session::preview(command, world)`。用 `Preview::snapshot()` 显示候选配装，`Preview::edited(id)` 读取本次编辑的实例。确认时提交同一个 `Preview`，取消调用 `Session::cancel()`。每次新预览都会使旧令牌失效。
+在村庄或准备出发前的集会所（含联机）调用 `Session::preview(command, world)`。用 `Preview::snapshot()` 显示候选配装，`Preview::edited(id)` 读取本次编辑的实例。确认时提交同一个 `Preview`，取消调用 `Session::cancel()`。每次新预览都会使旧令牌失效。
 
 工房可以用 `Session::fitting_snapshot(&preview)` 临时穿上候选装备，查看尚未生产或放在库存里的实例。试穿沿用其余已穿戴部件与角色防具幻化。确认生产或客制时只提交原来的修改，试穿不会触发额外换装，令牌失效后不能再次读取候选。
 
@@ -76,6 +76,12 @@
 `Battle::advance` 按 GU 的 60 Hz 时间单位累计 `while.after_draw.seconds`，5 秒对应 300 单位。重复拔刀通知与模型重绑不重置时间。`element_damage_bonus` 以整数百分比提供给命中结算，定时条件不能修改缓存面板。外观不能提供战斗加成。
 
 测试清单中的匠珠与匠珠Ⅱ使用 GU 技能 84、83，由原版 `0xE1EEC` 在基础锋利度等级上加 1、2，最高 12 级。七色累计终点仍由武器客制提供。
+
+## 队友只读配装
+
+[EquipmentSnapshot](src/profile.rs) 从一次已提交的 `Session` 取当前穿戴、外观、单件与整套属性、镶嵌、已结算特性、技能等级和系列件数。实例号只用于本机查找，预览、仓库、钱和角色标识不进入快照。解码与查看均不创建角色会话或执行技能。
+
+[公开配装 v1](../../docs/design/equipment-newtype-network.md#公开配装协议-v1) 使用带字段名的 CBOR 和单个校验和 Zstd 帧。与 [JSON 存档](src/save.rs)共用[压缩代码](src/frame.rs)，两者的窗口与输出限制独立。清单和存档仍为 v1。
 
 ## 离线验收
 

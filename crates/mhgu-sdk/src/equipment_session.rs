@@ -197,6 +197,25 @@ pub struct Listener {
     pub battle: unsafe extern "C" fn(event: u32, actor: u32, reply: *mut BattleReply) -> bool,
 }
 
+/// Optional public details for the GU roster. The format belongs to the provider.
+/// Both callbacks run on the game thread. The snapshot sink must be used synchronously
+/// at most once. The inspector receives call-scoped bytes, or null on close.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct Profile {
+    pub tag: [u8; 4],
+    pub snapshot: unsafe extern "C" fn(*mut (), Sink),
+    pub inspect: unsafe extern "C" fn(slot: u32, keys: u32, data: *const u8, len: u32) -> bool,
+}
+
+/// Size-delimited tail of the existing registration. No change to the V3 function table.
+#[doc(hidden)]
+#[repr(C)]
+pub struct OnlineListener {
+    pub listener: Listener,
+    pub profile: Profile,
+}
+
 #[doc(hidden)]
 pub type Sink = unsafe extern "C" fn(*mut (), *const u8, u32);
 #[doc(hidden)]
@@ -362,7 +381,27 @@ fn host() -> Option<&'static Service> {
 
 /// One provider owns the optional box page and its character file for this process.
 pub fn register(listener: &Listener, prefix: &CStr, extension: &CStr) -> bool {
-    host().is_some_and(|s| unsafe { (s.register)(listener, prefix.as_ptr(), extension.as_ptr()) })
+    listener.size == size_of::<Listener>() as u32
+        && host()
+            .is_some_and(|s| unsafe { (s.register)(listener, prefix.as_ptr(), extension.as_ptr()) })
+}
+
+/// Opt in to online personal equipment and a single optional roster view.
+pub fn register_online(
+    mut listener: Listener,
+    profile: Profile,
+    prefix: &CStr,
+    extension: &CStr,
+) -> bool {
+    listener.size = size_of::<OnlineListener>() as u32;
+    let registration = OnlineListener { listener, profile };
+    host().is_some_and(|s| unsafe {
+        (s.register)(
+            core::ptr::addr_of!(registration).cast(),
+            prefix.as_ptr(),
+            extension.as_ptr(),
+        )
+    })
 }
 
 unsafe extern "C" fn copy(dest: *mut (), data: *const u8, len: u32) {
@@ -512,7 +551,7 @@ pub fn project(loadout: Option<&Loadout>) -> bool {
         (s.project)(loadout.map_or(core::ptr::null(), core::ptr::from_ref))
     })
 }
-/// False when GU supplies a fixed outfit, during online play and for Prowlers.
+/// False for fixed outfits, Prowlers and online play without provider opt-in.
 pub fn projected() -> bool {
     host().is_some_and(|s| (s.projected)())
 }

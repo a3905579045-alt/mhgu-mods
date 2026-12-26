@@ -392,13 +392,13 @@ fn switch_trade_save_resume_and_rollback() {
     assert_eq!(s.saved().unwrap().preferred_system, System::Newtype);
     assert_eq!(w.active.as_ref(), Some(&active));
     w.fail = None;
-    for phase in [
-        Place::OnlineHub,
-        Place::Preparing,
-        Place::Quest,
-        Place::Fixed,
-    ] {
+    let pending = s.preview(Switch(System::Classic), &w).unwrap();
+    s.set_place(Place::OnlineHub);
+    assert!(s.confirm(&pending, &mut w).is_err());
+    let pending = s.preview(Switch(System::Classic), &w).unwrap();
+    for phase in [Place::Preparing, Place::Quest, Place::Fixed] {
         s.set_place(phase);
+        assert!(s.confirm(&pending, &mut w).is_err());
         assert!(s.preview(Switch(System::Classic), &w).is_err());
         assert_eq!(s.active() == System::Classic, phase == Place::Fixed);
         assert_eq!(s.saved().unwrap().preferred_system, System::Newtype);
@@ -2359,4 +2359,72 @@ definitions:
     let before = (g.money, g.debits);
     assert!(s.preview(smith("cb_phial_0", Some(id)), &g).is_err());
     assert_eq!(before, (g.money, g.debits));
+}
+
+#[test]
+fn room_profile_only_contains_committed_equipment() {
+    use equipment_newtype_core::profile::EquipmentSnapshot;
+    use ruzstd::encoding::{CompressionLevel, compress_to_vec};
+    let catalog = with_weapons(None);
+    let mut s = Session::open(catalog.clone(), 123456, None).unwrap();
+    let mut w = Gu::new();
+    s.set_place(Place::OnlineHub);
+    assert!(EquipmentSnapshot::capture(&mut s).is_none());
+    run(&mut s, &mut w, Switch(System::Newtype));
+    let publish = |s: &mut Session| EquipmentSnapshot::capture(s).unwrap().encode().unwrap();
+    let starter = publish(&mut s);
+    let weapon = make(&mut s, &mut w, "iron_hbg");
+    let preview = s.preview(Equip(weapon), &w).unwrap();
+    assert_eq!(publish(&mut s), starter);
+    s.confirm(&preview, &mut w).unwrap();
+    run(&mut s, &mut w, smith("heavy_barrel_1", Some(weapon)));
+    run(&mut s, &mut w, smith("scope_1", Some(weapon)));
+    let four = publish(&mut s);
+    let p = s.preview(smith("internal_6", Some(weapon)), &w).unwrap();
+    w.fail = Some("debit");
+    assert!(s.confirm(&p, &mut w).is_err());
+    assert_eq!(publish(&mut s), four);
+    w.fail = None;
+    run(&mut s, &mut w, smith("internal_6", Some(weapon)));
+    let six = publish(&mut s);
+    for (bytes, expected) in [(&four, 4), (&six, 6)] {
+        let snap = EquipmentSnapshot::decode(bytes).unwrap();
+        assert_eq!(
+            snap,
+            EquipmentSnapshot::decode(&snap.encode().unwrap()).unwrap()
+        );
+        assert_eq!(snap.equipment[&Slot::Head].armor_level, Some(1));
+        assert_eq!(snap.equipment[&Slot::Weapon].armor_level, None);
+        let weapon = snap.weapon(&catalog).unwrap();
+        let gun = weapon.bowgun().unwrap();
+        assert!(gun.scope);
+        assert_eq!(gun.barrel, Barrel::Shield);
+        assert_eq!(gun.internal[0].unwrap().capacity, expected);
+        assert!(snap.weapon(&Catalog::default()).is_none());
+    }
+    let mut invalid = six.clone();
+    *invalid.last_mut().unwrap() ^= 1;
+    assert!(EquipmentSnapshot::decode(&invalid).is_none());
+    assert!(EquipmentSnapshot::decode(&six[..six.len() - 1]).is_none());
+    assert!(EquipmentSnapshot::decode(&[four.as_slice(), six.as_slice()].concat()).is_none());
+    let mut window = six.clone();
+    window[5] = 0x40; // 256 KiB
+    assert!(EquipmentSnapshot::decode(&window).is_none());
+    let mut snap = EquipmentSnapshot::decode(&six).unwrap();
+    let item = snap.equipment.get_mut(&Slot::Weapon).unwrap();
+    item.features.get_mut("bowgun:ammo").unwrap().version += 1;
+    assert!(snap.weapon(&catalog).is_none());
+    assert_eq!(snap.stats, s.snapshot().unwrap().stats);
+    snap.equipment.get_mut(&Slot::Head).unwrap().armor_level = None;
+    assert!(EquipmentSnapshot::decode(&snap.encode().unwrap()).is_none());
+    snap.equipment.get_mut(&Slot::Head).unwrap().armor_level = Some(1);
+    snap.equipment.get_mut(&Slot::Weapon).unwrap().equipment = "x".repeat(8192);
+    assert!(snap.encode().is_none());
+    let cbor = serde_cbor::to_vec(&snap).unwrap();
+    let packed = compress_to_vec(cbor.as_slice(), CompressionLevel::Fastest);
+    assert!(packed.len() < 1400 && EquipmentSnapshot::decode(&packed).is_none());
+    run(&mut s, &mut w, Switch(System::Classic));
+    assert!(EquipmentSnapshot::capture(&mut s).is_none());
+    run(&mut s, &mut w, Switch(System::Newtype));
+    assert_eq!(publish(&mut s), six);
 }

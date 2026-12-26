@@ -158,10 +158,14 @@ impl Panels {
             rule(c, left, 282, w);
             attack(c, stats, d.offhand.as_ref(), Rect(left, 283, w, 43));
         }
-        heading(c, right, 201, w, "防御状态");
+        Self::defense(c, stats, right, 201, w);
+    }
+
+    pub(super) fn defense(c: &mut Canvas, stats: &Stats, right: i32, top: i32, w: i32) {
+        heading(c, right, top, w, "防御状态");
         field(
             c,
-            Rect(right, 238, w, 44),
+            Rect(right, top + 37, w, 44),
             "防御力",
             &value(stats, Stat::Defense),
             WHITE,
@@ -169,7 +173,7 @@ impl Panels {
         for (i, e) in RESISTS.into_iter().enumerate() {
             let stat = Stat::Resistance(e);
             let n = stats.get(&stat).copied().unwrap_or_default();
-            let y = 282 + i as i32 * 46;
+            let y = top + 81 + i as i32 * 46;
             icons::element(c, e, right, y + 11, 24);
             field(
                 c,

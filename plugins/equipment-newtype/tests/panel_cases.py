@@ -195,11 +195,10 @@ def verify_recovery(image, replay):
     assert g.get(g.owner + 88) == 0 and g.snapshot()[1] == 1
     g.open_menu()
     g.cpu.mem_write(g.net + 1598, b"\x01")
-    assert "请先退出联机" in g.press(0)
-    assert "请先退出联机" in g.press(A)
-    # GU suppresses private equipment online. Returning offline must restore
-    # the same instances without having accepted the blocked A press.
-    assert g.snapshot()[1] == 0
+    assert "暂时无法切换" in g.press(0)
+    assert "暂时无法切换" in g.press(A)
+    # The equipment is still active outside an editable online hub.
+    assert g.snapshot()[1] == 1
     g.cpu.mem_write(g.net + 1598, b"\x00")
     assert g.snapshot()[3:] == before
     assert any("切回 Classic" in text for text in g.press(A))

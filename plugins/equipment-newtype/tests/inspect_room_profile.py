@@ -1,17 +1,31 @@
-"""Inspect GU 1.4 equipment profiles in separate ARM instances, without networking.
+"""Exercise the packaged SDK and Newtype through GU 1.4 room messages and roster."""
 
-Feed the same captured messages to GU, the SDK and Classic with Newtype loaded.
-Actual transport remains untested.
-"""
-
+from pack_source import definitions, tuning
+from panel_cases import DOWN, LEFT, RIGHT, A, B, L, X, choose, focus, start_ui, step
+from room_transport import deliver
 from unicorn import UC_HOOK_CODE
-from unicorn.arm_const import UC_ARM_REG_R1
+from unicorn import arm_const as arm
 from verify_newtype import ROOT, Replay, StrictGame, install_fake_heap
-from pack_source import tuning
+
+NATIVE = 630  # This GU netPlData fixture, including type and route.
+TAG = b"NTL\1"
+DETAIL_HOOKS = {0x1E4D14, 0x1E4F84, 0xBB98EC, 0x794344, 0x672D98}
 
 
 class ProfileReplay(Replay):
-    grid_hooks = Replay.grid_hooks | {0x202640, 0x202764, 0x202894, 0x274400, 0x9FC3D8}
+    grid_hooks = (
+        Replay.grid_hooks
+        | DETAIL_HOOKS
+        | {
+            0x202640,
+            0x202764,
+            0x202894,
+            0x274400,
+            0x9FC3D8,
+            0x2776D4,
+            0x273BE0,
+        }
+    )
     inline_hooks = Replay.inline_hooks | grid_hooks
 
 
@@ -38,158 +52,487 @@ def weapon(g, eq):
     return g.half(eq + 28) & 31, g.half(eq + 30), g.get(eq + 40)
 
 
-def receiver_for(image, modules):
-    if modules:
-        g = ProfileReplay(image, modules)
-        assert 0x202894 in g.trampolines and 0x274400 in g.trampolines
-        if "plugin" in modules:
-            assert g.snapshot()[1] == 0
-    else:
-        g = StrictGame(image)
-        install_fake_heap(g)
-        g.manager = g.alloc(50000)
-        g.put(0x1885B58, g.manager)
-    procedure = profile_procedure(g)
-    receiver, node = g.alloc(17504), g.alloc(32)
-    g.put(0x21268DC, receiver)
-    g.put(receiver + 44, node)
-    g.put(node + 16, g.get(procedure + 36))
-    g.put(node + 20, procedure)
-    # Slot one is present. Omit the food manager, GUI and stat recalculation.
-    g.stub(0x22D8B4, lambda _, slot, *_args: int(slot == 1))
-    for addr in (0x26E580, 0x26FC24, 0x561F44):
-        g.stub(addr, lambda *_: 0)
-    food = g.alloc(16)
-    g.stub(0x4D31E8, lambda *_: food)
-
-    def copy_label(dst, src, n, _):
-        value = bytes(g.cpu.mem_read(src, n)).split(b"\0", 1)[0]
-        g.cpu.mem_write(dst, value.ljust(n, b"\0"))
-        return dst
-
-    g.stub(0x13EFE3C, copy_label)
-    peer = g.manager + 7004 + 1376
-    g.run(0x26E354, peer)
-    streams, consumed = [], []
-
-    def on_decode(cpu, *_):
-        streams.append(cpu.reg_read(UC_ARM_REG_R1))
-
-    def on_receive(*_):
-        consumed.append(g.get(streams.pop() + 8))
-
-    g.cpu.hook_add(UC_HOOK_CODE, on_decode, begin=0x1E4F84, end=0x1E4F84)
-    original = g.trampolines.get(0x202894, 0x202894)
-    g.cpu.hook_add(UC_HOOK_CODE, on_receive, begin=original, end=original)
-
-    def receive(data):
-        consumed.clear()
-        buf = g.alloc(len(data))
-        g.cpu.mem_write(buf, data)
-        g.run(0xBB98EC, receiver, 1, buf, len(data), count=20000000)
-        assert len(consumed) == 1 and not streams
-        assert g.run(0x27617C, g.manager, 1) == peer
-        return weapon(g, peer), consumed[0]
-
-    return receive
-
-
-def capture(image):
-    g = ProfileReplay(image, ["sdk", "plugin"])
-    g.put(g.scene + 76, 7)
-    procedure = profile_procedure(g)
-    state = g.alloc(256)
-    g.put(g.net + 520, state)
-    g.put(state + 232, 2)
-    g.put(g.net + 1052, procedure)
-    g.put(0x21267D4, g.alloc(528))
-    g.put(g.get(0x21267D4) + 520, g.net)
-    g.put(0x21268DC, g.alloc(17504))
-    sent = []
-    g.stub(
-        0xB2BF40,
-        lambda _, buf, n, target: sent.append((target, bytes(g.cpu.mem_read(buf, n)))),
+def fields(g, eq):
+    # Native body rows, armor looks, weapon parameters, style, arts, SP and GU totals.
+    return (
+        [
+            (
+                g.half(eq + 28 + i * 44) & 31,
+                g.half(eq + 30 + i * 44),
+                g.half(eq + 32 + i * 44),
+            )
+            for i in range(7)
+        ],
+        bytes(g.cpu.mem_read(eq + 40, 10)),
+        g.cpu.mem_read(eq + 1241, 1)[0],
+        [g.half(eq + 576 + i * 2) for i in range(4)],
+        [g.half(eq + 800 + i * 2) for i in (15, 21)],
     )
 
-    def sample(*mods, look=None):
-        # Supply the live copy explicitly to isolate the codec from GU's
-        # normal choice of source in 227D68. No writes to the Classic slots.
-        eq = g.equip_file("iron_hbg", look=look, tuning=tuning(*mods))
-        sent.clear()
-        g.run(0x202764, procedure, eq, 0, 1, count=20000000)
-        assert len(sent) == 1 and sent[0][0] == 1
-        data = sent[0][1]
-        base = g.run(0x13F03C, g.tables, eq + 24)
-        capacity = g.cpu.mem_read(g.get(eq + 1060) + 60 * 12 + 5, 1)[0]
-        print(
-            "explicit",
-            weapon(g, eq),
-            "fixture model",
-            g.half(base + 8),
-            "magazine",
-            capacity,
-            "bytes",
-            len(data),
+
+class Endpoint:
+    def __init__(self, image, modules=(), *, fixtures=True):
+        if modules:
+            g = ProfileReplay(image, modules, fixtures=fixtures)
+            assert {0x202894, 0x274400} <= g.trampolines.keys()
+            if "plugin" in modules:
+                assert DETAIL_HOOKS <= g.trampolines.keys()
+                assert g.snapshot()[1] == 0
+                start_ui(g)
+            else:
+                assert not DETAIL_HOOKS.intersection(g.hooks)
+            g.put(g.scene + 76, 7)
+            # GU recalculates the Classic source before entering 202640.
+            # Supply a real level row and armor rows present in this fixture.
+            levels = g.alloc(128)
+            rows = g.alloc(20 * 60)
+            g.put(g.tables + 136, levels)
+            g.put(levels + 100, 60)
+            g.put(levels + 108, rows)
+            for i in range(60):
+                g.run(0xF6F80, rows + 20 * i)
+            for i in range(1, 6):
+                g.put(g.classic + 28 + 44 * i, i | 127 << 16)
+        else:
+            g = StrictGame(image)
+            install_fake_heap(g)
+            g.manager = g.alloc(50000)
+            g.put(0x1885B58, g.manager)
+            g.stub(0x26E580, lambda *_: 0)
+        self.g = g
+        self.procedure = proc = profile_procedure(g)
+        self.router = router = g.alloc(17504)
+        g.put(0x21268DC, router)
+        node = g.alloc(32)
+        g.put(router + 44, node)
+        g.put(node + 16, g.get(proc + 36))
+        g.put(node + 20, proc)
+        state = g.alloc(256)
+        g.put(g.net + 520, state)
+        g.put(state + 232, 2)
+        g.put(g.net + 1052, proc)
+        g.put(0x21267D4, g.alloc(528))
+        g.put(g.get(0x21267D4) + 520, g.net)
+        g.cpu.mem_write(g.net + 1598, b"\1")
+        self.sent = []
+        self.dirty = []
+        self.limit = 2048
+        self.attr = None
+
+        def send(_, buf, n, target):
+            flags = g.get(g.cpu.reg_read(arm.UC_ARM_REG_SP))
+            self.sent.append((target, bytes(g.cpu.mem_read(buf, n)), flags))
+
+        def capacity(cpu, *_):
+            self.attr = g.get(cpu.reg_read(arm.UC_ARM_REG_R0) + 1400)
+            stream = cpu.reg_read(arm.UC_ARM_REG_R1)
+            assert g.get(stream + 12) == 2048
+            g.put(stream + 12, self.limit)
+
+        g.stub(0xB2BF40, send)
+        g.cpu.hook_add(UC_HOOK_CODE, capacity, begin=0x1E4D14, end=0x1E4D14)
+        g.cpu.hook_add(
+            UC_HOOK_CODE, lambda *_: self.dirty.append(1), begin=0x22E474, end=0x22E474
         )
+        # Omit the guild card, Palico, food and renderer.
+        for addr in (0x276054, 0x25957C, 0x561F44):
+            g.stub(addr, lambda *_: 0)
+        self.present = {1, 2, 3}
+        g.stub(0x22D8B4, lambda _, slot, *_args: int(slot in self.present))
+        food = g.alloc(96)
+        g.stub(0x4D31E8, lambda *_: food)
+        for slot in self.present:
+            g.run(0x26E354, self.room(slot))
+
+        def skip_incomplete_tables(cpu, *_):
+            eq = cpu.reg_read(arm.UC_ARM_REG_R0)
+            # No live Classic actor vtable or remote stat tables. Exercise
+            # both the detached source and the private send copy in Newtype.
+            if eq == g.manager + 124 and g.get(eq + 1292) == 0:
+                return
+            if g.manager <= eq < g.manager + 12508:
+                cpu.reg_write(arm.UC_ARM_REG_PC, cpu.reg_read(arm.UC_ARM_REG_LR))
+
+        g.cpu.hook_add(
+            UC_HOOK_CODE, skip_incomplete_tables, begin=0x26FC24, end=0x26FC24
+        )
+
+        def copy_label(dst, src, n, _):
+            value = bytes(g.cpu.mem_read(src, n)).split(b"\0", 1)[0]
+            g.cpu.mem_write(dst, value.ljust(n, b"\0"))
+            return dst
+
+        g.stub(0x13EFE3C, copy_label)
+        self.consumed = []
+        streams = []
+
+        def decode(cpu, *_):
+            streams.append(cpu.reg_read(arm.UC_ARM_REG_R1))
+
+        def receive(*_):
+            self.consumed.append(g.get(streams.pop() + 8))
+
+        g.cpu.hook_add(UC_HOOK_CODE, decode, begin=0x1E4F84, end=0x1E4F84)
+        original = g.trampolines.get(0x202894, 0x202894)
+        g.cpu.hook_add(UC_HOOK_CODE, receive, begin=original, end=original)
+
+    def room(self, slot=1):
+        return self.g.manager + 7004 + 1376 * slot
+
+    def send(self, target=-1, request=0, *, details=True):
+        g = self.g
+        before = bytes(g.cpu.mem_read(g.classic + 24, 44 * 7))
+        assert g.run(0x275A30, g.manager) == g.classic
+        self.sent.clear()
+        g.run(0x227D68, g.net, request, target & 0xFFFFFFFF, count=30000000)
+        assert bytes(g.cpu.mem_read(g.classic + 24, 44 * 7)) == before
+        assert len(self.sent) == 1
+        dest, data, flags = self.sent.pop()
+        assert flags == 0x90 and dest == (0xC0 if target == -1 else target), (
+            dest,
+            flags,
+        )
+        if details:
+            assert data[NATIVE : NATIVE + 4] == TAG, (len(data), g.logs[-4:])
+            assert (
+                int.from_bytes(data[NATIVE + 4 : NATIVE + 6], "little")
+                == len(data) - NATIVE - 6
+            )
+            assert len(data) <= self.limit
+        else:
+            assert len(data) == NATIVE
         return data
 
-    bare = sample()
-    tuned = sample("internal_6")
-    styled = sample("internal_6", look="steel_hbg")
-    modified = sample("internal_6", "scope_1", "heavy_barrel_1", look="steel_hbg")
+    def receive(self, data, slot=1, *, transport=False):
+        g = self.g
+        self.consumed.clear()
+        self.sent.clear()
+        if transport:
+            deliver(g, self.router, slot, data, 0x90)
+        else:
+            buf = g.alloc(len(data))
+            g.cpu.mem_write(buf, data)
+            g.run(0xBB98EC, self.router, slot, buf, len(data), count=30000000)
+        assert self.consumed == [NATIVE], (self.consumed, g.logs[-3:])
+        assert g.run(0x27617C, g.manager, slot) == self.room(slot)
+        return fields(g, self.room(slot))
+
+
+def captures(image):
+    base = Endpoint(image, ["plugin", "sdk"], fixtures=False)
+    g = base.g
+    stock = base.send(details=False)
+    g.check([X, DOWN, A], "领取初始装备")
+    assert not base.dirty and not base.sent
+    g.press(B)
+    assert not base.dirty and not base.sent
+    g.check([A, A], "更换装备")
+    assert base.dirty == [1] and not base.sent and g.cpu.mem_read(g.net + 0x1625A, 1)[0]
+    g.press(B)
+    eq = g.get(g.actor + 5060)
+    assert not g.get(g.classic + 1292) and g.get(eq + 1292) == g.actor
+    starter = fields(g, eq)
+    assert starter[-1] == [60, 11] and weapon(g, eq)[:2] == (7, 1)
+    message = base.send()
+    # A late join or a request can occur while there is no live actor.
+    g.put(g.manager + 28, 0)
+    request = base.send(1, 1)
+    assert message[NATIVE:] == request[NATIVE:]
+    g.put(g.manager + 28, g.actor)
+    g.open_menu()
+    g.check([0, L], "切换装备系统")
+    choose(g, "Classic")
+    g.press(A)
+    assert g.snapshot()[1] == 0 and base.dirty == [1, 1] and not base.sent
+    assert g.get(g.classic + 1292) == g.actor
+    classic = base.send(details=False)
+    assert weapon(g, g.classic)[:2] == (7, 27)
     print(
-        "identical after magazine / look / GU parts change",
-        bare == tuned,
-        tuned == styled,
-        styled == modified,
+        "Classic, committed starter, first message without an actor and Classic return",
+        len(stock),
+        len(message),
     )
 
-    # Observe the current implementation without making today's sender
-    # mismatch a permanent expectation for future network support.
-    g.cpu.mem_write(g.net + 1598, b"\x01")
-    for addr in (0x276054, 0x25957C, 0x26FC24):
-        g.stub(addr, lambda *_: 0)
-    print(
-        "actor",
-        weapon(g, g.get(g.actor + 5060)),
-        "GU source",
-        weapon(g, g.run(0x275A30, g.manager)),
-        "published active",
-        g.snapshot()[1],
+    tx = Endpoint(image, ["sdk", "plugin"])
+    g = tx.g
+    results = {"starter": (starter, message)}
+    for name, key, mods in (
+        ("bare", "iron_hbg", ()),
+        ("tuned", "iron_hbg", ("internal_6",)),
+        ("heavy", "iron_hbg", ("internal_6", "heavy_barrel_1", "scope_1")),
+        ("light", "iron_lbg", ("light_barrel_2", "scope_1")),
+        ("insect", "iron_ig", ("kinsect_2",)),
+    ):
+        eq = g.equip_file(
+            key, look="steel_hbg" if name == "heavy" else None, tuning=tuning(*mods)
+        )
+        expected = fields(g, eq)
+        data = tx.send()
+        assert data[NATIVE:] == tx.send(1)[NATIVE:]
+        results[name] = expected, data
+        print(name, weapon(g, eq), expected[-1], len(data))
+    assert results["bare"][0] == results["tuned"][0]
+    assert results["bare"][1][NATIVE:] != results["tuned"][1][NATIVE:]
+    tx.limit = len(results["insect"][1]) - 1
+    small = tx.send(details=False)
+    tx.limit = 2048
+
+    eq = g.equip_file(
+        "iron_db",
+        armor={"head": 2, "chest": 3, "charm": 4, "legs": 5},
+        extra=[
+            {
+                "id": 2,
+                "equipment": "rathalos_head",
+                "armor_level": 1,
+                "sockets": {"1": "attack"},
+            },
+            {"id": 3, "equipment": "rathalos_chest", "armor_level": 2},
+            {"id": 4, "equipment": "attack_charm"},
+            {
+                "id": 5,
+                "equipment": "ceanataur_legs",
+                "armor_level": 1,
+                "sockets": {"1": "handicraft"},
+            },
+        ],
     )
-    profiles = []
-    for dst, expected in ((0xFFFFFFFF, 0xC0), (1, 1)):
-        sent.clear()
-        g.run(0x227D68, g.net, 0, dst, count=20000000)
-        assert len(sent) == 1 and sent[0][0] == expected
-        profiles.append(sent[0][1])
-    return profiles, bare, modified
+    results["dual"] = fields(g, eq), tx.send()
+    base.receive(results["heavy"][1])
+    frame, _ = roster(base)
+    page = frame()
+    assert "iron_hbg" in page and "120" in page and "盾牌" not in page, page
+    assert not frame(B)
+    return results, request, classic, small
+
+
+def roster(rx):
+    """Keep the real 794344 state machine, replacing its GUI leaves."""
+    g = rx.g
+    owner, table, noop = g.alloc(2048), g.alloc(232), g.alloc(4)
+    g.put(owner, table)
+    g.put(table + 208, noop)
+    g.put(table + 228, noop)
+    g.put(owner + 152, 3)
+    g.cpu.mem_write(owner + 446, b"\4")
+    g.cpu.mem_write(owner + 1718, b"\1")
+    g.put(0x18979F0, g.alloc(512))
+    native = []
+    for addr in (
+        noop,
+        0x60E844,
+        0x22E904,
+        0x60E798,
+        0x79842C,
+        0x65D464,
+        0x6754E4,
+        0x675C50,
+        0x672C88,
+        0x65CC0C,
+        0x65CBE8,
+        0x558500,
+        0x65E794,
+        0x60E330,
+        0x65EB68,
+        0x790EFC,
+        0x1A58C8,
+        0x54EDEC,
+        g.trampolines[0x2776D4],
+        g.trampolines[0x273BE0],
+    ):
+        if addr not in g.traps:
+            g.stub(addr, lambda *_: 0)
+    g.stub(0x673ADC, lambda *_: native.append(1))
+    companion = g.alloc(1400)
+    g.stub(0x258EF0, lambda *_: companion)
+    g.stub(0x26FE44, lambda *_: 1)
+
+    def frame(key=0, slot=None):
+        if slot is not None:
+            g.put(owner + 152, 3)
+            g.cpu.mem_write(owner + 1718, bytes([slot]))
+        g.put(g.pad + 27644, key)
+        g.run(0x794344, owner, count=50000000)
+        return g.draw_ui()
+
+    return frame, native
+
+
+def departure(rx):
+    g = rx.g
+    for i in range(4):
+        g.run(0x26E354, g.manager + 1500 + 1376 * i)
+        g.put(g.net + 2704 + 4 * i, 3)
+    for addr in (0x259550, 0x4D31D0, 0x4D31DC, 0x4D3200, 0x4D320C, 0x257514):
+        dummy = g.alloc(96)
+        g.stub(addr, lambda *_, p=dummy: p)
+    g.run(0x27745C)
+    g.put(g.scene + 28, 5)
+
+
+def verify_roster(rx, results, classic, request):
+    g = rx.g
+    before = g.snapshot(), g.files.copy()
+    frame, native = roster(rx)
+    assert not frame() and native
+    rx.receive(results["dual"][1])
+    page = frame()
+    assert {"冰", "12", "毒", "10", "攻击护石Ⅰ", "Lv.4", "火龙", "2 件", "匠"} <= set(
+        page
+    )
+    # The gauge includes Handicraft once (Lv.4 + 1), even with a Classic viewer.
+    rects = [r for r in g.ui.commands if r[0] == "rect"]
+    edge = next(r for r in rects if r[1] == 0xF106090A)
+    width = sum(r[4] for r in rects if r[3] == edge[3] + 2 and r[5] == 13)
+    assert width == (edge[4] - 4) * 275 // 450, width
+    assert "攻击珠" in frame(DOWN)
+    assert "62" in frame(DOWN)
+    assert not frame(B)
+    assert "装备能力值" in frame(slot=1)
+    bare, tuned, heavy = (results[n][1] for n in ("bare", "tuned", "heavy"))
+    rx.receive(bare)
+    assert "装备能力值" in frame()
+    count = len(native)
+
+    def magazine(n):
+        page = frame(LEFT)
+        assert "内藏弹" in page and f"{n}发" in page, page
+
+    magazine(4)
+    rx.receive(tuned)
+    assert "装备能力值" in frame()
+    magazine(6)
+    assert count == len(native)
+    rx.receive(heavy)
+    assert "盾牌" in frame() and "钢制重弩" in frame(RIGHT)
+    assert "弹种表" in frame(RIGHT)
+    assert "未装备" in frame(DOWN)
+    assert not frame(X) and "装备能力值" in frame(X)
+    assert not frame(B)
+    assert "装备能力值" in frame(slot=1)
+    rx.receive(classic, slot=2)
+    assert not frame(slot=2)
+    assert not frame(slot=0)
+    assert "装备能力值" in frame(slot=1)
+    assert (g.snapshot(), g.files) == before and not g.snapshot()[1]
+
+    # An accepted GU update replaces even a previously readable attachment.
+    for bad in (
+        heavy[:NATIVE],
+        heavy[: NATIVE + 3],
+        heavy[:-1],
+        heavy[: NATIVE + 3] + b"\2" + heavy[NATIVE + 4 :],
+        heavy[:-1] + bytes([heavy[-1] ^ 1]),
+        heavy + bytes(2048 - len(heavy)),
+    ):
+        assert rx.receive(bad, transport=len(bad) == 2048) == results["heavy"][0]
+        assert not frame()
+        rx.receive(tuned)
+        assert "装备能力值" in frame()
+    print(
+        "Classic viewer, same weapon 4/6, slots, Palico, B, invalid or over-budget details passed"
+    )
+
+    # GU copies all three remote slots. Even an empty departure stays empty.
+    rx.receive(classic, slot=2)
+    rx.receive(heavy, slot=3)
+    departure(rx)
+    rx.receive(bare)
+    rx.receive(tuned, slot=2)
+    rx.receive(classic, slot=3)
+    assert not frame(slot=2)
+    assert "盾牌" in frame(slot=3)
+    assert "装备能力值" in frame(slot=1)
+    magazine(6)
+    desc = g.alloc(128)
+    g.put(desc + 44, 3)
+    g.put(g.get(0x188AD90) + 164, desc)
+    assert not frame()  # Fixed arena equipment never borrows the normal departure.
+    g.put(g.get(0x188AD90) + 164, 0)
+    g.put(g.scene + 28, 2)
+    assert "装备能力值" in frame()
+    magazine(4)
+    g.run(0x2776D4, g.manager, 1)
+    assert not g.draw_ui() and not frame()
+    rx.receive(classic)
+    assert not frame()
+    rx.receive(tuned)
+    assert "装备能力值" in frame()
+    g.run(0x273BE0, g.manager)
+    assert not g.draw_ui() and not frame()
+    print(
+        "Four slots, frozen quest records, return, disconnect, slot reuse and manager reset passed"
+    )
+
+    # A request is answered once with our committed outfit, not the Classic carrier.
+    g.equip_file("iron_hbg", tuning=tuning("heavy_barrel_1", "scope_1", "internal_6"))
+    local = g.snapshot(), g.files.copy()
+    rx.receive(classic)
+    assert not rx.sent and not frame()
+    assert rx.receive(request) == results["starter"][0]
+    assert len(rx.sent) == 1 and rx.sent[0][0] == 1
+    _, reply, flags = rx.sent[0]
+    assert flags == 0x90 and reply[NATIVE : NATIVE + 4] == TAG
+    assert "装备能力值" in frame()
+    assert rx.receive(reply, transport=True) == results["heavy"][0]
+    assert not rx.sent and "盾牌" in frame()
+    assert (g.snapshot(), g.files) == local
+    print("Newtype viewer, one automatic reply, no echo or local mutations passed")
+
+
+def verify_commit(image, results):
+    tx = Endpoint(image, ["sdk", "plugin", "magnet-spike"])
+    g = tx.g
+    key, definition = next(iter(definitions("extended")["equipment"].items()))
+    g.equip_file(key)
+    registered = tx.send()
+    assert tx.attr == 0x98000000 | definition["model"]["row"] << 1, hex(tx.attr)
+    tx.receive(registered, transport=True)
+    frame, _ = roster(tx)
+    assert definition["name"] in frame() and not frame(B)
+
+    g.equip_file("iron_hbg")
+    tx.dirty.clear()
+    bare = tx.send()
+    assert tx.attr == 0
+    assert bare[NATIVE:] == results["bare"][1][NATIVE:]
+    step(g, 0, L, L)
+    choose(g, "装备客制", "重弩", "#01")
+    focus(g, "内藏弹仓 6发")
+    assert "确认" in step(g, A)
+    assert tx.send()[NATIVE:] == bare[NATIVE:]
+    assert not tx.dirty
+    step(g, B)
+    assert not tx.dirty and not tx.sent
+    assert "已客制" in step(g, A, A)
+    assert tx.dirty == [1] and not tx.sent
+    assert tx.send(1)[NATIVE:] == results["tuned"][1][NATIVE:]
+    step(g, A, A)
+    assert tx.dirty == [1, 1] and not tx.sent
+    assert tx.send()[NATIVE:] == bare[NATIVE:]
+    print(
+        "Registered identity, preview, cancellation, magazine-only commit and undo passed"
+    )
 
 
 def inspect(image):
-    profiles, bare, modified = capture(image)
-    baseline = None
+    results, request, classic, small = captures(image)
     for modules in ([], ["sdk"], ["sdk", "plugin"]):
-        receive = receiver_for(image, modules)
-        broadcast, unicast = map(receive, profiles)
-
-        # Alternate the GU parts so a stale row cannot pass as a fresh receipt.
-        # Extra bytes exist only in the receiving fixture, after transport.
-        ordinary = receive(bare)
-        parts = receive(modified)
-        restored = receive(bare)
-        assert ordinary[0] != parts[0] and restored == ordinary
-        padded = modified + bytes(range(32))
-        padded_parts = receive(padded)
-        restored = receive(bare)
-        assert padded_parts == parts and restored == ordinary
-        result = broadcast, unicast, ordinary, parts
-        if baseline is None:
-            baseline = result
-        assert result == baseline
-        print("GU", *modules, "broadcast", broadcast, "unicast", unicast)
-        print("parts", parts[0], "read", parts[1], "of", len(padded), "bytes once")
-        print("next profile", restored[0])
+        rx = Endpoint(image, modules)
+        for name, (expected, data) in results.items():
+            actual = rx.receive(data, transport=True)
+            assert actual == expected, (modules, name, expected, actual)
+            assert not rx.sent
+        assert rx.receive(small) == results["insect"][0]
+        rx.receive(classic)
+        assert weapon(rx.g, rx.room())[:2] == (7, 27)
+        print(
+            "GU",
+            *modules,
+            "broadcast, directed, reliable reassembly, native fallback passed",
+        )
+    verify_roster(rx, results, classic, request)
+    verify_commit(image, results)
 
 
 if __name__ == "__main__":

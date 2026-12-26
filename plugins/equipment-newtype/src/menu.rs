@@ -15,10 +15,14 @@ pub(crate) mod widgets;
 pub(super) const SWITCH_LABEL: &str = "切换装备系统";
 
 fn place(flags: u32) -> Place {
-    if flags & host::ONLINE != 0 {
-        Place::OnlineHub
-    } else if flags & (host::BLOCKED | host::QUEST_READY) != 0 {
+    if flags & (host::BLOCKED | host::QUEST_READY) != 0 {
         Place::Preparing
+    } else if flags & host::ONLINE != 0 {
+        if flags & host::HUB != 0 {
+            Place::OnlineHub
+        } else {
+            Place::Preparing
+        }
     } else if flags & host::HUB != 0 {
         Place::OfflineHub
     } else {
@@ -82,12 +86,7 @@ pub(super) fn unavailable(
     let changed = session.place() != place;
     session.set_place(place);
     if !place.may_edit() {
-        let reason = if place == Place::OnlineHub {
-            "请先退出联机"
-        } else {
-            "请先取消出发准备"
-        };
-        return warning(page, false, keys, true, "暂时无法切换", reason);
+        return warning(page, false, keys, true, "暂时无法切换", "请先取消出发准备");
     }
     if keys & B != 0 {
         return host::PASS;

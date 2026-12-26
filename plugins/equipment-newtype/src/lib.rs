@@ -25,6 +25,7 @@ mod entry {
         character::System,
         content::Catalog,
         pack::{LIMIT, Pack, Registry},
+        profile::{self, EquipmentSnapshot},
         session::Session,
     };
     use forge::log::prelude::error;
@@ -87,7 +88,12 @@ mod entry {
             menu: page,
             battle,
         };
-        if !host::register(&listener, c"equipment-newtype", c"json.zst") {
+        let profile = host::Profile {
+            tag: profile::TAG,
+            snapshot: publish_outfit,
+            inspect,
+        };
+        if !host::register_online(listener, profile, c"equipment-newtype", c"json.zst") {
             return Err("equipment provider already registered".into());
         }
         let enabled = host::enable_menus();
@@ -199,6 +205,34 @@ mod entry {
             })
             .flatten()
             .is_some()
+    }
+
+    unsafe extern "C" fn publish_outfit(ctx: *mut (), sink: host::Sink) {
+        let bytes = STATE.try_with(|s| {
+            let session = s.as_mut()?.session.as_mut()?;
+            let mut outfit = EquipmentSnapshot::capture(session)?;
+            crate::features::sharpness::publish(session.snapshot()?, &mut outfit);
+            outfit.encode()
+        });
+        if let Some(Some(bytes)) = bytes {
+            unsafe { sink(ctx, bytes.as_ptr(), bytes.len() as u32) };
+        }
+    }
+
+    unsafe extern "C" fn inspect(slot: u32, keys: u32, data: *const u8, len: u32) -> bool {
+        STATE
+            .try_with(|s| {
+                let runtime = s.as_mut()?;
+                if data.is_null() || !runtime.menus_enabled || !overlay::ready() {
+                    runtime.panels.close_peer();
+                    return None;
+                }
+                let bytes = unsafe { core::slice::from_raw_parts(data, len as usize) };
+                let catalog = runtime.definitions.as_deref()?;
+                Some(runtime.panels.inspect(catalog, slot, keys, bytes))
+            })
+            .flatten()
+            .unwrap_or(false)
     }
 
     impl Runtime {

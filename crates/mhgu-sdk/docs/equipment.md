@@ -173,6 +173,9 @@ SDK 实例的工房列表预留一行同名强化，另有七个派生目标。�
 
 | 调用或事件 | 约定 |
 | --- | --- |
+| `register_online` | 为同一提供方启用联机私有配装和一份可选详情。传入 `Listener`、`Profile`、前缀和扩展名。按注册结构的 `size` 读取附加描述符，`EquipmentSessionV3` 函数表和普通 `register` 不变 |
+| `Profile::snapshot` | 当 `LOAD` 或菜单回调更新过投影，回调返回后才采集最终生效的公开字节。同步调用一次 `Sink`，没有详情可不调用。四字节 `tag`、编码和版本由提供方决定，宿主管理长度与发送预算 |
+| `Profile::inspect` | 启用菜单后，宿主按成员列表当前槽传入按键和本次只读字节。指针只在调用期间有效。返回 `true` 显示自绘页，返回 `false` 沿用 GU。关闭时传空指针。查看不要求本机已有投影 |
 | `Listener::character` | `LOAD` 给出角色槽和八字节身份。身份为零时停用会话。`SNAPSHOT` 时可调用 `stage`，再用 `read_file` 读取 `TEMP` 检查内容。`COMMITTED` 后调用 `finish(slot, true)`，`ABORTED` 时可撤回当前暂存，`INTERRUPTED` 要保留待恢复数据。文件格式、版本、重试和冲突处理由提供方决定 |
 | `Listener::menu` | `ENTRY` 查询原版装备管理菜单的追加项，返回 `DISPLAY` 和一行非空文字启用，返回 `PASS` 保留六项。`OPEN` 和 `ROOT` 进入页面，`INPUT` 收到 GU 按键与场景标志，`CLOSED` 释放临时状态。子页面返回 `DISPLAY` 时提交至多六行 UTF-8 文本和选中行，宿主同步光标、高亮和行首标记。`PASS` 交回 GU，`DISMISS` 关闭页面并消费当前按键 |
 | `enable_menus()` | 已注册的提供方按需启用 `mhgu::EquipmentMenuV3`（`EQM3`）。个人状态、铁匠工房、装备店分别发送 `STATUS`、`SMITHY`、`SHOP`。开始菜单的「装备详情」也发送 `STATUS`，本次打开和后续 `INPUT` 的 flags 含 `EQUIPMENT_DETAILS`，可据此默认选中武器。首次事件不携带进入时的确认键。返回 `OVERLAY` 后由提供方绘制，逐帧收到 `INPUT`，返回 `PASS` 时原生控制器继续处理。鼠标等非手柄输入退出最外层时可返回 `BACK`，由宿主在本次更新中执行一次返回。两个 `STATUS` 入口在原版窗口初始化前请求接管，接管后退出时只调用取消音效和关闭流程。退出和强制关闭释放临时状态 |
@@ -185,7 +188,7 @@ SDK 实例的工房列表预留一行同名强化，另有七个派生目标。�
 | `art_limit`、`hunter_arts`、`allows_art` | 按 GU 风格取得狩技栏和 SP 上限，按原生装备类别查询当前猎人已解锁且可用的狩技 |
 | `extra_styles(kind)`、`project_style(loadout, id)` | 可选的 `mhgu::EquipmentStylesV1`（`EYS1`）按原生装备类别列出已注册的额外风格、说明、狩技槽和 SP 上限。用 `u16` 单独提交风格编号，`Loadout.style` 保持公会索引 0。缺服务、类别不符或独立武器均不会绑定额外风格 |
 | `art_description(id)` | 从同一可选服务复制 GU 狩技的本地化简短说明。无服务或无法读取时返回 `None` |
-| `project`、`projected` | 提交已计算的 `Loadout` 或传入 `None` 恢复原装备。检查模型表行、风格、狩技和弹种，匹配时仅改猎人的私有副本。固定斗技配装、联机、猎猫及其他猎人不应用个人副本 |
+| `project`、`projected` | 提交已计算的 `Loadout` 或传入 `None` 恢复原装备。检查模型表行、风格、狩技和弹种，匹配时仅改猎人的私有副本。固定斗技配装、猎猫及其他猎人不应用个人副本。联机使用须通过 `register_online` 启用 |
 | `registered(kind, id, upgrade)` | 通过注册器核对具有可用模型的独立近战武器，返回此风格的狩技栏位数。强化从 0 开始，缺定义或类型不匹配返回 `None`。狩技查询类别 0 只返回通用狩技 |
 | `parameter(actor, tag)` | 只读取当前猎人所绑定的私有装备参数。键是四字节，值是有符号 32 位整数。其他猎人、普通装备、未提交参数时返回 `None`。参数的含义由提交者和使用方约定 |
 | `Listener::battle` | 仅派发已订阅的事件。拔收刀时设置 `BattleReply.update_stats` 才提交返回的绝对属性值。成功格挡及近战命中后可请求一次锋利度回复。内容方负责条件、数值和资源清理 |

@@ -14,7 +14,7 @@ use alloc::{
 };
 use serde::{Deserialize, Serialize};
 
-mod base_stats;
+pub(crate) mod base_stats;
 
 pub type Table<T> = BTreeMap<String, T>;
 

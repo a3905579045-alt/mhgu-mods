@@ -15,7 +15,12 @@ use crate::{
     gu::{gu, read, set},
     weapon::{inventory, local_hunter, quest_equipment, records, resource},
 };
-use mhgu_sdk::equipment_session::{HUB, Loadout, Part};
+use mhgu_sdk::equipment_session::{HUB, Loadout, ONLINE, Part};
+
+fn available() -> bool {
+    let scene = flags();
+    matches!(scene, 0 | HUB) || scene == (HUB | ONLINE)
+}
 
 const HUNTERS: u32 = 0x1885b58;
 const RENDERER: u32 = 0x184d750;
@@ -468,15 +473,15 @@ impl Preview {
     unsafe fn update(&mut self, host: Host, candidate: Option<&Loadout>) -> State {
         if self.0.as_ref().is_some_and(|v| {
             !unsafe { v.owns(host) && live_camera(v.viewer) } || v.tables != global(0x1856b18)
-        }) || flags() & !HUB != 0
-            || unsafe { read::<u32>(global(0x188ca48), 48) } >= 4
+        }) || !available()
             || unsafe { host.viewer() }.is_none()
         {
             return State::Unavailable;
         }
         let local = unsafe { local_hunter() };
         let source = quest_equipment::source(unsafe { inventory::actor_equipment(local) });
-        let Some(committed) = selected(source).filter(|_| {
+        let slot = unsafe { read::<u32>(global(0x188ca48), 48) };
+        let Some(committed) = selected(slot, source).filter(|_| {
             local != 0
                 && unsafe { read::<u32>(local, 5064) == 1 && read::<u32>(local, 5068) & 8 == 0 }
         }) else {
@@ -559,7 +564,7 @@ impl Preview {
                 set(viewer, 120, 0u32);
                 set(viewer, 54, 0u8);
                 // Repopulate from GU only when its source still exists.
-                if flags() & !HUB == 0 && global(0x1856b18) == active.tables {
+                if available() && global(0x1856b18) == active.tables {
                     gu!(0x4ac7e8, viewer);
                 } else {
                     clear_outfit(viewer + OUTFIT);

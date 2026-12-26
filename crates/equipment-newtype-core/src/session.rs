@@ -26,7 +26,7 @@ pub enum Place {
 }
 impl Place {
     pub fn may_edit(self) -> bool {
-        matches!(self, Self::Village | Self::OfflineHub)
+        matches!(self, Self::Village | Self::OfflineHub | Self::OnlineHub)
     }
 }
 

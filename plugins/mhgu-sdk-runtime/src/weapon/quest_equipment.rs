@@ -6,10 +6,10 @@ use alloc::{boxed::Box, collections::BTreeMap};
 use core::cell::UnsafeCell;
 use mhgu_sdk::sync::Shared;
 
-struct Equipment(Box<UnsafeCell<[u32; 344]>>);
+pub(super) struct Equipment(Box<UnsafeCell<[u32; 344]>>);
 
 impl Equipment {
-    fn address(&self) -> u32 {
+    pub(super) fn address(&self) -> u32 {
         self.0.get() as u32
     }
 
@@ -34,7 +34,7 @@ impl Equipment {
         }
     }
 
-    unsafe fn projected(source: u32, view: &Projected) -> Option<Self> {
+    pub(super) unsafe fn projected(source: u32, view: &Projected) -> Option<Self> {
         let equipment = unsafe { Self::copy_from(source) };
         if !unsafe { projection::fill(equipment.address(), view) } {
             return None;
@@ -128,6 +128,11 @@ pub(super) fn refresh(view: Option<&Projected>) -> bool {
         base
     };
     unsafe {
+        // GU recalculates the original record before an online send, even
+        // after this actor has left. It no longer owns the original record.
+        if old == base && dest != base && read::<u32>(base, 1292) == actor {
+            gu!(0x26fd90, base, 0);
+        }
         set(actor, 5060, dest);
         gu!(0x26fd90, dest, actor);
         super::model::refresh_weapon(actor, dest + 24);
@@ -203,7 +208,7 @@ unsafe fn create_hunter(manager: u32, slot: u32, kind: u32, source: u32) -> u32 
     };
     // An explicit simulation owns its loadout even if seeded from the player's cEquip.
     let view = if plan.is_none() {
-        projection::selected(source)
+        projection::selected(slot, source)
     } else {
         None
     };
@@ -214,6 +219,7 @@ unsafe fn create_hunter(manager: u32, slot: u32, kind: u32, source: u32) -> u32 
             }
         }
         let Some(equipment) = (unsafe { Equipment::projected(source, projected) }) else {
+            projection::unavailable();
             return original!(manager, slot, kind, source);
         };
         Some(equipment)

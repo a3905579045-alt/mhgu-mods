@@ -12,7 +12,7 @@ use equipment_newtype_core::{
     character::{ArmorAppearances, ArmorPreset, Id, Save, Slot, System as Ruleset},
     content::{Catalog, Decoration, Product},
     loadout::Snapshot,
-    session::{Command, Place, Preview, Session},
+    session::{Command, Preview, Session},
     stat::Stat,
 };
 use mhgu_sdk::equipment_session as host;
@@ -175,6 +175,7 @@ fn removes_arts(session: &Session, preview: &Preview) -> bool {
 pub(crate) struct Panels {
     extensions: extensions::Registry,
     icons: gear::Icons,
+    peer: Option<paint::peer::Peer>,
     setup: styles::Setup,
     tree: tree::State,
     armor_grid: workshop::ArmorGrid,

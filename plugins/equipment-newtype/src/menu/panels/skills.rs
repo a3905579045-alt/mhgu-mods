@@ -22,6 +22,41 @@ impl SkillRow {
     }
 }
 
+pub(super) fn peer_rows(
+    catalog: &Catalog,
+    snapshot: &equipment_newtype_core::profile::EquipmentSnapshot,
+) -> Vec<SkillRow> {
+    let mut rows = Vec::new();
+    for (id, &level) in &snapshot.skills {
+        if level == 0 {
+            continue;
+        }
+        let reward = catalog.skills.get(id).and_then(|s| s.levels.get(&level));
+        rows.push(SkillRow {
+            title: skill_name(catalog, id).into(),
+            value: format!("Lv.{level}"),
+            description: reward.map_or_else(String::new, |r| r.description.clone()),
+            active: true,
+            ..SkillRow::default()
+        });
+    }
+    for (id, &count) in &snapshot.series {
+        let title = catalog
+            .series
+            .get(id)
+            .map(|s| &s.name)
+            .filter(|s| !s.is_empty());
+        rows.push(SkillRow {
+            title: title.unwrap_or(id).clone(),
+            value: format!("{count} 件"),
+            series: true,
+            active: true,
+            ..SkillRow::default()
+        });
+    }
+    rows
+}
+
 fn skill_rows(catalog: &Catalog, before: Option<&Snapshot>, s: &Snapshot) -> Vec<SkillRow> {
     let mut out = Vec::new();
     let name = |slot: &Slot| equipment_name(catalog, &s.definitions[slot]);

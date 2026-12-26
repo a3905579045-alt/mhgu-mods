@@ -324,6 +324,7 @@ pub(crate) fn input(owner: u32, state: u32, back: &mut bool) -> bool {
     let input = if opened { pressed } else { 0 };
     let mut page = Page::EMPTY;
     let reply = unsafe { (listener.menu)(event, input, flags(), &mut page) };
+    super::commit();
     if reply == api::OVERLAY {
         // The provider owns drawing and focus. Leave GU's original six rows
         // and current index alone, including on idle frames.

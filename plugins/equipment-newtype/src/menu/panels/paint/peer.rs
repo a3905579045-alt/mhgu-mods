@@ -1,0 +1,277 @@
+//! One read-only selection. GU owns the roster and the lifetime of the selected player.
+use super::*;
+use crate::features;
+use equipment_newtype_core::{profile::EquipmentSnapshot, weapon::Weapon};
+
+const CENTER: Rect = Rect(354, 74, 585, 570);
+
+pub(in crate::menu::panels) struct Peer {
+    slot: u32,
+    bytes: Vec<u8>,
+    snapshot: Option<EquipmentSnapshot>,
+    weapon: Option<Weapon>,
+    skills: Vec<skills::SkillRow>,
+    part: usize,
+    page: usize,
+    skill: usize,
+}
+
+impl Panels {
+    pub(crate) fn close_peer(&mut self) {
+        if self.peer.take().is_some() && !self.open() {
+            overlay::hide();
+        }
+    }
+
+    pub(crate) fn inspect(
+        &mut self,
+        catalog: &Catalog,
+        slot: u32,
+        keys: u32,
+        bytes: &[u8],
+    ) -> bool {
+        if self.open() {
+            return false;
+        }
+        // Keep failed decodes too, until GU replaces the packet or changes focus.
+        let changed = self
+            .peer
+            .as_ref()
+            .is_none_or(|p| p.slot != slot || p.bytes != bytes);
+        if changed {
+            let snapshot = EquipmentSnapshot::decode(bytes);
+            let weapon = snapshot.as_ref().and_then(|s| s.weapon(catalog));
+            let skills = snapshot
+                .as_ref()
+                .map(|s| skills::peer_rows(catalog, s))
+                .unwrap_or_default();
+            self.peer = Some(Peer {
+                slot,
+                bytes: bytes.into(),
+                snapshot,
+                weapon,
+                skills,
+                part: 0,
+                page: 0,
+                skill: 0,
+            });
+        }
+        let Some(peer) = &mut self.peer else {
+            return false;
+        };
+        let Some(s) = &peer.snapshot else {
+            return false;
+        };
+        if !changed && keys & (PAGE_KEYS | UP | DOWN | ZL | ZR) == 0 {
+            overlay::touch();
+            return true;
+        }
+        let pages = peer
+            .weapon
+            .as_ref()
+            .map_or(features::Pages::None, features::Pages::new);
+        let count = pages.len() + 2;
+        if !changed {
+            let step = if keys & (UP | LEFT | ZL) != 0 { -1 } else { 1 };
+            if keys & (UP | DOWN) != 0 {
+                peer.part = circle(peer.part, step, SLOTS.len());
+                peer.page = 1;
+            } else if keys & PAGE_KEYS != 0 {
+                peer.page = circle(peer.page, step, count);
+            } else {
+                peer.skill = circle(peer.skill, step, peer.skills.len());
+            }
+        }
+
+        let mut c = Canvas::default();
+        c.fill(Rect(0, 0, 1280, 720), 0xf10b0906);
+        divider(&mut c, false);
+        c.label(
+            Rect(29, 4, 600, 50),
+            25,
+            GOLD,
+            Left,
+            &format!("队友装备    {}P", slot + 1),
+        );
+        panel(&mut c, LEFT_BOX);
+        for (i, &part) in SLOTS.iter().enumerate() {
+            let Rect(x, top, w, _) = LEFT_BOX;
+            let y = top + 5 + i as i32 * CELL;
+            let item = s.equipment.get(&part);
+            let selected = i == peer.part && peer.page == 1;
+            if selected {
+                active(&mut c, Rect(x + 10, y, w - 20, CELL));
+            }
+            let def = item
+                .and_then(|it| catalog.equipment.get(&it.equipment))
+                .filter(|d| d.slot == part);
+            self.icons
+                .draw(&mut c, part, def, Rect(x + 24, y + 19, 42, 42), selected);
+            let label = match item.and_then(|it| it.armor_level) {
+                Some(n) => format!("{}   Lv.{n}", PARTS[i]),
+                None => PARTS[i].into(),
+            };
+            c.label(Rect(x + 82, y + 7, w - 102, 28), 16, PALE, Left, &label);
+            let name = item.map_or("—", |it| equipment_name(catalog, &it.equipment));
+            c.label(
+                Rect(x + 82, y + 35, w - 102, 34),
+                20,
+                if selected { LIME } else { WHITE },
+                Left,
+                name,
+            );
+            rule(&mut c, x + 12, y + CELL, w - 24);
+        }
+        panel(&mut c, CENTER);
+        let counter = format!("< {}/{} >", peer.page + 1, count);
+        match peer.page {
+            0 => overview(&mut c, s, peer.weapon.as_ref(), &counter),
+            1 => piece(
+                &mut c,
+                s,
+                catalog,
+                peer.part,
+                peer.weapon.as_ref(),
+                &counter,
+            ),
+            page => pages.draw(&mut c, CENTER, page - 2, &counter),
+        }
+        Self::skill_list(
+            &mut c,
+            &peer.skills,
+            peer.skill,
+            None,
+            peer.skills.len() > 1,
+            None,
+        );
+        c.label(Rect(29, 670, 256, 40), 18, WHITE, Left, "↑↓   装备部位");
+        for (x, key, hint) in [
+            (240, PAGE_KEYS, "切换详情"),
+            (923, X, "随从"),
+            (1100, B, "返回"),
+        ] {
+            draw_key(&mut c, x, 677, key, false);
+            c.label(Rect(x + 41, 670, 140, 40), 18, WHITE, Left, hint);
+        }
+        if peer.skills.len() > 1 {
+            draw_key(&mut c, 488, 677, ZL, false);
+            draw_key(&mut c, 527, 677, ZR, false);
+            c.label(Rect(568, 670, 182, 40), 18, WHITE, Left, "查看技能");
+        }
+        overlay::show(c);
+        true
+    }
+}
+
+fn attack(c: &mut Canvas, stats: &Stats, weapon: Option<&Weapon>, r: Rect) {
+    let Rect(x, _, w, h) = r;
+    let top = details::attack(c, stats, weapon.and_then(|w| w.offhand.as_ref()), r);
+    if let Some(weapon) = weapon {
+        let top = sharpness::draw_edge(c, weapon.sharpness, Rect(x, top, w, h));
+        features::summary(
+            c,
+            weapon,
+            equipment_newtype_api::panel::STATS,
+            Rect(x, top, w, h),
+        );
+    }
+}
+
+fn overview(c: &mut Canvas, s: &EquipmentSnapshot, weapon: Option<&Weapon>, counter: &str) {
+    let Rect(x, y, w, _) = page_body(c, CENTER, "装备能力值", counter);
+    let col = w / 2 - 14;
+    heading(c, x, y, col, "攻击状态");
+    attack(c, &s.stats, weapon, Rect(x, y + 37, col, 38));
+    Panels::defense(c, &s.stats, x + w - col, y, col);
+}
+
+fn piece(
+    c: &mut Canvas,
+    s: &EquipmentSnapshot,
+    catalog: &Catalog,
+    part: usize,
+    weapon: Option<&Weapon>,
+    counter: &str,
+) {
+    let slot = SLOTS[part];
+    let Rect(x, y, w, _) = page_body(c, CENTER, PARTS[part], counter);
+    let Some(item) = s.equipment.get(&slot) else {
+        c.label(Rect(x, y, w, 45), 20, DIM, Center, "未装备");
+        return;
+    };
+    c.label(
+        Rect(x, y, w, 37),
+        22,
+        WHITE,
+        Left,
+        equipment_name(catalog, &item.equipment),
+    );
+    let mut top = y + 47;
+    if let Some(look) = item
+        .appearance
+        .as_ref()
+        .and_then(|id| catalog.equipment.get(id))
+    {
+        field(c, Rect(x, top, w, 34), "外观", &look.name, PALE);
+        top += 44;
+    }
+    let col = w / 2 - 14;
+    let right = x + w - col;
+    if slot == Slot::Weapon {
+        attack(c, &item.stats, weapon, Rect(x, top, col, 35));
+    } else if slot.is_armor() {
+        Panels::defense(c, &item.stats, x, top, col);
+    }
+    let mut py = top;
+    for (stat, &amount) in &item.stats {
+        if amount == 0 || py > 597 {
+            continue;
+        }
+        match stat {
+            Stat::Skill(id) => {
+                field(
+                    c,
+                    Rect(right, py, col, 36),
+                    skill_name(catalog, id),
+                    &format!("{amount:+}"),
+                    MINT,
+                );
+                py += 37;
+            }
+            Stat::SocketLevel(id) => {
+                let key = item.sockets.get(id);
+                let stone = key.and_then(|k| catalog.decorations.get(k));
+                icons::jewel(c, right + 22, py + 21, 47, Some(amount as u16), stone);
+                c.label(
+                    Rect(right + 50, py, 47, 43),
+                    16,
+                    GOLD,
+                    Left,
+                    &format!("Lv.{amount}"),
+                );
+                c.label(
+                    Rect(right + 98, py, col - 98, 43),
+                    18,
+                    WHITE,
+                    Left,
+                    key.map_or("空槽", |k| jewel_name(catalog, k)),
+                );
+                py += 44;
+            }
+            Stat::Attack | Stat::Affinity | Stat::Element(_) | Stat::Ailment(_)
+                if slot == Slot::Weapon => {}
+            Stat::Defense | Stat::Resistance(_) if slot.is_armor() => {}
+            _ => {
+                let suffix = if *stat == Stat::Affinity { "%" } else { "" };
+                field(
+                    c,
+                    Rect(right, py, col, 36),
+                    &stat_name(stat),
+                    &format!("{amount:+}{suffix}"),
+                    WHITE,
+                );
+                py += 37;
+            }
+        }
+    }
+}

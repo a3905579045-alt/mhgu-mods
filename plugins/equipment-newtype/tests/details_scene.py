@@ -99,11 +99,14 @@ def verify_details(image, replay, capture):
 
     enter()
     g.cpu.mem_write(g.net + 1598, b"\x01")
+    assert read(0) == weapon
+    g.cpu.mem_write(g.manager + 40028, b"\1")
     assert frame() == 0 and native == [owner] and not g.draw_ui()
     assert frame(B) == 2
     native.clear()
     passthrough()
     g.cpu.mem_write(g.net + 1598, b"\x00")
+    g.cpu.mem_write(g.manager + 40028, b"\0")
     enter()
     assert read() == weapon
     g.run(DESTROY, owner)

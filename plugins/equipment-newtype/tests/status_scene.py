@@ -121,6 +121,7 @@ def verify_status(g, cancel=None, *, on_open=None, capture=None):
             (g.scene + 76, 1),
             (g.actor + 4177, 1),
             (g.net + 1598, 1),
+            (g.get(0x188AD90) + 164, 4),
             (g.pad + 27644, 4),
             (g.pad + 27700, 4),
         )
@@ -303,14 +304,20 @@ def verify_status(g, cancel=None, *, on_open=None, capture=None):
         assert frame(B) == 2 and len(native) == 3
         closed()
 
-        # Losing projection in an open page restores GU before handling B.
+        # Online retains the local page. A fixed arena loadout restores GU.
         enter()
         g.cpu.mem_write(g.net + 1598, b"\x01")
+        assert frame() == 0
+        body()
+        desc = g.alloc(128)
+        g.put(desc + 44, 3)
+        g.put(g.get(0x188AD90) + 164, desc)
         assert frame() == 0 and g.cpu.mem_read(panel + 24, 1)[0] == 1
         assert g.get(owner + 88) == 1 and g.half(panel + 80) == ((4 << 8) | slot)
         closed()
         assert frame(B) == 2
         g.cpu.mem_write(g.net + 1598, b"\x00")
+        g.put(g.get(0x188AD90) + 164, 0)
         enter()
         other = g.alloc(2048)
         assert g.run(DESTROY, other) == other

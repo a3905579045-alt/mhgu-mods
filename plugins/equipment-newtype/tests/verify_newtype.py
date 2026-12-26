@@ -662,7 +662,7 @@ def verify_menu(image):
     assert number(16, 164) < height and g.native_calls == before
     highlighted("Classic")
     guide = step(g, Y)
-    assert "操作说明" in guide and "切回 Classic 并正常保存" in guide
+    assert {"操作说明", "队友装备"} <= set(guide)
     assert "不兼容的客制自动撤销，装不下的珠子退回库存" in guide
     assert step(g, L, R, DOWN, A) == guide and g.snapshot()[1] == 0
     assert "切换装备系统" in step(g, B)
@@ -711,10 +711,13 @@ def verify_scenes(image):
     assert g.focus == 32 and g.get(g.owner + 132) == 6
     g.check([A, DOWN, A], "领取初始装备")
     g.cpu.mem_write(g.net + 1598, b"\x01")
-    g.check([A], "请先退出联机")
-    g.press(B)
-    g.cpu.mem_write(g.net + 1598, b"\x00")
-    g.check([X, DOWN, A], "领取初始装备")
+    # Online without a hub is not an editable scene. Joining the hub
+    # invalidates the old confirmation, even if A was pressed in transition.
+    g.check([A], "暂时无法切换")
+    g.put(g.scene + 76, 7)
+    g.check([A], "切换装备系统")
+    assert g.snapshot()[1] == 0
+    g.check([DOWN, A], "领取初始装备")
     g.put(QUEST + 164, g.alloc(300))
     g.check([A], "请先取消出发准备")
     g.press(B)
@@ -722,12 +725,19 @@ def verify_scenes(image):
     g.save()
     assert FILE not in g.files
     g.put(QUEST + 164, 0)
-    g.put(g.scene + 76, 0)
-    g.check([X, DOWN, A, A], "更换装备")
+    g.check([X, DOWN, A], "领取初始装备")
+    g.cpu.mem_write(g.net + 1598, b"\0")
+    g.check([A], "切换装备系统")
+    assert g.snapshot()[1] == 0
+    g.check([DOWN, A], "领取初始装备")
+    g.cpu.mem_write(g.net + 1598, b"\1")
+    g.check([A], "切换装备系统")
+    assert g.snapshot()[1] == 0
+    g.check([DOWN, A, A], "更换装备")
     assert g.snapshot()[1] == 1
     g.press(B)
     assert g.get(g.owner + 88) == 0
-    print("Offline hub allowed; online or departure invalidates an open confirmation")
+    print("Online hub allowed, joining, leaving and preparing invalidate open confirmations")
     eq = g.get(g.actor + 5060)
     room = g.manager + 7004
     g.run(0x26E354, room)
@@ -738,6 +748,7 @@ def verify_scenes(image):
     assert g.half(eq + 30) == 1
     g.stub(g.trampolines[0x27A858], lambda *_: 0)
     g.run(0x27A858, g.actor)
+    g.cpu.hook_del(g.traps.pop(0x276278))  # Resume GU's live slot lookup after despawn.
     g.put(g.manager + 28, 0)
     g.put(g.actor + 5060, 0)
     sources = []
@@ -761,16 +772,29 @@ def verify_scenes(image):
     assert source_for(room, kind=1) != room and g.snapshot()[1] == 1
     other = g.manager + 8380
     assert source_for(other, slot=1, kind=1) == other
-    g.cpu.mem_write(g.net + 1598, b"\x01")
-    assert source_for(g.classic) == g.classic and g.snapshot()[1] == 0
+    assert source_for(g.classic, slot=1) == g.classic
+    for local in range(4):
+        g.put(g.scene + 48, local)
+        for kind in (0, 1):
+            assert source_for(g.classic, slot=local, kind=kind) != g.classic
+            assert g.snapshot()[1] == 1
+    g.put(g.scene + 48, 0)
     g.cpu.mem_write(g.net + 1598, b"\0")
     g.put(g.manager + 40028, 1)
     assert source_for(g.classic, kind=1) == g.classic and g.snapshot()[1] == 0
     g.put(g.manager + 40028, 0)
     assert source_for(g.classic) != g.classic and g.snapshot()[1] == 1
-    print(
-        "Native copy-back preserved, arena and Prowler bypass, remote hunter untouched, personal reentry"
-    )
+    # If a previously available GU body disappears, the rebuilt hunter
+    # must not claim an active projection or lose the saved preference.
+    rows = g.get(g.blade + 100)
+    g.put(g.blade + 100, 1)
+    assert source_for(g.classic) == g.classic and g.snapshot()[1] == 0
+    g.save()
+    assert unpack(g.files[FILE])["preferred_system"] == "newtype"
+    g.put(g.blade + 100, rows)
+    g.select()
+    assert source_for(g.classic) != g.classic and g.snapshot()[1] == 1
+    print("Copy-back, arena, Prowler, remote slot and unavailable model isolation passed")
 
 
 def enter_quest(g):

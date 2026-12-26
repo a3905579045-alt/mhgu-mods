@@ -190,6 +190,7 @@ pub(super) fn input(owner: u32, scene: u32, back: &mut bool) -> bool {
     let mut page = api::Page::EMPTY;
     // The edge which opened the native controller must not confirm a choice.
     let reply = unsafe { (listener.menu)(event, if opened { keys } else { 0 }, flags, &mut page) };
+    super::commit();
     if reply == api::OVERLAY {
         CURRENT.with(|s| *s = Some((owner, scene)));
         true

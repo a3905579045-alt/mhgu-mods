@@ -1,0 +1,121 @@
+//! Read-only equipment details. Only the current outfit crosses the network.
+//! The SDK owns the tagged envelope, GU fields, sender identity and lifetime.
+use crate::{
+    character::{Slot, Sockets},
+    content::{Catalog, Table, base_stats},
+    feature::Feature,
+    frame,
+    session::Session,
+    stat::Stats,
+    weapon::Weapon,
+};
+use alloc::{collections::BTreeMap, string::String, vec::Vec};
+use serde::{Deserialize, Serialize};
+
+pub const TAG: [u8; 4] = *b"NTL\x01";
+// Fastest writes a 128 KiB window even for a single small block.
+const WINDOW: u64 = 128 * 1024;
+const MAX_CBOR: usize = 8 * 1024;
+
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+pub struct EquipmentSnapshot {
+    pub equipment: BTreeMap<Slot, EquippedItem>,
+    #[serde(with = "base_stats")]
+    pub stats: Stats,
+    #[serde(default, skip_serializing_if = "Table::is_empty")]
+    pub skills: Table<u16>,
+    #[serde(default, skip_serializing_if = "Table::is_empty")]
+    pub series: Table<u16>,
+}
+
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+pub struct EquippedItem {
+    pub equipment: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub appearance: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub armor_level: Option<u16>,
+    #[serde(with = "base_stats")]
+    pub stats: Stats,
+    #[serde(default, skip_serializing_if = "Table::is_empty")]
+    pub features: Table<Feature>,
+    #[serde(default, skip_serializing_if = "Sockets::is_empty")]
+    pub sockets: Sockets,
+}
+
+impl EquipmentSnapshot {
+    pub fn capture(session: &mut Session) -> Option<Self> {
+        let mut equipment = BTreeMap::new();
+        for (slot, id) in session.snapshot()?.outfit.equipped.clone() {
+            let panel = session.panel(id).ok()?;
+            let active = session.snapshot()?;
+            let item = session.saved()?.instances.get(&id)?;
+            // Set bonuses and skills may have changed the weapon after panel settlement.
+            let features = if slot == Slot::Weapon {
+                &active.weapon_features
+            } else {
+                &panel.features
+            };
+            equipment.insert(
+                slot,
+                EquippedItem {
+                    equipment: item.equipment.clone(),
+                    appearance: active.appearances.get(&slot).cloned(),
+                    armor_level: item.armor_level,
+                    stats: panel.stats.clone(),
+                    features: features.clone(),
+                    sockets: item.sockets.clone(),
+                },
+            );
+        }
+        let active = session.snapshot()?;
+        Some(Self {
+            equipment,
+            stats: active.stats.clone(),
+            skills: active
+                .skills
+                .iter()
+                .map(|(id, level)| (id.clone(), level.active))
+                .collect(),
+            series: active.counts.clone(),
+        })
+    }
+
+    pub fn encode(&self) -> Option<Vec<u8>> {
+        let body = serde_cbor::to_vec(self).ok()?;
+        (body.len() <= MAX_CBOR).then(|| frame::compress(&body))
+    }
+
+    pub fn decode(bytes: &[u8]) -> Option<Self> {
+        let body = frame::decompress(bytes, WINDOW, MAX_CBOR).ok()?;
+        let result: Self = serde_cbor::from_slice(&body).ok()?;
+        if !result.equipment.contains_key(&Slot::Weapon)
+            || result.equipment.iter().any(|(slot, item)| {
+                item.equipment.is_empty()
+                    || slot.is_armor() != item.armor_level.is_some()
+                    || item.armor_level == Some(0)
+            })
+        {
+            return None;
+        }
+        Some(result)
+    }
+
+    /// Use local templates to interpret the transmitted result. Never apply local
+    /// gear stats, modifiers, skills or effects to a peer.
+    pub fn weapon(&self, catalog: &Catalog) -> Option<Weapon> {
+        let item = self.equipment.get(&Slot::Weapon)?;
+        let definition = catalog.equipment.get(&item.equipment)?;
+        if definition.slot != Slot::Weapon {
+            return None;
+        }
+        let mut features = item.features.clone();
+        features.retain(|key, feature| {
+            catalog
+                .templates
+                .get(key)
+                .is_some_and(|t| t.validate(feature).is_ok())
+        });
+        Weapon::resolve(definition.model?, &features, &catalog.templates).ok()
+    }
+}

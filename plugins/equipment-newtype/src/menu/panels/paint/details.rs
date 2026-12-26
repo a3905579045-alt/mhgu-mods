@@ -35,22 +35,8 @@ impl Panels {
         if d.snapshot.is_none() {
             return;
         }
-        let Rect(x, y, w, h) = SKILLS;
-        panel(c, SKILLS);
-        header(c, SKILLS, "发动技能", "");
         let rows = &self.skill_rows;
-        if rows.is_empty() {
-            c.label(
-                Rect(x + 16, y + 77, w - 32, 38),
-                18,
-                DIM,
-                Center,
-                "暂无发动技能",
-            );
-            return;
-        }
         let inspecting = self.current.on_right;
-        let show_sources = inspecting && self.current.sources;
         let part = match self.view() {
             Status | Equipment | Replace | Jewels | Slots if !inspecting => Some(self.part_index()),
             _ => None,
@@ -61,6 +47,31 @@ impl Panels {
             part.and_then(|index| rows.iter().position(|r| r.contributed_by(index)))
                 .unwrap_or_default()
         };
+        Self::skill_list(c, rows, focus, part, inspecting, Some(self));
+    }
+
+    pub(super) fn skill_list(
+        c: &mut Canvas,
+        rows: &[skills::SkillRow],
+        focus: usize,
+        part: Option<usize>,
+        inspecting: bool,
+        controls: Option<&Self>,
+    ) {
+        let Rect(x, y, w, h) = SKILLS;
+        panel(c, SKILLS);
+        header(c, SKILLS, "发动技能", "");
+        if rows.is_empty() {
+            c.label(
+                Rect(x + 16, y + 77, w - 32, 38),
+                18,
+                DIM,
+                Center,
+                "暂无发动技能",
+            );
+            return;
+        }
+        let show_sources = inspecting && controls.is_some_and(|p| p.current.sources);
         let mut heights = Vec::new();
         for (i, row) in rows.iter().enumerate() {
             let descriptions = Canvas::lines(&row.description, w - 46, 17).len().min(3);
@@ -118,7 +129,7 @@ impl Panels {
             if selected {
                 active(c, Rect(x + 12, y0, w - 24, heights[i]));
             }
-            if self.pane_labels().is_some() {
+            if controls.is_some_and(|p| p.pane_labels().is_some()) {
                 c.hits
                     .add(Rect(x + 12, y0, w - 24, heights[i]), Target::Secondary(i));
             }

@@ -8,6 +8,8 @@ pub mod stat;
 pub type Result<T> = core::result::Result<T, alloc::string::String>;
 
 pub mod character;
+mod frame;
+pub mod profile;
 pub mod save;
 
 pub mod battle;

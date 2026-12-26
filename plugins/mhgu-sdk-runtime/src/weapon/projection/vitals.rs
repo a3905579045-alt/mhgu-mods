@@ -1,28 +1,10 @@
 //! Read GU's status panel on the game thread. No actor or cEquip is retained.
-use super::{bound, global, projected, quest_equipment};
+use super::{bound, global, local_scene, projected, quest_equipment};
 use crate::{
     gu::{gu, read},
     weapon::{inventory, local_hunter},
 };
 use mhgu_sdk::equipment_session::{NativeStatus, StatusValues};
-
-fn local_scene() -> Option<(u8, bool)> {
-    let scene = global(0x188ca48);
-    if scene == 0 {
-        return None;
-    }
-    // 276278 indexes the manager with 3F8398's local room slot.
-    let slot = unsafe { read::<u32>(scene, 48) };
-    if slot >= 4 {
-        return None;
-    }
-    let quest = match unsafe { read::<u32>(scene, 28) } {
-        2..=4 => false,
-        5 | 6 | 8 => true, // 3F8634
-        _ => return None,
-    };
-    Some((slot as u8, quest))
-}
 
 /// Low half: health. High half: stamina in displayed units. Zero: unavailable.
 pub(super) extern "C" fn vitals() -> u32 {

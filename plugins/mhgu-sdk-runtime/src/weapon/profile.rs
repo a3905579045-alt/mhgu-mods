@@ -1,12 +1,14 @@
-//! Style identity carried alongside GU's room equipment records.
+//! Weapon identity and optional public details follow GU room and departure records.
 mod room;
 mod native;
+pub(crate) mod public;
 pub(super) use room::{bind_room, forget_hunter};
 use super::{
     gu, inventory, local_hunter, model,
     records::{self, DisplayEquipment},
     style::{Entry, active_equipment, controller, registered_entry},
 };
+use alloc::sync::Arc;
 use mhgu_sdk::sync::Shared;
 
 const MANAGER: u32 = 0x1885b58;
@@ -31,14 +33,13 @@ fn custom_params_checksum(id: u16, upgrade: u16, params: [u8; 8]) -> u32 {
 }
 
 #[derive(Clone, Copy)]
-struct PeerProfile {
-    manager: u32,
+struct WeaponIdentity {
     style: Option<u32>,
     weapon: u32,
     display: Option<DisplayEquipment>,
 }
 
-impl PeerProfile {
+impl WeaponIdentity {
     fn entry(self) -> Option<&'static Entry> {
         if let Some(w) = self.display
             && w.definition.native.is_none()
@@ -49,7 +50,7 @@ impl PeerProfile {
             .filter(|entry| entry.kind.is_none() && entry.style.weapon == self.weapon)
     }
 
-    unsafe fn decode(packet: u32, sender: usize, manager: u32) -> Result<Option<Self>, ()> {
+    unsafe fn decode(packet: u32, sender: usize) -> Result<Option<Self>, ()> {
         let flags: u32 = unsafe { read(packet + ATTR) };
         let independent = flags & EQUIPMENT_MASK == EQUIPMENT_TAG;
         let style = (flags & TAG_MASK == TAG).then_some((flags >> 4) & 0xffff);
@@ -82,7 +83,6 @@ impl PeerProfile {
         // Keep an unresolved tag distinct from an untagged GU loadout.
         Ok(
             (independent || style.is_some() || display.is_some()).then(|| Self {
-                manager,
                 style,
                 weapon: unsafe { equipment_weapon(packet + 8) },
                 display,
@@ -91,20 +91,27 @@ impl PeerProfile {
     }
 }
 
-// Equipment may precede the hunter. Only retire the profile when the slot leaves.
-#[derive(Clone, Copy, Default)]
-struct RoomSlot {
-    profile: Option<PeerProfile>,
-    departure: Departure,
-    actor: u32,
-    pending: Option<[f32; 3]>,
+// GU can carry provider details on an ordinary untagged weapon. Keep both
+// parts together even when GU freezes an empty record for the quest.
+#[derive(Clone, Default)]
+struct EquipmentProfile {
+    manager: u32,
+    identity: Option<WeaponIdentity>,
+    details: Option<Arc<[u8]>>,
 }
 
-#[derive(Clone, Copy, Default)]
-enum Departure {
-    #[default]
-    Pending,
-    Copied(Option<PeerProfile>),
+impl EquipmentProfile {
+    fn identity(&self, manager: u32) -> Option<WeaponIdentity> {
+        self.identity.filter(|_| self.manager == manager)
+    }
+}
+
+#[derive(Default)]
+struct RoomSlot {
+    profile: EquipmentProfile,
+    departure: Option<EquipmentProfile>,
+    actor: u32,
+    pending: Option<[f32; 3]>,
 }
 
 impl RoomSlot {
@@ -116,10 +123,19 @@ impl RoomSlot {
     }
 }
 
-static ROOM: Shared<[RoomSlot; PLAYERS]> = Shared::new([RoomSlot {
-    profile: None, departure: Departure::Pending, actor: 0, pending: None,
-}; PLAYERS]);
-static RECEIVING: Shared<Option<(u32, u32, PeerProfile)>> = Shared::new(None);
+static ROOM: Shared<[RoomSlot; PLAYERS]> = Shared::new([const { RoomSlot {
+    profile: EquipmentProfile { manager: 0, identity: None, details: None },
+    departure: None,
+    actor: 0,
+    pending: None,
+} }; PLAYERS]);
+
+struct Incoming {
+    sender: u32,
+    equipment: u32,
+    profile: EquipmentProfile,
+}
+static RECEIVING: Shared<Option<Incoming>> = Shared::new(None);
 
 unsafe fn read<T: Copy>(address: u32) -> T {
     unsafe { (address as *const T).read_unaligned() }
@@ -162,19 +178,19 @@ pub(super) unsafe fn native_status_entry(equipment: u32) -> Option<&'static Entr
             return active_equipment(equipment);
         }
         crate::weapon::party::record_style(equipment)
-            .or_else(|| room(equipment).and_then(PeerProfile::entry))
+            .or_else(|| room(equipment).and_then(WeaponIdentity::entry))
     }
 }
 
-unsafe fn room(equipment: u32) -> Option<PeerProfile> {
+unsafe fn room(equipment: u32) -> Option<WeaponIdentity> {
     unsafe {
         let manager: u32 = read(forge::mem::text_addr() + MANAGER);
         if manager == 0 || !(manager + 7004..manager + 12508).contains(&equipment) {
             return None;
         }
         let slot = (equipment - manager - 7004) / 1376;
-        let peer = ROOM.with(|room| room[slot as usize].profile)?;
-        if peer.manager != manager || equipment != manager + 7004 + 1376 * slot
+        let peer = ROOM.with(|room| room[slot as usize].profile.identity(manager))?;
+        if equipment != manager + 7004 + 1376 * slot
             || gu!(0x27617c, manager, slot) != equipment
             || peer.weapon != equipment_weapon(equipment)
         {
@@ -200,19 +216,24 @@ pub(super) unsafe fn copy_departure(dest: u32, source: u32) {
         return;
     }
     let from_room = source == manager + 7004 + offset;
-    let profile = ROOM.with(|room| {
+    let display = ROOM.with(|room| {
         let slot = &mut room[(offset / 1376) as usize];
-        let profile = slot.profile.filter(|p| from_room && p.manager == manager);
-        slot.departure = Departure::Copied(profile);
-        profile
+        let frozen = if from_room && slot.profile.manager == manager {
+            slot.profile.clone()
+        } else {
+            EquipmentProfile::default()
+        };
+        let display = frozen.identity.and_then(|p| p.display);
+        slot.departure = Some(frozen);
+        display
     });
     if from_room {
-        records::remember(dest, profile.and_then(|p| p.display));
+        records::remember(dest, display);
     }
 }
 
 // A tagged but unresolved style must suppress the fallback for untagged packets.
-unsafe fn peer_in_slot(slot: usize, equipment: u32) -> Option<PeerProfile> {
+unsafe fn peer_in_slot(slot: usize, equipment: u32) -> Option<WeaponIdentity> {
     let equipment = super::quest_equipment::source(equipment);
     if equipment == 0 {
         return None;
@@ -221,21 +242,21 @@ unsafe fn peer_in_slot(slot: usize, equipment: u32) -> Option<PeerProfile> {
     let peer = ROOM.with(|room| {
         let member = room.get(slot)?;
         if equipment == manager + 1500 + 1376 * slot as u32
-            && let Departure::Copied(snapshot) = member.departure
+            && let Some(snapshot) = &member.departure
         {
-            snapshot
+            snapshot.identity(manager)
         } else {
-            member.profile
+            member.profile.identity(manager)
         }
     })?;
-    if manager != peer.manager || unsafe { equipment_weapon(equipment) } != peer.weapon {
+    if unsafe { equipment_weapon(equipment) } != peer.weapon {
         return None;
     }
     Some(peer)
 }
 
 pub(super) unsafe fn peer_style(slot: usize, equipment: u32) -> Option<Option<&'static Entry>> {
-    unsafe { peer_in_slot(slot, equipment).map(PeerProfile::entry) }
+    unsafe { peer_in_slot(slot, equipment).map(WeaponIdentity::entry) }
 }
 
 pub(super) unsafe fn peer_display_in_slot(slot: usize, equipment: u32) -> Option<DisplayEquipment> {
@@ -306,6 +327,15 @@ unsafe fn send_equipment(equipment: u32, flags: u32, send: impl FnOnce(u32, u32)
     if equipment == 0 || unsafe { read::<u8>(equipment + 1236) } == 15 {
         return send(equipment, flags);
     }
+    if let Some((view, bytes)) = public::outgoing(equipment)
+        && let Some(copy) = (unsafe { super::quest_equipment::Equipment::projected(equipment, &view) })
+    {
+        return public::sending(bytes, || unsafe { send_native(copy.address(), flags, send) });
+    }
+    unsafe { send_native(equipment, flags, send) }
+}
+
+unsafe fn send_native(equipment: u32, flags: u32, send: impl FnOnce(u32, u32) -> u32) -> u32 {
     let shown = unsafe { records::display(equipment) };
     let flags = unsafe { advertised(equipment, shown, flags) };
     let wide = shown.filter(|w| w.definition.native.is_some());
@@ -378,20 +408,29 @@ unsafe fn receive(process: u32, packet: u32, sender: u32) {
     }
     unsafe {
         let manager: u32 = read(forge::mem::text_addr() + MANAGER);
-        let Ok(style) = PeerProfile::decode(packet, sender as usize, manager) else {
+        let Ok(identity) = WeaponIdentity::decode(packet, sender as usize) else {
             return;
         };
         crate::weapon::party::discard(sender as usize);
         let prior = ROOM
-            .with(|room| room[sender as usize].profile)
+            .with(|room| room[sender as usize].profile.identity(manager))
             .and_then(|p| p.display);
+        let profile = EquipmentProfile {
+            manager,
+            identity,
+            details: public::incoming(packet, sender),
+        };
         let previous = RECEIVING.with(|pending| {
-            core::mem::replace(pending, style.map(|style| (sender, packet + 8, style)))
+            pending.replace(Incoming {
+                sender,
+                equipment: packet + 8,
+                profile,
+            })
         });
         original!(process, packet, sender);
         RECEIVING.with(|pending| *pending = previous);
         let shown = DisplayEquipment::key;
-        if manager != 0 && prior.map(shown) != style.and_then(|p| p.display).map(shown) {
+        if manager != 0 && prior.map(shown) != identity.and_then(|p| p.display).map(shown) {
             let actor: u32 = read(manager + 28 + sender * 4);
             let equipment = inventory::actor_equipment(actor);
             if equipment != 0
@@ -413,20 +452,19 @@ unsafe fn replace_equipment(manager: u32, slot: u32, equipment: u32) -> u32 {
         return original!(manager, slot, equipment);
     }
     crate::weapon::party::discard(slot as usize);
+    // The Prowler writer has no matching hunter packet and clears both fields.
     let next = RECEIVING.with(|pending| {
-        pending.filter(|&(sender, address, style)| {
-            sender == slot && address == equipment && style.manager == manager
-        }).map(|(_, _, style)| style)
+        pending
+            .take_if(|p| {
+                p.sender == slot && p.equipment == equipment && p.profile.manager == manager
+            })
+            .map(|p| p.profile)
+            .unwrap_or_default()
     });
-    // Switching to a Prowler clears this profile, but the hunter
-    // may return in the very same network session.
-    let previous = ROOM.with(|room| room[slot as usize].profile.take());
+    let previous = ROOM.with(|room| core::mem::take(&mut room[slot as usize].profile));
     let room = manager + 7004 + 1376 * slot;
-    let extended = next.and_then(|p| p.display).is_some()
-        || previous
-            .filter(|peer| peer.manager == manager)
-            .and_then(|p| p.display)
-            .is_some();
+    let extended = next.identity.and_then(|p| p.display).is_some()
+        || previous.identity(manager).and_then(|p| p.display).is_some();
     let out = original!(manager, slot, equipment);
     records::remember(room, None);
     ROOM.with(|room| room[slot as usize].profile = next);
@@ -450,10 +488,10 @@ fn clear_slot(manager: u32, slot: usize) {
     if slot >= PLAYERS {
         return;
     }
+    super::projection::close_roster(Some(slot as u32));
     let old = ROOM.with(|room| core::mem::take(&mut room[slot]));
-    if let Departure::Copied(Some(peer)) = old.departure
-        && peer.manager == manager
-        && peer.display.is_some()
+    if let Some(frozen) = old.departure
+        && frozen.identity(manager).and_then(|p| p.display).is_some()
     {
         records::remember(manager + 1500 + slot as u32 * 1376, None);
     }

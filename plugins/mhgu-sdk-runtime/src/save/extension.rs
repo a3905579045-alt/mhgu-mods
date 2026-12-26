@@ -2,7 +2,7 @@
 use super::{fs, native::Mount};
 use crate::{
     gu::read,
-    weapon::{projection, trade},
+    weapon::{profile, projection, trade},
 };
 use alloc::{ffi::CString, format, string::String, vec::Vec};
 use core::ffi::{CStr, c_char};
@@ -58,6 +58,9 @@ pub(super) fn notify(event: u32, slot: u8) {
     });
     if let Some((handler, id)) = callback {
         handler(event, slot.into(), id);
+        if event == api::LOAD {
+            projection::commit();
+        }
         OWNER.with(|o| {
             if let Some(o) = o {
                 o.phase = 0;
@@ -109,7 +112,13 @@ unsafe extern "C" fn register(
         true
     });
     if accepted {
-        projection::install(forge::mem::text_addr());
+        let base = forge::mem::text_addr();
+        projection::install(base);
+        if unsafe { (*listener).size } >= size_of::<api::OnlineListener>() as u32 {
+            profile::public::install(base, unsafe {
+                (*listener.cast::<api::OnlineListener>()).profile
+            });
+        }
     }
     accepted
 }
