@@ -27,6 +27,9 @@ pub struct EquipmentTree {
     pub nodes: Vec<Node>,
     pub rows: Vec<Vec<usize>>,
     pub columns: usize,
+    // Most links are consecutive entries of a row. Only forks and joins
+    // can pass through a visible lane with both endpoints off screen.
+    cross_rows: Vec<(usize, usize)>,
 }
 
 impl EquipmentTree {
@@ -127,12 +130,30 @@ impl EquipmentTree {
         // Horizontal selection follows the current group before a fork,
         // independently of recipe IDs and pack registration order.
         let rows: Vec<_> = self.nodes.iter().map(|node| node.row).collect();
-        for node in &mut self.nodes {
+        for (i, node) in self.nodes.iter_mut().enumerate() {
             let priority = |i: usize| (rows[i] != node.row, rows[i]);
             node.children.sort_by_key(|&i| priority(i));
             node.routes.sort_by_key(|route| route.from.map(priority));
+            for &child in &node.children {
+                if rows[child] != node.row {
+                    self.cross_rows.push((i, child));
+                }
+            }
         }
         Ok(())
+    }
+
+    pub fn links(&self, lanes: core::ops::Range<usize>) -> impl Iterator<Item = (usize, usize)> {
+        let inline = self
+            .rows
+            .iter()
+            .skip(lanes.start)
+            .take(lanes.len())
+            .flat_map(|row| row.windows(2).map(|pair| (pair[0], pair[1])));
+        inline.chain(self.cross_rows.iter().copied().filter(move |&(a, b)| {
+            let (a, b) = (self.nodes[a].row, self.nodes[b].row);
+            !lanes.is_empty() && a.min(b) < lanes.end && a.max(b) >= lanes.start
+        }))
     }
 
     pub fn vertical(&self, current: usize, column: usize, down: bool) -> usize {

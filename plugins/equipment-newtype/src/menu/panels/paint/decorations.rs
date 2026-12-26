@@ -27,17 +27,9 @@ impl Panels {
         let r = Rect(24, 74, 398, 570);
         if selling {
             let stock = self.stock_rows(d.session, d.catalog).unwrap_or_default();
-            self.list(c, d, r, "装饰品", &stock, self.parent(Stock), List::Context);
+            self.list(c, d, r, "装饰品", List::Context(&stock, self.parent(Stock)));
         } else {
-            self.list(
-                c,
-                d,
-                r,
-                "装饰品",
-                &self.rows,
-                self.current.index,
-                List::Main,
-            );
+            self.list(c, d, r, "装饰品", List::Main);
         }
         let Some((id, count)) = self.sale_info(d.session).ok() else {
             return;

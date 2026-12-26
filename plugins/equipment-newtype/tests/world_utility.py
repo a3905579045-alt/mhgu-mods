@@ -142,12 +142,13 @@ class Hunt(Replay):
             image,
             order,
             fixtures=False,
+            weapons=False,
             before_select=socket_pack() if content else None,
         )
         self.level = level
         if content:
             self.equip_file(
-                "starter_blade", armor={"head": 2}, extra=[armor(level, native_only)]
+                "bherna_great_sword", armor={"head": 2}, extra=[armor(level, native_only)]
             )
             self.eq = enter_quest(self)
         else:

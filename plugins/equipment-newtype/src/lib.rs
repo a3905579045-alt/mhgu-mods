@@ -35,7 +35,7 @@ mod entry {
     use mhgu_sdk::{equipment_session as host, sync::Shared};
 
     struct Runtime {
-        registry: Registry,
+        registry: Option<Registry>,
         definitions: Option<Arc<Catalog>>,
         session: Option<Session>,
         storage: storage::Storage,
@@ -78,7 +78,7 @@ mod entry {
             }
         }
         let runtime = Runtime {
-            registry,
+            registry: Some(registry),
             definitions: None,
             session: None,
             storage: storage::Storage::default(),
@@ -147,7 +147,7 @@ mod entry {
         STATE
             .try_with(|s| {
                 s.as_mut().is_some_and(|r| {
-                    r.definitions.is_none() && r.panels.register_panel(key, positions, title, draw)
+                    r.registry.is_some() && r.panels.register_panel(key, positions, title, draw)
                 })
             })
             .unwrap_or(false)
@@ -157,7 +157,7 @@ mod entry {
         STATE
             .try_with(|s| {
                 s.as_mut()
-                    .is_some_and(|r| r.definitions.is_none() && unsafe { r.combat.register(desc) })
+                    .is_some_and(|r| r.registry.is_some() && unsafe { r.combat.register(desc) })
             })
             .unwrap_or(false)
     }
@@ -190,10 +190,10 @@ mod entry {
         }
         let bytes = unsafe { core::slice::from_raw_parts(ptr, len as usize) };
         STATE.with(|s| {
-            let Some(runtime) = s.as_mut().filter(|r| r.definitions.is_none()) else {
+            let Some(registry) = s.as_mut().and_then(|r| r.registry.as_mut()) else {
                 return false;
             };
-            match Pack::read(bytes).and_then(|p| runtime.registry.register(p)) {
+            match Pack::read(bytes).and_then(|p| registry.register(p)) {
                 Ok(_) => true,
                 Err(reason) => {
                     error!("equipment-newtype: {reason}");
@@ -261,11 +261,14 @@ mod entry {
             if id == 0 {
                 return Err("no guild card identity".into());
             }
-            if self.definitions.is_none() {
-                self.definitions = Some(Arc::new(self.registry.bind()?));
-                self.registry = Registry::default();
+            // Registration closes at the first bind, including when it fails.
+            if let Some(registry) = self.registry.take() {
+                self.definitions = Some(Arc::new(registry.bind()?));
             }
-            let catalog = self.definitions.as_ref().unwrap();
+            let catalog = self
+                .definitions
+                .as_ref()
+                .ok_or("invalid equipment catalog")?;
             let mut session = Session::open(Arc::clone(catalog), id, storage::read(slot, id)?)?;
             if let Some(current) = session.snapshot()
                 && let Err(reason) = game::activate(Some(current))

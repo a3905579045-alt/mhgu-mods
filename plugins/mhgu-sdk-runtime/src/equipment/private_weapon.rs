@@ -165,7 +165,8 @@ pub(crate) fn valid(tables: u32, kind: u16, weapon: &WeaponData) -> bool {
                 }
                 seen[shot as usize] = true;
                 if shot < 33 {
-                    if level.load_enable_shell[shot as usize] == 0 {
+                    // GU tracks special fire separately from ordinary ammo unlocks.
+                    if level.load_shell_count[shot as usize] == 0 {
                         return false;
                     }
                 } else if !level.unique_shell.contains(&shot) {
@@ -187,11 +188,13 @@ pub(crate) fn valid(tables: u32, kind: u16, weapon: &WeaponData) -> bool {
         19 => u8::try_from(level.element_value2_or_extra).is_ok_and(|id| table_has(452, id)),
         20 => {
             let [id, lv, attack, stamina, speed, ..] = weapon.insect;
+            // GU 145D24 allows all 3 points per normal level in one element
+            // (Lv.12 = 36). DD7F4 also seeds special kinsects with 16 or 20.
             id != 0
                 && table_has(268, id)
                 && table_has(272, lv)
                 && table_has(276, attack.max(stamina).max(speed))
-                && weapon.insect[5..].iter().all(|n| *n <= 7)
+                && weapon.insect[5..].iter().all(|&n| n <= 36)
         }
         21 => weapon.extra <= 1,
         _ => true,

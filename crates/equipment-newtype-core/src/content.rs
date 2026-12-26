@@ -2,7 +2,7 @@
 use crate::{
     Result,
     battle::{Effect, Source},
-    character::{Id, Instance, Slot},
+    character::{CAPACITY, Id, Instance, Slot},
     feature::{Feature, FeatureTemplate},
     stat::{Modifier, Operation, Stat, Stats, settle},
 };
@@ -257,10 +257,51 @@ pub struct Recipe {
     pub product: Product,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Starter {
+    pub equipped: Vec<String>,
+    #[serde(default, rename = "box", skip_serializing_if = "Vec::is_empty")]
+    pub stored: Vec<String>,
+}
+
+impl Starter {
+    pub(crate) fn items(&self) -> impl Iterator<Item = (&str, bool)> {
+        self.equipped
+            .iter()
+            .map(|id| (id.as_str(), true))
+            .chain(self.stored.iter().map(|id| (id.as_str(), false)))
+    }
+
+    fn validate(&self, equipment: &Table<Equipment>) -> Result<()> {
+        if self.equipped.len() + self.stored.len() > CAPACITY {
+            return Err("starter exceeds inventory capacity".into());
+        }
+        let mut ids = BTreeSet::new();
+        let mut slots = BTreeSet::new();
+        for (id, equipped) in self.items() {
+            let def = equipment
+                .get(id)
+                .ok_or_else(|| format!("unknown starter equipment {id}"))?;
+            if !ids.insert(id) {
+                return Err(format!("duplicate starter equipment {id}"));
+            }
+            if equipped && !slots.insert(def.slot) {
+                return Err(format!("duplicate starter slot {:?} for {id}", def.slot));
+            }
+        }
+        if !slots.contains(&Slot::Weapon) {
+            return Err("starter must equip a weapon".into());
+        }
+        Ok(())
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Catalog {
-    pub starter: BTreeMap<Slot, String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub starter: Option<Starter>,
     pub groups: Table<EquipmentGroup>,
     pub equipment: Table<Equipment>,
     pub decorations: Table<Decoration>,
@@ -538,10 +579,8 @@ impl Catalog {
                 }
             }
         }
-        for (slot, id) in &self.starter {
-            if self.equipment.get(id).map(|e| e.slot) != Some(*slot) {
-                return Err(format!("invalid starter {id}"));
-            }
+        if let Some(starter) = &self.starter {
+            starter.validate(&self.equipment)?;
         }
         self.validate_groups()?;
         for (id, def) in &mut self.equipment {

@@ -64,7 +64,7 @@ impl Panels {
                 let (prev, next) = match self.view() {
                     Sale => (RIGHT, LEFT),
                     Tree(_) | ForgeArmor => (UP, DOWN),
-                    Categories(_) if self.current.on_right && self.category_rows.len() > PAGE => {
+                    Categories(_) if self.current.on_right && self.category_rows().len() > PAGE => {
                         (LEFT, RIGHT)
                     }
                     _ if self.current.on_right => (UP, DOWN),
@@ -98,7 +98,7 @@ impl Panels {
                 }
             }
             Target::Secondary(i) if matches!(self.view(), Categories(_)) => {
-                if i < self.category_rows.len() {
+                if i < self.category_rows().len() {
                     self.current.right_index = i;
                     if clicked {
                         return self.navigate(A, session, catalog);

@@ -65,10 +65,10 @@ impl Panels {
                         ..Entry::new(&p.name, Intent::None)
                     })
                     .collect();
-                self.list(c, d, LEFT_BOX, "装备组合", &entries, index, List::Context);
+                self.list(c, d, LEFT_BOX, "装备组合", List::Context(&entries, index));
                 self.popover(c, d, index % PAGE);
             } else {
-                self.list(c, d, LEFT_BOX, "装备组合", &self.rows, index, List::Main);
+                self.list(c, d, LEFT_BOX, "装备组合", List::Main);
             }
         }
         let Some(s) = d.snapshot else {
@@ -132,15 +132,7 @@ impl Panels {
     }
 
     pub(super) fn systems(&self, c: &mut Canvas, d: &Data) {
-        self.list(
-            c,
-            d,
-            LEFT_BOX,
-            "切换装备系统",
-            &self.rows,
-            self.current.index,
-            List::Main,
-        );
+        self.list(c, d, LEFT_BOX, "切换装备系统", List::Main);
         if let Some(stats) = d.live.as_ref().filter(|_| self.native.is_some()) {
             if self.stats {
                 return;

@@ -102,9 +102,14 @@ impl Panels {
         category: Category,
         first: bool,
     ) -> Result<Vec<Entry>> {
-        let graph = EquipmentTree::build(catalog, |piece| {
-            Category::of(piece) == category && rows::available(piece)
-        })?;
+        if first {
+            self.tree = tree::State::default();
+            self.tree.graph = EquipmentTree::build(catalog, |piece| {
+                Category::of(piece) == category && rows::available(piece)
+            })?;
+        }
+        // A completed transaction changes ownership, not the recipe graph.
+        let graph = &self.tree.graph;
         let mut owned = vec![Vec::new(); graph.nodes.len()];
         let ids: BTreeMap<_, _> = graph
             .nodes
@@ -117,12 +122,7 @@ impl Panels {
                 owned[i].push(id);
             }
         }
-        let rows: Vec<_> = graph
-            .nodes
-            .iter()
-            .map(|node| Entry::new(rows::equipment_name(catalog, &node.equipment), Intent::None))
-            .collect();
-        if first {
+        let rows: Vec<_> = if first {
             self.current.index = graph
                 .rows
                 .iter()
@@ -130,8 +130,16 @@ impl Panels {
                 .copied()
                 .find(|&i| graph.nodes[i].routes.iter().any(|r| r.from.is_none()))
                 .unwrap_or_default();
-        }
-        self.tree.graph = graph;
+            graph
+                .nodes
+                .iter()
+                .map(|node| {
+                    Entry::new(rows::equipment_name(catalog, &node.equipment), Intent::None)
+                })
+                .collect()
+        } else {
+            core::mem::take(&mut self.rows)
+        };
         self.tree.owned = owned;
         if !rows.is_empty() {
             self.current.index = self.current.index.min(rows.len() - 1);

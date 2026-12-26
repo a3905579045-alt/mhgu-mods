@@ -38,8 +38,8 @@ def repertoire():
     for c in range(0x4E00, 0xA000):
         if chr(c).encode("gb2312", "ignore"):
             yield c
-    # The GU chS item table includes two characters outside GB 2312.
-    yield from map(ord, "廻鲹")
+    # GU chS item and weapon names outside GB 2312.
+    yield from map(ord, "廻鲹薙螉兇囷囍瑠")
     yield from map(
         ord,
         "龍獵裝備鍛造鐵劍鎚砲銃槍弓斬雙鋒銳護鎧飾鑲嵌會擊傷屬戰術發動體級狀態組變換選擇",

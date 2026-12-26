@@ -21,7 +21,7 @@ impl Panels {
             _ => "装备",
         };
         let l = Rect(24, 74, 430, 570);
-        self.list(c, d, l, title, &self.rows, self.current.index, List::Main);
+        self.list(c, d, l, title, List::Main);
         let Some(selected) = self.selected() else {
             return;
         };
@@ -30,15 +30,7 @@ impl Panels {
             return;
         }
         if let Categories(_) = self.view() {
-            self.list(
-                c,
-                d,
-                right,
-                &selected.label,
-                &self.category_rows,
-                self.current.right_index,
-                List::Secondary,
-            );
+            self.list(c, d, right, &selected.label, List::Secondary);
             return;
         }
         let id = match self.view() {

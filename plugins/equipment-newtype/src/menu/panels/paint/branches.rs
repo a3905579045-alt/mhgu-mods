@@ -26,7 +26,12 @@ fn connect(c: &mut Canvas, (x, y): (i32, i32), (u, v): (i32, i32), bounds: Rect,
     if (left..right).contains(&bend) {
         let start = y.min(v).max(top);
         c.fill(
-            Rect(bend - 1, start, weight, y.max(v).min(bottom) - start + 1),
+            Rect(
+                bend - 1,
+                start,
+                weight,
+                y.max(v).min(bottom - 1) - start + 1,
+            ),
             color,
         );
     }
@@ -100,21 +105,15 @@ impl Panels {
         }
         c.fill(Rect(241, 133, 1, h - 73), HAIR);
         let bounds = Rect(244, TOP, width - 231, h - 67);
-        let mut path = Vec::new();
+        for (i, j) in graph.links(tree.first_row..tree.first_row + LANES) {
+            connect(c, xy(&graph.nodes[i]), xy(&graph.nodes[j]), bounds, false);
+        }
         let mut cur = self.current.index;
         let mut from = tree.selected(selected).and_then(|(r, _)| r.from);
         while let Some(i) = from.or_else(|| graph.nodes[cur].routes.iter().find_map(|r| r.from)) {
-            path.push((i, cur));
+            connect(c, xy(&graph.nodes[i]), xy(&graph.nodes[cur]), bounds, true);
             cur = i;
             from = None;
-        }
-        for node in &graph.nodes {
-            for &child in &node.children {
-                connect(c, xy(node), xy(&graph.nodes[child]), bounds, false);
-            }
-        }
-        for (i, j) in path {
-            connect(c, xy(&graph.nodes[i]), xy(&graph.nodes[j]), bounds, true);
         }
         let mut ready_to_make = affordability();
         for (_, lane) in lanes {

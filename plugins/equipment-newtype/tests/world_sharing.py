@@ -8,10 +8,10 @@ from world_utility import HOOKS, INLINE, SHARING_HOOKS, SHARING_INLINE, Hunt
 def equip(g, wide, mushrooms=0):
     # Use the shipped equipment and skill definitions without a second registry.
     if not wide and not mushrooms:
-        return g.equip_file("starter_blade")
+        return g.equip_file("bherna_great_sword")
     head = {
         "id": 2,
-        "equipment": "starter_head",
+        "equipment": "bherna_head",
         "armor_level": 1,
         "modifiers": [
             {"stat": {"skill": name}, "operations": [{"op": "Add", "value": n}]}
@@ -19,11 +19,11 @@ def equip(g, wide, mushrooms=0):
             if n
         ],
     }
-    return g.equip_file("starter_blade", armor={"head": 2}, extra=[head])
+    return g.equip_file("bherna_great_sword", armor={"head": 2}, extra=[head])
 
 
 def messages(image):
-    tx = Endpoint(image, ["plugin", "sdk"], fixtures=False)
+    tx = Endpoint(image, ["plugin", "sdk"], fixtures=False, weapons=False)
     classic = tx.send(details=False)
     packets = []
     for level, mushrooms in enumerate((0, 0, 1, 2, 3, 3)):
@@ -37,7 +37,7 @@ def messages(image):
 
 class Party(Endpoint):
     def __init__(self, image, *, local=None, modules=("sdk", "plugin")):
-        super().__init__(image, modules, fixtures=False)
+        super().__init__(image, modules, fixtures=False, weapons=False)
         g = self.g
         g.grid_hooks = g.grid_hooks | HOOKS
         g.inline_hooks = g.inline_hooks | HOOKS

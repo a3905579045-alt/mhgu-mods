@@ -59,42 +59,32 @@ impl Operation {
         }
     }
 
-    pub(super) fn intent(
+    fn intent(
         self,
         id: Id,
         item: &Instance,
         piece: &Definition,
-        catalog: &Catalog,
-    ) -> Intent {
-        if self == Self::UpgradeArmor {
-            let mut offers = catalog
-                .recipes
-                .iter()
-                .filter(|(_, r)| self.accepts(&r.product, item, piece));
-            let Some((key, _)) = offers.next() else {
-                return Intent::None;
-            };
-            // A single next level needs no additional recipe picker.
-            if offers.next().is_none() {
-                return Intent::Commit(Command::Forge {
-                    recipe: key.clone(),
-                    target: Some(id),
-                });
-            }
+        recipes: &[(&String, &Recipe)],
+    ) -> Option<Intent> {
+        let mut offers = recipes
+            .iter()
+            .filter(|(_, r)| self.accepts(&r.product, item, piece));
+        if self == Self::Augment {
+            offers.next()?;
+            return Some(Intent::Go(Modify(id, self)));
         }
-        Intent::Go(Modify(id, self))
-    }
-
-    // Keep completed equipment visible in the upgrade list. A custom
-    // modification is offered only when it can apply to this exact copy.
-    pub(super) fn includes(self, item: &Instance, piece: &Definition, catalog: &Catalog) -> bool {
-        if self == Self::UpgradeArmor {
-            return piece.slot.is_armor();
+        if !piece.slot.is_armor() {
+            return None;
         }
-        catalog
-            .recipes
-            .values()
-            .any(|r| self.accepts(&r.product, item, piece))
+        // Keep fully upgraded armor visible. A single offer needs no picker.
+        Some(match (offers.next(), offers.next()) {
+            (None, _) => Intent::None,
+            (Some(&(key, _)), None) => Intent::Commit(Command::Forge {
+                recipe: key.clone(),
+                target: Some(id),
+            }),
+            _ => Intent::Go(Modify(id, self)),
+        })
     }
 }
 
@@ -199,52 +189,96 @@ pub(super) fn owned<'a>(
         .filter_map(|(&id, item)| Some((id, item, catalog.definition(item).ok()?)))
 }
 
+pub(super) fn modifications<'a>(
+    save: &'a Save,
+    catalog: &'a Catalog,
+    operation: Operation,
+) -> impl Iterator<Item = (Category, Entry)> + 'a {
+    // Discard production and derivation recipes once, before visiting the box.
+    let recipes: Vec<_> = catalog
+        .recipes
+        .iter()
+        .filter(|(_, r)| {
+            matches!(
+                (operation, &r.product),
+                (Operation::UpgradeArmor, Product::UpgradeArmor { .. })
+                    | (Operation::Augment, Product::Augment { .. })
+            )
+        })
+        .collect();
+    owned(save, catalog).filter_map(move |(id, item, piece)| {
+        let intent = operation.intent(id, item, piece, &recipes)?;
+        if !available(piece) {
+            return None;
+        }
+        Some((
+            Category::of(piece),
+            Entry {
+                gear: Some(id),
+                current: save.outfit.equipped.get(&piece.slot) == Some(&id),
+                badge: rows::armor_badge(item),
+                disabled: matches!(intent, Intent::None),
+                ..Entry::new(&piece.name, intent)
+            },
+        ))
+    })
+}
+
 pub(super) fn categories(
     session: &Session,
     catalog: &Catalog,
     section: Section,
     shop: bool,
-) -> Result<Vec<Entry>> {
+) -> Result<(Vec<Entry>, Vec<Vec<Entry>>)> {
     if section == Section::Jewels {
         return Ok(jewel_groups(catalog)
             .into_iter()
             .enumerate()
-            .map(|(index, (name, keys))| Entry {
-                badge: format!("×{}", keys.len()),
-                ..Entry::go(name, MakeJewels(index))
+            .map(|(index, (name, keys))| {
+                let row = Entry {
+                    badge: format!("×{}", keys.len()),
+                    ..Entry::go(name, MakeJewels(index))
+                };
+                (row, jewel_offers(catalog, keys))
             })
-            .collect());
+            .unzip());
     }
-    let mut counts = BTreeMap::<Category, usize>::new();
+    let mut groups = BTreeMap::<Category, Vec<Entry>>::new();
     if let Section::Owned(operation) = section {
-        for (_, item, piece) in owned(session.saved().ok_or("装备不可用")?, catalog) {
-            if available(piece) && operation.includes(item, piece, catalog) {
-                *counts.entry(Category::of(piece)).or_default() += 1;
-            }
+        for (category, entry) in
+            modifications(session.saved().ok_or("装备不可用")?, catalog, operation)
+        {
+            groups.entry(category).or_default().push(entry);
         }
     } else {
-        for (_, _, _, piece) in crafts(catalog) {
+        for (key, recipe, _, piece) in crafts(catalog) {
             if piece.slot == Slot::Weapon && available(piece) {
-                *counts.entry(Category::of(piece)).or_default() += 1;
+                groups.entry(Category::of(piece)).or_default().push(offer(
+                    &piece.name,
+                    key,
+                    recipe,
+                    None,
+                ));
             }
         }
     }
-    let mut categories: Vec<_> = counts.into_iter().collect();
+    let mut categories: Vec<_> = groups.into_iter().collect();
     categories.sort_unstable_by_key(|(category, _)| category.order());
     Ok(categories
         .into_iter()
-        .map(|(category, count)| {
+        .map(|(category, entries)| {
             let view = match section {
                 Section::Owned(operation) => Workshop(category, operation),
                 Section::Weapons if !shop => Tree(category),
                 _ => Craft(category),
             };
-            Entry {
-                badge: format!("×{count}"),
+            let row = Entry {
+                badge: format!("×{}", entries.len()),
                 ..Entry::go(category.label(), view)
-            }
+            };
+            (row, entries)
         })
-        .collect())
+        .unzip())
 }
 
 fn offer(label: &str, key: &str, recipe: &Recipe, target: Option<Id>) -> Entry {
@@ -411,6 +445,10 @@ pub(super) fn jewels(catalog: &Catalog, index: usize) -> Vec<Entry> {
     let Some(keys) = jewel_groups(catalog).into_values().nth(index) else {
         return Vec::new();
     };
+    jewel_offers(catalog, keys)
+}
+
+fn jewel_offers(catalog: &Catalog, keys: Vec<&str>) -> Vec<Entry> {
     let mut rows = Vec::with_capacity(keys.len());
     for key in keys {
         let recipe = &catalog.recipes[key];

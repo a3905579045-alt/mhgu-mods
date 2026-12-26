@@ -79,7 +79,7 @@ class Hunt(Replay):
     inline_hooks = Replay.inline_hooks | grid_hooks
 
     def __init__(self, image, order, weapon, gems=None):
-        super().__init__(image, order, fixtures=False, before_select=gear())
+        super().__init__(image, order, fixtures=False, weapons=False, before_select=gear())
         full_set = gems is None
         if full_set:
             gems = jewels(weapon == "condition_db")

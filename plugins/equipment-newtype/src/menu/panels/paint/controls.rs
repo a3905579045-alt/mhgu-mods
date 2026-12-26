@@ -24,7 +24,7 @@ impl Panels {
             }
             if self.current.on_right && matches!(self.view(), Categories(_)) {
                 hints.push((A, "查看"));
-                if self.category_rows.len() > PAGE {
+                if self.category_rows().len() > PAGE {
                     hints.push((PAGE_KEYS, "翻页"));
                 }
                 hints.push((B, "返回"));

@@ -175,7 +175,7 @@ def verify_melee(g, show):
     assert "猎虫信息" in lines and insect(12) not in lines, lines
     after(lines, "当前猎虫", [current, "初始种", insect(1), "猎虫等级", "Lv.4"])
     after(lines, "力量", ["6", "耐力", "5", "速度", "12"])
-    after(lines, "属性等级", list("火3水0雷2龙0冰0"))
+    after(lines, "属性等级", list("火3水0雷2冰0龙0"))
     assert step(g, RIGHT) == stats
 
 

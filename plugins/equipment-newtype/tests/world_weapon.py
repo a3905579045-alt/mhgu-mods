@@ -74,7 +74,7 @@ class Hunt(Replay):
     inline_hooks = Replay.inline_hooks | HOOKS
 
     def __init__(self, image, weapon, order=("sdk", "plugin"), **skills):
-        super().__init__(image, order, fixtures=False, before_select=equipment_pack())
+        super().__init__(image, order, fixtures=False, weapons=False, before_select=equipment_pack())
         # Passive skills without jewels are granted by the equipment instance.
         passive = ("razor_sharp", "bludgeoner")
         jewels = [
@@ -261,7 +261,7 @@ def great_sword(image):
         order = ["plugin", "sdk"] if level == 2 else ["sdk", "plugin"]
         g = Hunt(
             image,
-            "starter_blade",
+            "bherna_great_sword",
             order,
             focus=focus,
             speed_sharpening=level,
@@ -285,7 +285,7 @@ def great_sword(image):
             g.put(g.manager + 28, g.actor)
             g.put(g.actor + 5060, g.classic)
             g.put(g.actor + 5064, 0)
-            g.equip_file("starter_blade")
+            g.equip_file("bherna_great_sword")
             g.eq = enter_quest(g)
             assert g.params() == (0,) * 9 and gs_charge(g, g.actor, 60) == 60
         print(
@@ -565,7 +565,7 @@ def remote_melodies(image):
     def endpoint(order):
         with patch.object(room, "ProfileReplay", HornReplay):
             return room.Endpoint(
-                image, order, fixtures=False, before_select=equipment_pack()
+                image, order, fixtures=False, weapons=False, before_select=equipment_pack()
             )
 
     def equip(g, level, recovery):
@@ -701,10 +701,10 @@ def weapon_panels(image):
     from panel_cases import LEFT, RIGHT, X, install_localized_tables, step
 
     tx = Endpoint(
-        image, ["plugin", "sdk"], fixtures=False, before_select=equipment_pack()
+        image, ["plugin", "sdk"], fixtures=False, weapons=False, before_select=equipment_pack()
     )
     rx = Endpoint(
-        image, ["sdk", "plugin"], fixtures=False, before_select=equipment_pack()
+        image, ["sdk", "plugin"], fixtures=False, weapons=False, before_select=equipment_pack()
     )
     install_localized_tables(rx.g)
     before = rx.g.snapshot(), rx.g.files.copy()

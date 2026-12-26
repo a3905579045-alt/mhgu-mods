@@ -14,7 +14,6 @@ fn catalog() -> Catalog {
     let mut registry = Registry::default();
     for file in [
         BASE,
-        "../../plugins/equipment-newtype/content/base.yaml",
         "../../plugins/equipment-newtype/content/weapons.yaml",
         "../../plugins/equipment-newtype/tests/fixtures/weapons.yaml",
         "../../plugins/equipment-newtype/tests/fixtures/accel-axe.yaml",
@@ -193,6 +192,7 @@ fn equipment_groups_are_required_typed_and_checked_across_packs() {
     let mut registry = Registry::default();
     registry.register(base.clone()).unwrap();
     base.manifest.namespace = "other".into();
+    base.definitions.starter = None;
     base.definitions
         .groups
         .get_mut("charm_attack")

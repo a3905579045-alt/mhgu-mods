@@ -133,6 +133,9 @@ impl Registry {
         // Reject the incoming pack here. A later collision must not prevent
         // unrelated, already registered equipment from loading on every slot.
         for previous in self.packs.values() {
+            if pack.definitions.starter.is_some() && previous.definitions.starter.is_some() {
+                return Err(format!("{id}: conflicting starter"));
+            }
             macro_rules! check {
                 ($($field:ident),+) => {$(
                     for (key, value) in &pack.definitions.$field {
@@ -148,7 +151,6 @@ impl Registry {
                 skills,
                 series,
                 decorations,
-                starter,
                 recipes,
                 templates,
                 migrations
@@ -158,15 +160,18 @@ impl Registry {
         Ok(true)
     }
 
-    /// Publish only after all present declarations have been checked. A missing template
-    /// leaves its instances intact and is diagnosed when their panels are requested.
-    pub fn bind(&self) -> Result<Catalog> {
+    /// Consume the packs so binding never keeps a second copy of the equipment tree.
+    /// A missing template is diagnosed when its equipment panel is requested.
+    pub fn bind(self) -> Result<Catalog> {
         let mut catalog = Catalog::default();
-        for pack in self.packs.values() {
-            let input = &pack.definitions;
+        for pack in self.packs.into_values() {
+            let mut input = pack.definitions;
+            if input.starter.is_some() {
+                catalog.starter = input.starter;
+            }
             macro_rules! merge {
                 ($($table:ident),+) => {$(
-                    catalog.$table.extend(input.$table.clone());
+                    catalog.$table.append(&mut input.$table);
                 )+}
             }
             merge!(
@@ -175,7 +180,6 @@ impl Registry {
                 skills,
                 series,
                 decorations,
-                starter,
                 recipes,
                 templates,
                 migrations

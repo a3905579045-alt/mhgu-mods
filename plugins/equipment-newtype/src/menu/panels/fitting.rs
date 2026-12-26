@@ -60,7 +60,6 @@ impl Panels {
         self.refresh_preview(session);
         self.changes = self.preview_changes(session, catalog);
         self.refresh_skills(session, catalog);
-        self.refresh_category(session, catalog);
     }
     fn preview_changes(&self, session: &mut Session, catalog: &Catalog) -> Vec<Row> {
         if !matches!(self.view(), Workshop(..) | Modify(..) | Craft(_)) {

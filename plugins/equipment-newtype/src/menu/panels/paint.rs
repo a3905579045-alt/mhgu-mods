@@ -33,11 +33,11 @@ const DETAIL: Rect = Rect(658, 74, 281, 570);
 const SKILLS: Rect = Rect(952, 74, 304, 570);
 const CELL: i32 = 80;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum List {
+#[derive(Clone, Copy)]
+enum List<'a> {
     Main,
     Secondary,
-    Context,
+    Context(&'a [Entry], usize),
 }
 
 struct Data<'a> {

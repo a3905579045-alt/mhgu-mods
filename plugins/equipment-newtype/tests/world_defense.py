@@ -118,6 +118,7 @@ class Hunt(Replay):
             image,
             order,
             fixtures=False,
+            weapons=False,
             before_select=equipment() if equipped else None,
         )
         self.level = level

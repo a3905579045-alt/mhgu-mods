@@ -10,8 +10,6 @@ impl Panels {
             d,
             Rect(25, 79, 360, 74 + 53 * rows),
             "装备客制",
-            &self.rows,
-            self.current.index,
             List::Main,
         );
         if self.stats {

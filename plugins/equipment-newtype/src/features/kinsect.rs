@@ -7,8 +7,8 @@ const ELEMENTS: [Element; 5] = [
     Element::Fire,
     Element::Water,
     Element::Thunder,
-    Element::Dragon,
     Element::Ice,
+    Element::Dragon,
 ];
 
 pub(super) fn project(insect: &Kinsect, w: &mut host::WeaponData) {
@@ -41,7 +41,12 @@ pub(super) fn rows(out: &mut Vec<Row>, insect: &Kinsect, old: Option<&WeaponKind
         );
     }
     formatted(out, "猎虫种类", insect.id, old.map(|v| v.id), name);
-    entry(out, "猎虫等级", insect.level, old.map(|v| v.level));
+    entry(
+        out,
+        "猎虫等级",
+        insect.display_level(),
+        old.map(Kinsect::display_level),
+    );
     entry(out, "猎虫力量", insect.power, old.map(|v| v.power));
     entry(out, "猎虫速度", insect.speed, old.map(|v| v.speed));
     entry(out, "猎虫耐力", insect.stamina, old.map(|v| v.stamina));
@@ -55,7 +60,7 @@ pub(super) fn summary(c: &mut Canvas, Rect(x, y, w, h): Rect, insect: &Kinsect) 
         18,
         WHITE,
         Right,
-        &format!("{name} Lv.{}", insect.level),
+        &format!("{name} Lv.{}", insect.display_level()),
     );
     rule(c, x, y + h, w);
     y + h
@@ -75,7 +80,7 @@ pub(super) fn page(c: &mut Canvas, r: Rect, insect: &Kinsect, counter: &str) {
         c,
         Rect(x, y + 96, w, 48),
         "猎虫等级",
-        &format!("Lv.{}", insect.level),
+        &format!("Lv.{}", insect.display_level()),
         WHITE,
     );
 

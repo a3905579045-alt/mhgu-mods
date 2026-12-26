@@ -8,13 +8,15 @@
 
 | 入口 | 入口中的定义 | 同名目录 |
 | --- | --- | --- |
-| [base.yaml](content/base.yaml) | 初始配装 | [初始大剑](content/base/great_sword.yaml)和[五件防具](content/base/armor.yaml) |
+| [base.yaml](content/base.yaml) | 贝鲁纳赠装的穿戴和入箱顺序 | [14 把武器](content/base/weapons.yaml)和[五件防具](content/base/armor.yaml) |
 | [skills.yaml](content/skills.yaml) | 技能和装饰品 | [技能等级、单技能珠、复合珠及对应生产配方](content/skills/) |
 | [weapons.yaml](content/weapons.yaml) | 两类弩共用的瞄准镜改装 | [轻弩部件](content/weapons/light_bowgun.yaml)、[重弩部件](content/weapons/heavy_bowgun.yaml)、[操虫棍换虫](content/weapons/insect_glaive.yaml) |
 
+[打包脚本](package.py)在临时目录中复制清单，再由 [GU 表导入器](gu_weapons.py)按武器类型生成 `weapons/g_XX.yaml`，随上表的改装配方编译到 `weapons.ntc`。单独编译源码目录的 `weapons.yaml` 只包含手写内容。装备 ID 为 `g_文件号_型号行_原强化行`，同型号共用 `group`。例如 `g_0_111_1` 是阁螳螂大剑的直接生产节点，配方为 `make_g_0_111_1`。原强化行仅用于区分来源，武器实例没有等级。见[完整路线与孔级](../../docs/design/newtype-weapons.md)。
+
 新增装备时，可在 [weapons/](content/weapons/) 增加同类武器的定义和配方。文件名只用于组织源码。类型由 `model` 决定，分组由 `group` 决定。同一个包的同一张表内，ID 必须唯一。合并后统一校验引用和派生关系，再生成一份 NTC v1。
 
-随包清单不提供初始套装以外的装备或自定义特性模板。独立装备包可以直接写 `stats: {skills: {attack_boost: 2}}`，统一引用技能包中的定义。技能 ID 在登记的内容合并后校验，不需要重复定义技能。下文中的护石、双剑、火龙轻弩和其他数值改造取自[测试清单](tests/fixtures/)，只用于演示格式和回归验证。
+独立装备包可以直接写 `stats: {skills: {attack_boost: 2}}`，统一引用技能包中的定义。技能 ID 在登记的内容合并后校验，不需要重复定义技能。下文中的护石、双剑、火龙轻弩和其他数值改造取自[测试清单](tests/fixtures/)，只用于演示格式和回归验证。
 
 用缩进组织装备和配方，短映射和数组可写在一行。孔位、技能等级和素材编号用数字键，例如 `sockets: {1: 4, 2: 2}`。`path` 中的每一项都是字符串，例如 `[rows, "0"]`。特性 ID 含冒号时可加引号，例如 `"bowgun:ammo"`。用 `#` 写注释。
 
@@ -109,7 +111,7 @@ recipes:
 | 狩猎笛 | 按本体三个音色槽的顺序显示彩色文字 | 「旋律表」按 GU 谱号排列，每页最多 8 条。按箭头从左到右吹奏，重复音也要吹。相同效果的不同吹法分别列出 |
 | 操虫棍 | 当前猎虫名称与等级 | 「猎虫信息」列出当前猎虫、初始种、等级、力量、耐力、速度和五项属性等级。三条刻度各为 20 级 |
 
-面板直接显示结算后的炮击等级和猎虫的等级、力量、耐力、速度。只有写入 GU 时才将这五项数值各减一。猎虫属性按火、水、雷、龙、冰排列，保留零值。旋律效果和猎虫名称取自 [GU 原生表](../../crates/mhgu-sdk/docs/equipment.md#狩猎笛与猎虫)，名称缺失时显示编号。音色表未就绪时显示旋律组编号。
+炮击等级和猎虫的等级、力量、耐力、速度都以 1 为起点，写入 GU 时各减一。猎虫的特殊成长行 13–15 在面板显示 Lv.8，16–18 显示 Lv.9。猎虫属性按火、水、雷、冰、龙排列，保留零值。旋律效果和猎虫名称取自 [GU 原生表](../../crates/mhgu-sdk/docs/equipment.md#狩猎笛与猎虫)，名称缺失时显示编号。音色表未就绪时显示旋律组编号。
 
 [weapon-pages 用例](tests/weapon_pages.py)从本地 `$MHGU_ROMFS/nativeNX` 加载 `table/fueMusicData.fmt`、`table/fueMusicScData.fms`、`table/fueMusicInfData.fmi`、`table/insectData.isd` 和 `chS/table/` 下的 `fueMusicInfData_chS.gmd`、`insectData_chS.gmd`。用例对照原生函数筛出的谱号和每行吹奏顺序，并核对更换外观、客制炮击、换虫与速度客制后的显示。
 
@@ -126,7 +128,7 @@ recipes:
 | `switch_axe:phial` | `type` 取 0 强击、1 强属性、2 麻痹、3 灭龙、4 减气、5 毒。`value` 为瓶属性值，前两种通常填 0。需要切换附加属性时可将类型和值放在同一组 |
 | `charge_blade:phial` | `type` 取 0 榴弹、1 强属性。`value` 默认为 0，强属性瓶使用本体元素 |
 | `hunting_horn:melody` | `song` 为 GU 的 `fueMusicData` 行 0–49。原版据此读取三个音色和相应旋律 |
-| `insect_glaive:kinsect` | `base` 为初始虫种，`id` 为当前虫种，均取 1–31。`level` 取 1–18，`power`、`stamina`、`speed` 取 1–20。以上等级转为表行时减一。`elements` 为五个 0–7 的属性等级，GU 选取最高两项 |
+| `insect_glaive:kinsect` | `base` 为初始虫种，`id` 为可客制的当前虫种，均取 1–31。固定虫种只填 `base`。`level` 取 1–18，`power`、`stamina`、`speed` 取 1–20。以上等级转为表行时减一。`elements` 为五个 0–36 的原生属性值，GU 选取最高两项 |
 
 双剑主手和其他武器一样，在 `stats` 的 `element` 和 `ailment` 中合计最多填写一项。副手在 `dual_blades:offhand` 中选填一项。元素名为 `fire`、`water`、`thunder`、`ice`、`dragon`，异常名为 `poison`、`paralysis`、`sleep`、`blast`。两手即使用同一种属性也分别结算。
 
@@ -156,7 +158,7 @@ GU 的 `0xDB984`、`0xDBA5C` 分别从私有装备行读取两手的种类和值
 | `bowgun:siege` | 重弩 `rows` 为五个 `squatshotData` 行号，1–73 有效，0 留空。GU 据行号取得弹种和蹲射装填数 |
 | `bowgun:mods` | `barrel` 为 0 无部件、1 轻弩消音器或重弩盾牌、2 轻弩长枪管或重弩动力枪管。`scope` 为 0 或 1。枪管在单件攻击上增加向下取整的 5%，消音器由 GU 计算反动减一 |
 
-特殊射击表的行号与弹种编号不同。对应弹种必须已经启用或列入内藏弹。[火龙轻弩](tests/fixtures/weapons/light_bowgun.yaml) 的 `"bowgun:rapid": {rows: [2, 0, 0, 0, 0]}` 使用 GU 第 2 行，通常弹 2 三连发。四连发方案将 `[rows, "0"]` 改为第 3 行。撤销后恢复武器定义的第 2 行，装填数、枪口和瞄准镜各自保留。
+特殊射击表的行号与弹种编号不同。速射、蹲射和普通弹仓开关各自取 GU 原值。例如阁螳螂轻弩保留通常弹 2 的速射行，普通弹仓默认关闭。[火龙轻弩](tests/fixtures/weapons/light_bowgun.yaml) 的 `"bowgun:rapid": {rows: [2, 0, 0, 0, 0]}` 使用 GU 第 2 行，通常弹 2 三连发。四连发方案将 `[rows, "0"]` 改为第 3 行。撤销后恢复武器定义的第 2 行，装填数、枪口和瞄准镜各自保留。
 
 ## 弓
 

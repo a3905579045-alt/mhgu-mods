@@ -4,7 +4,7 @@ import argparse
 import json
 
 from verify_newtype import (
-    A, B, DOWN, FILE, L, ROOT, SDK_FILE, X, Replay, choose, enter_quest, start_ui,
+    A, B, DOWN, FILE, L, RIGHT, ROOT, SDK_FILE, X, Replay, choose, enter_quest, start_ui,
     step, unpack,
 )
 from verify_hunter_party import Party, vts
@@ -138,23 +138,26 @@ def verify_load_orders(image, tarnished):
         g = Replay(image, order, fixtures=False)
         start_ui(g)
         g.check([X, DOWN, A, A], "更换装备")
-        assert g.snapshot()[1] == 1
+        initial = g.snapshot()[3:]
+        assert initial == (1, 2, 3, 4, 5, 6, 0, 60, 10, 0)
         step(g, L, L)
-        assert "暂无可选项目" in choose(g, "生产武器")
+        first = choose(g, "生产武器")
+        second = step(g, RIGHT)
+        assert "< 2/2 >" in second, second
+        assert {
+            "大剑", "太刀", "片手剑", "双剑", "大锤", "狩猎笛", "长枪",
+            "铳枪", "斩斧", "盾斧", "操虫棍", "轻弩", "重弩", "弓",
+        } <= set(first + second)
         step(g, B)
-        assert "暂无适用客制" in choose(g, "装备客制")
+        assert {"操虫棍", "轻弩", "重弩"} <= set(choose(g, "装备客制"))
         step(g, B, B)
         g.save()
-        initial = unpack(g.files[FILE])
-        assert [i["equipment"] for i in initial["instances"]] == [
-            "starter_blade", "starter_head", "starter_chest",
-            "starter_arms", "starter_waist", "starter_legs",
-        ]
-        assert not initial["decorations"]
+        saved = unpack(g.files[FILE])
+        assert len(saved["instances"]) == 19 and not saved["decorations"]
         g.select()
-        assert g.snapshot()[1] == 1 and g.snapshot()[-3] == 60
+        assert g.snapshot()[3:] == initial
         assert not [msg for _, msg in g.logs if "registration failed" in msg.lower()], g.logs
-        print(f"{len(order)} NROs, Classic weapon plugins and starter-only Newtype:", order)
+        print(f"{len(order)} NROs, Classic plugins, Bherna and G-rank smithy:", order)
 
 
 if __name__ == "__main__":

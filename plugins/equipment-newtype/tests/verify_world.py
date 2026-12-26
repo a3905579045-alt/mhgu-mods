@@ -7,7 +7,9 @@ from mouse_cases import Mouse
 from pack_source import FIXTURES, read_pack, test_equipment
 from panel_cases import (
     DOWN,
+    LEFT,
     RIGHT,
+    UP,
     ZL,
     ZR,
     A,
@@ -17,6 +19,7 @@ from panel_cases import (
     X,
     choose,
     focus,
+    install_localized_tables,
     start_ui,
     step,
 )
@@ -24,12 +27,29 @@ from verify_newtype import FILE, PLAYER, ROOT, Replay, arm, enter_quest, unpack
 
 
 def production(image):
+    from inspect_room_profile import NATIVE, Endpoint, fields, roster
+
     mouse = Mouse()
-    g = Replay(image, ["plugin", "sdk"], fixtures=False, mouse=mouse)
-    start_ui(g)
-    step(g, X, DOWN, A, A)
-    assert g.snapshot()[-3:] == (60, 10, 0)
+    room = Endpoint(image, ["plugin", "sdk"], fixtures=False, mouse=mouse)
+    g = room.g
+    install_localized_tables(g)
     before = g.get(PLAYER + 36)
+    step(g, X, DOWN, A, A)
+    assert g.snapshot()[3:] == (1, 2, 3, 4, 5, 6, 0, 60, 10, 0)
+    values = step(g, X)
+    assert values[values.index("水耐性") + 1] == "+5", values
+    step(g, B)
+    # Cycle through the box and back to the equipped great sword. No weapon
+    # should offer the jewel action, including the two guns and the bow.
+    kinds = (7, 14, 8, 18, 9, 19, 10, 16, 15, 21, 20, 13, 11, 17)
+    for ident, kind in zip([1, *range(7, 20)], kinds, strict=True):
+        eq = g.get(g.actor + 5060)
+        assert (g.half(eq + 28) & 31, g.half(eq + 30)) == (kind, 1)
+        assert g.snapshot()[3] == ident
+        assert g.run(0xDB7E0, eq + 24) == {13: 80, 11: 80, 17: 70}.get(kind, 60)
+        assert "编辑装饰品" not in step(g, A)
+        g.check([A, DOWN, A], "装备详情")
+    assert g.snapshot()[3] == 1 and g.get(PLAYER + 36) == before
     material_rows = g.get(g.get(g.get(0x18583A8) + 28) + 108)
     for index, ident in enumerate([339, 586, 303, 344, 1085, 782]):
         g.cpu.mem_write(material_rows + 56 * ident + 14, b"\x63")
@@ -57,8 +77,18 @@ def production(image):
     g.save()
     save = unpack(g.files[FILE])
     assert save["version"] == 1 and save["decorations"] == {"attack_boost": 1}
-    assert len(save["instances"]) == 6
-    assert all(not item.get("sockets") for item in save["instances"])
+    gifts = save["instances"]
+    names = (
+        "great_sword", "head", "chest", "arms", "waist", "legs",
+        "long_sword", "sword_and_shield", "dual_blades", "hammer", "hunting_horn",
+        "lance", "gunlance", "switch_axe", "charge_blade", "insect_glaive",
+        "light_bowgun", "heavy_bowgun", "bow",
+    )
+    assert [(item["id"], item["equipment"]) for item in gifts] == [
+        (i, f"bherna_{name}") for i, name in enumerate(names, 1)
+    ]
+    assert save["next_id"] == 20
+    assert all(not item.get("sockets") for item in gifts)
     assert g.snapshot()[-3:] == (60, 10, 0)
     pages = [tuple(step(g, RIGHT)) for _ in range(4)]
     assert len(set(pages)) == 4
@@ -86,9 +116,127 @@ def production(image):
     mouse.buttons = 1
     selected("挑战者", step(g, 0))
     assert g.get(PLAYER + 36) == before - 4900
-    print(
-        "All six release categories, purchase, cancellation, paging, debit, v1 stock and unchanged starter passed"
-    )
+    mouse.buttons = 0
+    step(g, ZL, R)
+    print("Bherna #01–19, 14 weapon swaps, six jewel categories and two purchases passed")
+
+    # GU weaponCreateW00 row 65 and weaponProcessW00 rows 851–852.
+    # Stock just the fixed materials, without any extra items for category points.
+    route = [
+        ("宝大剑之金属器", 87000, {1707: 5, 1708: 4, 1711: 3, 333: 3}),
+        ("碑文大剑阿努比斯", 116000, {1710: 3, 474: 4}),
+        ("真名･耐卜塔杰赛尔", 174000, {1714: 3, 1713: 1}),
+    ]
+    balance = sum(price for _, price, _ in route)
+    g.put(PLAYER + 36, balance)
+    stock = {k: n for _, _, cost in route for k, n in cost.items()}
+    for index, (ident, n) in enumerate(stock.items()):
+        g.cpu.mem_write(material_rows + 56 * ident + 14, b"\x63")
+        g.put(g.chest + 26 + 4 * index, ident | n << 16)
+
+    categories = choose(g, "生产武器")
+    assert {"大剑", "×135"} <= set(categories), categories
+    root = route[0][0]
+    rows = step(g, ZR)
+    for _ in range(19):
+        if root in rows:
+            break
+        rows = step(g, RIGHT)
+    assert root in rows, rows
+    rows = choose(g, root)
+    assert {"武器树 · 大剑", "直接生产", "阁螳螂的金壳"} <= set(rows), rows
+    for level, (name, price, cost) in enumerate(route, 1):
+        if level > 1:
+            rows = step(g, RIGHT)
+            assert any("派生" in s and "#20" in s for s in rows), rows
+        attack = 300 + 10 * level
+        assert {name, str(attack), f"{price} z", "镶嵌槽"} <= set(rows), rows
+        if level == 2:
+            step(g, A, B)
+            assert g.snapshot()[-3] == 310 and g.get(PLAYER + 36) == balance
+        result = step(g, A, A)
+        if level == 1:
+            assert f"{root} #20" in result and g.snapshot()[3] == 1, result
+            step(g, LEFT, A)
+        else:
+            assert "是否立即穿戴？" not in result, result
+        assert g.snapshot()[3:] == (20, 2, 3, 4, 5, 6, 0, attack, 70, 0), g.snapshot()
+        balance -= price
+        stock.update(dict.fromkeys(cost, 0))
+        assert g.get(PLAYER + 36) == balance
+        assert {k: g.run(0x54FE8C, k) for k in stock} == stock
+        g.save()
+        saved = unpack(g.files[FILE])
+        assert saved["instances"][:-1] == gifts and saved["next_id"] == 21
+        sword = saved["instances"][-1]
+        assert (sword["id"], sword["equipment"]) == (20, f"g_0_111_{level}")
+        assert "level" not in sword and "armor_level" not in sword
+
+    # Back from the tree through the category's right and left columns.
+    step(g, B, B, B, R, R, A, UP, A)
+    small = step(g, DOWN, DOWN, A)
+    assert "攻击珠" in small and not any("挑战" in s for s in small), small
+    large = step(g, A, UP, UP, A)
+    assert {"挑战·体术珠", "挑战者 +1", "体术 +1"} <= set(large), large
+    step(g, A, B, B)
+    active = g.snapshot()[3:]
+    assert active == (20, 2, 3, 4, 5, 6, 0, 333, 70, 0), active
+    native = fields(g, g.get(g.actor + 5060))
+    assert native[0][0][:2] == (7, 111)
+    packet = room.send()
+    step(g, L)
+    choose(g, "Classic")
+    assert not step(g, A) and g.get(g.actor + 5060) == g.classic
+    # Feed the committed Newtype packet back as a remote member while Classic.
+    assert room.receive(packet, transport=True) == native
+    frame, _ = roster(room)
+    overview = frame()
+    assert {route[-1][0], "333", "挑战者", "体术", "攻击"} <= set(overview), overview
+    detail = frame(RIGHT)
+    assert {"Lv.4", "Lv.2", "Lv.1", "攻击珠", "挑战·体术珠"} <= set(detail), detail
+    for _ in range(5):
+        part = frame(DOWN)
+        assert part[part.index("防御力") + 1] == "2", part
+        assert part[part.index("水耐性") + 1] == "+1", part
+    assert not frame(B)
+    g.check([X, DOWN, A, A], "更换装备")
+    g.save()
+    saved = unpack(g.files[FILE])
+    assert not saved["decorations"] and saved["instances"][:-1] == gifts
+    assert saved["instances"][-1]["sockets"] == {
+        "1": "agitator_constitution", "3": "attack_boost"
+    }
+    assert saved["next_id"] == 21 and saved["equipped"]["weapon"] == 20
+    g.select()
+    assert g.snapshot()[3:] == active
+    restored = room.send()
+    assert restored[NATIVE:] == packet[NATIVE:]
+    assert room.receive(restored, slot=2) == native
+    print("G-rank #20 craft, both derivations, jewel fit, Classic roster and v1 reload passed")
+    check_bowguns(g)
+
+
+def check_bowguns(g):
+    # Ahtal-Ka's normal, pierce and pellet shots have a capacity and a special
+    # firing mode even while GU's ordinary load flag is clear.
+    # 0xDEE34 sets bit 3 for ordinary ammo, bit 1 for rapid fire, bit 2 for
+    # siege and bit 0 only for unlocked rounds. 0xE7164 copies the final rows.
+    for kind, model, first, flags, offset, bursts in (
+        (6, 86, 1, 0x0A, 8, (3, 3, 2)),
+        (4, 81, 2, 0x0C, 7, (15, 12, 12)),
+    ):
+        for stage, counts in enumerate(((9, 6, 6), (10, 6, 6), (12, 7, 7)), 1):
+            key = f"g_{kind}_{model}_{stage}"
+            eq = g.equip_file(key)
+            assert (g.half(eq + 28) & 31, g.half(eq + 30)) == (kind + 7, model)
+            g.run(0xE7164, eq + 4, 0, 0, 0)
+            for table in (g.get(eq + 400), g.get(eq + 1060)):
+                for i, (capacity, burst) in enumerate(zip(counts, bursts)):
+                    ammo = g.cpu.mem_read(table + 12 * (first + 3 * i), 12)
+                    assert (ammo[4], ammo[5], ammo[offset]) == (flags, capacity, burst), (
+                        key, i, list(ammo)
+                    )
+    print("Ahtal-Ka light and heavy bowguns: six nodes, locked ammo and GU rapid/siege tables passed")
 
 
 @cache
@@ -113,7 +261,7 @@ def gear():
 def party(image):
     from inspect_room_profile import Endpoint, check_sharpness, roster
 
-    tx = Endpoint(image, ["plugin", "sdk"], fixtures=False, before_select=gear())
+    tx = Endpoint(image, ["plugin", "sdk"], fixtures=False, weapons=False, before_select=gear())
     head = {
         "id": 2,
         "equipment": "gauge_head",
@@ -124,9 +272,9 @@ def party(image):
             "3": "handicraft",
         },
     }
-    tx.g.equip_file("starter_blade", extra=[head], armor={"head": 2})
+    tx.g.equip_file("bherna_great_sword", extra=[head], armor={"head": 2})
     msg = tx.send()
-    rx = Endpoint(image, ["sdk", "plugin"], fixtures=False, before_select=gear())
+    rx = Endpoint(image, ["sdk", "plugin"], fixtures=False, weapons=False, before_select=gear())
     g = rx.g
     before = g.snapshot(), g.files.copy()
     frame, native = roster(rx)
@@ -146,7 +294,7 @@ def party(image):
             "8": "wide_range_evade_window",
         }
     )
-    tx.g.equip_file("starter_blade", extra=[head], armor={"head": 2})
+    tx.g.equip_file("bherna_great_sword", extra=[head], armor={"head": 2})
     rx.receive(tx.send(), transport=True)
     assert "1/13" in frame()
     assert "13/13" in frame(ZL)
@@ -162,8 +310,8 @@ class Hunt(Replay):
     grid_hooks = Replay.grid_hooks | GAUGES
     inline_hooks = Replay.inline_hooks | GAUGES
 
-    def __init__(self, image, jewels, weapon="starter_blade"):
-        super().__init__(image, ["sdk", "plugin"], fixtures=False, before_select=gear())
+    def __init__(self, image, jewels, weapon="bherna_great_sword"):
+        super().__init__(image, ["sdk", "plugin"], fixtures=False, weapons=False, before_select=gear())
         start_ui(self)
         head = {
             "id": 2,

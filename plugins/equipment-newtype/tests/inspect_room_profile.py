@@ -85,9 +85,9 @@ def fields(g, eq):
 
 
 class Endpoint:
-    def __init__(self, image, modules=(), *, fixtures=True, before_select=None):
+    def __init__(self, image, modules=(), **options):
         if modules:
-            g = ProfileReplay(image, modules, fixtures=fixtures, before_select=before_select)
+            g = ProfileReplay(image, modules, **options)
             assert {0x202894, 0x274400} <= g.trampolines.keys()
             if "plugin" in modules:
                 assert DETAIL_HOOKS <= g.trampolines.keys()
@@ -247,6 +247,7 @@ def captures(image):
     assert not g.get(g.classic + 1292) and g.get(eq + 1292) == g.actor
     starter = fields(g, eq)
     assert starter[-1] == [60, 11] and weapon(g, eq)[:2] == (7, 1)
+    assert [part[:2] for part in starter[0][1:6]] == [(i, 3) for i in range(1, 6)]
     message = base.send()
     # A late join or a request can occur while there is no live actor.
     g.put(g.manager + 28, 0)

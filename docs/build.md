@@ -62,11 +62,11 @@ python3 plugins/em090-dalamadur/package.py "$MHGU_ROMFS" --dat "$MH4U_DAT"
 - 单独测试时启用 SDK 和 `plugins/<插件>/dist/<插件>/`。插件 README 给出本地资源与专项回放要求。
 - 只改 Rust 且缓存资源仍匹配时，可在插件目录运行 `cargo forge build --release`。回放和合包通常读取 `dist`，需同步本次 NRO。更改表、转换器、资源布局或公共接口后，重新运行受影响的打包脚本。
 
-### 可选离线装备系统
+### 可选 Newtype 装备系统
 
-按[Newtype 构建说明](../plugins/equipment-newtype/README.md#构建与安装)运行 `python3 plugins/equipment-newtype/package.py`，同时更新运行时。安装已有整合包时直接更新 `0-mhgu-sdk` 内的 NRO，另装 `equipment-newtype` 目录。不要重复安装 SDK。
+先运行 `uv sync --frozen`、`source .venv/bin/activate`，将 `MHGU_ROMFS` 设为包含 `nativeNX` 的本地 GU 1.4 资源目录。按[Newtype 构建说明](../plugins/equipment-newtype/README.md#构建与安装)运行 `python3 plugins/equipment-newtype/package.py`，同时更新运行时。安装已有整合包时直接更新 `0-mhgu-sdk` 内的 NRO，另装 `equipment-newtype` 目录。不要重复安装 SDK。
 
-给合包器和验收脚本同时加 `--include-newtype`，即可收录独立的 NRO、初始装备 `base.ntc`、[技能与制珠配方](design/newtype-world/README.md) `skills.ntc` 和弩炮、猎虫配方 `weapons.ntc`。不传该参数时不带 Newtype。穿龙棍、磁斩锤和爆速斧按各自的开关选用，保留 Classic 内容。仅修改 Newtype 清单时重建主插件即可。
+给合包器和验收脚本同时加 `--include-newtype`，即可收录独立的 NRO、贝鲁纳赠装 `base.ntc`、[技能与制珠配方](design/newtype-world/README.md) `skills.ntc` 和[14 类 G 位武器](design/newtype-weapons.md)与弩炮、猎虫配方 `weapons.ntc`。不传该参数时不带 Newtype。穿龙棍、磁斩锤和爆速斧按各自的开关选用，保留 Classic 内容。仅修改 Newtype 清单时重建主插件即可。
 
 ## 整合包与归档
 

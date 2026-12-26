@@ -44,7 +44,6 @@ def compile_pack(source):
 
 
 def fixture_packs(plugins, weapons):
-    yield compile_pack(FIXTURES / "base.yaml")
     if weapons:
         yield weapons if isinstance(weapons, bytes) else compile_pack(FIXTURES / "weapons.yaml")
     for slug in EXTENSIONS:
@@ -60,9 +59,9 @@ def definitions(name):
             for field in result:
                 result[field].update(pack[field])
         return result
-    pack = read_pack(CONTENT / f"{name}.yaml")["definitions"]
-    for table, entries in read_pack(FIXTURES / f"{name}.yaml")["definitions"].items():
-        pack.setdefault(table, {}).update(entries)
+    pack = read_pack(FIXTURES / f"{name}.yaml")["definitions"]
+    if name == "weapons":
+        pack["recipes"].update(read_pack(CONTENT / "weapons.yaml")["definitions"]["recipes"])
     return pack
 
 

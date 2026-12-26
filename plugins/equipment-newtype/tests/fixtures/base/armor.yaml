@@ -1,10 +1,46 @@
 groups:
+  starter_armor: {name: 初始防具, order: 0}
   rathalos_alpha: {name: 火龙 α, order: 10}
   rathalos_beta: {name: 火龙 β, order: 20}
   ceanataur_alpha: {name: 铠裂 α, order: 30}
   ceanataur_beta: {name: 铠裂 β, order: 40}
 
 equipment:
+  starter_head:
+    group: starter_armor
+    slot: head
+    name: 初始头盔
+    model: {kind: 1, row: 1}
+    stats: {defense: 2}
+
+  starter_chest:
+    group: starter_armor
+    slot: chest
+    name: 初始胸甲
+    model: {kind: 2, row: 1}
+    stats: {defense: 2}
+
+  starter_arms:
+    group: starter_armor
+    slot: arms
+    name: 初始腕甲
+    model: {kind: 3, row: 1}
+    stats: {defense: 2}
+
+  starter_waist:
+    group: starter_armor
+    slot: waist
+    name: 初始腰甲
+    model: {kind: 4, row: 1}
+    stats: {defense: 2}
+
+  starter_legs:
+    group: starter_armor
+    slot: legs
+    name: 初始腿甲
+    model: {kind: 5, row: 1}
+    stats: {defense: 2}
+
   rathalos_head:
     group: rathalos_alpha
     slot: head

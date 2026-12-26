@@ -1,2 +1,4 @@
 manifest: {namespace: test-base, version: 1}
-definitions: {}
+definitions:
+  starter:
+    equipped: [starter_blade, starter_head, starter_chest, starter_arms, starter_waist, starter_legs]

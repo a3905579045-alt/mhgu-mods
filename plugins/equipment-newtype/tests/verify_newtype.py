@@ -7,6 +7,7 @@ import re
 import struct
 import subprocess
 import sys
+from functools import partial
 from pathlib import Path
 
 from overlay_replay import Overlay
@@ -16,7 +17,7 @@ from box_menu import GOLD, ROWS, redraw, setup_menu
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "plugins/mhgu-sdk-runtime/tests"))
 sys.path.insert(0, str(ROOT / "plugins/great-sword-extreme/tests"))
-from pack_source import fixture_packs
+from pack_source import CONTENT, FIXTURES, compile_pack, fixture_packs
 from damage_target import damage_target
 from gu_replay import MANAGER, PLAYER, QUEST, SDK_NRO, StrictGame
 from unicorn import UC_HOOK_CODE
@@ -25,7 +26,6 @@ from verify_equipment_registry import find_service, install_fake_heap
 
 NX = ROOT / "plugins/equipment-newtype/dist/equipment-newtype/romfs/nativeNX"
 PLUGIN = NX / "plugins/equipment_newtype.nro"
-PACK = "equipment-newtype/base.ntc"
 FILE = "savedata:/equipment-newtype-0.json.zst"
 SDK_FILE = "savedata:/mhgu-sdk-0.json"
 BOX, DRAW, SAVE = 0x718084, 0x5C2034, 0x3E6434
@@ -33,7 +33,7 @@ UID = 0x1255337712345678
 RUBY, ORE = 1214, 318
 # Map release modules after the replay heap. The old area below StrictGame's
 # stack at 0x07000000 only held eight NROs when using four MiB per module.
-HEAP_START, HEAP_END = 0x9000000, 0xD000000
+HEAP_START, HEAP_END = 0x9000000, 0x19000000
 MODULE_STRIDE = 0x400000
 
 
@@ -93,22 +93,29 @@ class Replay(StrictGame):
         self, image, order, files=None, *, fixtures=True, weapons=True, before_select=None, mouse=None
     ):
         super().__init__(image)
-        # The shared harness uses a monotonic test heap. Keep space for multiple Zstd workspaces.
+        # The monotonic test heap retains the decoded packs, binding temporaries
+        # and every Zstd workspace even after the NRO has freed them.
         self.cpu.mem_map(HEAP_START, HEAP_END - HEAP_START)
         self.next = HEAP_START
         self.files.update(files or {})
-        self.romfs["app:/nativeNX/" + PACK] = (NX / PACK).read_bytes()
+        # The packaged weapons.ntc also contains the entire G-rank tree.
+        # Keep the small menu fixtures and the shared tuning recipes separate.
+        prefix = "app:/nativeNX/equipment-newtype/"
+        if "plugin" in order:
+            if fixtures:
+                self.romfs[prefix + "base.ntc"] = compile_pack(FIXTURES / "base.yaml")
+                self.romfs[prefix + "weapons.ntc"] = compile_pack(CONTENT / "weapons.yaml")
+            else:
+                packs = ("base", "skills", "weapons") if weapons else ("base", "skills")
+                for name in packs:
+                    path = NX / "equipment-newtype" / f"{name}.ntc"
+                    self.romfs[prefix + path.name] = path.read_bytes()
         self.rom_root = (
             Path(os.environ.get("MHGU_ROMFS", ROOT / "game_resources/mhgu"))
             / "nativeNX"
         )
         sheet = "eng/GUI/99_texture/HD_cmn_icon_GSM_NOMIP.tex"
         self.romfs["app:/nativeNX/" + sheet] = (self.rom_root / sheet).read_bytes()
-        path = "equipment-newtype/weapons.ntc"
-        self.romfs["app:/nativeNX/" + path] = (NX / path).read_bytes()
-        if not fixtures:
-            path = "equipment-newtype/skills.ntc"
-            self.romfs["app:/nativeNX/" + path] = (NX / path).read_bytes()
         install_fake_heap(self)
         self.owner, self.panel, sub = self.alloc(4096), self.alloc(512), self.alloc(512)
         self.put(self.panel + 84, self.owner + 300)
@@ -180,6 +187,12 @@ class Replay(StrictGame):
         self.stub(0xDDD48, lambda *_: 0)
         self.setup_resources()
         self.modules = {}
+        # Counting every instruction in Unicorn dominates the two full-catalog
+        # passes. Bound those by elapsed time, keeping normal limits for gameplay.
+        full = "plugin" in order and not fixtures and weapons
+        start = self.cpu.emu_start
+        if full:
+            self.cpu.emu_start = partial(start, timeout=120_000_000)
         for i, name in enumerate(order):
             nro = {"sdk": SDK_NRO, "plugin": PLUGIN}.get(name)
             if nro is None:
@@ -217,7 +230,7 @@ class Replay(StrictGame):
             else:
                 ex = self.load(nro, base)
             for call in ("forge_onLoad", "forge_onInit"):
-                self.run(ex[call], MANAGER, count=60000000)
+                self.run(ex[call], MANAGER, count=0 if full else 60_000_000)
             if style_hook is not None:
                 self.cpu.hook_del(style_hook)
         pc = self.trampolines[BOX]
@@ -228,8 +241,6 @@ class Replay(StrictGame):
         for addr in (0xDBE74, 0xDBF78, 0x28813C, 0x500818):
             self.stub(addr, lambda *_: 0)
         self.stub(0x26E50C, lambda *_: 0)
-        # The small fixture pack defines its own skills and production menu.
-        # Release replays use skills.ntc verbatim instead.
         if fixtures and "plugin" in order:
             service = find_service(self, b"equipment-newtype::RegistryV1", b"NTE1")
             for data in fixture_packs(order, weapons):
@@ -238,7 +249,8 @@ class Replay(StrictGame):
                 assert self.run(self.get(service + 4), ptr, len(data), count=60000000), self.logs
         if before_select:
             before_select(self)
-        self.select()
+        self.select(count=0 if full else 100_000_000)
+        self.cpu.emu_start = start
         self.open_menu()
 
     def open_menu(self):
@@ -280,7 +292,7 @@ class Replay(StrictGame):
         for part, ctor in enumerate((0xCF8B4, 0xCFB60, 0xCFD4C, 0xCFF38, 0xD0124)):
             armors = self.alloc(8 * 152)
             self.put(self.tables + 32 + 4 * part, armors)
-            for index in (1, 127, 128, 150, 151):
+            for index in (1, 3, 127, 128, 150, 151):
                 record = armors + index * 8
                 row = series + index * 140
                 self.run(ctor, record)
@@ -294,13 +306,13 @@ class Replay(StrictGame):
         assert len(layout) == 14
         for kind, slot, stride, ctor in layout:
             kind, slot, stride = map(int, (kind, slot, stride))
-            count = {0: 28, 6: 37}.get(kind, 3)
-            data = table(80 + 4 * slot, count, stride)
             base = (
                 self.rom_root / f"table/weapon{kind:02}BaseData.w{kind:02}d"
             ).read_bytes()
-            size = (len(base) - 8) // struct.unpack_from("<I", base, 4)[0]
-            for index in set((1, 2, count - 1)):
+            count = struct.unpack_from("<I", base, 4)[0]
+            size = (len(base) - 8) // count
+            data = table(80 + 4 * slot, count, stride)
+            for index in range(1, count):
                 record = data + index * stride
                 self.run(int(ctor, 16), record)
                 self.put(record + 4, index)
@@ -402,12 +414,12 @@ class Replay(StrictGame):
         assert eq != self.classic and self.snapshot()[1] == 1, (name, self.logs[-4:])
         return eq
 
-    def select(self, identity=UID):
+    def select(self, identity=UID, *, count=100_000_000):
         self.cpu.mem_write(self.guild + 2256, struct.pack("<Q", identity))
         self.put(MANAGER + 56, 1)
         self.put(MANAGER + 60, 14)
         self.put(MANAGER + 64, 0)
-        self.run(self.hooks[SAVE], MANAGER, count=100000000)
+        self.run(self.hooks[SAVE], MANAGER, count=count)
 
     def save(self, success=True):
         self.write_success = success
@@ -467,9 +479,10 @@ def verify(image):
         g.check([DOWN, A], "领取初始装备")
         g.press(B)
         assert g.snapshot()[1] == 0 and FILE not in g.files
+        rows = g.get(g.blade + 100)
         g.put(g.blade + 100, 1)
         g.check([A, A], "模型")
-        g.put(g.blade + 100, 28)
+        g.put(g.blade + 100, rows)
         assert g.snapshot()[1] == 0
         g.check([B, A, A], "更换装备")
         assert g.snapshot()[1] == 1 and g.snapshot()[-3:] == (60, 10, 0), g.snapshot()
@@ -671,7 +684,7 @@ def verify_menu(image):
     assert number(16, 164) < height and g.native_calls == before
     highlighted("Classic")
     guide = step(g, Y)
-    assert {"操作说明", "队友装备"} <= set(guide)
+    assert {"操作说明", "贝鲁纳赠装", "生产武器", "队友装备"} <= set(guide)
     assert "不兼容的客制自动撤销，装不下的珠子退回库存" in guide
     assert step(g, L, R, DOWN, A) == guide and g.snapshot()[1] == 0
     assert "切换装备系统" in step(g, B)

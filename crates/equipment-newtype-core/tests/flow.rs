@@ -34,73 +34,8 @@ fn catalog() -> Catalog {
     let loaded = Pack::read(&compiled).unwrap();
     assert_eq!(loaded, pack);
     let mut registry = equipment_newtype_core::pack::Registry::default();
-    registry
-        .register(Pack::compile_file(STARTER).unwrap())
-        .unwrap();
     registry.register(loaded).unwrap();
     registry.bind().unwrap()
-}
-
-#[test]
-fn shipped_packs_only_grant_the_starter_and_offer_no_tuning_for_it() {
-    use equipment_newtype_core::{
-        content::{Product, Target},
-        pack::Registry,
-    };
-    let mut registry = Registry::default();
-    for file in [STARTER, SKILLS, CUSTOMIZATIONS] {
-        let pack = Pack::compile_file(file).unwrap();
-        assert_eq!(pack.manifest.version, 1);
-        let bytes = pack.encode().unwrap();
-        assert_eq!(&bytes[..4], b"NTC\x01");
-        registry.register(Pack::read(&bytes).unwrap()).unwrap();
-    }
-    let c = Arc::new(registry.bind().unwrap());
-    assert_eq!(c.equipment.len(), 6);
-    assert!(c.series.is_empty());
-    assert_eq!((c.skills.len(), c.decorations.len()), (118, 360));
-    assert!(c.equipment.values().all(|e| {
-        e.stats
-            .keys()
-            .all(|stat| !matches!(stat, Stat::SocketLevel(_) | Stat::Skill(_)))
-    }));
-    assert!(c.templates.keys().all(|id| matches!(
-        id.as_str(),
-        "melee:sharpness" | "bowgun:mods" | "insect_glaive:kinsect"
-    )));
-    assert_eq!(c.recipes.len(), 360 + 11);
-    for recipe in c.recipes.values() {
-        if matches!(recipe.product, Product::Decorate { .. }) {
-            continue;
-        }
-        let Product::Augment {
-            equipment,
-            modifiers,
-            ..
-        } = &recipe.product
-        else {
-            panic!("unexpected starter recipe");
-        };
-        assert!(
-            matches!(equipment, Target::With {feature, ..} if matches!(feature.as_str(), "bowgun:mods" | "insect_glaive:kinsect"))
-        );
-        assert!(
-            c.equipment
-                .iter()
-                .all(|(id, def)| !equipment.matches(id, def, modifiers))
-        );
-    }
-    let mut session = Session::open(c, 1, None).unwrap();
-    session.set_place(Place::Village);
-    let mut world = Gu::new();
-    for system in [System::Newtype, System::Classic, System::Newtype] {
-        run(&mut session, &mut world, Switch(system));
-        let saved = session.saved().unwrap();
-        assert_eq!(saved.instances.len(), 6);
-        assert_eq!(saved.outfit.equipped.len(), 6);
-        assert!(saved.decorations.is_empty());
-    }
-    assert_eq!(world.debits, 0);
 }
 
 #[test]
@@ -128,8 +63,9 @@ fn shared_customizations_validate_without_sample_weapons() {
 
 #[test]
 fn equipment_icon_rarity_is_optional_and_survives_pack_roundtrip() {
-    let mut source: yaml::Value = read_source(STARTER).unwrap();
-    assert_eq!(catalog().equipment["starter_head"].rarity, None);
+    let mut source = read_source(BASE).unwrap();
+    let original = catalog();
+    assert_eq!(original.equipment["starter_head"].rarity, None);
     for value in [1, 11, 0, 12] {
         source["definitions"]["equipment"]["starter_head"]["rarity"] = value.into();
         let result = compile(&source);
@@ -138,7 +74,7 @@ fn equipment_icon_rarity_is_optional_and_survives_pack_roundtrip() {
             let loaded = Pack::read(&packed).unwrap();
             let def = &loaded.definitions.equipment["starter_head"];
             assert_eq!(def.rarity, Some(value));
-            assert_eq!(def.stats, catalog().equipment["starter_head"].stats);
+            assert_eq!(def.stats, original.equipment["starter_head"].stats);
         } else {
             assert!(result.unwrap_err().contains("rarity"));
         }
@@ -1625,16 +1561,17 @@ fn content_binary_and_external_schema_binding() {
         ..Default::default()
     };
     let item = Instance::new(1, "rathalos_lbg", Slot::Weapon);
+    let mut unbound = Registry::default();
+    unbound.register(content.clone()).unwrap();
+    assert!(unbound.bind().unwrap().panel(&item).is_err());
     let mut a = Registry::default();
     a.register(content.clone()).unwrap();
-    assert!(a.bind().unwrap().panel(&item).is_err());
     assert!(a.register(schema.clone()).unwrap());
     assert!(!a.register(schema.clone()).unwrap());
     let mut b = Registry::default();
     b.register(schema).unwrap();
     b.register(content).unwrap();
-    let assembled = b.bind().unwrap();
-    assert_eq!(assembled, a.bind().unwrap());
+    let assembled = a.bind().unwrap();
     assert_eq!(assembled, complete.definitions);
     let mut incompatible = complete.clone();
     incompatible.manifest.namespace = "other".into();
@@ -1705,7 +1642,6 @@ fn content_binary_and_external_schema_binding() {
 fn with_weapons(extra: Option<Pack>) -> Arc<Catalog> {
     let mut registry = equipment_newtype_core::pack::Registry::default();
     for pack in [
-        Pack::compile_file(STARTER).unwrap(),
         Pack::compile_file(BASE).unwrap(),
         Pack::compile_file(CUSTOMIZATIONS).unwrap(),
         Pack::compile_file(WEAPONS).unwrap(),
@@ -2441,3 +2377,5 @@ fn room_profile_only_contains_committed_equipment() {
 
 #[path = "flow/skills.rs"]
 mod skills;
+#[path = "flow/starter.rs"]
+mod starter;

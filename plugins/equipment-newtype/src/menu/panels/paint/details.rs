@@ -285,15 +285,7 @@ impl Panels {
         }
         match self.view() {
             Actions | Jewels => self.popover(c, d, part),
-            Replace => self.list(
-                c,
-                d,
-                Rect(354, 74, 292, 570),
-                "更换装备",
-                &self.rows,
-                self.current.index,
-                List::Main,
-            ),
+            Replace => self.list(c, d, Rect(354, 74, 292, 570), "更换装备", List::Main),
             _ => {}
         }
     }

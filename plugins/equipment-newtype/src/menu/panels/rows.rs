@@ -115,37 +115,18 @@ impl Panels {
         }
         Ok(rows)
     }
-    pub(super) fn equipment_rows<'a>(
-        &self,
-        save: &'a Save,
-        catalog: &'a Catalog,
-        view: View,
-    ) -> impl Iterator<Item = Entry> + 'a {
+    fn replacements(&self, save: &Save, catalog: &Catalog) -> Vec<Entry> {
         let slot = self.slot();
-        workshop::owned(save, catalog).filter_map(move |(id, item, piece)| {
-            let intent = match view {
-                Replace if piece.slot == slot => Intent::Commit(Command::Equip(id)),
-                Workshop(category, operation) if Category::of(piece) == category => {
-                    if !operation.includes(item, piece, catalog) {
-                        return None;
-                    }
-                    operation.intent(id, item, piece, catalog)
-                }
-                _ => return None,
-            };
-            let disabled = !available(piece);
-            if disabled && view != Replace {
-                return None;
-            }
-            let disabled = disabled || matches!(intent, Intent::None);
-            Some(Entry {
+        workshop::owned(save, catalog)
+            .filter(|(_, _, piece)| piece.slot == slot)
+            .map(|(id, item, piece)| Entry {
                 gear: Some(id),
                 current: save.outfit.equipped.get(&piece.slot) == Some(&id),
                 badge: armor_badge(item),
-                disabled,
-                ..Entry::new(&piece.name, intent)
+                disabled: !available(piece),
+                ..Entry::plan(&piece.name, Command::Equip(id))
             })
-        })
+            .collect()
     }
     fn jewel_rows(&self, session: &mut Session, catalog: &Catalog) -> Result<Vec<Entry>> {
         let id = session
@@ -207,48 +188,26 @@ impl Panels {
         Ok(options)
     }
 
-    // This list is for browsing only. The left column still owns the view
-    // transition and a transaction is only built after entering that view.
-    pub(super) fn refresh_category(&mut self, session: &Session, catalog: &Catalog) {
-        if !matches!(self.view(), Categories(_)) {
-            self.category_rows.clear();
-            return;
-        }
-        self.category_rows = match self.selected().map(|r| &r.intent) {
-            Some(Intent::Go(Craft(category) | Tree(category))) => {
-                workshop::products(catalog, *category).collect()
-            }
-            Some(Intent::Go(MakeJewels(index))) => workshop::jewels(catalog, *index),
-            Some(Intent::Go(view @ Workshop(..))) => session
-                .saved()
-                .map(|save| self.equipment_rows(save, catalog, *view).collect())
-                .unwrap_or_default(),
-            _ => Vec::new(),
-        };
-        self.current.right_index = self
-            .current
-            .right_index
-            .min(self.category_rows.len().saturating_sub(1));
-        if self.category_rows.is_empty() {
-            self.current.on_right = false;
-        }
+    pub(super) fn category_rows(&self) -> &[Entry] {
+        self.categories
+            .get(self.current.index)
+            .map_or(&[], Vec::as_slice)
     }
 
-    // Catalog order, tree order and inventory order are independent.
+    // Lists reuse the displayed offers. A tree has its own node order, so
+    // navigate by the selected recipe, including alternate craft prices.
     fn category_target(&mut self, rows: &[Entry]) -> Option<usize> {
         let parent = self.parents.last()?;
         if !matches!(parent.view, Categories(_)) || !parent.on_right {
             return None;
         }
-        let selected = self.category_rows.get(parent.right_index)?;
-        if let Some(id) = selected.gear {
-            return rows.iter().position(|r| r.gear == Some(id));
-        }
-        let recipe = selected.recipe()?;
         if matches!(self.view(), Tree(_)) {
-            return self.tree.production(recipe);
+            let rows = self.categories.get(parent.index)?;
+            return self
+                .tree
+                .production(rows.get(parent.right_index)?.recipe()?);
         }
-        rows.iter().position(|row| row.recipe() == Some(recipe))
+        (parent.right_index < rows.len()).then_some(parent.right_index)
     }
 
     pub(super) fn populate(
@@ -292,9 +251,17 @@ impl Panels {
                     }
                 }
             }
-            Replace | Workshop(..) => {
-                rows = self
-                    .equipment_rows(save.ok_or("装备不可用")?, catalog, self.view())
+            Replace => rows = self.replacements(save.ok_or("装备不可用")?, catalog),
+            Workshop(..) | Craft(_) | MakeJewels(_)
+                if first
+                    && let Some(parent) = self.parents.last()
+                    && matches!(parent.view, Categories(_)) =>
+            {
+                rows = core::mem::take(&mut self.categories[parent.index]);
+            }
+            Workshop(category, operation) => {
+                rows = workshop::modifications(save.ok_or("装备不可用")?, catalog, operation)
+                    .filter_map(|(kind, row)| (kind == category).then_some(row))
                     .collect();
             }
             Slots | Jewels => rows = self.jewel_rows(session, catalog)?,
@@ -429,7 +396,8 @@ impl Panels {
                 }
             }
             Categories(section) => {
-                rows = workshop::categories(session, catalog, section, self.origin == host::SHOP)?
+                (rows, self.categories) =
+                    workshop::categories(session, catalog, section, self.origin == host::SHOP)?;
             }
             Tree(category) => {
                 rows = self.tree_rows(save.ok_or("装备不可用")?, catalog, category, first)?;
@@ -466,6 +434,15 @@ impl Panels {
         }
         self.current.index = self.current.index.min(rows.len().saturating_sub(1));
         self.rows = rows;
+        if matches!(self.view(), Categories(_)) {
+            let count = self.category_rows().len();
+            self.current.right_index = self.current.right_index.min(count.saturating_sub(1));
+            if count == 0 {
+                self.current.on_right = false;
+            }
+        } else {
+            self.categories.clear();
+        }
         if self.view() == Status && self.selected().is_some_and(|row| row.disabled) {
             self.move_part(1);
         }

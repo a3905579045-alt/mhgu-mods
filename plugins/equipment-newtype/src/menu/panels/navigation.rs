@@ -202,7 +202,7 @@ impl Panels {
                         self.current.right_index,
                         key,
                         step,
-                        self.category_rows.len(),
+                        self.category_rows().len(),
                     );
                 }
                 _ => {}

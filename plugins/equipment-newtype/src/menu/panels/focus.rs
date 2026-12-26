@@ -26,7 +26,7 @@ impl Panels {
         match self.view() {
             Armor | Fitting | ArmorPresets | PickStyle | Arts(_) | Status => self.panes(),
             Style if !self.rows.is_empty() => self.panes(),
-            Categories(_) if !self.category_rows.is_empty() => self.panes(),
+            Categories(_) if !self.category_rows().is_empty() => self.panes(),
             _ if !self.skill_rows.is_empty() => self.panes(),
             _ => None,
         }
@@ -122,12 +122,14 @@ impl Panels {
             Status if self.rows[index].disabled => return,
             Tree(_) => self.tree.point(index),
             ForgeArmor => self.armor_grid.point(index),
+            Categories(_) => {
+                self.current.right_index = 0;
+                self.current.index = index;
+                return;
+            }
             _ => {}
         }
         self.current.index = index;
-        if matches!(self.view(), Categories(_)) {
-            self.current.right_index = 0;
-        }
         self.current.candidate = None;
         if self.view() != Status {
             self.refresh(session, catalog);

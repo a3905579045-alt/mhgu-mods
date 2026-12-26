@@ -404,9 +404,7 @@ impl Session {
                 return Ok(request);
             }
             if current.is_none() {
-                let mut starter = Save::initial(self.character, &catalog.starter)?;
-                starter.migrations = catalog.current_versions();
-                initial = Some(starter);
+                initial = Some(Save::initial(self.character, catalog)?);
                 current = initial.as_ref();
             }
         } else if self.active() != System::Newtype {

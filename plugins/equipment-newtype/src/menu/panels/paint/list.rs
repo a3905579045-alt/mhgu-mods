@@ -1,20 +1,19 @@
 use super::*;
 
 impl Panels {
-    pub(super) fn list(
-        &self,
-        c: &mut Canvas,
-        d: &Data,
-        r: Rect,
-        title: &str,
-        rows: &[Entry],
-        index: usize,
-        role: List,
-    ) {
-        let focused = match role {
-            List::Main => !self.current.on_right,
-            List::Secondary => self.current.on_right,
-            List::Context => false,
+    pub(super) fn list(&self, c: &mut Canvas, d: &Data, r: Rect, title: &str, role: List<'_>) {
+        let (rows, index, focused) = match role {
+            List::Main => (
+                self.rows.as_slice(),
+                self.current.index,
+                !self.current.on_right,
+            ),
+            List::Secondary => (
+                self.category_rows(),
+                self.current.right_index,
+                self.current.on_right,
+            ),
+            List::Context(rows, index) => (rows, index, false),
         };
         let Rect(x, y, w, h) = r;
         panel(c, r);
@@ -45,15 +44,15 @@ impl Panels {
         let first = index / PAGE * PAGE;
         for (j, row) in rows.iter().enumerate().skip(first).take(PAGE) {
             let y = y + 56 + (j - first) as i32 * line;
-            let selected = j == index && (focused || role != List::Secondary);
+            let selected = j == index && (focused || !matches!(role, List::Secondary));
             let r = Rect(x + 12, y, w - 24, line - 1);
             match role {
                 List::Main => c.hits.add(r, Target::Row(j)),
                 List::Secondary => c.hits.add(r, Target::Secondary(j)),
-                List::Context => {}
+                List::Context(..) => {}
             }
             rule(c, x + 12, y + line - 1, w - 24);
-            if selected && role == List::Main {
+            if selected && matches!(role, List::Main) {
                 self.row_highlight(c, r);
                 if self.view() == Replace && self.shows_source(self.part_index()) {
                     marker(c, x + 12, y + line / 2, MINT);

@@ -17,10 +17,11 @@ from verify_weapon_ids import (
     setup,
 )
 from verify_weapon_profiles import Client, named, send_real
-from verify_style import save_character
+from verify_style import api_for, save_character
+from verify_equipment_registry import cstr
 from verify_weapon_views import presentation, special_tables
 from verify_trade import A, B, DOWN, RIGHT, Facility, setup_items
-from verify_weapon_catalogue import stub
+from verify_weapon_catalogue import game, stub
 
 
 def smithy(
@@ -425,6 +426,73 @@ def title(elf):
     )
 
 
+def private_kinsects(elf):
+    g, _, stock = game(elf, mixed=False)
+    api = api_for(g, b"mhgu::EquipmentSessionV3", b"EQS3")
+    project = g.get(api + 28)
+    catalog, table, rows = g.alloc(1024), g.alloc(128), g.alloc(80)
+    g.put(0x1856B18, catalog)
+    special_tables(g, catalog)
+    g.put(catalog + 128, table)
+    g.put(table + 100, 2)
+    g.put(table + 108, rows)
+    g.run(0x1213E0, rows + 40)
+    actor, guild = g.alloc(14000), g.alloc(2300)
+    g.put(0x1857668, guild)
+    g.put(guild + 2256, 1)
+    g.put(stock + 28, 20 | (1 << 16))
+    g.put(stock + 40, 1)
+    g.put(actor + 5060, stock)
+    g.stub(0x276278, lambda *_: actor)
+    # Keep the SDK's actual validation, private cEquip binding and teardown.
+    for pc in (0x26E354, 0x26E600, 0x26E580, 0x26FC24, 0x26E50C, 0x2861C4):
+        stub(g, pc, lambda *_: 0)
+
+    # ARM Loadout: weapon at +124, extra at +246, insect at +251.
+    view = g.alloc(348)
+    g.put(view, 20 | (1 << 16))
+    for i in range(1, 7):
+        g.put(view + i * 4, i)
+    g.put(view + 124, 1)
+    g.cpu.mem_write(view + 246, b"\x01")
+    g.cpu.mem_write(view + 251, b"\x01")
+    assert not g.run(project, view) and g.get(actor + 5060) == stock
+    assert g.run(0x13F03C, catalog, stock + 24) == rows + 40
+
+    listener, noop = g.alloc(16), g.alloc(4)
+    g.stub(noop, lambda *_: 0)
+    g.cpu.mem_write(listener, struct.pack("<4I", 16, noop, noop, noop))
+    assert g.run(g.get(api), listener, cstr(g, "kinsect"), cstr(g, "bin"))
+    select_character(g, 0)
+    base_query = g.hooks[0x13F03C]
+    maximum = [1, 11, 0, 0, 0, 0, 0, 0, 0, 36]
+    for insect in (
+        [1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [23, 15, 6, 12, 6, 16, 0, 0, 0, 0],
+        [24, 16, 5, 7, 12, 0, 0, 0, 0, 0],
+        [25, 17, 12, 5, 7, 0, 0, 20, 0, 0],
+        maximum,
+    ):
+        g.cpu.mem_write(view + 246, bytes([insect[0]]))
+        g.cpu.mem_write(view + 251, bytes(insect))
+        assert g.run(project, view), insect
+        bound = g.get(actor + 5060)
+        assert bound != stock and g.cpu.mem_read(bound + 40, 10) == bytes(insect)
+        assert g.run(0xDD0F8, bound + 24, 0) == max(insect[5:])
+        assert g.run(base_query, catalog, stock + 24) == rows + 40
+        assert g.run(base_query, catalog, bound + 24) not in (0, rows + 40)
+    for offset, value in ((0, 0), (0, 32), (1, 18), (2, 20), (5, 37), (9, 255)):
+        bad = maximum.copy()
+        bad[offset] = value
+        g.cpu.mem_write(view + 251, bytes(bad))
+        assert not g.run(project, view), bad
+        assert g.get(actor + 5060) == bound
+        assert g.cpu.mem_read(bound + 40, 10) == bytes(maximum)
+    assert g.run(project, 0) and g.get(actor + 5060) == stock
+    assert g.cpu.mem_read(stock + 40, 10) == b"\x01" + bytes(9)
+    print("Private kinsect bounds, rejected updates and native fallback passed")
+
+
 def wire(elf):
     a, b = Client(elf, 0), Client(elf, 1)
     named(a, b"Hunter A")
@@ -432,7 +500,7 @@ def wire(elf):
     for kind, params in (
         (4, {"heavy_bowgun": 4}),
         (6, {"light_bowgun": 12}),
-        (13, {"kinsect": [2, 3, 1, 2, 3] + [0] * 17}),
+        (13, {"kinsect": [2, 11, 1, 2, 3, 36] + [0] * 16}),
     ):
         data = json.loads(character_save({}, equipment=FIRST + kind))
         data["version"] = 3
@@ -473,6 +541,7 @@ def wire(elf):
 
 if __name__ == "__main__":
     elf = (ROOT / "research/mhgu/main.elf").read_bytes()
+    private_kinsects(elf)
     guns(elf)
     paged_guns(elf)
     first_save(elf)

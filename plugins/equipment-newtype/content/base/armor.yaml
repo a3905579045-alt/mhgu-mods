@@ -1,38 +1,38 @@
 groups:
-  starter_armor: {name: 初始防具, order: 0}
+  bherna_armor: {name: 贝鲁纳}
 
 equipment:
-  starter_head:
-    group: starter_armor
+  bherna_head:
+    group: bherna_armor
     slot: head
-    name: 初始头盔
-    model: {kind: 1, row: 1}
-    stats: {defense: 2}
+    name: 贝鲁纳头巾
+    model: {kind: 1, row: 3}
+    stats: {defense: 2, resistances: {water: 1}}
 
-  starter_chest:
-    group: starter_armor
+  bherna_chest:
+    group: bherna_armor
     slot: chest
-    name: 初始胸甲
-    model: {kind: 2, row: 1}
-    stats: {defense: 2}
+    name: 贝鲁纳铠甲
+    model: {kind: 2, row: 3}
+    stats: {defense: 2, resistances: {water: 1}}
 
-  starter_arms:
-    group: starter_armor
+  bherna_arms:
+    group: bherna_armor
     slot: arms
-    name: 初始腕甲
-    model: {kind: 3, row: 1}
-    stats: {defense: 2}
+    name: 贝鲁纳腕甲
+    model: {kind: 3, row: 3}
+    stats: {defense: 2, resistances: {water: 1}}
 
-  starter_waist:
-    group: starter_armor
+  bherna_waist:
+    group: bherna_armor
     slot: waist
-    name: 初始腰甲
-    model: {kind: 4, row: 1}
-    stats: {defense: 2}
+    name: 贝鲁纳腰带
+    model: {kind: 4, row: 3}
+    stats: {defense: 2, resistances: {water: 1}}
 
-  starter_legs:
-    group: starter_armor
+  bherna_legs:
+    group: bherna_armor
     slot: legs
-    name: 初始腿甲
-    model: {kind: 5, row: 1}
-    stats: {defense: 2}
+    name: 贝鲁纳护腿
+    model: {kind: 5, row: 3}
+    stats: {defense: 2, resistances: {water: 1}}

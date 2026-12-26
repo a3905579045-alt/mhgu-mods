@@ -69,7 +69,7 @@ class Hunt(Replay):
     inline_hooks = Replay.inline_hooks | HOOKS
 
     def __init__(self, image, level, order, *, only=None):
-        super().__init__(image, order, fixtures=False, before_select=socket_pack())
+        super().__init__(image, order, fixtures=False, weapons=False, before_select=socket_pack())
         levels = (
             only
             if only is not None
@@ -88,7 +88,7 @@ class Hunt(Replay):
             ],
             "sockets": {str(i + 1): name for i, name in enumerate(sockets)},
         }
-        self.equip_file("starter_blade", armor={"head": 2}, extra=[helmet])
+        self.equip_file("bherna_great_sword", armor={"head": 2}, extra=[helmet])
         assert self.snapshot()[1] == 1, self.logs
         self.eq = enter_quest(self)
         if level:

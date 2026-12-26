@@ -124,6 +124,8 @@ pub struct WeaponData {
     /// Magnitude for GU chaotic affinity. Zero selects the native class default.
     pub negative_affinity: u8,
     pub modifications: u8,
+    /// GU glaive record +16..=25: kinsect ID, zero-based level, power, stamina
+    /// and speed rows, then raw fire, water, thunder, ice and dragon (0..=36 each).
     pub insect: [u8; 10],
     /// Optional cumulative colour ends. An all-zero array selects a GU kireaji row.
     pub sharpness: [u16; 7],

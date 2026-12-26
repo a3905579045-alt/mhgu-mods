@@ -124,8 +124,6 @@ impl Panels {
                 } else {
                     "更换装备"
                 },
-                &self.rows,
-                self.current.index,
                 List::Main,
             ),
             Sets | Record => self.presets(c, d),

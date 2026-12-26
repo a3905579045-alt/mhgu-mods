@@ -2,11 +2,11 @@
 
 [开发文档](../README.md) · [混队与装备同步](equipment-newtype-network.md) · [游戏内 UI 框架](mhgu-ui.md) · [AOT 与运行时缓存](aot-and-cache.md) · [现有装备与角色存档](../../plugins/mhgu-sdk-runtime/docs/equipment.md) · [SDK 职责边界](../development.md#sdk-职责边界)
 
-[装备交互稿](newtype-ui/index.html) · [操作说明](newtype-ui/README.md) · [孔位对照](newtype-ui/sockets.html) · [系列效果](newtype-ui/series.html) · [《世界》《冰原》通用技能与装饰品](newtype-world/README.md)
+[G 位武器派生树](newtype-weapons.md) · [装备交互稿](newtype-ui/index.html) · [操作说明](newtype-ui/README.md) · [孔位对照](newtype-ui/sockets.html) · [系列效果](newtype-ui/series.html) · [《世界》《冰原》通用技能与装饰品](newtype-world/README.md)
 
 **游戏内已接入装备管理、人物状态、装备详情、铁匠工房和装备商店。** 同一名猎人保留一份任务进度和素材库存，分别拥有 Classic（经典）和 Newtype 两套装备。选择「道具箱 → 装备管理 → 切换装备系统」进入[切换菜单](#在装备箱切换系统)。Classic 下保留 X 快捷键。随包内容、构建、按键和回放见[插件说明](../../plugins/equipment-newtype/README.md)。
 
-随包内容包括初始大剑、五件防具、[通用技能和装饰品](newtype-world/README.md)，以及轻重弩改装与操虫棍换虫配方。初始装备无孔，不附赠珠子。14 类原版武器的内建特性仍然可用。穿龙棍、磁斩锤和爆速斧只登记 Classic 内容。下文中的派生、套装与扩展参数示例可在[测试清单](../../plugins/equipment-newtype/tests/fixtures/)中查看。
+随包提供贝鲁纳赠装、[14 类 G 位武器](newtype-weapons.md)、[通用技能和装饰品](newtype-world/README.md)，以及轻重弩改装与操虫棍换虫配方。G 位武器有 1,588 条独立路线和 4,502 个节点。每条路线首件直接生产，后续只消耗前一节点、指定素材和金钱。孔数取自 GU，孔级随派生提升。穿龙棍、磁斩锤和爆速斧只登记 Classic 内容。下文中的套装与扩展参数示例可在[测试清单](../../plugins/equipment-newtype/tests/fixtures/)中查看。
 
 工房里的武器与护石共用[派生树](mhgu-ui.md#武器树与护石树)。直接生产新建实例，派生保留原编号并切换到目标定义。只有防具保留强化等级。[生产防具](mhgu-ui.md#防具生产)按分组和部位排列。客制配方单列在「装备客制」。
 
@@ -474,7 +474,7 @@ enum EquipmentSystem {
 3. 待当前菜单操作与事件派发结束，复核角色、场景、联机状态、当前系统和配装版本。解除旧系统的技能、效果和订阅，再启用目标配装及其规则。按[缓存失效规则](aot-and-cache.md#版本与失效)更新相关快照，刷新角色模型、状态页、装备管理和工房数据。
 4. 全部成功后更新 `preferred_system`，随该角色下次正常保存写入。取消或失败时释放候选资源，保留原偏好。若旧绑定已解除，恢复原系统、穿戴、模型、效果和事件表。失败时提示原因。
 
-确认该角色从未建立 Newtype 装备档后，在候选数据中准备一套可出发的初始装备，按共用进度开放配方。初始装备只在首次切换成功时发放一次。再次切换不发装备、不扣料、不退珠，也不返还工房已消耗的共用素材。
+首次启用时根据[赠装清单](../../plugins/equipment-newtype/content/base.yaml)准备 19 件实例。`starter.equipped` 列出贝鲁纳大剑和五件防具，`starter.box` 列出其余 13 把武器。装备均无孔，不附赠珠子。确认成功后才发放，取消或再次切换不会多发。赠装独立于 G 位工房树，切换系统不扣料、不退珠，也不返还工房已消耗的共用素材。
 
 插件未加载或停用时沿用 Classic，保留 Newtype 数据和偏好。重新启用后按角色偏好尝试恢复。个别定义缺失时保留实例、镶嵌和预设，提示更换或补齐内容。若无法组成有效的目标配装，保持原系统生效，禁止借用另一套系统的同名装备或技能。
 

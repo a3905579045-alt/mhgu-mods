@@ -185,7 +185,7 @@ pub(crate) struct Panels {
     current: Cursor,
     parents: Vec<Cursor>,
     skill_rows: Vec<skills::SkillRow>,
-    category_rows: Vec<Entry>,
+    categories: Vec<Vec<Entry>>,
     rows: Vec<Entry>,
     preview: Option<Preview>,
     display: Option<Snapshot>,

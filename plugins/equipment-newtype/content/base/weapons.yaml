@@ -1,0 +1,215 @@
+groups:
+  bherna_great_sword: {name: 贝鲁纳}
+  bherna_long_sword: {name: 贝鲁纳}
+  bherna_sword_and_shield: {name: 贝鲁纳}
+  bherna_dual_blades: {name: 贝鲁纳}
+  bherna_hammer: {name: 贝鲁纳}
+  bherna_hunting_horn: {name: 贝鲁纳}
+  bherna_lance: {name: 贝鲁纳}
+  bherna_gunlance: {name: 贝鲁纳}
+  bherna_switch_axe: {name: 贝鲁纳}
+  bherna_charge_blade: {name: 贝鲁纳}
+  bherna_insect_glaive: {name: 贝鲁纳}
+  bherna_light_bowgun: {name: 贝鲁纳}
+  bherna_heavy_bowgun: {name: 贝鲁纳}
+  bherna_bow: {name: 贝鲁纳}
+
+equipment:
+  bherna_great_sword:
+    group: bherna_great_sword
+    slot: weapon
+    name: 贝鲁纳大剑
+    model: {kind: 7, row: 1}
+    stats: {attack: 60}
+    features:
+      "melee:sharpness": {curve: 10, level: 0}
+
+  bherna_long_sword:
+    group: bherna_long_sword
+    slot: weapon
+    name: 贝鲁纳马刀
+    model: {kind: 14, row: 1}
+    stats: {attack: 60}
+    features:
+      "melee:sharpness": {curve: 10, level: 0}
+
+  bherna_sword_and_shield:
+    group: bherna_sword_and_shield
+    slot: weapon
+    name: 贝鲁纳长剑
+    model: {kind: 8, row: 1}
+    stats: {attack: 60}
+    features:
+      "melee:sharpness": {curve: 10, level: 0}
+
+  bherna_dual_blades:
+    group: bherna_dual_blades
+    slot: weapon
+    name: 贝鲁纳短剑
+    model: {kind: 18, row: 1}
+    stats: {attack: 60}
+    features:
+      "melee:sharpness": {curve: 10, level: 0}
+
+  bherna_hammer:
+    group: bherna_hammer
+    slot: weapon
+    name: 贝鲁纳大锤
+    model: {kind: 9, row: 1}
+    stats: {attack: 60}
+    features:
+      "melee:sharpness": {curve: 10, level: 0}
+
+  bherna_hunting_horn:
+    group: bherna_hunting_horn
+    slot: weapon
+    name: 贝鲁纳号角
+    model: {kind: 19, row: 1}
+    stats: {attack: 60}
+    features:
+      "melee:sharpness": {curve: 10, level: 0}
+      "hunting_horn:melody": {song: 1}
+
+  bherna_lance:
+    group: bherna_lance
+    slot: weapon
+    name: 贝鲁纳长枪
+    model: {kind: 10, row: 1}
+    stats: {attack: 60}
+    features:
+      "melee:sharpness": {curve: 10, level: 0}
+
+  bherna_gunlance:
+    group: bherna_gunlance
+    slot: weapon
+    name: 贝鲁纳铳枪
+    model: {kind: 16, row: 1}
+    stats: {attack: 60}
+    features:
+      "melee:sharpness": {curve: 6, level: 0}
+      "gunlance:shelling": {type: 0, level: 1}
+
+  bherna_switch_axe:
+    group: bherna_switch_axe
+    slot: weapon
+    name: 贝鲁纳斧
+    model: {kind: 15, row: 1}
+    stats: {attack: 60}
+    features:
+      "melee:sharpness": {curve: 10, level: 0}
+      "switch_axe:phial": {type: 0}
+
+  bherna_charge_blade:
+    group: bherna_charge_blade
+    slot: weapon
+    name: 贝鲁纳武装
+    model: {kind: 21, row: 1}
+    stats: {attack: 60}
+    features:
+      "melee:sharpness": {curve: 10, level: 0}
+      "charge_blade:phial": {type: 0}
+
+  bherna_insect_glaive:
+    group: bherna_insect_glaive
+    slot: weapon
+    name: 贝鲁纳虫棍
+    model: {kind: 20, row: 1}
+    stats: {attack: 60}
+    features:
+      "melee:sharpness": {curve: 10, level: 0}
+      "insect_glaive:kinsect":
+        base: 1
+        id: 1
+        level: 1
+        power: 1
+        stamina: 1
+        speed: 1
+        elements: [0, 0, 0, 0, 0]
+
+  bherna_light_bowgun:
+    group: bherna_light_bowgun
+    slot: weapon
+    name: 贝鲁纳轻弩
+    model: {kind: 13, row: 1}
+    stats: {attack: 80}
+    features:
+      "bowgun:mods": {}
+      "bowgun:ammo":
+        reload_speed: 5
+        recoil: 7
+        ammo:
+          normal_1: {capacity: 4}
+          normal_2: {capacity: 3}
+          normal_3: {capacity: 4}
+          pierce_1: {capacity: 3}
+          pierce_2: {capacity: 3}
+          pierce_3: {capacity: 3, enabled: 0}
+          pellet_1: {capacity: 3, enabled: 0}
+          pellet_2: {capacity: 2, enabled: 0}
+          pellet_3: {capacity: 2, enabled: 0}
+          crag_1: {capacity: 1, enabled: 0}
+          crag_2: {capacity: 1, enabled: 0}
+          crag_3: {capacity: 1, enabled: 0}
+          clust_1: {capacity: 1, enabled: 0}
+          clust_2: {capacity: 1, enabled: 0}
+          clust_3: {capacity: 1, enabled: 0}
+          ice: {capacity: 3}
+          sleep_1: {capacity: 2}
+          recover_1: {capacity: 2}
+          paint: {capacity: 2}
+          tranq: {capacity: 2}
+          alchemy: {capacity: 3}
+      "bowgun:internal":
+        shell: [60, 74, 74, 74, 74]
+        carry: [20, 0, 0, 0, 0]
+        capacity: [4, 0, 0, 0, 0]
+      "bowgun:rapid": {rows: [49, 0, 0, 0, 0]}
+
+  bherna_heavy_bowgun:
+    group: bherna_heavy_bowgun
+    slot: weapon
+    name: 贝鲁纳加农炮
+    model: {kind: 11, row: 1}
+    stats: {attack: 80}
+    features:
+      "bowgun:mods": {}
+      "bowgun:ammo":
+        reload_speed: 4
+        recoil: 7
+        ammo:
+          normal_1: {capacity: 4}
+          normal_2: {capacity: 3}
+          normal_3: {capacity: 4}
+          pierce_1: {capacity: 3}
+          pierce_2: {capacity: 3}
+          pierce_3: {capacity: 3, enabled: 0}
+          pellet_1: {capacity: 3, enabled: 0}
+          pellet_2: {capacity: 2, enabled: 0}
+          pellet_3: {capacity: 2, enabled: 0}
+          crag_1: {capacity: 1, enabled: 0}
+          crag_2: {capacity: 1, enabled: 0}
+          crag_3: {capacity: 1, enabled: 0}
+          clust_1: {capacity: 1, enabled: 0}
+          clust_2: {capacity: 1, enabled: 0}
+          clust_3: {capacity: 1, enabled: 0}
+          ice: {capacity: 3}
+          sleep_1: {capacity: 2}
+          recover_1: {capacity: 2}
+          paint: {capacity: 2}
+          tranq: {capacity: 2}
+          alchemy: {capacity: 3}
+      "bowgun:internal":
+        shell: [60, 74, 74, 74, 74]
+        carry: [20, 0, 0, 0, 0]
+        capacity: [4, 0, 0, 0, 0]
+      "bowgun:siege": {rows: [60, 0, 0, 0, 0]}
+
+  bherna_bow:
+    group: bherna_bow
+    slot: weapon
+    name: 贝鲁纳弓
+    model: {kind: 17, row: 1}
+    stats: {attack: 70}
+    features:
+      "bow:charge": {arc: 0, levels: 3, shots: [1, 1, 2, 7]}
+      "bow:coating": {bottles: [1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1]}

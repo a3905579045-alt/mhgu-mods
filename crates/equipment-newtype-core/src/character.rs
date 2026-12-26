@@ -1,5 +1,5 @@
 //! Persistent state. All equipment and socket references survive box sorting.
-use crate::{Result, stat::Modifier};
+use crate::{Result, content::Catalog, stat::Modifier};
 use alloc::{
     collections::{BTreeMap, BTreeSet},
     format,
@@ -205,7 +205,8 @@ mod by_id {
 }
 
 impl Save {
-    pub(crate) fn initial(character_id: u64, starter: &BTreeMap<Slot, String>) -> Result<Self> {
+    pub(crate) fn initial(character_id: u64, catalog: &Catalog) -> Result<Self> {
+        let starter = catalog.starter.as_ref().ok_or("missing starter")?;
         let mut save = Self {
             version: 1,
             character_id,
@@ -219,11 +220,18 @@ impl Save {
             decorations: Counts::new(),
             loadouts: Vec::new(),
             plugin_data: BTreeMap::new(),
-            migrations: BTreeMap::new(),
+            migrations: catalog.current_versions(),
         };
-        for (&slot, definition) in starter {
+        for (definition, equipped) in starter.items() {
+            let slot = catalog
+                .equipment
+                .get(definition)
+                .ok_or_else(|| format!("unknown starter equipment {definition}"))?
+                .slot;
             let item = Instance::new(save.next_id, definition, slot);
-            save.outfit.equipped.insert(slot, item.id);
+            if equipped {
+                save.outfit.equipped.insert(slot, item.id);
+            }
             save.instances.insert(item.id, item);
             save.next_id += 1;
         }

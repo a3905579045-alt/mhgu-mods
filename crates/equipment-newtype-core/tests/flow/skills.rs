@@ -20,11 +20,11 @@ fn start_with(weapon: &str, stats: &str) -> (Session, Gu) {
     if !weapon.is_empty() {
         let mut def: yaml::Value = yaml::from_str(weapon).unwrap();
         for field in ["slot", "name", "group"] {
-            def[field] = eq["starter_blade"][field].clone();
+            def[field] = eq["bherna_great_sword"][field].clone();
         }
-        eq["starter_blade"] = def;
+        eq["bherna_great_sword"] = def;
     }
-    eq["starter_head"]["stats"] = yaml::from_str(stats).unwrap();
+    eq["bherna_head"]["stats"] = yaml::from_str(stats).unwrap();
     let mut registry = Registry::default();
     registry.register(compile(&source).unwrap()).unwrap();
     registry.register(skills().clone()).unwrap();
@@ -39,7 +39,7 @@ fn start_with(weapon: &str, stats: &str) -> (Session, Gu) {
 #[test]
 fn equipment_can_reference_another_pack_but_typos_fail_at_binding() {
     let mut source = read_source(STARTER).unwrap();
-    let defs = &mut source["definitions"]["equipment"]["starter_head"];
+    let defs = &mut source["definitions"]["equipment"]["bherna_head"];
     defs["stats"]["skills"]["unregistered"] = 1.into();
     let mut registry = Registry::default();
     registry.register(skills().clone()).unwrap();

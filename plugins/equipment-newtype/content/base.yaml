@@ -1,9 +1,24 @@
 manifest: {namespace: equipment-newtype, version: 1}
 definitions:
   starter:
-    weapon: starter_blade
-    head: starter_head
-    chest: starter_chest
-    arms: starter_arms
-    waist: starter_waist
-    legs: starter_legs
+    equipped:
+      - bherna_great_sword
+      - bherna_head
+      - bherna_chest
+      - bherna_arms
+      - bherna_waist
+      - bherna_legs
+    box:
+      - bherna_long_sword
+      - bherna_sword_and_shield
+      - bherna_dual_blades
+      - bherna_hammer
+      - bherna_hunting_horn
+      - bherna_lance
+      - bherna_gunlance
+      - bherna_switch_axe
+      - bherna_charge_blade
+      - bherna_insect_glaive
+      - bherna_light_bowgun
+      - bherna_heavy_bowgun
+      - bherna_bow

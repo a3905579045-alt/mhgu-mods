@@ -38,15 +38,7 @@ impl Panels {
                 MINT,
             );
         }
-        self.list(
-            c,
-            d,
-            right,
-            "外观",
-            &self.rows,
-            self.current.index,
-            List::Main,
-        );
+        self.list(c, d, right, "外观", List::Main);
         if let Some(row) = self.selected() {
             c.fill(Rect(441, 95, 390, 71), 0xbf120e0a);
             c.label(Rect(441, 98, 390, 25), 16, GOLD, Center, "试穿预览");

@@ -97,7 +97,7 @@ class Hunt(Replay):
 
     def __init__(self, image, level):
         order = ["sdk", "plugin"] if level % 2 else ["plugin", "sdk"]
-        super().__init__(image, order, fixtures=False, before_select=equipment_pack())
+        super().__init__(image, order, fixtures=False, weapons=False, before_select=equipment_pack())
         sockets = dict(enumerate(jewels(level), 1))
         head = {
             "id": 2,
@@ -459,17 +459,17 @@ def verify_missing_trampolines(image):
             self.cpu.mem_write(ret, bytes(24))
             return ret
 
-    g = Partial(image, ["sdk", "plugin"], fixtures=False)
+    g = Partial(image, ["sdk", "plugin"], fixtures=False, weapons=False)
     head = {
         "id": 2,
-        "equipment": "starter_head",
+        "equipment": "bherna_head",
         "armor_level": 1,
         "modifiers": [
             {"stat": {"skill": name}, "operations": [{"op": "Add", "value": 1}]}
             for name in ("constitution", "item_prolonger")
         ],
     }
-    g.equip_file("starter_blade", armor={"head": 2}, extra=[head])
+    g.equip_file("bherna_great_sword", armor={"head": 2}, extra=[head])
     enter_quest(g)
     assert failed == {0x2A3E50, 0x2FD67C}
     assert not {0x2A6080, 0x2A368C}.intersection(g.hooks)

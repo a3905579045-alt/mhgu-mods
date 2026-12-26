@@ -4,11 +4,11 @@
 
 支持 [Classic 与 Newtype 混队](../../docs/design/equipment-newtype-network.md)。Classic 和 Newtype 共用猎人进度、金钱和普通素材，分别保存装备、珠子、幻化、风格、狩技和组合。首次加载默认 Classic。
 
-随包提供[《世界》《冰原》通用技能与装饰品](../../docs/design/newtype-world/README.md)，共 **118 项技能和 360 颗可生产珠子**。初始装备仍为无孔、无技能的大剑和五件防具。现在能制珠、存放和出售，镶嵌需要后续有孔装备。工房另保留轻重弩部件、瞄准镜和操虫棍换虫配方。穿龙棍、磁斩锤和爆速斧仍只向 Classic 登记。
+随包提供[贝鲁纳赠装和 14 类 G 位武器](../../docs/design/newtype-weapons.md)，共 **1,588 条路线、4,502 个 G 位节点**。工房可以改装轻重弩、更换普通猎虫，生产[《世界》《冰原》的 360 颗装饰品](../../docs/design/newtype-world/README.md)。把珠子装到有孔的 G 位武器上即可获得对应技能，共支持 118 项通用技能。穿龙棍、磁斩锤和爆速斧只向 Classic 登记。
 
 ## 切换与操作
 
-1. 在村庄或准备出发前的集会所打开「道具箱 → 装备管理」，选择「出售装备」下方的第七项「切换装备系统」，再选 Newtype 并确认。Classic 下也可以按 X 直接打开切换页。首次成功时领取无技能的初始大剑和五件防具。取消、失败、再次切换都不发放装备。
+1. 在村庄或准备出发前的集会所打开「道具箱 → 装备管理」，选择「出售装备」下方的第七项「切换装备系统」，再选 Newtype 并确认。Classic 下也可以按 X 直接打开切换页。首次确认成功后穿上贝鲁纳大剑和五件防具，另 13 把武器放入装备箱。19 件赠装都无孔、无技能，不附赠珠子。取消、失败或再次切换都不会发放装备。
 2. 切换成功后直接进入「更换装备」。L / R 切换顶栏标签，上下选行，左右翻页。A 操作，B 逐层返回。有两栏可选时，ZL 切到左栏，ZR 切到右栏。双栏页面在任一栏都能用 L / R 或点击顶栏切页。切换标签后从主列表第一项开始，放弃未确认的试装、未应用的幻化和未登记的名称。同一标签内切换左右栏仍保留候选。弹出的操作菜单和确认框独占输入。选「切换系统 → Classic」恢复原有穿戴。
 3. 从游戏菜单打开「能力值」或「装备详情」。村庄、集会所和任务中均为只读页面，按 B 返回游戏菜单。猎猫和固定斗技装备沿用 GU 页面。村庄和集会所可以从工房和装备商店进入对应页，只有装备箱提供系统切换。
 
@@ -27,7 +27,7 @@
 | 防具幻化 | 上下选部位或脚部下方的「幻化组合」。ZR 或 A 进入右栏，A 选定。回左栏后，X 暂时还原，Y 应用，B 放弃未应用的试穿 |
 | 装饰品 | 只列未镶嵌的库存。按 ZR 查看技能等级。复合珠一次显示一项技能，方向键可连续切到下一项，也可用鼠标点选技能名。回到库存栏按 A 进入出售，左右调一颗，上下调十颗，X 在最少与最多之间切换。确认后收入进入 GU 钱包 |
 | 铁匠工房 | 在「生产武器」或「生产护石」里沿树生产和派生。「生产防具」上下换组、左右换部位。另有「生产装饰品」「防具强化」和「装备客制」。出售装饰品可从「装饰品」标签或装备商店进入 |
-| 切换系统 | 选择目标系统，核对提示后按 A 提交。首次进入 Newtype 才会发放初始装备。按 Y 查看[操作说明](src/manual.txt)，Y 或 B 关闭并回到原选项 |
+| 切换系统 | 选择目标系统，核对提示后按 A 提交。首次确认启用 Newtype 才会发放贝鲁纳赠装。按 Y 查看[操作说明](src/manual.txt)，Y 或 B 关闭并回到原选项 |
 
 **风格与狩技**仅从「更换装备 → 武器 → 风格与狩技」编辑。左侧选风格或狩技栏，按 ZR 或 A 进入候选列表，左右翻页，A 应用，B 取消。用 ZL 回到左栏，按 ZR 可继续查看刚才的候选。左侧选中已装备的狩技，X 切换 SP，Y 卸下。
 
@@ -77,8 +77,9 @@
 
 ## 武器树与护石树
 
-在「铁匠工房 → 生产武器」选择武器类型，或直接选「生产护石」。武器和护石都按节点派生，没有强化等级。
+在「铁匠工房 → 生产武器」选择武器类型。每条 G 位路线的首件均可直接生产，无需贝鲁纳赠装或下位、上位武器。后续按连线派生。每步只需 GU 原配方中的 1–4 种指定素材和金钱，省去素材类别点数。武器和护石共用派生树，没有强化等级。
 
+- 孔数沿用各节点的 GU 原值，孔级按[路线位置](../../docs/design/newtype-weapons.md#孔位怎么定)分配。例如阁螳螂大剑从 ②①① 派生到 ③②①，终点为 ④②①。
 - 左右沿连线移动，优先留在同一行。上下换组，移到边缘时自动滚动。青色菱形表示持有，金色表示已装备。X 查看完整试穿结果。
 - 同一节点可有直接生产和一条或多条派生路线。默认优先直接生产。按 ZL / ZR 切换路线和来源编号。缺少前置装备时仍能查看属性及所需素材。
 - 直接生产会增加一件。派生只修改选中的那一件，保留实例编号、武器外观和仍适用的客制。不兼容的客制按组自动撤销，装不下的珠子退回库存。右栏和确认框会列出[撤销的组数和退珠数量](weapons.md#装备分组与派生配方)。
@@ -102,7 +103,7 @@
 | --- | --- |
 | [轻弩](content/weapons/light_bowgun.yaml) | 消音器、长枪管二选一，瞄准镜独立安装或拆卸 |
 | [重弩](content/weapons/heavy_bowgun.yaml) | 盾牌、动力枪管二选一，瞄准镜独立安装或拆卸 |
-| [操虫棍](content/weapons/insect_glaive.yaml) | 换为原初锹形虫或短角独角仙，撤销后恢复原来的种类。保留猎虫等级、力量、耐力、速度及属性 |
+| [操虫棍](content/weapons/insect_glaive.yaml) | 普通猎虫可换为原初锹形虫或短角独角仙，保留等级、力量、耐力、速度及属性。撤销后恢复原来的种类。专属猎虫不可更换 |
 
 弹表、速射、蹲射、箭种、瓶和其他武器特性由装备定义提供。详见[配置说明](weapons.md)。
 
@@ -114,9 +115,11 @@
 
 ## 构建与安装
 
-在仓库根目录运行。使用项目 Python 环境与现有 ARM Forge 工具链。只改内容或插件时可以复用同版 SDK。
+在仓库根目录运行。准备好 [ARM Forge 工具链和本地 GU 1.4 资源](../../docs/build.md)，在环境或 `.env` 中将 `MHGU_ROMFS` 指向包含 `nativeNX` 的目录。只改内容或插件时可以复用同版 SDK。
 
 ```sh
+uv sync --frozen
+source .venv/bin/activate
 python3 plugins/mhgu-sdk-runtime/package.py
 python3 plugins/equipment-newtype/package.py
 ```
@@ -124,7 +127,7 @@ python3 plugins/equipment-newtype/package.py
 将下列两个成品目录分别放入 MHGURecomp 的 `mods/`。角色会话使用 `EquipmentSessionV3`，配装、风格和技能参数使用 `EquipmentProjectionV1`，图标和扩展武器类型名查询使用 `EquipmentMenuV3`。请配套更新 SDK 和 Newtype，保留一份 `mhgu-sdk.nro`。不需要额外的 UI 插件。安装后下次启动游戏生效。
 
 - `plugins/mhgu-sdk-runtime/dist/mhgu-sdk/` 提供 [GU 装备会话](../../crates/mhgu-sdk/docs/equipment.md#可选装备会话)。
-- `plugins/equipment-newtype/dist/equipment-newtype/` 包含 `romfs/nativeNX/plugins/equipment_newtype.nro` 和 `romfs/nativeNX/equipment-newtype/{base,skills,weapons}.ntc`。打包脚本分别编译 [base.yaml](content/base.yaml)、[skills.yaml](content/skills.yaml) 和 [weapons.yaml](content/weapons.yaml)，合并各自同名目录下的定义。三个包均为 v1，与 Classic 装备目录分开。
+- `plugins/equipment-newtype/dist/equipment-newtype/` 包含 `romfs/nativeNX/plugins/equipment_newtype.nro` 和 `romfs/nativeNX/equipment-newtype/{base,skills,weapons}.ntc`。打包脚本分别编译 [base.yaml](content/base.yaml)、[skills.yaml](content/skills.yaml) 和 [weapons.yaml](content/weapons.yaml)，合并各自同名目录下的定义。[GU 导入器](gu_weapons.py)在临时目录按武器类型生成 G 位清单，随改装配方编入 `weapons.ntc`。三个包均为 v1，与 Classic 装备目录分开。
 
 使用[整合包](../../docs/build.md#整合包与归档)时，给合包器和验收脚本同时传入 `--include-newtype`。整合包沿用 `equipment-newtype` 目录名，独立安装过的玩家直接替换原目录。只需保留一份 SDK 和一份 Newtype。
 
@@ -161,11 +164,13 @@ python3 plugins/equipment-newtype/package.py
 
 先在仓库根目录运行 `uv sync --frozen` 并激活 `.venv`。成品回放需要本地 `research/mhgu/main.elf`、本地 GU 资源 `$MHGU_ROMFS`（默认 `game_resources/mhgu`，使用 `nativeNX/table`、`nativeNX/eng/GUI/04_lobby/common/menu_left.gui`、`nativeNX/eng/GUI/99_texture/HD_cmn_icon_GSM_NOMIP.tex` 和 `nativeNX/chS/table/` 下的 `Lb_ItemBoxMsg_chS.gmd`、`itemData_chS.gmd`、`weapon00MsgData_chS.gmd`、`weapon00MsgData.w00m`）、Unicorn、`zstd` 命令和上述两个成品。风格回放还会读取 `table/hunterArtsData.hta` 和 `chS/table/hunterArtsData_chS.gmd`，需要六个极之型插件的成品。[个人状态](tests/status_scene.py)和[队友装备](tests/inspect_room_profile.py)回放也用到这两张狩技表。队友装备另需极之型大剑和磁斩锤的成品。完整回放还需要三种扩展武器的成品。使用合成猎人和内存文件系统，不读取本机玩家存档。
 
-[混装回放](tests/verify_coexistence.py)直接使用随包的三份 NTC。[技能回放](tests/verify_world.py)加载正式清单，有孔装备仅在内存中登记。[交互回放](tests/verify_newtype.py)加载初始装备、改装和[小型测试清单](tests/fixtures/)，用独立的技能和珠子列表复测树、镶嵌与自定义效果。测试清单不进入发布包。可指定 `verify_world.py production notices` 核对制珠和提示，或用 `verify_world.py party sharing weapon` 核对出发配装、广域化和旋律。
+[混装回放](tests/verify_coexistence.py)直接使用随包的三份 NTC。[技能回放](tests/verify_world.py)的 `production` 使用正式三包，其他专项按需登记测试装备。[交互回放](tests/verify_newtype.py)用[小型测试清单](tests/fixtures/)和正式改装配方复测树、镶嵌与自定义效果。测试清单不进入发布包。可指定 `verify_world.py production notices` 核对赠装、阁螳螂大剑生产派生、制珠和提示，或用 `verify_world.py party sharing weapon` 核对出发配装、广域化和旋律。
 
 ```sh
+python3 plugins/equipment-newtype/tests/test_gu_weapons.py
 python3 plugins/equipment-newtype/tests/verify_world.py
 cargo test --manifest-path crates/equipment-newtype-core/Cargo.toml
+cargo test --manifest-path crates/equipment-newtype-core/Cargo.toml --test flow starter::packaged_g_rank_routes_preserve_the_bherna_gifts -- --ignored --exact
 cargo test --manifest-path crates/mhgu-ui/Cargo.toml
 python3 plugins/equipment-newtype/tests/verify_newtype.py
 python3 plugins/equipment-newtype/tests/preview_scene.py
@@ -175,7 +180,7 @@ python3 -B plugins/equipment-newtype/tests/inspect_room_profile.py
 
 如已构建[褪色者](../tarnished/README.md)，运行 `python3 plugins/equipment-newtype/tests/verify_coexistence.py --tarnished`，额外核对带战灰的 Classic 武器在切换、保存和恢复后的 V3 实例参数。褪色者仍使用 Classic 装备。
 
-如已构建六种极之型和三种扩展武器，给该脚本加 `--all-weapons`，按文件名、SDK 最先和 SDK 最后三种顺序检查首次切换、初始六件装备、未配置装备的工房列表和读档。可与 `--tarnished` 同用，覆盖共 12 个 NRO。
+如已构建六种极之型和三种扩展武器，给该脚本加 `--all-weapons`，按文件名、SDK 最先和 SDK 最后三种顺序检查首次切换、19 件赠装、14 类工房入口、三类客制和读档。可与 `--tarnished` 同用，覆盖共 12 个 NRO。
 
 调试时用 `--case` 只运行受影响的流程，例如 `python3 plugins/equipment-newtype/tests/verify_newtype.py --case panels`。在 macOS 上如需对照排版，可选用 [AppKit 绘图脚本](tests/render_panels.swift)。它按成品的 ImGui 调用生成 PNG，使用随插件提供的字体和设计稿背景，输出到 `dist/newtype-replay/`。原生人物模型和实际字体栅格化仍需在游戏中观察。
 
@@ -194,7 +199,7 @@ swift plugins/equipment-newtype/tests/render_panels.swift
 
 | 用例 | 验收结果 |
 | --- | --- |
-| [`production`、`party`](tests/verify_world.py) | 正式六类制珠、取消与扣料、复合珠、库存写入和无孔初始装。Classic 队友读取单件镶嵌、整套技能和锋利度 |
+| [`production`、`party`](tests/verify_world.py) | 19 件贝鲁纳赠装、14 把武器换装、六类制珠、阁螳螂大剑三步扣料、镶嵌、读档及轻重弩六个节点的特殊射击和装填开关。Classic 队友读取单件镶嵌、整套技能和锋利度 |
 | [`notices`、`condition`](tests/world_condition.py) | 无伤与精神抖擞的发动、耗耐宽限、结束与重新发动，同帧多条通知、重复刷新、超时和离场清理。对照原生加成，核对任务切换和换区 |
 | [`gauges`、`shots`](tests/verify_world.py)、[`defense`](tests/world_defense.py)、[`impact`](tests/world_impact.py)、[`movement`](tests/world_movement.py) | 体力上限与血条、受击与回复、弹与瓶、同帧不同猎人的破坏积蓄、耐力和动作 |
 | [`utility`](tests/world_utility.py)、[`sharing`](tests/world_sharing.py)、[`weapon`](tests/world_weapon.py) | 道具、采集和武器效果。两端按出发时的广域化和吹笛名人等级计算，对照 Classic、换装、断线与失效绑定 |
