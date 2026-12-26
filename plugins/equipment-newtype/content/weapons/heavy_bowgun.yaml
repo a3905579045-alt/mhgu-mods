@@ -1,0 +1,113 @@
+groups:
+  ore_hbg: {name: 矿石派生, order: 10}
+
+equipment:
+  iron_hbg:
+    group: ore_hbg
+    slot: weapon
+    name: 铁制重弩
+    model: {kind: 11, row: 1}
+    stats: {attack: 120, affinity: 0, sockets: {1: 1}}
+    features:
+      "native:special": {}
+      "bowgun:ammo":
+        reload_speed: 5
+        recoil: 6
+        deviation: 0
+        ammo:
+          normal_1: {capacity: 6}
+          normal_2: {capacity: 5}
+          pierce_2: {capacity: 3}
+          shell_6: {capacity: 3, enabled: 0}
+      "bowgun:mods": {}
+      "bowgun:internal":
+        shell: [60, 74, 74, 74, 74]
+        carry: [20, 0, 0, 0, 0]
+        capacity: [4, 0, 0, 0, 0]
+      "bowgun:siege": {rows: [1, 0, 0, 0, 0]}
+
+  steel_hbg:
+    group: ore_hbg
+    slot: weapon
+    name: 钢制重弩
+    model: {kind: 11, row: 2}
+    stats: {attack: 180, affinity: 10, sockets: {1: 1}}
+    features:
+      "native:special": {}
+      "bowgun:ammo":
+        reload_speed: 6
+        recoil: 7
+        deviation: 2
+        ammo:
+          normal_1: {capacity: 6}
+          normal_2: {capacity: 4}
+          pierce_2: {capacity: 3}
+          shell_6: {capacity: 3, enabled: 0}
+      "bowgun:mods": {barrel: 1, scope: 1}
+      "bowgun:internal":
+        shell: [60, 74, 74, 74, 74]
+        carry: [20, 0, 0, 0, 0]
+        capacity: [4, 0, 0, 0, 0]
+      "bowgun:siege": {rows: [5, 0, 0, 0, 0]}
+
+recipes:
+  derive_iron_hbg_steel_hbg:
+    cost: {money: 180, materials: {318: 1}}
+    product: {kind: derive, from: iron_hbg, into: steel_hbg}
+
+  make_iron_hbg:
+    cost: {money: 180, materials: {318: 1}}
+    product: {kind: craft, equipment: iron_hbg}
+
+  make_steel_hbg:
+    cost: {money: 360, materials: {318: 2}}
+    product: {kind: craft, equipment: steel_hbg}
+
+  heavy_barrel_1:
+    name: 盾牌
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "bowgun:mods", kind: 11}
+      group: heavy_barrel
+      modifiers:
+        - stat: {feature: "bowgun:mods", path: [barrel]}
+          operations: [{op: Override, value: 1}]
+
+  heavy_barrel_2:
+    name: 动力枪管
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "bowgun:mods", kind: 11}
+      group: heavy_barrel
+      modifiers:
+        - stat: {feature: "bowgun:mods", path: [barrel]}
+          operations: [{op: Override, value: 2}]
+
+  heavy_barrel_remove:
+    name: 枪口改造
+    product:
+      kind: augment
+      equipment: {feature: "bowgun:mods", kind: 11}
+      group: heavy_barrel
+      modifiers: []
+
+  siege_2:
+    name: 通常弹2 蹲射
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "bowgun:siege"}
+      group: siege
+      modifiers:
+        - stat: {feature: "bowgun:siege", path: [rows, "0"]}
+          operations: [{op: Override, value: 2}]
+
+  siege_remove:
+    name: 蹲射
+    product:
+      kind: augment
+      equipment: {feature: "bowgun:siege"}
+      group: siege
+      modifiers: []

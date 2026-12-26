@@ -13,6 +13,11 @@ use core::hash::Hasher;
 use serde::{Deserialize, Serialize};
 use twox_hash::XxHash64;
 
+#[cfg(feature = "compiler")]
+mod compiler;
+#[cfg(feature = "compiler")]
+pub use compiler::read_source;
+
 fn hash(data: &[u8]) -> u64 {
     let mut h = XxHash64::with_seed(0);
     h.write(data);
@@ -38,17 +43,6 @@ const MAGIC: &[u8; 4] = b"NTC\x01";
 pub const LIMIT: usize = 4 * 1024 * 1024;
 
 impl Pack {
-    #[cfg(feature = "compiler")]
-    pub fn compile(source: &[u8]) -> Result<Self> {
-        // YAML mappings reject duplicate keys before typed maps can overwrite them.
-        let doc: serde_yaml_ng::Value =
-            serde_yaml_ng::from_slice(source).map_err(|e| e.to_string())?;
-        // Keep data-bearing enums as ordinary mappings, e.g. after_draw: {seconds: 5}.
-        let mut pack: Self = serde_yaml_ng::with::singleton_map_recursive::deserialize(doc)
-            .map_err(|e| e.to_string())?;
-        pack.check()?;
-        Ok(pack)
-    }
     fn check(&mut self) -> Result<()> {
         if self.manifest.version == 0 || self.manifest.namespace.is_empty() {
             return Err("invalid pack identity".into());

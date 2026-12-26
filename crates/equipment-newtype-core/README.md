@@ -1,9 +1,10 @@
 # equipment-newtype-core
 
-[装备设计](../../docs/design/equipment-newtype.md) · [插件与回放](../../plugins/equipment-newtype/README.md) · [示例清单](../../plugins/equipment-newtype/content/base.yaml)
+[装备设计](../../docs/design/equipment-newtype.md) · [插件与回放](../../plugins/equipment-newtype/README.md) · [示例清单](../../plugins/equipment-newtype/content/)
 
 宿主工具与 ARM 插件共用定义、校验和结算代码。默认启用的 `compiler` 特性供宿主把 YAML 清单编译为 NTC v1。游戏插件通过 `default-features = false` 使用 `no_std + alloc` 核心，只读取编译包。
 
+- [清单编译器](src/pack/compiler.rs)通过 `Pack::compile_file` 读取入口及同名目录中的 YAML，每个包合并后只校验一次。`Pack::compile` 接收内存中的完整 YAML 文档。两种入口共用相同的模板绑定和 NTC v1 编码。
 - [内容](src/content.rs)定义装备、孔位、珠子、技能、系列和配方。普通装备可只提供基础面板。仅防具使用 `armor_growth`，第一个元素是 Lv.2 相对基础值的累计变化。
 - [特性模板](src/feature.rs)在绑定时校验整项特性并补齐默认值。`Field::allows` 用 [`OperationKind`](src/stat.rs) 检查[字段权限](../../docs/design/equipment-newtype.md#特性字段与修改权限)。配方匹配、读取与写回共用路径规则。结算后只校验改动字段的最终值，武器组合约束仍由 `Weapon::resolve` 检查。
 - 装备与装饰品的 [`stats` 读写](src/content/base_stats.rs)共用[清单格式](../../docs/design/equipment-newtype.md#统一属性)，编译后统一为 `Stats`。普通孔按稳定编号填写 1–4 级，特殊范围、类别限制和预留孔使用 [`socket_rules`](../../docs/design/equipment-newtype.md#装饰品孔位)。[基础属性测试](tests/base_stats.rs)覆盖 YAML 清单编译、NTC v1 往返、孔位强化与客制。
@@ -84,6 +85,7 @@
 cargo test --offline --manifest-path crates/equipment-newtype-core/Cargo.toml
 cargo test --offline --manifest-path crates/equipment-newtype-core/Cargo.toml --test flow nt03
 cargo run --manifest-path crates/equipment-newtype-core/Cargo.toml --example compile -- plugins/equipment-newtype/content/base.yaml dist/base.ntc
+cargo run --manifest-path crates/equipment-newtype-core/Cargo.toml --example compile -- plugins/equipment-newtype/content/weapons.yaml dist/weapons.ntc
 ```
 
 | 编号 | 场景 |

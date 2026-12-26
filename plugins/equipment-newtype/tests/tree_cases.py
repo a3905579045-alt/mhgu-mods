@@ -16,7 +16,7 @@ from panel_cases import (
     start_ui,
     step,
 )
-from weapon_cases import tuning
+from pack_source import tuning
 
 
 def verify_tree(image, replay, player, file, unpack, capture=None):

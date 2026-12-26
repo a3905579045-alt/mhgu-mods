@@ -1,0 +1,144 @@
+recipes:
+  reload:
+    name: 回避装填
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "bowgun:ammo"}
+      group: special
+      modifiers:
+        - stat: {feature: "native:special", path: [skill]}
+          operations: [{op: Override, value: 2}]
+
+  scope_1:
+    name: 安装瞄准镜
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "bowgun:mods"}
+      group: scope
+      modifiers:
+        - stat: {feature: "bowgun:mods", path: [scope]}
+          operations: [{op: Override, value: 1}]
+
+  scope_remove:
+    name: 瞄准镜
+    product:
+      kind: augment
+      equipment: {feature: "bowgun:mods"}
+      group: scope
+      modifiers: []
+
+  recoil_5:
+    name: 反动调校 5
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "bowgun:ammo"}
+      group: recoil
+      modifiers:
+        - stat: {feature: "bowgun:ammo", path: [recoil]}
+          operations: [{op: Override, value: 5}]
+
+  recoil_remove:
+    name: 反动改造
+    product:
+      kind: augment
+      equipment: {feature: "bowgun:ammo"}
+      group: recoil
+      modifiers: []
+
+  reload_speed_7:
+    name: 装填调校 7
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "bowgun:ammo"}
+      group: reload_speed
+      modifiers:
+        - stat: {feature: "bowgun:ammo", path: [reload_speed]}
+          operations: [{op: Override, value: 7}]
+
+  reload_speed_remove:
+    name: 装填改造
+    product:
+      kind: augment
+      equipment: {feature: "bowgun:ammo"}
+      group: reload_speed
+      modifiers: []
+
+  deviation_0:
+    name: 偏移归零
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "bowgun:ammo"}
+      group: deviation
+      modifiers:
+        - stat: {feature: "bowgun:ammo", path: [deviation]}
+          operations: [{op: Override, value: 0}]
+
+  deviation_remove:
+    name: 偏移改造
+    product:
+      kind: augment
+      equipment: {feature: "bowgun:ammo"}
+      group: deviation
+      modifiers: []
+
+  internal_6:
+    name: 内藏弹仓 6发
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "bowgun:internal"}
+      group: internal
+      modifiers:
+        - stat: {feature: "bowgun:internal", path: [capacity, "0"]}
+          operations: [{op: Override, value: 6}]
+
+  internal_remove:
+    name: 内藏弹
+    product:
+      kind: augment
+      equipment: {feature: "bowgun:internal"}
+      group: internal
+      modifiers: []
+
+  gun_enable_1:
+    name: 解锁散弹1
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "bowgun:ammo"}
+      group: gun_enable
+      modifiers:
+        - stat: {feature: "bowgun:ammo", path: [ammo, shell_6, enabled]}
+          operations: [{op: Override, value: 1}]
+
+  gun_enable_remove:
+    name: 散弹改造
+    product:
+      kind: augment
+      equipment: {feature: "bowgun:ammo"}
+      group: gun_enable
+      modifiers: []
+
+  gun_capacity_6:
+    name: 贯通弹2 装填6发
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "bowgun:ammo"}
+      group: gun_capacity
+      modifiers:
+        - stat: {feature: "bowgun:ammo", path: [ammo, pierce_2, capacity]}
+          operations: [{op: Override, value: 6}]
+
+  gun_capacity_remove:
+    name: 贯通弹改造
+    product:
+      kind: augment
+      equipment: {feature: "bowgun:ammo"}
+      group: gun_capacity
+      modifiers: []

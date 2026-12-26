@@ -1,0 +1,41 @@
+groups:
+  starter_gs: {name: 初始大剑, order: 10}
+  rathalos_great_sword_path: {name: 火龙派生, order: 20}
+
+equipment:
+  starter_blade:
+    group: starter_gs
+    slot: weapon
+    name: 初始大剑
+    model: {kind: 7, row: 1}
+    stats: {attack: 60}
+    features:
+      "melee:sharpness": {curve: 10, level: 0}
+      "native:special": {}
+
+  rathalos_great_sword:
+    group: rathalos_great_sword_path
+    slot: weapon
+    name: 火龙大剑
+    model: {kind: 7, row: 27}
+    stats:
+      attack: 180
+      element: {fire: 30}
+      skills: {draw_element: 1}
+      sockets: {1: 4, 2: 2, 3: 1}
+    features:
+      "melee:sharpness": {curve: 18, level: 7}
+      "native:special": {}
+    effects:
+      - id: "rathalos:pattern"
+        source: Appearance
+        on_enter:
+          - {type: material, id: "rathalos:pattern", preview: true}
+
+recipes:
+  derive_starter_blade_rathalos_great_sword:
+    cost: {money: 200, materials: {318: 2}}
+    product: {kind: derive, from: starter_blade, into: rathalos_great_sword}
+  make_rathalos_great_sword:
+    cost: {money: 300, materials: {318: 3}}
+    product: {kind: craft, equipment: rathalos_great_sword}

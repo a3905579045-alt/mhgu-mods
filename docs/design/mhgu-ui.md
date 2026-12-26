@@ -115,7 +115,7 @@ Newtype 的 `DecorationSockets` 从[单件装备快照](equipment-newtype.md#装
 
 换装、试珠、装备组合和人物状态页右侧列出整套配装的发动技能，系列效果单列。**每项技能名下常显一句当前等级的效果说明**，有条件的技能写明何时触发。说明取当前生效等级对应的条目，技能来源与系列成员取同一份[配装快照](equipment-newtype.md#技能如何生效)中的本体定义。替换单件或试珠时按候选等级更新说明，标明新增、升降级和失效。组合页只列出所选组合的技能和系列进度。选中条目可展开贡献来源和溢出等级，无需选中才能阅读说明。
 
-以下示例按 [Newtype 样例清单](../../plugins/equipment-newtype/content/base.yaml) 的实际数值展示。
+以下示例按 [技能清单](../../plugins/equipment-newtype/content/base/skills.yaml)和[防具系列](../../plugins/equipment-newtype/content/base/armor.yaml) 的实际数值展示。
 
 | 技能或系列效果 | 默认可见的说明 |
 | --- | --- |

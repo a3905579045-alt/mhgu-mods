@@ -38,7 +38,7 @@ YAML 清单与 NTC v1 使用相同的[属性结构](equipment-newtype.md#统一�
 
 ### 独立内容包
 
-主插件只读取 `romfs/nativeNX/equipment-newtype/base.ntc` 和 `weapons.ntc`。弩炮的模板内建，火龙轻弩和配方在 [weapons.yaml](../../plugins/equipment-newtype/content/weapons.yaml)。原版特性的 Schema 由编译器和运行时共用，写包时省去重复的内建模板。
+主插件只读取 `romfs/nativeNX/equipment-newtype/base.ntc` 和 `weapons.ntc`。[编译器](../../crates/equipment-newtype-core/src/pack/compiler.rs)将每个入口和同名目录中的定义合并，跨文件引用在包内统一校验。弩炮的模板内建，火龙轻弩与其配方见[轻弩清单](../../plugins/equipment-newtype/content/weapons/light_bowgun.yaml)。原版特性的 Schema 由编译器和运行时共用，写包时省去重复的内建模板。
 
 磁斩锤、穿龙棍和爆速斧在各自的构建脚本中编译 `newtype.yaml`，把 NTC 嵌入各自的 NRO，启动时通过[内容接口](../../crates/equipment-newtype-api/README.md)登记。未加载的武器不会登记自己的装备、配方和专属字段。下表中独立字符串表等属于后续格式目标。
 

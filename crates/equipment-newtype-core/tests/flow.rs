@@ -7,7 +7,7 @@ use equipment_newtype_core::{
     character::{Instance, Save, Slot, System},
     content::{Catalog, Cost},
     loadout::Snapshot,
-    pack::Pack,
+    pack::{Pack, read_source},
     save,
     session::{Command, Place, Session, World},
     stat::{Ailment, Element, Modifier, Operation, Ratio, Stat, Stats, settle},
@@ -16,8 +16,8 @@ use equipment_newtype_core::{
 use serde_yaml_ng as yaml;
 use std::{collections::BTreeMap, sync::Arc};
 
-const BASE: &[u8] = include_bytes!("../../../plugins/equipment-newtype/content/base.yaml");
-const WEAPONS: &[u8] = include_bytes!("../../../plugins/equipment-newtype/content/weapons.yaml");
+const BASE: &str = "../../plugins/equipment-newtype/content/base.yaml";
+const WEAPONS: &str = "../../plugins/equipment-newtype/content/weapons.yaml";
 const RUBY: u16 = 1214;
 const ORE: u16 = 318;
 
@@ -26,7 +26,7 @@ fn compile(source: &yaml::Value) -> Result<Pack> {
 }
 
 fn catalog() -> Catalog {
-    let pack = Pack::compile(BASE).unwrap();
+    let pack = Pack::compile_file(BASE).unwrap();
     let compiled = pack.encode().unwrap();
     let loaded = Pack::read(&compiled).unwrap();
     assert_eq!(loaded, pack);
@@ -35,7 +35,7 @@ fn catalog() -> Catalog {
 
 #[test]
 fn equipment_icon_rarity_is_optional_and_survives_pack_roundtrip() {
-    let mut source: yaml::Value = yaml::from_slice(BASE).unwrap();
+    let mut source: yaml::Value = read_source(BASE).unwrap();
     assert_eq!(catalog().equipment["starter_head"].rarity, None);
     for value in [1, 11, 0, 12] {
         source["definitions"]["equipment"]["starter_head"]["rarity"] = value.into();
@@ -1467,12 +1467,55 @@ definitions:
 }
 
 #[test]
+fn sibling_yaml_tables_form_one_pack_before_validation() {
+    use std::{env, fs, process};
+
+    let dir = env::temp_dir().join(format!("newtype-parts-{}", process::id()));
+    fs::create_dir(&dir).unwrap();
+    let root = dir.join("tools.yaml");
+    let parts = dir.join("tools");
+    fs::create_dir(&parts).unwrap();
+    fs::write(
+        &root,
+        "manifest: {namespace: test, version: 1}\ndefinitions: {groups: {ore: {name: Ore}}}",
+    )
+    .unwrap();
+    let recipe = parts.join("a.yaml");
+    fs::write(
+        &recipe,
+        "recipes: {make: {product: {kind: craft, equipment: blade}}}",
+    )
+    .unwrap();
+    let item = "equipment: {blade: {name: Blade, slot: weapon, group: ore}}";
+    fs::write(parts.join("b.yaml"), item).unwrap();
+    fs::write(parts.join("notes.txt"), "not a table").unwrap();
+
+    let pack = Pack::compile_file(&root).unwrap();
+    assert!(pack.definitions.recipes.contains_key("make"));
+    fs::rename(&recipe, parts.join("c.yaml")).unwrap();
+    assert_eq!(
+        Pack::compile_file(&root).unwrap().encode().unwrap(),
+        pack.encode().unwrap()
+    );
+
+    for (duplicate, id) in [
+        (item, "equipment.blade"),
+        ("groups: {ore: {name: Iron}}", "groups.ore"),
+    ] {
+        fs::write(parts.join("duplicate.yaml"), duplicate).unwrap();
+        let err = Pack::compile_file(&root).unwrap_err();
+        assert!(err.contains("duplicate.yaml") && err.contains(id), "{err}");
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn content_binary_and_external_schema_binding() {
     use equipment_newtype_core::pack::Registry;
-    let complete = Pack::compile(WEAPONS).unwrap();
+    let complete = Pack::compile_file(WEAPONS).unwrap();
     let encoded = complete.encode().unwrap();
     assert_eq!(Pack::read(&encoded).unwrap(), complete);
-    let source = yaml::from_slice(WEAPONS).unwrap();
+    let source = read_source(WEAPONS).unwrap();
     assert_eq!(compile(&source).unwrap().encode().unwrap(), encoded);
     assert!(Pack::read(&encoded[..encoded.len() - 1]).is_err());
     for i in [3, 4, 8, 15, 18, 29, encoded.len() - 1] {
@@ -1511,7 +1554,7 @@ fn content_binary_and_external_schema_binding() {
     assert!(b.register(incompatible).is_err());
     assert_eq!(b.bind().unwrap(), assembled);
     let mut mixed = Registry::default();
-    mixed.register(Pack::compile(BASE).unwrap()).unwrap();
+    mixed.register(Pack::compile_file(BASE).unwrap()).unwrap();
     let mut legacy = complete.clone();
     let mut newer = Catalog {
         templates: std::mem::take(&mut legacy.definitions.templates),
@@ -1569,8 +1612,8 @@ fn content_binary_and_external_schema_binding() {
 fn with_weapons(extra: Option<Pack>) -> Arc<Catalog> {
     let mut registry = equipment_newtype_core::pack::Registry::default();
     for pack in [
-        Pack::compile(BASE).unwrap(),
-        Pack::compile(WEAPONS).unwrap(),
+        Pack::compile_file(BASE).unwrap(),
+        Pack::compile_file(WEAPONS).unwrap(),
     ]
     .into_iter()
     .chain(extra)
@@ -2166,7 +2209,7 @@ fn offhand_tuning_follows_the_attribute_across_dual_blade_nodes() {
 
 #[test]
 fn native_feature_combinations_are_checked_before_spending() {
-    let value: yaml::Value = yaml::from_slice(WEAPONS).unwrap();
+    let value: yaml::Value = read_source(WEAPONS).unwrap();
     let offhand = "dual_blades:offhand";
     for (slot, model, fields) in [
         ("weapon", "{kind: 18, row: 1}", "{}"),

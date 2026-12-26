@@ -1,0 +1,76 @@
+groups:
+  ore_cb: {name: 矿石派生, order: 10}
+
+equipment:
+  iron_cb:
+    group: ore_cb
+    slot: weapon
+    name: 铁制盾斧
+    model: {kind: 21, row: 1}
+    stats:
+      attack: 120
+      affinity: 0
+      element: {fire: 22}
+      sockets: {1: 1}
+    features:
+      "native:special": {}
+      "melee:sharpness": {curve: 12, level: 4}
+      "charge_blade:phial": {type: 0, value: 0}
+
+  steel_cb:
+    group: ore_cb
+    slot: weapon
+    name: 钢制盾斧
+    model: {kind: 21, row: 2}
+    stats:
+      attack: 180
+      affinity: 10
+      element: {fire: 22}
+      sockets: {1: 1}
+    features:
+      "native:special": {}
+      "melee:sharpness": {curve: 18, level: 8}
+      "charge_blade:phial": {type: 1, value: 0}
+
+recipes:
+  derive_iron_cb_steel_cb:
+    cost: {money: 180, materials: {318: 1}}
+    product: {kind: derive, from: iron_cb, into: steel_cb}
+
+  make_iron_cb:
+    cost: {money: 180, materials: {318: 1}}
+    product: {kind: craft, equipment: iron_cb}
+
+  make_steel_cb:
+    cost: {money: 360, materials: {318: 2}}
+    product: {kind: craft, equipment: steel_cb}
+
+  cb_phial_0:
+    name: 榴弹瓶
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "charge_blade:phial"}
+      group: cb_phial
+      modifiers:
+        - stat: {feature: "charge_blade:phial", path: [type]}
+          operations: [{op: Override, value: 0}]
+
+  cb_phial_1:
+    name: 强属性瓶
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "charge_blade:phial"}
+      group: cb_phial
+      modifiers:
+        - stat: {feature: "charge_blade:phial", path: [type]}
+          operations: [{op: Override, value: 1}]
+
+  cb_phial_remove:
+    name: 盾斧瓶
+    product:
+      kind: augment
+      equipment: {feature: "charge_blade:phial"}
+      group: cb_phial
+      modifiers: []

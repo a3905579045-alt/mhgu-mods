@@ -1,0 +1,66 @@
+groups:
+  ore_db: {name: 矿石派生, order: 10}
+
+equipment:
+  iron_db:
+    group: ore_db
+    slot: weapon
+    name: 铁制双剑
+    model: {kind: 18, row: 1}
+    stats:
+      attack: 120
+      affinity: 0
+      element: {ice: 12}
+      sockets: {1: 1}
+    features:
+      "dual_blades:offhand": {poison: 10}
+      "native:special": {}
+      "melee:sharpness": {curve: 12, level: 4}
+
+  # 双剑主手使用 stats，副手使用独立特性。
+  steel_db:
+    group: ore_db
+    slot: weapon
+    name: 钢制双剑
+    model: {kind: 18, row: 2}
+    stats:
+      attack: 180
+      affinity: 10
+      element: {ice: 20}
+      sockets: {1: 1}
+    features:
+      "dual_blades:offhand": {poison: 18}
+      "native:special": {}
+      "melee:sharpness": {curve: 18, level: 8}
+
+recipes:
+  derive_iron_db_steel_db:
+    cost: {money: 180, materials: {318: 1}}
+    product: {kind: derive, from: iron_db, into: steel_db}
+
+  make_iron_db:
+    cost: {money: 180, materials: {318: 1}}
+    product: {kind: craft, equipment: iron_db}
+
+  make_steel_db:
+    cost: {money: 360, materials: {318: 2}}
+    product: {kind: craft, equipment: steel_db}
+
+  offhand_poison:
+    name: 副手毒 +8
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "dual_blades:offhand"}
+      group: offhand
+      modifiers:
+        - stat: {feature: "dual_blades:offhand", path: [poison]}
+          operations: [{op: Add, value: 8}]
+
+  offhand_remove:
+    name: 副手客制
+    product:
+      kind: augment
+      equipment: {feature: "dual_blades:offhand"}
+      group: offhand
+      modifiers: []

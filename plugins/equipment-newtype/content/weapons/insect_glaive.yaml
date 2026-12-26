@@ -1,0 +1,177 @@
+groups:
+  ore_ig: {name: 矿石派生, order: 10}
+
+equipment:
+  iron_ig:
+    group: ore_ig
+    slot: weapon
+    name: 铁制操虫棍
+    model: {kind: 20, row: 1}
+    stats: {attack: 120, affinity: 0, sockets: {1: 1}}
+    features:
+      "native:special": {}
+      "melee:sharpness": {curve: 12, level: 4}
+      "insect_glaive:kinsect":
+        base: 1
+        id: 1
+        level: 4
+        power: 6
+        stamina: 5
+        speed: 4
+        elements: [3, 0, 2, 0, 0]
+
+  steel_ig:
+    group: ore_ig
+    slot: weapon
+    name: 钢制操虫棍
+    model: {kind: 20, row: 2}
+    stats: {attack: 180, affinity: 10, sockets: {1: 1}}
+    features:
+      "native:special": {}
+      "melee:sharpness": {curve: 18, level: 8}
+      "insect_glaive:kinsect":
+        base: 12
+        id: 12
+        level: 8
+        power: 6
+        stamina: 5
+        speed: 7
+        elements: [3, 0, 2, 0, 0]
+
+recipes:
+  derive_iron_ig_steel_ig:
+    cost: {money: 180, materials: {318: 1}}
+    product: {kind: derive, from: iron_ig, into: steel_ig}
+
+  make_iron_ig:
+    cost: {money: 180, materials: {318: 1}}
+    product: {kind: craft, equipment: iron_ig}
+
+  make_steel_ig:
+    cost: {money: 360, materials: {318: 2}}
+    product: {kind: craft, equipment: steel_ig}
+
+  kinsect_2:
+    name: 猎虫 2
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "insect_glaive:kinsect"}
+      group: kinsect
+      modifiers:
+        - stat: {feature: "insect_glaive:kinsect", path: [id]}
+          operations: [{op: Override, value: 2}]
+
+  kinsect_13:
+    name: 猎虫 13
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "insect_glaive:kinsect"}
+      group: kinsect
+      modifiers:
+        - stat: {feature: "insect_glaive:kinsect", path: [id]}
+          operations: [{op: Override, value: 13}]
+
+  kinsect_remove:
+    name: 猎虫
+    product:
+      kind: augment
+      equipment: {feature: "insect_glaive:kinsect"}
+      group: kinsect
+      modifiers: []
+
+  speed_12:
+    name: 猎虫速度 12
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "insect_glaive:kinsect"}
+      group: speed
+      modifiers:
+        - stat: {feature: "insect_glaive:kinsect", path: [speed]}
+          operations: [{op: Override, value: 12}]
+
+  speed_remove:
+    name: 猎虫速度
+    product:
+      kind: augment
+      equipment: {feature: "insect_glaive:kinsect"}
+      group: speed
+      modifiers: []
+
+  insect_power_12:
+    name: 猎虫力量 12
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "insect_glaive:kinsect"}
+      group: insect_power
+      modifiers:
+        - stat: {feature: "insect_glaive:kinsect", path: [power]}
+          operations: [{op: Override, value: 12}]
+
+  insect_power_remove:
+    name: 猎虫力量
+    product:
+      kind: augment
+      equipment: {feature: "insect_glaive:kinsect"}
+      group: insect_power
+      modifiers: []
+
+  insect_stamina_12:
+    name: 猎虫耐力 12
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "insect_glaive:kinsect"}
+      group: insect_stamina
+      modifiers:
+        - stat: {feature: "insect_glaive:kinsect", path: [stamina]}
+          operations: [{op: Override, value: 12}]
+
+  insect_stamina_remove:
+    name: 猎虫耐力
+    product:
+      kind: augment
+      equipment: {feature: "insect_glaive:kinsect"}
+      group: insect_stamina
+      modifiers: []
+
+  insect_level_12:
+    name: 猎虫等级 12
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "insect_glaive:kinsect"}
+      group: insect_level
+      modifiers:
+        - stat: {feature: "insect_glaive:kinsect", path: [level]}
+          operations: [{op: Override, value: 12}]
+
+  insect_level_remove:
+    name: 猎虫等级
+    product:
+      kind: augment
+      equipment: {feature: "insect_glaive:kinsect"}
+      group: insect_level
+      modifiers: []
+
+  insect_attr_6:
+    name: 猎虫火属性 6
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "insect_glaive:kinsect"}
+      group: insect_attr
+      modifiers:
+        - stat: {feature: "insect_glaive:kinsect", path: [elements, "0"]}
+          operations: [{op: Override, value: 6}]
+
+  insect_attr_remove:
+    name: 猎虫属性
+    product:
+      kind: augment
+      equipment: {feature: "insect_glaive:kinsect"}
+      group: insect_attr
+      modifiers: []

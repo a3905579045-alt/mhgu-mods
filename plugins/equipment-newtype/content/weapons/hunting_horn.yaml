@@ -1,0 +1,68 @@
+groups:
+  ore_hh: {name: 矿石派生, order: 10}
+
+equipment:
+  iron_hh:
+    group: ore_hh
+    slot: weapon
+    name: 铁制狩猎笛
+    model: {kind: 19, row: 1}
+    stats: {attack: 120, affinity: 0, sockets: {1: 1}}
+    features:
+      "native:special": {}
+      "melee:sharpness": {curve: 12, level: 4}
+      "hunting_horn:melody": {song: 0}
+
+  steel_hh:
+    group: ore_hh
+    slot: weapon
+    name: 钢制狩猎笛
+    model: {kind: 19, row: 2}
+    stats: {attack: 180, affinity: 10, sockets: {1: 1}}
+    features:
+      "native:special": {}
+      "melee:sharpness": {curve: 18, level: 8}
+      "hunting_horn:melody": {song: 4}
+
+recipes:
+  derive_iron_hh_steel_hh:
+    cost: {money: 180, materials: {318: 1}}
+    product: {kind: derive, from: iron_hh, into: steel_hh}
+
+  make_iron_hh:
+    cost: {money: 180, materials: {318: 1}}
+    product: {kind: craft, equipment: iron_hh}
+
+  make_steel_hh:
+    cost: {money: 360, materials: {318: 2}}
+    product: {kind: craft, equipment: steel_hh}
+
+  notes_2:
+    name: 旋律组 2
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "hunting_horn:melody"}
+      group: notes
+      modifiers:
+        - stat: {feature: "hunting_horn:melody", path: [song]}
+          operations: [{op: Override, value: 2}]
+
+  notes_5:
+    name: 旋律组 5
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "hunting_horn:melody"}
+      group: notes
+      modifiers:
+        - stat: {feature: "hunting_horn:melody", path: [song]}
+          operations: [{op: Override, value: 5}]
+
+  notes_remove:
+    name: 旋律
+    product:
+      kind: augment
+      equipment: {feature: "hunting_horn:melody"}
+      group: notes
+      modifiers: []

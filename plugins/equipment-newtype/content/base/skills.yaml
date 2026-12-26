@@ -1,0 +1,147 @@
+skills:
+  draw_element:
+    name: "拔刀术【属性】"
+    cap: 3
+    stack: sum
+    levels:
+      1:
+        description: "拔刀后 5 秒内，属性伤害提高 10%。"
+        effects:
+          - id: "skill:draw_element"
+            source: Skill
+            while: {after_draw: {seconds: 5}}
+            element_damage_bonus: 10
+            on_enter:
+              - {type: vfx, id: "draw_element:aura"}
+              - {type: material, id: "draw_element:glow"}
+              - {type: sfx, id: "draw_element:start"}
+            on_exit:
+              - {type: sfx, id: "draw_element:end"}
+      2:
+        description: "拔刀后 5 秒内，属性伤害提高 20%。"
+        effects:
+          - id: "skill:draw_element"
+            source: Skill
+            while: {after_draw: {seconds: 5}}
+            element_damage_bonus: 20
+            on_enter:
+              - {type: vfx, id: "draw_element:aura"}
+              - {type: material, id: "draw_element:glow"}
+              - {type: sfx, id: "draw_element:start"}
+            on_exit:
+              - {type: sfx, id: "draw_element:end"}
+      3:
+        description: "拔刀后 5 秒内，属性伤害提高 30%。"
+        effects:
+          - id: "skill:draw_element"
+            source: Skill
+            while: {after_draw: {seconds: 5}}
+            element_damage_bonus: 30
+            on_enter:
+              - {type: vfx, id: "draw_element:aura"}
+              - {type: material, id: "draw_element:glow"}
+              - {type: sfx, id: "draw_element:start"}
+            on_exit:
+              - {type: sfx, id: "draw_element:end"}
+
+  attack_boost:
+    name: 攻击
+    cap: 4
+    levels:
+      1:
+        description: 攻击力提高 3 点。
+        modifiers:
+          - stat: attack
+            operations: [{op: Add, value: 3}]
+      2:
+        description: 攻击力提高 6 点。
+        modifiers:
+          - stat: attack
+            operations: [{op: Add, value: 6}]
+      3:
+        description: 攻击力提高 9 点。
+        modifiers:
+          - stat: attack
+            operations: [{op: Add, value: 9}]
+      4:
+        description: "攻击力提高 12 点，会心率提高 5%。"
+        modifiers:
+          - stat: attack
+            operations: [{op: Add, value: 12}]
+          - stat: affinity
+            operations: [{op: Add, value: 5}]
+
+  weakness_exploit:
+    name: 弱点特效
+    cap: 3
+    levels:
+      1:
+        description: "命中肉质 ≥45 的部位时，会心率提高 15%。"
+        hit_affinity: {min_zone: 45, bonus: 15}
+      2:
+        description: "命中肉质 ≥45 的部位时，会心率提高 30%。"
+        hit_affinity: {min_zone: 45, bonus: 30}
+      3:
+        description: "命中肉质 ≥45 的部位时，会心率提高 50%。"
+        hit_affinity: {min_zone: 45, bonus: 50}
+
+  critical_eye:
+    name: 看破
+    cap: 7
+    levels:
+      1:
+        description: 会心率提高 5%。
+        modifiers:
+          - stat: affinity
+            operations: [{op: Add, value: 5}]
+      2:
+        description: 会心率提高 10%。
+        modifiers:
+          - stat: affinity
+            operations: [{op: Add, value: 10}]
+      3:
+        description: 会心率提高 15%。
+        modifiers:
+          - stat: affinity
+            operations: [{op: Add, value: 15}]
+      4:
+        description: 会心率提高 20%。
+        modifiers:
+          - stat: affinity
+            operations: [{op: Add, value: 20}]
+      5:
+        description: 会心率提高 25%。
+        modifiers:
+          - stat: affinity
+            operations: [{op: Add, value: 25}]
+      6:
+        description: 会心率提高 30%。
+        modifiers:
+          - stat: affinity
+            operations: [{op: Add, value: 30}]
+      7:
+        description: 会心率提高 35%。
+        modifiers:
+          - stat: affinity
+            operations: [{op: Add, value: 35}]
+
+  handicraft:
+    name: 匠
+    cap: 2
+    levels:
+      1: {description: "武器锋利度等级提高 1 级，最高 12 级。", native_skills: [84]}
+      2: {description: "武器锋利度等级提高 2 级，最高 12 级。", native_skills: [83]}
+
+  guard:
+    name: 防御性能
+    cap: 2
+    levels:
+      1: {description: 减轻格挡时受到的冲击。, native_skills: [169]}
+      2: {description: 进一步减轻格挡时受到的冲击。, native_skills: [168]}
+
+  critical_element:
+    name: "会心击【属性】"
+    cap: 1
+    stack: once
+    levels:
+      1: {description: "会心时，属性伤害也会提高。", native_skills: [149]}

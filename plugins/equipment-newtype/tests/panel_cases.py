@@ -330,14 +330,11 @@ def showcase(image, replay, capture=None):
     """Ten real craftable jewels and two copies of one weapon. No disk saves."""
     import json
     import subprocess
-    from pathlib import Path
-
-    import yaml
 
     from gu_replay import PLAYER
+    from pack_source import definitions
 
-    source = Path(__file__).parents[1] / "content/base.yaml"
-    config = yaml.safe_load(source.read_bytes())["definitions"]
+    config = definitions("base")
     pieces = [
         "rathalos_great_sword",
         "rathalos_head",

@@ -8,16 +8,18 @@ use equipment_newtype_core::{
     view::tree::EquipmentTree,
 };
 
+const BASE: &str = "../../plugins/equipment-newtype/content/base.yaml";
+
 fn catalog() -> Catalog {
     let mut registry = Registry::default();
-    for bytes in [
-        include_bytes!("../../../plugins/equipment-newtype/content/base.yaml").as_slice(),
-        include_bytes!("../../../plugins/equipment-newtype/content/weapons.yaml"),
-        include_bytes!("../../../plugins/accel-axe/newtype.yaml"),
-        include_bytes!("../../../plugins/tonfa/newtype.yaml"),
-        include_bytes!("../../../plugins/magnet-spike/newtype.yaml"),
+    for file in [
+        BASE,
+        "../../plugins/equipment-newtype/content/weapons.yaml",
+        "../../plugins/accel-axe/newtype.yaml",
+        "../../plugins/tonfa/newtype.yaml",
+        "../../plugins/magnet-spike/newtype.yaml",
     ] {
-        let pack = Pack::compile(bytes).unwrap();
+        let pack = Pack::compile_file(file).unwrap();
         assert_eq!(pack.manifest.version, 1);
         let encoded = pack.encode().unwrap();
         assert_eq!(&encoded[..4], b"NTC\x01");
@@ -185,10 +187,7 @@ fn invalid_derivations_and_ambiguous_rows_are_rejected_before_publication() {
 
 #[test]
 fn equipment_groups_are_required_typed_and_checked_across_packs() {
-    let mut base = Pack::compile(include_bytes!(
-        "../../../plugins/equipment-newtype/content/base.yaml"
-    ))
-    .unwrap();
+    let mut base = Pack::compile_file(BASE).unwrap();
     let mut registry = Registry::default();
     registry.register(base.clone()).unwrap();
     base.manifest.namespace = "other".into();

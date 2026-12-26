@@ -1,10 +1,17 @@
 # Newtype 武器配置
 
-[操作与构建](README.md) · [内建特性模块](#内建特性模块) · [字段结算](../../crates/equipment-newtype-core/src/weapon/mod.rs) · [完整样例](content/weapons.yaml) · [扩展插件接入](../../crates/equipment-newtype-api/README.md)
+[操作与构建](README.md) · [内建特性模块](#内建特性模块) · [字段结算](../../crates/equipment-newtype-core/src/weapon/mod.rs) · [双剑样例](content/weapons/dual_blades.yaml) · [扩展插件接入](../../crates/equipment-newtype-api/README.md)
 
 ## YAML 清单
 
-每份 `.yaml` 文件包含一个 `manifest` 和一个 `definitions`。主包使用 [base.yaml](content/base.yaml) 和 [weapons.yaml](content/weapons.yaml)，扩展插件使用自己的 [newtype.yaml](../tonfa/newtype.yaml)。清单版本为 1。编译器会报告重复的键。
+每个内容包有一个入口文件，包含 `manifest` 和 `definitions`。编译器自动合并同名目录下一层的 `*.yaml` 文件。子文件直接写 `groups`、`equipment`、`recipes` 等表，无需重复包头或登记文件名。单文件清单也可以独立编译。
+
+| 入口 | 入口中的定义 | 同名目录 |
+| --- | --- | --- |
+| [base.yaml](content/base.yaml) | 初始配装 | [大剑](content/base/great_sword.yaml)、[防具和系列](content/base/armor.yaml)、[护石](content/base/charms.yaml)、[装饰品](content/base/decorations.yaml)、[技能](content/base/skills.yaml) |
+| [weapons.yaml](content/weapons.yaml) | 锋利度和固有效果的共用客制 | [各类武器](content/weapons/)各自维护分组、节点、生产、派生与专属客制。[轻弩](content/weapons/light_bowgun.yaml)和[重弩](content/weapons/heavy_bowgun.yaml)复用[弩炮共用配方](content/weapons/bowgun.yaml) |
+
+例如新增一条双剑派生，可直接编辑 [dual_blades.yaml](content/weapons/dual_blades.yaml)，也可在同目录新建 `.yaml` 文件。装备类型由 `model` 决定，分组由 `group` 决定。文件名只用于组织源码。同一包的同一张表内，ID 必须唯一。合并后统一校验引用和派生关系，再生成一份 NTC v1。
 
 用缩进组织装备和配方，短映射和数组可写在一行。孔位、技能等级和素材编号用数字键，例如 `sockets: {1: 4, 2: 2}`。`path` 中的每一项都是字符串，例如 `[rows, "0"]`。特性 ID 含冒号时可加引号，例如 `"bowgun:ammo"`。用 `#` 写注释。
 
@@ -40,7 +47,7 @@
 - 防具以 `group` 排行，`slot` 排列头、身、腕、腰、脚。只有防具使用 `armor_growth` 和 `upgrade_armor`。例如 `{kind: upgrade_armor, equipment: rathalos_chest, level: 1}` 将这件胸甲从 Lv.1 强化到 Lv.2。套装件数仍取 `series.members`。
 - `augment.group` 是每件装备独立保存的客制栏。例如同一把弩可同时改枪口和瞄准镜。这个字段和装备定义的 `group` 分别管理客制和工房行。
 
-以下片段取自 [base.yaml](content/base.yaml) 的 `definitions`。技能表沿用同一文件的 `skills`。
+以下片段取自[护石清单](content/base/charms.yaml)，其中的 `attack_boost` 引用[技能清单](content/base/skills.yaml)。
 
 ```yaml
 groups:
@@ -65,7 +72,7 @@ recipes:
     product: {kind: derive, from: attack_charm, into: attack_charm_ii}
 ```
 
-[铁制太刀与钢制太刀](content/weapons.yaml)使用同样的结构。两把武器都能直接生产，另有 `{kind: derive, from: iron_ls, into: steel_ls}`。扩展武器由各自插件的 `newtype.yaml` 声明派生。价格、解锁条件和路线只读 Newtype 配方。
+[铁制太刀与钢制太刀](content/weapons/long_sword.yaml)使用同样的结构。两把武器都能直接生产，另有 `{kind: derive, from: iron_ls, into: steel_ls}`。扩展武器由各自插件的 `newtype.yaml` 声明派生。价格、解锁条件和路线只读 Newtype 配方。
 
 派生时用目标节点重新结算整件装备。能一起生效的客制全部保留。若有不兼容的客制，按组 ID 顺序逐组尝试，无法生效的组自动撤销。每组的修改一起保留或一起撤销。随后按最终孔位检查镶嵌，只退回装不下的珠子。
 
@@ -131,7 +138,7 @@ recipes:
 
 双剑主手和其他武器一样，在 `stats` 的 `element` 和 `ailment` 中合计最多填写一项。副手在 `dual_blades:offhand` 中选填一项。元素名为 `fire`、`water`、`thunder`、`ice`、`dragon`，异常名为 `poison`、`paralysis`、`sleep`、`blast`。两手即使用同一种属性也分别结算。
 
-[铁制双剑](content/weapons.yaml)的主手为冰 12，副手为毒 10。以下片段列出基础面板和副手特性。
+[铁制双剑](content/weapons/dual_blades.yaml)的主手为冰 12，副手为毒 10。以下片段列出基础面板和副手特性。
 
 ```yaml
 stats:
@@ -157,7 +164,7 @@ GU 的 `0xDB984`、`0xDBA5C` 分别从私有装备行读取两手的种类和值
 | `bowgun:siege` | 重弩 `rows` 为五个 `squatshotData` 行号，1–73 有效，0 留空。GU 据行号取得弹种和蹲射装填数 |
 | `bowgun:mods` | `barrel` 为 0 无部件、1 轻弩消音器或重弩盾牌、2 轻弩长枪管或重弩动力枪管。`scope` 为 0 或 1。枪管在单件攻击上增加向下取整的 5%，消音器由 GU 计算反动减一 |
 
-特殊射击表的行号与弹种编号不同。对应弹种必须已经启用或列入内藏弹。[火龙轻弩](content/weapons.yaml) 的 `"bowgun:rapid": {rows: [2, 0, 0, 0, 0]}` 使用 GU 第 2 行，通常弹 2 三连发。四连发方案将 `[rows, "0"]` 改为第 3 行。撤销后恢复武器定义的第 2 行，装填数、枪口和瞄准镜各自保留。
+特殊射击表的行号与弹种编号不同。对应弹种必须已经启用或列入内藏弹。[火龙轻弩](content/weapons/light_bowgun.yaml) 的 `"bowgun:rapid": {rows: [2, 0, 0, 0, 0]}` 使用 GU 第 2 行，通常弹 2 三连发。四连发方案将 `[rows, "0"]` 改为第 3 行。撤销后恢复武器定义的第 2 行，装填数、枪口和瞄准镜各自保留。
 
 ## 弓
 

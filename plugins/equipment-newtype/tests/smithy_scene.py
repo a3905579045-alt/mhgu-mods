@@ -257,7 +257,7 @@ def verify_categories(image, replay, player, file, unpack, capture=None):
         start_ui,
         step,
     )
-    from weapon_cases import definitions
+    from pack_source import definitions
 
     g = replay(image, ["sdk", "plugin", "tonfa", "magnet-spike", "accel-axe"])
     install_localized_tables(g)

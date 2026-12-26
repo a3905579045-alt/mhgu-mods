@@ -1,0 +1,293 @@
+groups:
+  ore_bow: {name: 矿石派生, order: 10}
+
+equipment:
+  iron_bow:
+    group: ore_bow
+    slot: weapon
+    name: 铁制弓
+    model: {kind: 17, row: 1}
+    stats:
+      attack: 120
+      affinity: 0
+      element: {water: 15}
+      sockets: {1: 1}
+    features:
+      "native:special": {}
+      "bow:charge": {arc: 0, levels: 3, shots: [1, 2, 3, 4]}
+      "bow:coating": {bottles: [1, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1]}
+
+  steel_bow:
+    group: ore_bow
+    slot: weapon
+    name: 钢制弓
+    model: {kind: 17, row: 2}
+    stats:
+      attack: 180
+      affinity: 10
+      element: {water: 15}
+      sockets: {1: 1}
+    features:
+      "native:special": {}
+      "bow:charge": {arc: 1, levels: 4, shots: [6, 7, 8, 9]}
+      "bow:coating": {bottles: [0, 1, 0, 1, 2, 0, 1, 0, 1, 0, 1, 1]}
+
+recipes:
+  derive_iron_bow_steel_bow:
+    cost: {money: 180, materials: {318: 1}}
+    product: {kind: derive, from: iron_bow, into: steel_bow}
+
+  make_iron_bow:
+    cost: {money: 180, materials: {318: 1}}
+    product: {kind: craft, equipment: iron_bow}
+
+  make_steel_bow:
+    cost: {money: 360, materials: {318: 2}}
+    product: {kind: craft, equipment: steel_bow}
+
+  bow_arc_2:
+    name: 曲射类型 2
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "bow:charge"}
+      group: bow_arc
+      modifiers:
+        - stat: {feature: "bow:charge", path: [arc]}
+          operations: [{op: Override, value: 2}]
+
+  bow_arc_remove:
+    name: 曲射
+    product:
+      kind: augment
+      equipment: {feature: "bow:charge"}
+      group: bow_arc
+      modifiers: []
+
+  bow_level_4:
+    name: 解锁四段蓄力
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "bow:charge"}
+      group: bow_level
+      modifiers:
+        - stat: {feature: "bow:charge", path: [levels]}
+          operations: [{op: Override, value: 4}]
+
+  bow_level_remove:
+    name: 蓄力段数
+    product:
+      kind: augment
+      equipment: {feature: "bow:charge"}
+      group: bow_level
+      modifiers: []
+
+  bow_shot_14:
+    name: 三段箭种 14
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "bow:charge"}
+      group: bow_shot
+      modifiers:
+        - stat: {feature: "bow:charge", path: [shots, "2"]}
+          operations: [{op: Override, value: 14}]
+
+  bow_shot_remove:
+    name: 三段箭种
+    product:
+      kind: augment
+      equipment: {feature: "bow:charge"}
+      group: bow_shot
+      modifiers: []
+
+  close_2:
+    name: 强化接击瓶
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "bow:coating"}
+      group: close
+      modifiers:
+        - stat: {feature: "bow:coating", path: [bottles, "4"]}
+          operations: [{op: Override, value: 2}]
+
+  close_remove:
+    name: 接击瓶
+    product:
+      kind: augment
+      equipment: {feature: "bow:coating"}
+      group: close
+      modifiers: []
+
+  poison_2:
+    name: 强化毒瓶
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "bow:coating"}
+      group: poison
+      modifiers:
+        - stat: {feature: "bow:coating", path: [bottles, "5"]}
+          operations: [{op: Override, value: 2}]
+
+  poison_remove:
+    name: 毒瓶
+    product:
+      kind: augment
+      equipment: {feature: "bow:coating"}
+      group: poison
+      modifiers: []
+
+  power_1:
+    name: 强击瓶 Lv.2
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "bow:coating"}
+      group: power
+      modifiers:
+        - stat: {feature: "bow:coating", path: [bottles, "1"]}
+          operations: [{op: Override, value: 1}]
+
+  power_remove:
+    name: 强击瓶
+    product:
+      kind: augment
+      equipment: {feature: "bow:coating"}
+      group: power
+      modifiers: []
+
+  bottle_0_1:
+    name: 强击瓶 Lv.1
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "bow:coating"}
+      group: bottle_0
+      modifiers:
+        - stat: {feature: "bow:coating", path: [bottles, "0"]}
+          operations: [{op: Override, value: 1}]
+
+  bottle_0_remove:
+    name: 强击瓶 Lv.1
+    product:
+      kind: augment
+      equipment: {feature: "bow:coating"}
+      group: bottle_0
+      modifiers: []
+
+  bottle_2_1:
+    name: 属性强化瓶 Lv.1
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "bow:coating"}
+      group: bottle_2
+      modifiers:
+        - stat: {feature: "bow:coating", path: [bottles, "2"]}
+          operations: [{op: Override, value: 1}]
+
+  bottle_2_remove:
+    name: 属性强化瓶 Lv.1
+    product:
+      kind: augment
+      equipment: {feature: "bow:coating"}
+      group: bottle_2
+      modifiers: []
+
+  bottle_3_1:
+    name: 属性强化瓶 Lv.2
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "bow:coating"}
+      group: bottle_3
+      modifiers:
+        - stat: {feature: "bow:coating", path: [bottles, "3"]}
+          operations: [{op: Override, value: 1}]
+
+  bottle_3_remove:
+    name: 属性强化瓶 Lv.2
+    product:
+      kind: augment
+      equipment: {feature: "bow:coating"}
+      group: bottle_3
+      modifiers: []
+
+  bottle_6_2:
+    name: 强化麻痹瓶
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "bow:coating"}
+      group: bottle_6
+      modifiers:
+        - stat: {feature: "bow:coating", path: [bottles, "6"]}
+          operations: [{op: Override, value: 2}]
+
+  bottle_6_remove:
+    name: 强化麻痹瓶
+    product:
+      kind: augment
+      equipment: {feature: "bow:coating"}
+      group: bottle_6
+      modifiers: []
+
+  bottle_7_2:
+    name: 强化睡眠瓶
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "bow:coating"}
+      group: bottle_7
+      modifiers:
+        - stat: {feature: "bow:coating", path: [bottles, "7"]}
+          operations: [{op: Override, value: 2}]
+
+  bottle_7_remove:
+    name: 强化睡眠瓶
+    product:
+      kind: augment
+      equipment: {feature: "bow:coating"}
+      group: bottle_7
+      modifiers: []
+
+  bottle_8_1:
+    name: 减气瓶
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "bow:coating"}
+      group: bottle_8
+      modifiers:
+        - stat: {feature: "bow:coating", path: [bottles, "8"]}
+          operations: [{op: Override, value: 1}]
+
+  bottle_8_remove:
+    name: 减气瓶
+    product:
+      kind: augment
+      equipment: {feature: "bow:coating"}
+      group: bottle_8
+      modifiers: []
+
+  bottle_9_1:
+    name: 爆破瓶
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "bow:coating"}
+      group: bottle_9
+      modifiers:
+        - stat: {feature: "bow:coating", path: [bottles, "9"]}
+          operations: [{op: Override, value: 1}]
+
+  bottle_9_remove:
+    name: 爆破瓶
+    product:
+      kind: augment
+      equipment: {feature: "bow:coating"}
+      group: bottle_9
+      modifiers: []

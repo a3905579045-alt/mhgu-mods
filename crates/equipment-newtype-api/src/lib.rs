@@ -36,11 +36,10 @@ impl Percent {
 pub fn build_pack(source: &str) {
     extern crate std;
     use std::{env, fs, path::PathBuf};
-    std::println!("cargo:rerun-if-changed={source}");
-    let bytes = fs::read(source).unwrap_or_else(|e| panic!("{source}: {e}"));
-    let pack = equipment_newtype_core::pack::Pack::compile(&bytes)
+    // Cargo's default package tracking also notices a newly added fragment directory.
+    let pack = equipment_newtype_core::pack::Pack::compile_file(source)
         .and_then(|p| p.encode())
-        .unwrap_or_else(|e| panic!("{source}: {e}"));
+        .unwrap_or_else(|e| panic!("{e}"));
     fs::write(
         PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("newtype.ntc"),
         pack,

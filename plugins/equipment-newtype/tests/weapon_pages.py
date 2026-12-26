@@ -23,7 +23,8 @@ from panel_cases import (
     start_ui,
     install_localized_tables,
 )
-from weapon_cases import CONTENT, definitions, record, tuning
+from pack_source import CONTENT, definitions, read_pack, tuning
+from weapon_cases import record
 from mouse_cases import Mouse
 
 
@@ -294,7 +295,7 @@ def verify_weapon_pages(image, replay, capture):
 
 
 def full_ammo_pack():
-    pack = yaml.safe_load((CONTENT / "weapons.yaml").read_bytes())
+    pack = read_pack(CONTENT / "weapons.yaml")
     ammo = pack["definitions"]["equipment"]["iron_lbg"]["features"]["bowgun:ammo"]["ammo"]
     for i in range(33):
         key = {0: "normal_1", 1: "normal_2", 4: "pierce_2"}.get(i, f"shell_{i}")

@@ -1,0 +1,23 @@
+groups:
+  charm_attack: {name: 攻击护石, order: 10}
+
+equipment:
+  attack_charm:
+    group: charm_attack
+    slot: charm
+    name: 攻击护石Ⅰ
+    stats: {skills: {attack_boost: 1}}
+
+  attack_charm_ii:
+    group: charm_attack
+    slot: charm
+    name: 攻击护石Ⅱ
+    stats: {skills: {attack_boost: 2}}
+
+recipes:
+  make_attack_charm:
+    cost: {money: 300, materials: {318: 3}}
+    product: {kind: craft, equipment: attack_charm}
+  derive_attack_charm_ii:
+    cost: {money: 100, materials: {318: 2}}
+    product: {kind: derive, from: attack_charm, into: attack_charm_ii}

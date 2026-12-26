@@ -7,7 +7,7 @@ Actual transport remains untested.
 from unicorn import UC_HOOK_CODE
 from unicorn.arm_const import UC_ARM_REG_R1
 from verify_newtype import ROOT, Replay, StrictGame, install_fake_heap
-from weapon_cases import tuning
+from pack_source import tuning
 
 
 class ProfileReplay(Replay):

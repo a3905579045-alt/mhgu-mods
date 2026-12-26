@@ -2,32 +2,10 @@
 
 import json
 import struct
-from pathlib import Path
 
-import yaml
-
+from pack_source import CONTENT, definitions, tuning
 from verify_equipment_registry import find_service
 from panel_cases import A, B, X, Y, L, R, DOWN, RIGHT, ZL, ZR, choose, focus, start_ui, step
-
-CONTENT = Path(__file__).resolve().parents[1] / "content"
-
-
-def definitions(name):
-    if name == "extended":
-        result = {"equipment": {}, "recipes": {}, "groups": {}}
-        for slug in ["magnet-spike", "tonfa", "accel-axe"]:
-            source = CONTENT.parents[1] / slug / "newtype.yaml"
-            pack = yaml.safe_load(source.read_bytes())["definitions"]
-            for field in result:
-                result[field].update(pack[field])
-        return result
-    return yaml.safe_load((CONTENT / f"{name}.yaml").read_bytes())["definitions"]
-
-
-def tuning(*keys):
-    source = {**definitions("weapons")["recipes"], **definitions("extended")["recipes"]}
-    products = [source[k]["product"] for k in keys]
-    return {p["group"]: p["modifiers"] for p in products}
 
 
 def record(g, eq):

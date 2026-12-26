@@ -67,7 +67,7 @@
 | 技能等级 | `skills: {guard: 1, attack_boost: 2}` | `{skill: guard}` |
 | [装备孔位](#装饰品孔位) | `sockets: {1: 2, 2: 1}` | `{socket: 2}` |
 
-例如[攻击珠](../../plugins/equipment-newtype/content/base.yaml)用 `stats: {skills: {attack_boost: 1}}` 提供 1 级攻击。装饰品的 `level` 表示镶嵌要求，装饰品自身不能提供孔位。轻弩的弹种表等专属数据放在 `features` 中，单个装填数可以用特性 ID 和字段路径指定。
+例如[攻击珠](../../plugins/equipment-newtype/content/base/decorations.yaml)用 `stats: {skills: {attack_boost: 1}}` 提供 1 级攻击。装饰品的 `level` 表示镶嵌要求，装饰品自身不能提供孔位。轻弩的弹种表等专属数据放在 `features` 中，单个装填数可以用特性 ID 和字段路径指定。
 
 | 类型 | 负责表达什么 | 示例 |
 | --- | --- | --- |
@@ -183,7 +183,7 @@ operations: [{op: Add, value: 1}]
 
 ### 火龙胸甲改版示例
 
-下面两段依次展示 YAML 装备清单和 JSON 角色存档中的相关字段。装备的 `stats` 给出基础面板，实例的 `modifiers` 保存已取得的固有词条，`tuning` 按组保存客制。完整格式见[示例清单](../../plugins/equipment-newtype/content/base.yaml)和[角色结构](../../crates/equipment-newtype-core/src/character.rs)。
+下面两段依次展示 YAML 装备清单和 JSON 角色存档中的相关字段。装备的 `stats` 给出基础面板，实例的 `modifiers` 保存已取得的固有词条，`tuning` 按组保存客制。完整格式见[示例清单](../../plugins/equipment-newtype/content/base/armor.yaml)和[角色结构](../../crates/equipment-newtype-core/src/character.rs)。
 
 ```yaml
 rathalos_chest:
@@ -259,7 +259,7 @@ rathalos_chest:
 
 ### 轻弩弹种表
 
-[火龙轻弩](../../plugins/equipment-newtype/content/weapons.yaml) 的通常弹 2 初始装填 6 发，贯通弹 2 初始装填 4 发。装填数由 `bowgun:ammo` 定义，速射由 `bowgun:rapid` 引用 GU 原生表行。以下是该武器 `features` 中的两个条目。字段范围和默认值见[弩炮模板](../../crates/equipment-newtype-core/src/weapon/bowgun.rs)。
+[火龙轻弩](../../plugins/equipment-newtype/content/weapons/light_bowgun.yaml) 的通常弹 2 初始装填 6 发，贯通弹 2 初始装填 4 发。装填数由 `bowgun:ammo` 定义，速射由 `bowgun:rapid` 引用 GU 原生表行。以下是该武器 `features` 中的两个条目。字段范围和默认值见[弩炮模板](../../crates/equipment-newtype-core/src/weapon/bowgun.rs)。
 
 ```yaml
 "bowgun:ammo":
@@ -335,7 +335,7 @@ operations: [{op: Add, value: 2}]
 
 ### 火龙大剑拔刀示例
 
-[火龙大剑](../../plugins/equipment-newtype/content/base.yaml)保留基础火属性 30，自带「拔刀术【属性】」1 级。装备和拔属珠在 `stats.skills` 中提供的 `draw_element` 等级相加，最高 3 级。每颗拔属珠占用一个 2 级或更高的孔，提供 1 级。效果由最终等级决定，每次拔刀只启动一次。
+[火龙大剑](../../plugins/equipment-newtype/content/base/great_sword.yaml)保留基础火属性 30，自带「拔刀术【属性】」1 级。装备和拔属珠在 `stats.skills` 中提供的 `draw_element` 等级相加，最高 3 级。每颗拔属珠占用一个 2 级或更高的孔，提供 1 级。效果由最终等级决定，每次拔刀只启动一次。
 
 | 技能等级 | 拔刀后 5 秒内的属性伤害 | 原属性伤害为 30 时 |
 | --- | --- | --- |
@@ -522,7 +522,7 @@ Newtype 使用自己的装备定义 ID。同款装备每次生产都获得独立
 
 现有 [SDK 角色 JSON](../../plugins/mhgu-sdk-runtime/src/save/native.rs) 的读写上限为 2 MiB，[SDK 角色结构](../../plugins/mhgu-sdk-runtime/src/save/mod.rs)也会拒绝未知字段。Newtype 独立管理格式版本和容量预算，无需扩充 `mhgu-sdk-<槽>.json`。实机可用存档空间仍需测量，预算要包含临时文件和备份。
 
-将完整的 UTF-8 JSON 对象压缩成一个标准 Zstd 帧，启用帧内容校验和，不加自定义文件头。用标准 Zstd 工具解压即可检查全部数据。下例使用[基础包](../../plugins/equipment-newtype/content/base.yaml)中的火龙大剑、火龙胸甲α和攻击护石Ⅱ，实际写入时使用紧凑 JSON。
+将完整的 UTF-8 JSON 对象压缩成一个标准 Zstd 帧，启用帧内容校验和，不加自定义文件头。用标准 Zstd 工具解压即可检查全部数据。下例使用[基础包](../../plugins/equipment-newtype/content/base/)中的火龙大剑、火龙胸甲α和攻击护石Ⅱ，实际写入时使用紧凑 JSON。
 
 ```json
 {

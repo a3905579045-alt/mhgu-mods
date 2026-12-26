@@ -45,7 +45,7 @@
 
 **立即穿戴**　工房或装备商店直接生产武器、防具、护石后，新装备先入库，再询问「是否立即穿戴？」。默认选中「否」。选「是」穿戴弹窗所示编号的那一件，需要卸下不兼容狩技时会在弹窗中提示。选「否」或按 B 保留原配装，已生产的装备仍在库存。强化、派生、客制和制作装饰品跳过这一步。
 
-例如生产两把火龙轻弩，只对其中一把执行「通常弹2 +2」。确认前应看到通常弹 6 → 8、贯通弹 4 → 4。取消不扣料。确认后换上另一把，仍为 6、4。弹种与速射示例见 [weapons.yaml](content/weapons.yaml)。
+例如生产两把火龙轻弩，只对其中一把执行「通常弹2 +2」。确认前应看到通常弹 6 → 8、贯通弹 4 → 4。取消不扣料。确认后换上另一把，仍为 6、4。弹种与速射示例见[轻弩清单](content/weapons/light_bowgun.yaml)。
 
 ## 防具生产
 
@@ -82,7 +82,7 @@
 
 在「铁匠工房 → 装备客制」按武器类型或部位选择装备编号，直接进入方案列表。上下选择，左右翻页。普通方案按 A 客制，青色「已客制」项按 A 撤销。右栏预览变化、费用、素材和退回的装饰品，锋利度变化可对照两条色带。明细较多时按 ZL / ZR 翻页。X 查看候选的能力值，武器可按 Y 查看当前已生效的特性，B 返回。
 
-确认后只修改所选编号，光标停在原方案。同组方案互相替换，撤销只清除这一组。例如火龙轻弩的通常弹 2 从三连发改成四连发后，仍能保留已扩到 8 发的弹仓。撤销速射只把连发数恢复到 3。撤销费用按对应配方计算，取消不扣费。例子见[武器清单](content/weapons.yaml)，完整字段和取值见[配置说明](weapons.md)。
+确认后只修改所选编号，光标停在原方案。同组方案互相替换，撤销只清除这一组。例如火龙轻弩的通常弹 2 从三连发改成四连发后，仍能保留已扩到 8 发的弹仓。撤销速射只把连发数恢复到 3。撤销费用按对应配方计算，取消不扣费。例子见[轻弩清单](content/weapons/light_bowgun.yaml)，完整字段和取值见[配置说明](weapons.md)。
 
 - 武器属性按图标、短名和数值显示。双剑带有[副手属性](weapons.md#近战与固有能力)时，第一行是主手，第二行是副手。铁制双剑显示「冰 12」「毒 10」，选择「副手毒 +8」只将毒提高到 18。
 - 大剑、太刀、片手、双剑、大锤、笛、长枪、铳枪、斩斧、盾斧和操虫棍使用本体锋利度表，也可自定义各颜色段的长度。其他专属字段包括笛谱、炮击、斧瓶和猎虫。
@@ -118,7 +118,7 @@ python3 plugins/equipment-newtype/package.py
 将下列两个成品目录分别放入 MHGURecomp 的 `mods/`。战斗和私有装备参数使用 `EquipmentSessionV3`，图标和扩展武器类型名查询使用 `EquipmentMenuV3`。请配套更新 SDK、Newtype 和已启用的扩展武器插件（磁斩锤、穿龙棍、爆速斧），保留一份 `mhgu-sdk.nro`。不需要额外的 UI 插件。安装后下次启动游戏生效。
 
 - `plugins/mhgu-sdk-runtime/dist/mhgu-sdk/` 提供 [GU 装备会话](../../crates/mhgu-sdk/docs/equipment.md#可选装备会话)。
-- `plugins/equipment-newtype/dist/equipment-newtype/` 包含 `romfs/nativeNX/plugins/equipment_newtype.nro` 和 `romfs/nativeNX/equipment-newtype/{base,weapons}.ntc`。打包脚本从 [base.yaml](content/base.yaml) 和 [weapons.yaml](content/weapons.yaml) 编译，不写入 Classic 装备扫描目录。
+- `plugins/equipment-newtype/dist/equipment-newtype/` 包含 `romfs/nativeNX/plugins/equipment_newtype.nro` 和 `romfs/nativeNX/equipment-newtype/{base,weapons}.ntc`。打包脚本分别编译 [base.yaml](content/base.yaml) 和 [weapons.yaml](content/weapons.yaml)，自动合并 [base/](content/base/) 和 [weapons/](content/weapons/) 中的对应定义，不写入 Classic 装备扫描目录。
 
 使用[整合包](../../docs/build.md#整合包与归档)时，给合包器和验收脚本同时传入 `--include-newtype`。整合包沿用 `equipment-newtype` 目录名，独立安装过的玩家直接替换原目录。只需保留一份 SDK 和一份 Newtype。
 
