@@ -4,7 +4,9 @@
 
 每件装备可以在 `definitions.equipment` 的型号定义中设置 `rarity`，取值为 1 到 11 的整数。省略时，原版使用本体模型所在表行的稀有度，扩展武器读取武器插件登记的稀有度，无模型的装备默认使用第 1 档。该字段只影响图标颜色，不写入实例或战斗属性。
 
-每个型号在 `definitions.equipment` 中有稳定的 ID。武器使用 `slot: "weapon"`，`stats` 保存本体攻击、防御、会心、技能、孔位与属性，`features` 保存特性。特性 ID 是 `features` 的键，字段直接写在对应对象内。例如 `"melee:sharpness": {"curve": 12, "level": 5}`。只用模板默认值时写 `{}`，例如 `"native:special": {}`。省略整个特性时，按该特性匹配的客制也不会出现。编辑 JSON 后重建所属插件。两件同款武器共享定义，各自保留客制、镶珠和实例号。派生后只有选中的实例改用目标定义。
+每个型号在 `definitions.equipment` 中有稳定的 ID。武器使用 `slot: "weapon"`，按[统一属性表](../../docs/design/equipment-newtype.md#统一属性)填写 `stats`。普通孔在 `sockets` 中按编号填写 1–4 级，只有特殊限制或预留孔才需要 [`socket_rules`](../../docs/design/equipment-newtype.md#装饰品孔位)。
+
+特性 ID 是 `features` 的键，字段直接写在对应对象内。例如 `"melee:sharpness": {"curve": 12, "level": 5}`。只用模板默认值时写 `{}`，例如 `"native:special": {}`。省略整个特性时，按该特性匹配的客制也不会出现。编辑 JSON 后重建所属插件。两件同款武器共享定义，各自保留客制、镶珠和实例号。派生后只有选中的实例改用目标定义。
 
 ## 本体和外观
 
@@ -40,8 +42,8 @@
     "charm_attack": {"name": "攻击护石", "order": 10}
   },
   "equipment": {
-    "attack_charm": {"slot": "charm", "group": "charm_attack", "name": "攻击护石Ⅰ", "stats": {"skill.attack_boost": 1}},
-    "attack_charm_ii": {"slot": "charm", "group": "charm_attack", "name": "攻击护石Ⅱ", "stats": {"skill.attack_boost": 2}}
+    "attack_charm": {"slot": "charm", "group": "charm_attack", "name": "攻击护石Ⅰ", "stats": {"skills": {"attack_boost": 1}}},
+    "attack_charm_ii": {"slot": "charm", "group": "charm_attack", "name": "攻击护石Ⅱ", "stats": {"skills": {"attack_boost": 2}}}
   },
   "recipes": {
     "make_attack_charm": {
@@ -104,13 +106,13 @@
 | `hunting_horn:melody` | `song` 为 GU 的 `fueMusicData` 行 0–49。原版据此读取三个音色和相应旋律 |
 | `insect_glaive:kinsect` | `base` 为初始虫种，`id` 为当前虫种，均取 1–31。`level` 取 1–18，`power`、`stamina`、`speed` 取 1–20。以上等级转为表行时减一。`elements` 为五个 0–7 的属性等级，GU 选取最高两项 |
 
-双剑主手和其他武器一样，在 `stats` 中使用 `element.*` 或 `ailment.*`。副手在 `dual_blades:offhand` 中选填一项。元素名为 `fire`、`water`、`thunder`、`ice`、`dragon`，异常名为 `poison`、`paralysis`、`sleep`、`blast`。两手即使用同一种属性也分别结算。
+双剑主手和其他武器一样，在 `stats` 的 `element` 和 `ailment` 中合计最多填写一项。副手在 `dual_blades:offhand` 中选填一项。元素名为 `fire`、`water`、`thunder`、`ice`、`dragon`，异常名为 `poison`、`paralysis`、`sleep`、`blast`。两手即使用同一种属性也分别结算。
 
-[铁制双剑](content/weapons.json)的主手为冰 12，副手为毒 10。以下片段只列出属性相关字段。
+[铁制双剑](content/weapons.json)的主手为冰 12，副手为毒 10。以下片段列出基础面板和副手特性。
 
 ```json
 {
-  "stats": {"element.ice": 12},
+  "stats": {"attack": 120, "affinity": 0, "element": {"ice": 12}, "sockets": {"1": 1}},
   "features": {"dual_blades:offhand": {"poison": 10}}
 }
 ```

@@ -8,7 +8,7 @@ use equipment_newtype_core::{
     pack::Pack,
     save,
     session::{Command, Place, Session, World},
-    stat::{Modifier, Operation, Ratio, Stat, Stats, settle},
+    stat::{Ailment, Element, Modifier, Operation, Ratio, Stat, Stats, settle},
 };
 use std::{collections::BTreeMap, sync::Arc};
 
@@ -660,7 +660,7 @@ fn nt03_smithy_crafts_two_pages_of_usable_jewels_and_keeps_sharpness_tuning() {
             "attack_boost" => assert_eq!(next.stats[&Stat::Attack], 180 + 3 * i32::from(level)),
             "critical_eye" => assert_eq!(next.stats[&Stat::Affinity], 5 * i32::from(level)),
             "guard" => assert!(next.native_skills.contains(&(170 - level))),
-            "draw_element" => assert_eq!(next.stats[&"element.fire".parse().unwrap()], 30),
+            "draw_element" => assert_eq!(next.stats[&Stat::Element(Element::Fire)], 30),
             "handicraft" => assert!(next.native_skills.contains(&(85 - level))),
             "weakness_exploit" => assert_eq!(next.hit_affinity[0].bonus, 15),
             _ => unreachable!(),
@@ -972,7 +972,7 @@ fn nt06_draw_element_follows_the_skill_and_triggers_once_across_multiple_sources
         },
     );
     let sword = "rathalos_great_sword";
-    let fire: Stat = "element.fire".parse().unwrap();
+    let fire = Stat::Element(Element::Fire);
     let skill = Stat::Skill("draw_element".into());
     for (on_sword, on_charm) in [(false, false), (true, false), (false, true), (true, true)] {
         let mut cat = catalog();
@@ -1238,7 +1238,7 @@ fn armor_skills_and_battle_triggers() {
         },
     );
     battle.bind(s.snapshot().unwrap(), &mut out).unwrap();
-    let fire = "element.fire".parse().unwrap();
+    let fire = Stat::Element(Element::Fire);
     battle.event(Event::Draw, &mut out);
     assert!(!battle.stats().contains_key(&fire));
     battle.event(Event::Sheathe, &mut out);
@@ -1730,7 +1730,7 @@ fn derive_rechecks_jewels_after_whole_tuning_groups_are_removed() {
             .extend([(SocketLevel(1), 1), (SocketLevel(2), 1)]);
     }
     let target = c.equipment.get_mut("attack_charm_ii").unwrap();
-    target.socket_rules = serde_json::from_str(r#"{"1":{"min":1,"max":1}}"#).unwrap();
+    target.socket_rules = serde_json::from_str(r#"{"1":{"max":1}}"#).unwrap();
     c.validate().unwrap();
 
     let mut save = s.saved().unwrap().clone();
@@ -1949,7 +1949,6 @@ fn an_external_weapon_owns_its_schema_tags_and_appearance_namespace() {
 
 #[test]
 fn offhand_tuning_follows_the_attribute_across_dual_blade_nodes() {
-    use equipment_newtype_core::stat::{Ailment, Element};
     use serde_json::json;
 
     let ice = Stat::Element(Element::Ice);

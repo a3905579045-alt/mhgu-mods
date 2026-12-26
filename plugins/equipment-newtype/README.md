@@ -116,7 +116,9 @@ python3 plugins/equipment-newtype/package.py
 
 使用[整合包](../../docs/build.md#整合包与归档)时，给合包器和验收脚本同时传入 `--include-newtype`。整合包沿用 `equipment-newtype` 目录名，独立安装过的玩家直接替换原目录。只需保留一份 SDK 和一份 Newtype。
 
-扩展武器的 `build.rs` 各自编译本目录的 `newtype.json` 并把 NTC 嵌入 NRO。只改扩展定义时重建对应插件即可。防具拆分为 α、β 后，装备定义移除了旧的远程模型字段，内建内容包和各扩展武器插件都要用同一版核心重新编译。首次安装要同时带上对应武器插件的模型、图标和 Classic 注册清单。详见[磁斩锤](../magnet-spike/README.md)、[穿龙棍](../tonfa/README.md)、[爆速斧](../accel-axe/README.md)。
+装备与装饰品共用[结构化基础属性](../../docs/design/equipment-newtype.md#统一属性)。例如 `"stats": {"skills": {"guard": 1}, "sockets": {"1": 2}}` 表示装备提供 1 级防御性能和一个 2 级孔。普通孔默认 1–4 级。强化和客制用 `"stat": {"socket": 1}` 指向 1 号孔，用 `"stat": {"skill": "guard"}` 指向防御性能。
+
+扩展武器的 `build.rs` 各自编译本目录的 `newtype.json` 并把 NTC 嵌入 NRO。内建包和扩展包使用同版核心。只改扩展定义时重建对应插件即可。首次安装要同时带上对应武器插件的模型、图标和 Classic 注册清单。详见[磁斩锤](../magnet-spike/README.md)、[穿龙棍](../tonfa/README.md)、[爆速斧](../accel-axe/README.md)。
 
 界面通过 Forge 的 ImGui 绘制。插件内嵌思源黑体简体中文子集 Newtype Sans SC，许可和重建方式见 [OFL 1.1](fonts/OFL.txt) 和 [generate.py](fonts/generate.py)。设计稿的背景图仅用于设计对照，成品使用 GU 的试穿模型。
 

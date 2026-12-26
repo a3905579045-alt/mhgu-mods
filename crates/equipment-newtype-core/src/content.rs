@@ -14,6 +14,8 @@ use alloc::{
 };
 use serde::{Deserialize, Serialize};
 
+mod base_stats;
+
 pub type Table<T> = BTreeMap<String, T>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -45,12 +47,12 @@ pub struct Equipment {
     pub rarity: Option<u8>,
     #[serde(default)]
     pub model: Option<Model>,
-    #[serde(default)]
+    #[serde(default, with = "base_stats")]
     pub stats: Stats,
     /// Cumulative changes from Lv.2 onwards, for armor only.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub armor_growth: Vec<Vec<Modifier>>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub socket_rules: BTreeMap<u16, SocketRule>,
     #[serde(default)]
     pub features: Table<Feature>,
@@ -59,6 +61,10 @@ pub struct Equipment {
 }
 
 impl Equipment {
+    fn declares_socket(&self, id: u16) -> bool {
+        self.stats.contains_key(&Stat::SocketLevel(id)) || self.socket_rules.contains_key(&id)
+    }
+
     fn bound(&self, templates: &Table<FeatureTemplate>) -> bool {
         self.features
             .iter()
@@ -78,12 +84,21 @@ impl Equipment {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(default, deny_unknown_fields)]
 pub struct SocketRule {
     pub min: u16,
     pub max: u16,
-    #[serde(default)]
     pub categories: BTreeSet<String>,
+}
+
+impl Default for SocketRule {
+    fn default() -> Self {
+        Self {
+            min: 1,
+            max: 4,
+            categories: BTreeSet::new(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -99,6 +114,7 @@ pub struct Decoration {
     pub sell_price: u32,
     pub level: u16,
     pub category: String,
+    #[serde(with = "base_stats")]
     pub stats: Stats,
 }
 
@@ -367,6 +383,33 @@ impl Catalog {
             .get(id)
             .ok_or_else(|| format!("缺少特性模板 {id}"))
     }
+
+    fn validate_stats(&self, def: &Equipment, stats: &Stats) -> Result<()> {
+        let ordinary = SocketRule::default();
+        let mut has_attribute = false;
+        for (stat, &n) in stats {
+            match stat {
+                Stat::SocketLevel(id) => {
+                    let rule = def.socket_rules.get(id).unwrap_or(&ordinary);
+                    if *id == 0 || !(i32::from(rule.min)..=i32::from(rule.max)).contains(&n) {
+                        return Err(format!("invalid socket {id} level {n}"));
+                    }
+                }
+                Stat::Element(_) | Stat::Ailment(_) if def.slot == Slot::Weapon => {
+                    if has_attribute {
+                        return Err("武器主手只能有一种属性或异常".into());
+                    }
+                    has_attribute = true;
+                }
+                Stat::Skill(id) if n < 0 || !self.skills.contains_key(id) => {
+                    return Err(format!("invalid skill {id}"));
+                }
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
     pub fn panel(&self, item: &Instance) -> Result<Panel> {
         let definition = self.definition(item)?;
         for (name, feature) in &definition.features {
@@ -390,33 +433,13 @@ impl Catalog {
         let all = item.all_modifiers();
         for m in all.clone() {
             if let Stat::SocketLevel(id) = m.stat
-                && !definition.stats.contains_key(&m.stat)
-                && !definition.socket_rules.contains_key(&id)
+                && !definition.declares_socket(id)
             {
                 return Err(format!("unknown socket {id}"));
             }
         }
         self.apply(&mut panel.stats, &mut panel.features, all, false)?;
-        for (stat, &n) in &panel.stats {
-            match stat {
-                Stat::SocketLevel(id) => {
-                    let level = u16::try_from(n).map_err(|_| "socket level out of range")?;
-                    if *id == 0
-                        || level == 0
-                        || definition
-                            .socket_rules
-                            .get(id)
-                            .is_some_and(|rule| !(rule.min..=rule.max).contains(&level))
-                    {
-                        return Err(format!("invalid socket {id} level {n}"));
-                    }
-                }
-                Stat::Skill(id) if n < 0 || !self.skills.contains_key(id) => {
-                    return Err(format!("invalid skill {id}"));
-                }
-                _ => {}
-            }
-        }
+        self.validate_stats(definition, &panel.stats)?;
         if definition.slot == Slot::Weapon
             && let Some(model) = definition.model
         {
@@ -566,8 +589,7 @@ impl Catalog {
                 for m in mods {
                     m.validate()?;
                     if let Stat::SocketLevel(key) = m.stat
-                        && !def.stats.contains_key(&m.stat)
-                        && !def.socket_rules.contains_key(&key)
+                        && !def.declares_socket(key)
                     {
                         return Err(format!("unknown growth socket {key}"));
                     }
@@ -575,15 +597,18 @@ impl Catalog {
             }
         }
         for (id, def) in &self.equipment {
-            if def.bound(&self.templates) {
-                let mut item = Instance::new(1, id, def.slot);
-                for index in 0..=def.armor_growth.len() {
-                    if def.slot.is_armor() {
-                        item.armor_level =
-                            Some(u16::try_from(index + 1).map_err(|_| "too many armor levels")?);
-                    }
-                    self.panel(&item).map_err(|e| format!("{id}: {e}"))?;
+            if !def.bound(&self.templates) {
+                self.validate_stats(def, &def.stats)
+                    .map_err(|e| format!("{id}: {e}"))?;
+                continue;
+            }
+            let mut item = Instance::new(1, id, def.slot);
+            for index in 0..=def.armor_growth.len() {
+                if def.slot.is_armor() {
+                    item.armor_level =
+                        Some(u16::try_from(index + 1).map_err(|_| "too many armor levels")?);
                 }
+                self.panel(&item).map_err(|e| format!("{id}: {e}"))?;
             }
         }
         for (id, j) in &self.decorations {
@@ -598,7 +623,7 @@ impl Catalog {
             }
         }
         for (id, skill) in &self.skills {
-            if skill.cap == 0 || skill.levels.contains_key(&0) {
+            if id.is_empty() || skill.cap == 0 || skill.levels.contains_key(&0) {
                 return Err(format!("invalid skill {id}"));
             }
             for reward in skill.levels.values() {

@@ -364,7 +364,7 @@ def showcase(image, replay, capture=None):
     items[7]["weapon_appearance"] = "starter_blade"
     # Nonzero mixed signs also detect swapped GU ice/dragon ordering.
     items[1]["modifiers"] = [
-        {"stat": "resistance." + key, "operations": [{"op": "Add", "value": n}]}
+        {"stat": {"resistance": key}, "operations": [{"op": "Add", "value": n}]}
         for key, n in (("fire", 3), ("water", 6), ("thunder", -10), ("dragon", -3))
     ]
     state = dict(

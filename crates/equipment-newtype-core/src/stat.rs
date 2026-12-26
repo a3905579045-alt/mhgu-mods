@@ -6,21 +6,16 @@ use alloc::{
     string::{String, ToString},
     vec::Vec,
 };
-use core::str::FromStr;
-use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error};
+use serde::{Deserialize, Deserializer, Serialize, de::Error};
 
 pub type Stats = BTreeMap<Stat, i32>;
 
 macro_rules! elements {
     ($name:ident, $($variant:ident => $key:literal),+) => {
-        #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
-        pub enum $name { $($variant),+ }
+        #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
+        pub enum $name { $(#[serde(rename = $key)] $variant),+ }
         impl $name {
             pub(crate) const NAMED: &'static [(&'static str, Self)] = &[$(($key, Self::$variant)),+];
-            fn key(self) -> &'static str { match self { $(Self::$variant => $key),+ } }
-            fn parse(s: &str) -> Result<Self> {
-                match s { $($key => Ok(Self::$variant)),+, _ => Err(format!("unknown {} {s}", stringify!($name))) }
-            }
         }
     }
 }
@@ -34,7 +29,8 @@ pub struct FeatureStatKey {
     pub path: Vec<String>,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd)]
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Stat {
     Attack,
     Defense,
@@ -43,65 +39,10 @@ pub enum Stat {
     Ailment(Ailment),
     Resistance(Element),
     Skill(String),
+    #[serde(rename = "socket")]
     SocketLevel(u16),
+    #[serde(untagged)]
     Feature(FeatureStatKey),
-}
-
-impl FromStr for Stat {
-    type Err = String;
-    fn from_str(key: &str) -> Result<Self> {
-        let (group, name) = key.split_once('.').unwrap_or((key, ""));
-        Ok(match (group, name) {
-            ("attack", "") if key == group => Self::Attack,
-            ("defense", "") if key == group => Self::Defense,
-            ("affinity", "") if key == group => Self::Affinity,
-            ("element", value) => Self::Element(Element::parse(value)?),
-            ("ailment", value) => Self::Ailment(Ailment::parse(value)?),
-            ("resistance", value) => Self::Resistance(Element::parse(value)?),
-            ("skill", id) if !id.is_empty() => Self::Skill(id.into()),
-            ("socket", id) if !id.starts_with('0') && id.bytes().all(|b| b.is_ascii_digit()) => {
-                Self::SocketLevel(id.parse().map_err(|_| format!("invalid socket {id}"))?)
-            }
-            _ => return Err(format!("unknown stat {key}")),
-        })
-    }
-}
-
-impl Serialize for Stat {
-    fn serialize<S: Serializer>(&self, s: S) -> core::result::Result<S::Ok, S::Error> {
-        match self {
-            Self::Attack => s.serialize_str("attack"),
-            Self::Defense => s.serialize_str("defense"),
-            Self::Affinity => s.serialize_str("affinity"),
-            Self::Element(el) => s.serialize_str(&format!("element.{}", el.key())),
-            Self::Ailment(ail) => s.serialize_str(&format!("ailment.{}", ail.key())),
-            Self::Resistance(el) => s.serialize_str(&format!("resistance.{}", el.key())),
-            Self::Skill(id) => s.serialize_str(&format!("skill.{id}")),
-            Self::SocketLevel(id) => s.serialize_str(&format!("socket.{id}")),
-            Self::Feature(field) => field.serialize(s),
-        }
-    }
-}
-impl<'de> Deserialize<'de> for Stat {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> core::result::Result<Self, D::Error> {
-        #[derive(Deserialize)]
-        #[serde(untagged)]
-        enum Key {
-            Name(String),
-            Field(FeatureStatKey),
-        }
-        match Key::deserialize(d)? {
-            Key::Name(name) => name.parse().map_err(D::Error::custom),
-            Key::Field(field)
-                if !field.feature.is_empty()
-                    && !field.path.is_empty()
-                    && field.path.iter().all(|name| !name.is_empty()) =>
-            {
-                Ok(Self::Feature(field))
-            }
-            _ => Err(D::Error::custom("invalid feature target")),
-        }
-    }
 }
 
 /// Decimal inputs are normalized once. Persist integers so reloading cannot change rounding.
@@ -179,6 +120,18 @@ impl Modifier {
     pub fn validate(&self) -> Result<()> {
         if self.operations.is_empty() {
             return Err("empty modifier".into());
+        }
+        match &self.stat {
+            Stat::Skill(id) if id.is_empty() => return Err("empty skill id".into()),
+            Stat::SocketLevel(0) => return Err("invalid socket id".into()),
+            Stat::Feature(key)
+                if key.feature.is_empty()
+                    || key.path.is_empty()
+                    || key.path.iter().any(String::is_empty) =>
+            {
+                return Err("invalid feature target".into());
+            }
+            _ => {}
         }
         for op in &self.operations {
             let allowed = match self.stat {

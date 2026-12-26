@@ -31,21 +31,21 @@
         "slot": "head",
         "name": "火龙头盔α",
         "model": {"kind": 1, "row": 150},
-        "stats": {"defense": 40, "skill.attack_boost": 2, "socket.1": 1}
+        "stats": {"defense": 40, "skills": {"attack_boost": 2}, "sockets": {"1": 1}}
       },
       "rathalos_head_beta": {
         "group": "rathalos_beta",
         "slot": "head",
         "name": "火龙头盔β",
         "model": {"kind": 1, "row": 151},
-        "stats": {"defense": 40, "skill.attack_boost": 2, "socket.1": 1}
+        "stats": {"defense": 40, "skills": {"attack_boost": 2}, "sockets": {"1": 1}}
       },
       "rathalos_chest": {
         "group": "rathalos_alpha",
         "slot": "chest",
         "name": "火龙胸甲α",
         "model": {"kind": 2, "row": 150},
-        "stats": {"defense": 60, "skill.weakness_exploit": 2, "socket.1": 2, "socket.2": 1},
+        "stats": {"defense": 60, "skills": {"weakness_exploit": 2}, "sockets": {"1": 2, "2": 1}},
         "armor_growth": [
           [{"stat": "defense", "operations": [{"op": "Add", "value": 2}]}],
           [{"stat": "defense", "operations": [{"op": "Add", "value": 4}]}],
@@ -58,7 +58,7 @@
         "slot": "chest",
         "name": "火龙胸甲β",
         "model": {"kind": 2, "row": 151},
-        "stats": {"defense": 60, "skill.weakness_exploit": 2, "socket.1": 2, "socket.2": 1},
+        "stats": {"defense": 60, "skills": {"weakness_exploit": 2}, "sockets": {"1": 2, "2": 1}},
         "armor_growth": [
           [{"stat": "defense", "operations": [{"op": "Add", "value": 2}]}],
           [{"stat": "defense", "operations": [{"op": "Add", "value": 4}]}],
@@ -71,28 +71,28 @@
         "slot": "arms",
         "name": "铠裂腕甲α",
         "model": {"kind": 3, "row": 127},
-        "stats": {"defense": 45, "skill.guard": 1, "socket.1": 2}
+        "stats": {"defense": 45, "skills": {"guard": 1}, "sockets": {"1": 2}}
       },
       "ceanataur_arms_beta": {
         "group": "ceanataur_beta",
         "slot": "arms",
         "name": "铠裂腕甲β",
         "model": {"kind": 3, "row": 128},
-        "stats": {"defense": 45, "skill.guard": 1, "socket.1": 2}
+        "stats": {"defense": 45, "skills": {"guard": 1}, "sockets": {"1": 2}}
       },
       "ceanataur_legs": {
         "group": "ceanataur_alpha",
         "slot": "legs",
         "name": "铠裂腿甲α",
         "model": {"kind": 5, "row": 127},
-        "stats": {"defense": 45, "socket.1": 3}
+        "stats": {"defense": 45, "sockets": {"1": 3}}
       },
       "ceanataur_legs_beta": {
         "group": "ceanataur_beta",
         "slot": "legs",
         "name": "铠裂腿甲β",
         "model": {"kind": 5, "row": 128},
-        "stats": {"defense": 45, "socket.1": 3}
+        "stats": {"defense": 45, "sockets": {"1": 3}}
       },
       "ceanataur_waist": {
         "group": "ceanataur_alpha",
@@ -108,14 +108,14 @@
         "model": {"kind": 4, "row": 128},
         "stats": {"defense": 45}
       },
-      "attack_charm": {"slot": "charm", "group": "charm_attack", "name": "攻击护石Ⅰ", "stats": {"skill.attack_boost": 1}},
-      "attack_charm_ii": {"slot": "charm", "group": "charm_attack", "name": "攻击护石Ⅱ", "stats": {"skill.attack_boost": 2}},
+      "attack_charm": {"slot": "charm", "group": "charm_attack", "name": "攻击护石Ⅰ", "stats": {"skills": {"attack_boost": 1}}},
+      "attack_charm_ii": {"slot": "charm", "group": "charm_attack", "name": "攻击护石Ⅱ", "stats": {"skills": {"attack_boost": 2}}},
       "rathalos_great_sword": {
         "group": "rathalos_great_sword_path",
         "slot": "weapon",
         "name": "火龙大剑",
         "model": {"kind": 7, "row": 27},
-        "stats": {"attack": 180, "element.fire": 30, "skill.draw_element": 1, "socket.1": 4, "socket.2": 2, "socket.3": 1},
+        "stats": {"attack": 180, "element": {"fire": 30}, "skills": {"draw_element": 1}, "sockets": {"1": 4, "2": 2, "3": 1}},
         "features": {
           "melee:sharpness": {"curve": 18, "level": 7},
           "native:special": {}
@@ -130,16 +130,16 @@
       }
     },
     "decorations": {
-      "attack": {"color": [213, 152, 246], "name": "攻击珠", "sell_price": 20, "level": 1, "category": "combat", "stats": {"skill.attack_boost": 1}},
-      "eye": {"color": [102, 218, 202], "name": "达人珠", "sell_price": 20, "level": 1, "category": "combat", "stats": {"skill.critical_eye": 1}},
-      "guard": {"color": [237, 181, 104], "name": "铁壁珠", "sell_price": 30, "level": 2, "category": "combat", "stats": {"skill.guard": 1}},
-      "draw_element": {"color": [248, 192, 99], "name": "拔属珠", "sell_price": 30, "level": 2, "category": "combat", "stats": {"skill.draw_element": 1}},
-      "tenderizer": {"color": [252, 136, 119], "name": "痛击珠", "sell_price": 30, "level": 2, "category": "combat", "stats": {"skill.weakness_exploit": 1}},
-      "handicraft": {"color": [137, 191, 255], "name": "匠珠", "sell_price": 50, "level": 3, "category": "combat", "stats": {"skill.handicraft": 1}},
-      "attack_2": {"color": [213, 152, 246], "name": "攻击珠Ⅱ", "sell_price": 80, "level": 4, "category": "combat", "stats": {"skill.attack_boost": 2}},
-      "eye_2": {"color": [102, 218, 202], "name": "达人珠Ⅱ", "sell_price": 80, "level": 4, "category": "combat", "stats": {"skill.critical_eye": 2}},
-      "guard_2": {"color": [237, 181, 104], "name": "铁壁珠Ⅱ", "sell_price": 80, "level": 4, "category": "combat", "stats": {"skill.guard": 2}},
-      "handicraft_2": {"color": [137, 191, 255], "name": "匠珠Ⅱ", "sell_price": 80, "level": 4, "category": "combat", "stats": {"skill.handicraft": 2}}
+      "attack": {"color": [213, 152, 246], "name": "攻击珠", "sell_price": 20, "level": 1, "category": "combat", "stats": {"skills": {"attack_boost": 1}}},
+      "eye": {"color": [102, 218, 202], "name": "达人珠", "sell_price": 20, "level": 1, "category": "combat", "stats": {"skills": {"critical_eye": 1}}},
+      "guard": {"color": [237, 181, 104], "name": "铁壁珠", "sell_price": 30, "level": 2, "category": "combat", "stats": {"skills": {"guard": 1}}},
+      "draw_element": {"color": [248, 192, 99], "name": "拔属珠", "sell_price": 30, "level": 2, "category": "combat", "stats": {"skills": {"draw_element": 1}}},
+      "tenderizer": {"color": [252, 136, 119], "name": "痛击珠", "sell_price": 30, "level": 2, "category": "combat", "stats": {"skills": {"weakness_exploit": 1}}},
+      "handicraft": {"color": [137, 191, 255], "name": "匠珠", "sell_price": 50, "level": 3, "category": "combat", "stats": {"skills": {"handicraft": 1}}},
+      "attack_2": {"color": [213, 152, 246], "name": "攻击珠Ⅱ", "sell_price": 80, "level": 4, "category": "combat", "stats": {"skills": {"attack_boost": 2}}},
+      "eye_2": {"color": [102, 218, 202], "name": "达人珠Ⅱ", "sell_price": 80, "level": 4, "category": "combat", "stats": {"skills": {"critical_eye": 2}}},
+      "guard_2": {"color": [237, 181, 104], "name": "铁壁珠Ⅱ", "sell_price": 80, "level": 4, "category": "combat", "stats": {"skills": {"guard": 2}}},
+      "handicraft_2": {"color": [137, 191, 255], "name": "匠珠Ⅱ", "sell_price": 80, "level": 4, "category": "combat", "stats": {"skills": {"handicraft": 2}}}
     },
     "skills": {
       "draw_element": {
@@ -399,7 +399,7 @@
         "product": {
           "kind": "augment",
           "equipment": "rathalos_chest",
-          "modifiers": [{"stat": "socket.2", "operations": [{"op": "Add", "value": 1}]}]
+          "modifiers": [{"stat": {"socket": 2}, "operations": [{"op": "Add", "value": 1}]}]
         }
       },
       "socket_up_beta": {
@@ -408,7 +408,7 @@
         "product": {
           "kind": "augment",
           "equipment": "rathalos_chest_beta",
-          "modifiers": [{"stat": "socket.2", "operations": [{"op": "Add", "value": 1}]}]
+          "modifiers": [{"stat": {"socket": 2}, "operations": [{"op": "Add", "value": 1}]}]
         }
       },
       "reset": {
@@ -427,7 +427,7 @@
         "product": {
           "kind": "augment",
           "equipment": "ceanataur_arms",
-          "modifiers": [{"stat": "skill.guard", "operations": [{"op": "Add", "value": 1}]}]
+          "modifiers": [{"stat": {"skill": "guard"}, "operations": [{"op": "Add", "value": 1}]}]
         }
       },
       "guard_up_beta": {
@@ -436,7 +436,7 @@
         "product": {
           "kind": "augment",
           "equipment": "ceanataur_arms_beta",
-          "modifiers": [{"stat": "skill.guard", "operations": [{"op": "Add", "value": 1}]}]
+          "modifiers": [{"stat": {"skill": "guard"}, "operations": [{"op": "Add", "value": 1}]}]
         }
       },
       "defense_up": {

@@ -56,14 +56,25 @@
 
 ### 统一属性
 
-武器、防具、护石和装饰品共用一套属性表示。用轻弩举例，攻击力和通常弹装填数都能作为数值目标，整张弹种表属于武器特性，回避成功后装填则属于条件效果。
+武器、防具、护石和装饰品在清单中共用[结构化的 `stats`](../../crates/equipment-newtype-core/src/content/base_stats.rs)。只填本件提供的基础值，显式填写的 0 会保留。防具强化、客制和技能效果用 [`Modifier.stat`](../../crates/equipment-newtype-core/src/stat.rs) 指定一个修改目标。攻击、防御和会心直接填写字段名。其余目标用对象指定种类和编号或名称。内容包和角色实例使用同一种表示。
+
+| 基础属性 | `stats` 内的写法 | 单项修改目标 |
+| --- | --- | --- |
+| 攻击、防御、会心 | `"attack": 180, "defense": 5, "affinity": 0` | `"attack"`、`"defense"`、`"affinity"` |
+| 元素 | `"element": {"ice": 20}` | `{"element": "ice"}` |
+| 异常 | `"ailment": {"poison": 18}` | `{"ailment": "poison"}` |
+| 耐性 | `"resistances": {"fire": 3, "water": -2}` | `{"resistance": "fire"}` |
+| 技能等级 | `"skills": {"guard": 1, "attack_boost": 2}` | `{"skill": "guard"}` |
+| [装备孔位](#装饰品孔位) | `"sockets": {"1": 2, "2": 1}` | `{"socket": 2}` |
+
+例如[攻击珠](../../plugins/equipment-newtype/content/base.json)用 `"stats": {"skills": {"attack_boost": 1}}` 提供 1 级攻击。装饰品的 `level` 表示镶嵌要求，装饰品自身不能提供孔位。轻弩的弹种表等专属数据放在 `features` 中，单个装填数可以用特性 ID 和字段路径指定。
 
 | 类型 | 负责表达什么 | 示例 |
 | --- | --- | --- |
 | `Stat` | 可指定修改目标的单项数值 | 攻击力、火属性值、看破等级、单个孔位等级、特定弹种的装填数 |
-| `StatValue` | 属性及其基础值 | 攻击力 280 |
+| `Stats` | 按属性索引的整数值 | 攻击力 280、会心率 10% |
 | `Operation` | 对数值执行的一项操作 | 增加 10 点、乘以 1.1 |
-| `Modifier` | 对同一个 `Stat` 的一组操作，供防具强化、客制、装饰品与技能效果共用 | 攻击力先加 20 点，再提高 10% |
+| `Modifier` | 对同一个 `Stat` 的一组操作，供防具强化、客制与技能效果共用 | 攻击力先加 20 点，再提高 10% |
 | `Feature` | 由插件定义的结构化数据和专属机制 | 弹种表、锋利度曲线、旋律组合 |
 | [`Effect`](#装备效果与视听表现) | 效果来源、触发条件、作用对象、战斗结果及视听表现 | 拔刀后 5 秒内提高属性伤害，按需播放视听反馈 |
 
@@ -82,13 +93,13 @@ enum Stat {
     Feature(FeatureStatKey),
 }
 
-struct StatValue { stat: Stat, value: i32 }
+type Stats = BTreeMap<Stat, i32>;
 struct Modifier { stat: Stat, operations: Vec<Operation> }
 enum Operation { Add(i32), Multiply(Ratio), AddAfterMul(i32), Override(i32), Remove }
 ```
 
-- `Element` 区分火、水、雷、冰、龙，`Ailment` 区分毒、麻痹、睡眠、爆破的蓄积值。属性攻击、异常蓄积和防具耐性各自结算。双剑主手使用通用属性，副手由[内建特性](../../plugins/equipment-newtype/weapons.md#近战与固有能力)独立结算，写入 GU 的第二栏。
-- 技能由插件登记稳定的 `SkillId`。例如 `attack` 指攻击力，`skill.attack_boost` 指攻击技能等级。新增技能无需修改枚举。会心率增减以百分点计，技能等级取整数，倍率由 `Ratio` 表示。
+- `Element` 区分火、水、雷、冰、龙，`Ailment` 区分毒、麻痹、睡眠、爆破的蓄积值。每把武器的主手最多提供一种元素或异常。双剑副手由[内建特性](../../plugins/equipment-newtype/weapons.md#近战与固有能力)独立结算，写入 GU 的第二栏。
+- 技能由插件登记稳定的 `SkillId`。例如 `"attack"` 指攻击力，`{"skill": "attack_boost"}` 指攻击技能等级。新增技能无需修改枚举。会心率增减以百分点计，技能等级取整数，倍率由 `Ratio` 表示。
 - `SocketLevel(SocketId)` 表示本件装备上指定装饰品孔位的等级。两个同级孔各有独立 ID，等级不相加。孔位数量按当前有效的 ID 统计。
 - `FeatureStatKey` 由特性 ID 和字段路径组成。只有特性明确开放的数值字段才能参与修改。模型、幻化和派生关系保留各自的结构。
 
@@ -149,20 +160,20 @@ Modifier::new(Stat::Attack)
 
 ### 装饰品孔位
 
-装饰品孔位在 `stats` 中使用 `socket.<编号>`。编号从 1 开始，是装备内稳定的 `SocketId`，值为孔位等级。例如 `socket.1 = 2` 和 `socket.2 = 1` 表示 ② ①。移除 1 号孔后，2 号孔仍为 `socket.2`，镶嵌和预设引用保持不变。
+装备的 `stats.sockets` 按稳定的 `SocketId` 记录等级。编号从 1 开始，可以跳号。`"sockets": {"1": 2, "2": 1}` 表示 ② ①。移除 1 号孔后，2 号孔仍为原编号，镶嵌和预设引用保持不变。普通孔的基础等级和强化、客制后的等级均为 1–4。
 
 | 记录 | 归属与用途 |
 | --- | --- |
 | `Stat::SocketLevel(SocketId)` | 定义提供初始等级，强化、派生和客制决定本件装备当前有哪些孔、各为几级 |
-| `socket_rules[SocketId]` | 可选的孔位规则。普通孔只填等级。仅在限制珠子类别、等级范围或需要由本节点的强化或客制开启孔位时声明。派生后按目标节点的孔位结算 |
+| `socket_rules[SocketId]` | 可选。只为限制珠子类别、自定义等级范围或预留的孔声明。`min` 默认 1，`max` 默认 4，`categories` 默认不限。派生后按目标节点的规则结算 |
 | `(装备实例 ID, SocketId)` | 关联实际镶嵌的珠子。预设用相同的键描述期望的镶嵌方案，排序或改变显示位置不改变归属 |
 
-`Add` 调整已有孔的等级，`Override` 指定等级，也可按配方开启预留 ID 的新孔，`Remove` 移除指定孔。结果必须在该孔允许的等级范围内。开孔需由装备或配方声明合法 ID，不能因字段拼写错误凭空增加一个孔。
+`Add` 调整已有孔的等级，`Override` 指定等级或开启预留孔，`Remove` 移除指定孔。例如 `"socket_rules": {"2": {"categories": ["combat"]}, "3": {}}` 将 2 号孔限为战斗类珠子，并预留尚未出现在 `stats.sockets` 中的 3 号孔。两处均未声明的编号不能用来开孔。
 
 以[火龙胸甲](#火龙胸甲改版示例)为例，客制只升级 2 号孔。
 
 ```json
-{ "stat": "socket.2", "operations": [{ "op": "Add", "value": 1 }] }
+{ "stat": {"socket": 2}, "operations": [{ "op": "Add", "value": 1 }] }
 ```
 
 1. 孔位从 ② ① 变为 ② ②。两个孔都可以镶二级珠，两颗珠子依然能按孔位编号分别定位。
@@ -182,7 +193,7 @@ Modifier::new(Stat::Attack)
 
 ### 火龙胸甲改版示例
 
-以下 JSON 分别展示装备清单和角色存档中的相关字段。`stats` 中每一项对应一个 `StatValue`。实例的 `modifiers` 保存已取得的固有词条，`tuning` 按组保存客制。全文示例用于说明设计，当前格式见[示例清单](../../plugins/equipment-newtype/content/base.json)和[角色结构](../../crates/equipment-newtype-core/src/character.rs)。
+以下 JSON 分别展示装备清单和角色存档中的相关字段。装备的 `stats` 给出基础面板，实例的 `modifiers` 保存已取得的固有词条，`tuning` 按组保存客制。完整格式见[示例清单](../../plugins/equipment-newtype/content/base.json)和[角色结构](../../crates/equipment-newtype-core/src/character.rs)。
 
 ```json
 {
@@ -192,9 +203,8 @@ Modifier::new(Stat::Attack)
     "name": "火龙胸甲α",
     "stats": {
       "defense": 60,
-      "skill.weakness_exploit": 2,
-      "socket.1": 2,
-      "socket.2": 1
+      "skills": {"weakness_exploit": 2},
+      "sockets": {"1": 2, "2": 1}
     }
   }
 }
@@ -210,7 +220,7 @@ Modifier::new(Stat::Attack)
     "tuning": {
       "default": [
         { "stat": "defense", "operations": [{ "op": "Add", "value": 8 }] },
-        { "stat": "skill.critical_eye", "operations": [{ "op": "Add", "value": 1 }] }
+        { "stat": {"skill": "critical_eye"}, "operations": [{ "op": "Add", "value": 1 }] }
       ]
     }
   }
@@ -331,7 +341,7 @@ Modifier::new(Stat::Attack)
 
 ### 火龙大剑拔刀示例
 
-[火龙大剑](../../plugins/equipment-newtype/content/base.json)保留基础火属性 30，自带「拔刀术【属性】」1 级。装备和拔属珠提供的 `skill.draw_element` 等级相加，最高 3 级。每颗拔属珠占用一个 2 级或更高的孔，提供 1 级。效果由最终等级决定，每次拔刀只启动一次。
+[火龙大剑](../../plugins/equipment-newtype/content/base.json)保留基础火属性 30，自带「拔刀术【属性】」1 级。装备和拔属珠在 `stats.skills` 中提供的 `draw_element` 等级相加，最高 3 级。每颗拔属珠占用一个 2 级或更高的孔，提供 1 级。效果由最终等级决定，每次拔刀只启动一次。
 
 | 技能等级 | 拔刀后 5 秒内的属性伤害 | 原属性伤害为 30 时 |
 | --- | --- | --- |
@@ -518,7 +528,7 @@ Newtype 使用自己的装备定义 ID。同款装备每次生产都获得独立
 
 现有 [SDK 角色 JSON](../../plugins/mhgu-sdk-runtime/src/save/native.rs) 的读写上限为 2 MiB，[SDK 角色结构](../../plugins/mhgu-sdk-runtime/src/save/mod.rs)也会拒绝未知字段。Newtype 独立管理格式版本和容量预算，无需扩充 `mhgu-sdk-<槽>.json`。实机可用存档空间仍需测量，预算要包含临时文件和备份。
 
-将完整的 UTF-8 JSON 对象压缩成一个标准 Zstd 帧，启用帧内容校验和，不加自定义文件头。用标准 Zstd 工具解压即可检查全部数据。下例只展示[火龙胸甲](#火龙胸甲改版示例)实例 1001 的穿戴记录，实际写入时使用紧凑 JSON。
+将完整的 UTF-8 JSON 对象压缩成一个标准 Zstd 帧，启用帧内容校验和，不加自定义文件头。用标准 Zstd 工具解压即可检查全部数据。下例使用[基础包](../../plugins/equipment-newtype/content/base.json)中的火龙大剑、火龙胸甲α和攻击护石Ⅱ，实际写入时使用紧凑 JSON。
 
 ```json
 {
@@ -526,17 +536,33 @@ Newtype 使用自己的装备定义 ID。同款装备每次生产都获得独立
   "character_id": 123456,
   "generation": 42,
   "preferred_system": "newtype",
-  "next_id": 1002,
+  "next_id": 1003,
   "instances": [
-    { "id": 1001, "equipment": "rathalos_chest", "armor_level": 5 }
+    {"id": 1000, "equipment": "rathalos_great_sword"},
+    {
+      "id": 1001,
+      "equipment": "rathalos_chest",
+      "armor_level": 5,
+      "tuning": {
+        "default": [
+          {"stat": {"socket": 2}, "operations": [{"op": "Add", "value": 1}]}
+        ]
+      },
+      "sockets": {"2": "guard"}
+    },
+    {"id": 1002, "equipment": "attack_charm_ii"}
   ],
-  "equipped": { "chest": 1001 },
-  "decorations": {},
-  "loadouts": [],
+  "equipped": {"weapon": 1000, "chest": 1001, "charm": 1002},
+  "style": 0,
+  "arts": [],
+  "sp": 0,
   "armor_appearances": {},
-  "plugin_data": {}
+  "decorations": {},
+  "loadouts": []
 }
 ```
+
+武器和护石的 `equipment` 就是当前派生节点。胸甲 2 号孔的基础等级由清单里的 `stats.sockets` 给出，客制组 `tuning.default` 将它从 1 级升至 2 级，实例的 `sockets` 记录该孔镶嵌了铁壁珠。读档重算后，这颗珠子提供 1 级防御性能，空闲库存 `decorations` 中没有它。
 
 | 字段 | 用途 |
 | --- | --- |

@@ -5,6 +5,7 @@
 独立的 `no_std + alloc` 计算库。宿主工具与 ARM 插件使用同一套定义和结算代码，无需连接游戏进程。
 
 - [内容](src/content.rs)和[特性](src/feature.rs)定义装备、孔位、珠子、技能、系列、配方和特性 Schema。普通装备可只提供基础面板。仅防具使用 `armor_growth`，第一个元素是 Lv.2 相对基础值的累计变化。
+- 装备与装饰品的 [`stats` 读写](src/content/base_stats.rs)共用[清单格式](../../docs/design/equipment-newtype.md#统一属性)，编译后统一为 `Stats`。普通孔按稳定编号填写 1–4 级，特殊范围、类别限制和预留孔使用 [`socket_rules`](../../docs/design/equipment-newtype.md#装饰品孔位)。[基础属性测试](tests/base_stats.rs)覆盖 JSON 和 NTC v1 往返、孔位强化与客制。
 - [原版武器特性](src/weapon.rs)由[内建模板](src/weapon/schema.rs)提供。只按本体结算，外观另存。双剑的 `dual_blades:offhand` 结算到 `Weapon.offhand`，主手属性仍来自 `Stats`。武器插件通过自己的模板登记整数字段、显示名和参数键。示例、各类取值和客制组见[武器配置](../../plugins/equipment-newtype/weapons.md)。
 - [数值](src/stat.rs)按阶段分组。先加算，合并有理数倍率后向零取整，再加算。显式覆盖和删除互斥，技能和孔位只允许合法操作。具体顺序与改版示例见[流程测试](tests/flow.rs)。
 - [配装](src/loadout.rs)只计算穿戴实例及请求查看的面板。每个会话缓存至多 128 个单件面板，按实例 ID、定义、防具强化等级、实际词条和 `tuning` 区分。所有客制按组名保存有效操作，省略组名时归入 `default`。撤销时仅移除对应键。单件面板缓存结算后的武器，整套配装有技能或效果改动武器特性时才重新解析。镶嵌和幻化独立处理。[战斗](src/battle.rs)预先计算持刀与收刀属性，按事件索引派发。
@@ -67,7 +68,7 @@
 
 技能显示名读取 `Skill.name`，当前说明读取 `skill.levels[&level.active].description`。有效等级和贡献来源取自当前或候选 `Snapshot.skills`。系列按 `Series.name`、`Snapshot.counts` 和 `Series.bonuses` 的件数门槛显示 `Bonus.name` 与 `Bonus.description`。未凑齐时也可读取说明。
 
-火龙大剑提供 `skill.draw_element` 1 级，拔属珠每颗提供 1 级，合计上限 3 级。「拔刀术【属性】」按最终等级绑定一次。拔刀后 5 秒内，属性伤害分别提高 10%、20%、30%，提前收刀立即结束。物理伤害、异常积蓄和面板保持原值。光纹跟随外观。
+火龙大剑和拔属珠都在 `stats.skills` 中提供 1 级 `draw_element`，合计上限 3 级。「拔刀术【属性】」按最终等级绑定一次。拔刀后 5 秒内，属性伤害分别提高 10%、20%、30%，提前收刀立即结束。物理伤害、异常积蓄和面板保持原值。光纹跟随外观。
 
 `Battle::advance` 按 GU 的 60 Hz 时间单位累计 `while.after_draw.seconds`，5 秒对应 300 单位。重复拔刀通知与模型重绑不重置时间。`element_damage_bonus` 以整数百分比提供给命中结算，定时条件不能修改缓存面板。外观不能提供战斗加成。
 

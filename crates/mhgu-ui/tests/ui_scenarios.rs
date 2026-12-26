@@ -110,28 +110,31 @@ fn stable_id_focus_recovery_reordering_deletion_short_list_and_empty_cancel() {
     let mut ui: UiState<TestCommand> = UiState::new();
     ui.sync_tabs([TabSpec::list("sockets", 100, 12)]);
 
-    // Dual identical-level sockets: focus socket.2, then re-sort so socket.2 moves to index 0.
-    ui.sync_tab_items("sockets", ["socket.1", "socket.2", "socket.3"]);
+    // Socket 2 keeps focus when sorting moves it to the first row.
+    ui.sync_tab_items("sockets", ["1", "2", "3"]);
     ui.handle_action(Action::MoveDown);
-    assert_eq!(ui.selected_id(), Some("socket.2"));
+    assert_eq!(ui.selected_id(), Some("2"));
 
-    ui.sync_tab_items("sockets", ["socket.2", "socket.1", "socket.3"]);
-    assert_eq!(ui.selected_id(), Some("socket.2"));
+    ui.sync_tab_items("sockets", ["2", "1", "3"]);
+    assert_eq!(ui.selected_id(), Some("2"));
     assert_eq!(ui.active_list().unwrap().selected_index(), Some(0));
 
-    // Move to last item (socket.3), then delete it (sold): selects nearest valid item (socket.1).
-    assert!(ui.select_item_id("socket.3"));
-    ui.sync_tab_items("sockets", ["socket.2", "socket.1"]);
-    assert_eq!(ui.selected_id(), Some("socket.1"));
+    // Removing socket 3 selects its nearest neighbor, socket 1.
+    assert!(ui.select_item_id("3"));
+    ui.sync_tab_items("sockets", ["2", "1"]);
+    assert_eq!(ui.selected_id(), Some("1"));
     assert_eq!(ui.active_list().unwrap().selected_index(), Some(1));
 
     // Switch from long skill list (20 items) scrolled down to short list (4 items) on 12-row panel.
-    ui.sync_tab_items("sockets", (0..20).map(|i| format!("skill.{i:02}")));
-    assert!(ui.select_item_id("skill.18"));
+    ui.sync_tab_items("sockets", (0..20).map(|i| format!("skill_{i:02}")));
+    assert!(ui.select_item_id("skill_18"));
     assert_eq!(ui.visible_range(), 7..19);
     assert_eq!(ui.unused_visible_rows(), 0);
 
-    ui.sync_tab_items("sockets", ["skill.a", "skill.b", "skill.c", "skill.d"]);
+    ui.sync_tab_items(
+        "sockets",
+        ["guard", "attack_boost", "critical_eye", "handicraft"],
+    );
     assert_eq!(ui.active_list().unwrap().scroll_row(), 0);
     assert_eq!(ui.visible_range(), 0..4);
     assert_eq!(ui.unused_visible_rows(), 8);
@@ -156,13 +159,13 @@ fn long_list_and_grid_scrolling_and_pagination() {
         TabSpec::list("skills", 100, 12),
         TabSpec::grid("box", 200, 3, 5),
     ]);
-    ui.sync_tab_items("skills", (0..30).map(|i| format!("skill.{i:02}")));
+    ui.sync_tab_items("skills", (0..30).map(|i| format!("skill_{i:02}")));
 
     // Move down to row 3 (index 3), still page 0.
     for _ in 0..3 {
         ui.handle_action(Action::MoveDown);
     }
-    assert_eq!(ui.selected_id(), Some("skill.03"));
+    assert_eq!(ui.selected_id(), Some("skill_03"));
     assert_eq!(ui.visible_range(), 0..12);
     assert_eq!(
         ui.page_info(),
@@ -175,7 +178,7 @@ fn long_list_and_grid_scrolling_and_pagination() {
     // ZR (NextPage) -> row 15, scroll_row 12 (relative row 3 preserved!).
     let res = ui.handle_action(Action::NextPage);
     assert_eq!(res.event, Event::FocusChanged);
-    assert_eq!(ui.selected_id(), Some("skill.15"));
+    assert_eq!(ui.selected_id(), Some("skill_15"));
     assert_eq!(ui.visible_range(), 12..24);
     assert_eq!(
         ui.page_info(),
@@ -187,7 +190,7 @@ fn long_list_and_grid_scrolling_and_pagination() {
 
     // ZR again -> row 27, scroll_row clamped to 18 (shows 18..30).
     ui.handle_action(Action::NextPage);
-    assert_eq!(ui.selected_id(), Some("skill.27"));
+    assert_eq!(ui.selected_id(), Some("skill_27"));
     assert_eq!(ui.visible_range(), 18..30);
     assert_eq!(
         ui.page_info(),
@@ -199,9 +202,9 @@ fn long_list_and_grid_scrolling_and_pagination() {
 
     // ZL (PrevPage) returns to exact prior row 15, then row 3.
     ui.handle_action(Action::PrevPage);
-    assert_eq!(ui.selected_id(), Some("skill.15"));
+    assert_eq!(ui.selected_id(), Some("skill_15"));
     ui.handle_action(Action::PrevPage);
-    assert_eq!(ui.selected_id(), Some("skill.03"));
+    assert_eq!(ui.selected_id(), Some("skill_03"));
     assert_eq!(ui.visible_range(), 0..12);
 
     // 2. 2D grid: 38 items, 3 visible rows x 5 columns (8 rows total).

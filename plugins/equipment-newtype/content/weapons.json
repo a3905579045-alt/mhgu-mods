@@ -42,7 +42,7 @@
         "slot": "weapon",
         "name": "铁制片手剑",
         "model": {"kind": 8, "row": 1},
-        "stats": {"attack": 120, "affinity": 0, "socket.1": 1},
+        "stats": {"attack": 120, "affinity": 0, "sockets": {"1": 1}},
         "features": {
           "native:special": {},
           "melee:sharpness": {"curve": 12, "level": 4}
@@ -53,7 +53,7 @@
         "slot": "weapon",
         "name": "钢制片手剑",
         "model": {"kind": 8, "row": 2},
-        "stats": {"attack": 180, "affinity": 10, "socket.1": 1},
+        "stats": {"attack": 180, "affinity": 10, "sockets": {"1": 1}},
         "features": {
           "native:special": {},
           "melee:sharpness": {"curve": 18, "level": 8}
@@ -64,7 +64,7 @@
         "slot": "weapon",
         "name": "铁制大锤",
         "model": {"kind": 9, "row": 1},
-        "stats": {"attack": 120, "affinity": 0, "socket.1": 1},
+        "stats": {"attack": 120, "affinity": 0, "sockets": {"1": 1}},
         "features": {
           "native:special": {},
           "melee:sharpness": {"curve": 12, "level": 4}
@@ -75,7 +75,7 @@
         "slot": "weapon",
         "name": "钢制大锤",
         "model": {"kind": 9, "row": 2},
-        "stats": {"attack": 180, "affinity": 10, "socket.1": 1},
+        "stats": {"attack": 180, "affinity": 10, "sockets": {"1": 1}},
         "features": {
           "native:special": {},
           "melee:sharpness": {"curve": 18, "level": 8}
@@ -86,7 +86,7 @@
         "slot": "weapon",
         "name": "铁制长枪",
         "model": {"kind": 10, "row": 1},
-        "stats": {"attack": 120, "affinity": 0, "socket.1": 1},
+        "stats": {"attack": 120, "affinity": 0, "sockets": {"1": 1}},
         "features": {
           "native:special": {},
           "melee:sharpness": {"curve": 12, "level": 4}
@@ -97,7 +97,7 @@
         "slot": "weapon",
         "name": "钢制长枪",
         "model": {"kind": 10, "row": 2},
-        "stats": {"attack": 180, "affinity": 10, "socket.1": 1},
+        "stats": {"attack": 180, "affinity": 10, "sockets": {"1": 1}},
         "features": {
           "native:special": {},
           "melee:sharpness": {"curve": 18, "level": 8}
@@ -108,7 +108,7 @@
         "slot": "weapon",
         "name": "铁制重弩",
         "model": {"kind": 11, "row": 1},
-        "stats": {"attack": 120, "affinity": 0, "socket.1": 1},
+        "stats": {"attack": 120, "affinity": 0, "sockets": {"1": 1}},
         "features": {
           "native:special": {},
           "bowgun:ammo": {
@@ -127,7 +127,7 @@
         "slot": "weapon",
         "name": "钢制重弩",
         "model": {"kind": 11, "row": 2},
-        "stats": {"attack": 180, "affinity": 10, "socket.1": 1},
+        "stats": {"attack": 180, "affinity": 10, "sockets": {"1": 1}},
         "features": {
           "native:special": {},
           "bowgun:ammo": {
@@ -146,7 +146,7 @@
         "slot": "weapon",
         "name": "铁制轻弩",
         "model": {"kind": 13, "row": 1},
-        "stats": {"attack": 120, "affinity": 0, "socket.1": 1},
+        "stats": {"attack": 120, "affinity": 0, "sockets": {"1": 1}},
         "features": {
           "native:special": {},
           "bowgun:ammo": {
@@ -165,7 +165,7 @@
         "slot": "weapon",
         "name": "铁制太刀",
         "model": {"kind": 14, "row": 1},
-        "stats": {"attack": 120, "affinity": 0, "socket.1": 1},
+        "stats": {"attack": 120, "affinity": 0, "sockets": {"1": 1}},
         "features": {
           "native:special": {},
           "melee:sharpness": {"curve": 12, "level": 4}
@@ -176,7 +176,7 @@
         "slot": "weapon",
         "name": "钢制太刀",
         "model": {"kind": 14, "row": 2},
-        "stats": {"attack": 180, "affinity": 10, "socket.1": 1},
+        "stats": {"attack": 180, "affinity": 10, "sockets": {"1": 1}},
         "features": {
           "native:special": {},
           "melee:sharpness": {"curve": 18, "level": 8}
@@ -187,7 +187,7 @@
         "slot": "weapon",
         "name": "铁制斩斧",
         "model": {"kind": 15, "row": 1},
-        "stats": {"attack": 120, "affinity": 0, "socket.1": 1, "element.water": 18},
+        "stats": {"attack": 120, "affinity": 0, "element": {"water": 18}, "sockets": {"1": 1}},
         "features": {
           "native:special": {},
           "melee:sharpness": {"curve": 12, "level": 4},
@@ -199,7 +199,7 @@
         "slot": "weapon",
         "name": "钢制斩斧",
         "model": {"kind": 15, "row": 2},
-        "stats": {"attack": 180, "affinity": 10, "socket.1": 1, "element.water": 18},
+        "stats": {"attack": 180, "affinity": 10, "element": {"water": 18}, "sockets": {"1": 1}},
         "features": {
           "native:special": {},
           "melee:sharpness": {"curve": 18, "level": 8},
@@ -211,7 +211,7 @@
         "slot": "weapon",
         "name": "铁制铳枪",
         "model": {"kind": 16, "row": 1},
-        "stats": {"attack": 120, "affinity": 0, "socket.1": 1},
+        "stats": {"attack": 120, "affinity": 0, "sockets": {"1": 1}},
         "features": {
           "native:special": {},
           "melee:sharpness": {"curve": 12, "level": 4},
@@ -223,7 +223,7 @@
         "slot": "weapon",
         "name": "钢制铳枪",
         "model": {"kind": 16, "row": 2},
-        "stats": {"attack": 180, "affinity": 10, "socket.1": 1},
+        "stats": {"attack": 180, "affinity": 10, "sockets": {"1": 1}},
         "features": {
           "native:special": {},
           "melee:sharpness": {"curve": 18, "level": 8},
@@ -235,7 +235,7 @@
         "slot": "weapon",
         "name": "铁制弓",
         "model": {"kind": 17, "row": 1},
-        "stats": {"attack": 120, "affinity": 0, "socket.1": 1, "element.water": 15},
+        "stats": {"attack": 120, "affinity": 0, "element": {"water": 15}, "sockets": {"1": 1}},
         "features": {
           "native:special": {},
           "bow:charge": {"arc": 0, "levels": 3, "shots": [1, 2, 3, 4]},
@@ -247,7 +247,7 @@
         "slot": "weapon",
         "name": "钢制弓",
         "model": {"kind": 17, "row": 2},
-        "stats": {"attack": 180, "affinity": 10, "socket.1": 1, "element.water": 15},
+        "stats": {"attack": 180, "affinity": 10, "element": {"water": 15}, "sockets": {"1": 1}},
         "features": {
           "native:special": {},
           "bow:charge": {"arc": 1, "levels": 4, "shots": [6, 7, 8, 9]},
@@ -259,7 +259,7 @@
         "slot": "weapon",
         "name": "铁制双剑",
         "model": {"kind": 18, "row": 1},
-        "stats": {"attack": 120, "affinity": 0, "socket.1": 1, "element.ice": 12},
+        "stats": {"attack": 120, "affinity": 0, "element": {"ice": 12}, "sockets": {"1": 1}},
         "features": {
           "dual_blades:offhand": {"poison": 10},
           "native:special": {},
@@ -271,7 +271,7 @@
         "slot": "weapon",
         "name": "钢制双剑",
         "model": {"kind": 18, "row": 2},
-        "stats": {"attack": 180, "affinity": 10, "socket.1": 1, "element.ice": 20},
+        "stats": {"attack": 180, "affinity": 10, "element": {"ice": 20}, "sockets": {"1": 1}},
         "features": {
           "dual_blades:offhand": {"poison": 18},
           "native:special": {},
@@ -283,7 +283,7 @@
         "slot": "weapon",
         "name": "铁制狩猎笛",
         "model": {"kind": 19, "row": 1},
-        "stats": {"attack": 120, "affinity": 0, "socket.1": 1},
+        "stats": {"attack": 120, "affinity": 0, "sockets": {"1": 1}},
         "features": {
           "native:special": {},
           "melee:sharpness": {"curve": 12, "level": 4},
@@ -295,7 +295,7 @@
         "slot": "weapon",
         "name": "钢制狩猎笛",
         "model": {"kind": 19, "row": 2},
-        "stats": {"attack": 180, "affinity": 10, "socket.1": 1},
+        "stats": {"attack": 180, "affinity": 10, "sockets": {"1": 1}},
         "features": {
           "native:special": {},
           "melee:sharpness": {"curve": 18, "level": 8},
@@ -307,7 +307,7 @@
         "slot": "weapon",
         "name": "铁制操虫棍",
         "model": {"kind": 20, "row": 1},
-        "stats": {"attack": 120, "affinity": 0, "socket.1": 1},
+        "stats": {"attack": 120, "affinity": 0, "sockets": {"1": 1}},
         "features": {
           "native:special": {},
           "melee:sharpness": {"curve": 12, "level": 4},
@@ -319,7 +319,7 @@
         "slot": "weapon",
         "name": "钢制操虫棍",
         "model": {"kind": 20, "row": 2},
-        "stats": {"attack": 180, "affinity": 10, "socket.1": 1},
+        "stats": {"attack": 180, "affinity": 10, "sockets": {"1": 1}},
         "features": {
           "native:special": {},
           "melee:sharpness": {"curve": 18, "level": 8},
@@ -331,7 +331,7 @@
         "slot": "weapon",
         "name": "铁制盾斧",
         "model": {"kind": 21, "row": 1},
-        "stats": {"attack": 120, "affinity": 0, "socket.1": 1, "element.fire": 22},
+        "stats": {"attack": 120, "affinity": 0, "element": {"fire": 22}, "sockets": {"1": 1}},
         "features": {
           "native:special": {},
           "melee:sharpness": {"curve": 12, "level": 4},
@@ -343,7 +343,7 @@
         "slot": "weapon",
         "name": "钢制盾斧",
         "model": {"kind": 21, "row": 2},
-        "stats": {"attack": 180, "affinity": 10, "socket.1": 1, "element.fire": 22},
+        "stats": {"attack": 180, "affinity": 10, "element": {"fire": 22}, "sockets": {"1": 1}},
         "features": {
           "native:special": {},
           "melee:sharpness": {"curve": 18, "level": 8},
