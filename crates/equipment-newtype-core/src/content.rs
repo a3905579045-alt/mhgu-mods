@@ -344,12 +344,6 @@ impl Catalog {
         Ok(changed)
     }
 
-    pub fn from_json(bytes: &[u8]) -> Result<Self> {
-        let mut catalog: Self = crate::pack::parse_json(bytes)?;
-        crate::weapon::bind_templates(&mut catalog)?;
-        catalog.validate()?;
-        Ok(catalog)
-    }
     pub fn definition(&self, item: &Instance) -> Result<&Equipment> {
         self.equipment
             .get(&item.equipment)

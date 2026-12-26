@@ -1,3 +1,5 @@
+#![cfg(feature = "compiler")]
+
 use Command::*;
 use equipment_newtype_core::{
     Result,
@@ -11,12 +13,18 @@ use equipment_newtype_core::{
     stat::{Ailment, Element, Modifier, Operation, Ratio, Stat, Stats, settle},
     weapon::{WeaponKind, bowgun::Barrel, offhand::Attribute},
 };
+use serde_yaml_ng as yaml;
 use std::{collections::BTreeMap, sync::Arc};
 
-const BASE: &[u8] = include_bytes!("../../../plugins/equipment-newtype/content/base.json");
-const WEAPONS: &[u8] = include_bytes!("../../../plugins/equipment-newtype/content/weapons.json");
+const BASE: &[u8] = include_bytes!("../../../plugins/equipment-newtype/content/base.yaml");
+const WEAPONS: &[u8] = include_bytes!("../../../plugins/equipment-newtype/content/weapons.yaml");
 const RUBY: u16 = 1214;
 const ORE: u16 = 318;
+
+fn compile(source: &yaml::Value) -> Result<Pack> {
+    Pack::compile(yaml::to_string(source).unwrap().as_bytes())
+}
+
 fn catalog() -> Catalog {
     let pack = Pack::compile(BASE).unwrap();
     let compiled = pack.encode().unwrap();
@@ -27,11 +35,11 @@ fn catalog() -> Catalog {
 
 #[test]
 fn equipment_icon_rarity_is_optional_and_survives_pack_roundtrip() {
-    let mut source: serde_json::Value = serde_json::from_slice(BASE).unwrap();
+    let mut source: yaml::Value = yaml::from_slice(BASE).unwrap();
     assert_eq!(catalog().equipment["starter_head"].rarity, None);
     for value in [1, 11, 0, 12] {
         source["definitions"]["equipment"]["starter_head"]["rarity"] = value.into();
-        let result = Pack::compile(&serde_json::to_vec(&source).unwrap());
+        let result = compile(&source);
         if (1..=11).contains(&value) {
             let packed = result.unwrap().encode().unwrap();
             let loaded = Pack::read(&packed).unwrap();
@@ -897,8 +905,8 @@ fn exact_operations_and_rebalance() {
         assert_eq!(settle(&base, &mods).unwrap()[&attack], 252);
         mods.swap(0, 1);
     }
-    let modifier: Modifier = serde_json::from_str(
-        r#"{"stat":"attack","operations":[{"op":"Multiply","value":1.1},{"op":"Add","value":30}]}"#,
+    let modifier: Modifier = yaml::from_str(
+        "stat: attack\noperations: [{op: Multiply, value: 1.1}, {op: Add, value: 30}]",
     )
     .unwrap();
     assert_eq!(settle(&base, [&modifier]).unwrap()[&attack], 253);
@@ -1300,10 +1308,12 @@ fn explicit_migration_refunds_only_owned_jewels_once() {
         .stats
         .remove(&Stat::SocketLevel(2));
     version.recipes.remove("socket_up");
-    version.migrations = serde_json::from_str(
-        r#"{"base":[{"from":0,"to":1,"equipment":{
-        "rathalos_chest":{"sockets":{"2":null},"skills":{"critical_eye":null}}
-    }}]}"#,
+    version.migrations = yaml::from_str(
+        "base:
+  - from: 0
+    to: 1
+    equipment:
+      rathalos_chest: {sockets: {2: null}, skills: {critical_eye: null}}",
     )
     .unwrap();
     version.validate().unwrap();
@@ -1434,25 +1444,42 @@ fn lazy_box_full_cache_eviction_and_cross_character_commands() {
 }
 
 #[test]
+fn yaml_rejects_duplicate_keys_before_binding() {
+    for (field, key) in [
+        ("sockets: {1: 1, 1: 4}", "1"),
+        ("element: {ice: 12, ice: 20}", "ice"),
+    ] {
+        let source = format!(
+            "manifest: {{namespace: test, version: 1}}
+definitions:
+  groups: {{g: {{name: G}}}}
+  equipment:
+    blade:
+      group: g
+      name: Blade
+      slot: weapon
+      stats:
+        {field}"
+        );
+        let err = Pack::compile(source.as_bytes()).unwrap_err();
+        assert!(err.contains("duplicate") && err.contains(key), "{err}");
+    }
+}
+
+#[test]
 fn content_binary_and_external_schema_binding() {
     use equipment_newtype_core::pack::Registry;
-    let bow = WEAPONS;
-    let complete = Pack::compile(bow).unwrap();
+    let complete = Pack::compile(WEAPONS).unwrap();
     let encoded = complete.encode().unwrap();
     assert_eq!(Pack::read(&encoded).unwrap(), complete);
-    let compact =
-        serde_json::to_vec(&serde_json::from_slice::<serde_json::Value>(bow).unwrap()).unwrap();
-    assert_eq!(Pack::compile(&compact).unwrap().encode().unwrap(), encoded);
+    let source = yaml::from_slice(WEAPONS).unwrap();
+    assert_eq!(compile(&source).unwrap().encode().unwrap(), encoded);
     assert!(Pack::read(&encoded[..encoded.len() - 1]).is_err());
     for i in [3, 4, 8, 15, 18, 29, encoded.len() - 1] {
         let mut broken = encoded.clone();
         broken[i] ^= 0x80;
         assert!(Pack::read(&broken).is_err());
     }
-    let source = std::str::from_utf8(bow).unwrap();
-    let duplicate = source.replace("\"capacity\": 6", "\"capacity\": 4, \"capacity\": 6");
-    assert_ne!(source, duplicate);
-    assert!(Pack::compile(duplicate.as_bytes()).is_err());
     let mut content = complete.clone();
     content.manifest.requires.insert("bowgun:ammo".into(), 1);
     let mut schema = complete.clone();
@@ -1831,7 +1858,7 @@ fn derive_rechecks_jewels_after_whole_tuning_groups_are_removed() {
             .extend([(SocketLevel(1), 1), (SocketLevel(2), 1)]);
     }
     let target = c.equipment.get_mut("attack_charm_ii").unwrap();
-    target.socket_rules = serde_json::from_str(r#"{"1":{"max":1}}"#).unwrap();
+    target.socket_rules = yaml::from_str("{1: {max: 1}}").unwrap();
     c.validate().unwrap();
 
     let mut save = s.saved().unwrap().clone();
@@ -2005,21 +2032,30 @@ fn barrel_scope_and_ammo_are_per_instance_and_independently_reversible() {
 
 #[test]
 fn an_external_weapon_owns_its_schema_tags_and_appearance_namespace() {
-    use serde_json::json;
-    let mut pack = json!({"manifest":{"namespace":"test-pack","version":1},"definitions":{
-        "templates":{"example:energy":{"registered_kind":17,"fields":{
-            "units":{"type":"int","parameter":"TEST","label":"Energy","default":-7,"min":-10,"max":30,
-            "operations":["Add"]}
-        }}},
-        "groups":{"example:tools":{"name":"Tools"}},
-        "equipment":{"example:tool":{"slot":"weapon","group":"example:tools","model":{"registered":true,"kind":17,"row":1234},
-          "name":"External","stats":{"attack":131},"features":{
-            "example:energy":{},
-            "melee:sharpness":{"level":3}
-          }}},
-        "recipes":{"make_example:tool":{"cost":{},"product":{"kind":"craft","equipment":"example:tool"}}}
-    }});
-    let compile = |v: &serde_json::Value| Pack::compile(&serde_json::to_vec(v).unwrap());
+    let mut pack: yaml::Value = yaml::from_str(r#"
+manifest: {namespace: test-pack, version: 1}
+definitions:
+  templates:
+    "example:energy":
+      registered_kind: 17
+      fields:
+        units: {type: int, parameter: TEST, label: Energy, default: -7, min: -10, max: 30, operations: [Add]}
+  groups:
+    "example:tools": {name: Tools}
+  equipment:
+    "example:tool":
+      slot: weapon
+      group: "example:tools"
+      model: {registered: true, kind: 17, row: 1234}
+      name: External
+      stats: {attack: 131}
+      features:
+        "example:energy": {}
+        "melee:sharpness": {level: 3}
+  recipes:
+    "make_example:tool":
+      product: {kind: craft, equipment: "example:tool"}
+"#).unwrap();
     let catalog = with_weapons(Some(compile(&pack).unwrap()));
     let mut g = Gu::new();
     let mut s = Session::open(catalog, 123456, None).unwrap();
@@ -2048,7 +2084,7 @@ fn an_external_weapon_owns_its_schema_tags_and_appearance_namespace() {
     fields["version"] = fields["units"].clone();
     assert!(compile(&pack).is_err());
     let fields = &mut pack["definitions"]["templates"]["example:energy"]["fields"];
-    fields["other"] = fields.as_object_mut().unwrap().remove("version").unwrap();
+    fields["other"] = fields.as_mapping_mut().unwrap().remove("version").unwrap();
     assert!(compile(&pack).is_err());
 }
 
@@ -2130,57 +2166,62 @@ fn offhand_tuning_follows_the_attribute_across_dual_blade_nodes() {
 
 #[test]
 fn native_feature_combinations_are_checked_before_spending() {
-    use serde_json::json;
-    let value = serde_json::from_slice::<serde_json::Value>(WEAPONS).unwrap();
+    let value: yaml::Value = yaml::from_slice(WEAPONS).unwrap();
     let offhand = "dual_blades:offhand";
     for (slot, model, fields) in [
-        ("weapon", json!({"kind":18, "row":1}), json!({})),
+        ("weapon", "{kind: 18, row: 1}", "{}"),
         (
             "weapon",
-            json!({"kind":18, "row":4609, "registered":true}),
-            json!({"poison":10}),
+            "{kind: 18, row: 4609, registered: true}",
+            "{poison: 10}",
         ),
-        ("charm", json!(null), json!({"poison":10})),
+        ("charm", "null", "{poison: 10}"),
     ] {
-        let definition = json!({
-            "groups": {"test": {"name": "Test"}},
-            "equipment": {"test": {
-                "slot": slot, "group": "test", "name": "Test",
-                "model": model, "features": {(offhand): fields}
-            }}
-        });
-        assert!(Catalog::from_json(&serde_json::to_vec(&definition).unwrap()).is_err());
+        let source = format!(
+            r#"
+manifest: {{namespace: test, version: 1}}
+definitions:
+  groups: {{test: {{name: Test}}}}
+  equipment:
+    test:
+      slot: {slot}
+      group: test
+      name: Test
+      model: {model}
+      features:
+        "{offhand}": {fields}
+"#
+        );
+        assert!(Pack::compile(source.as_bytes()).is_err());
     }
     for (name, feature, field, bad) in [
         (
             "iron_lbg",
             "bowgun:internal",
             "shell",
-            json!([60, 60, 74, 74, 74]),
+            "[60, 60, 74, 74, 74]",
         ),
-        ("iron_lbg", "bowgun:mods", "barrel", json!(3)),
-        ("iron_db", offhand, "poison", json!(0)),
-        ("iron_db", offhand, "poison", json!(32768)),
-        ("iron_db", offhand, "fire", json!(12)),
-        ("iron_ls", offhand, "poison", json!(10)),
-        ("iron_hbg", "bowgun:siege", "rows", json!([2, 2, 0, 0, 0])),
+        ("iron_lbg", "bowgun:mods", "barrel", "3"),
+        ("iron_db", offhand, "poison", "0"),
+        ("iron_db", offhand, "poison", "32768"),
+        ("iron_db", offhand, "fire", "12"),
+        ("iron_ls", offhand, "poison", "10"),
+        ("iron_hbg", "bowgun:siege", "rows", "[2, 2, 0, 0, 0]"),
         (
             "iron_db",
             "melee:sharpness",
             "ends",
-            json!([1, 12, 5, 120, 190, 300, 450]),
+            "[1, 12, 5, 120, 190, 300, 450]",
         ),
-        ("iron_gl", "gunlance:shelling", "level", json!(6)),
-        ("iron_bow", "bow:charge", "shots", json!([1, 2, 0, 4])),
-        ("iron_bow", "bow:coating", "bottles", json!([1, 2])),
-        ("iron_ig", "insect_glaive:kinsect", "level", json!(0)),
+        ("iron_gl", "gunlance:shelling", "level", "6"),
+        ("iron_bow", "bow:charge", "shots", "[1, 2, 0, 4]"),
+        ("iron_bow", "bow:coating", "bottles", "[1, 2]"),
+        ("iron_ig", "insect_glaive:kinsect", "level", "0"),
     ] {
         let mut altered = value.clone();
-        altered["definitions"]["equipment"][name]["features"][feature][field] = bad;
-        assert!(
-            Pack::compile(&serde_json::to_vec(&altered).unwrap()).is_err(),
-            "{name}.{feature}.{field}"
-        );
+        altered["definitions"]["equipment"][name]["features"][feature][field] =
+            yaml::from_str(bad).unwrap();
+        assert!(compile(&altered).is_err(), "{name}.{feature}.{field}");
     }
     let mut g = Gu::new();
     let mut s = Session::open(with_weapons(None), 123456, None).unwrap();

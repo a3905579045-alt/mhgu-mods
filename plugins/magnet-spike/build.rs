@@ -4,7 +4,7 @@ fn main() {
     {
         return;
     }
-    equipment_newtype_api::build_pack("newtype.json");
+    equipment_newtype_api::build_pack("newtype.yaml");
     let dir = std::env::var("CARGO_MANIFEST_DIR").unwrap();
     println!("cargo:rustc-link-arg=-T{dir}/link/switch32.ld");
     println!("cargo:rustc-link-arg=--build-id=sha1");

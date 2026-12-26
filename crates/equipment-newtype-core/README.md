@@ -1,12 +1,12 @@
 # equipment-newtype-core
 
-[装备设计](../../docs/design/equipment-newtype.md) · [插件与回放](../../plugins/equipment-newtype/README.md) · [示例清单](../../plugins/equipment-newtype/content/base.json)
+[装备设计](../../docs/design/equipment-newtype.md) · [插件与回放](../../plugins/equipment-newtype/README.md) · [示例清单](../../plugins/equipment-newtype/content/base.yaml)
 
-独立的 `no_std + alloc` 计算库。宿主工具与 ARM 插件使用同一套定义和结算代码，无需连接游戏进程。
+宿主工具与 ARM 插件共用定义、校验和结算代码。默认启用的 `compiler` 特性供宿主把 YAML 清单编译为 NTC v1。游戏插件通过 `default-features = false` 使用 `no_std + alloc` 核心，只读取编译包。
 
 - [内容](src/content.rs)定义装备、孔位、珠子、技能、系列和配方。普通装备可只提供基础面板。仅防具使用 `armor_growth`，第一个元素是 Lv.2 相对基础值的累计变化。
 - [特性模板](src/feature.rs)在绑定时校验整项特性并补齐默认值。`Field::allows` 用 [`OperationKind`](src/stat.rs) 检查[字段权限](../../docs/design/equipment-newtype.md#特性字段与修改权限)。配方匹配、读取与写回共用路径规则。结算后只校验改动字段的最终值，武器组合约束仍由 `Weapon::resolve` 检查。
-- 装备与装饰品的 [`stats` 读写](src/content/base_stats.rs)共用[清单格式](../../docs/design/equipment-newtype.md#统一属性)，编译后统一为 `Stats`。普通孔按稳定编号填写 1–4 级，特殊范围、类别限制和预留孔使用 [`socket_rules`](../../docs/design/equipment-newtype.md#装饰品孔位)。[基础属性测试](tests/base_stats.rs)覆盖 JSON 和 NTC v1 往返、孔位强化与客制。
+- 装备与装饰品的 [`stats` 读写](src/content/base_stats.rs)共用[清单格式](../../docs/design/equipment-newtype.md#统一属性)，编译后统一为 `Stats`。普通孔按稳定编号填写 1–4 级，特殊范围、类别限制和预留孔使用 [`socket_rules`](../../docs/design/equipment-newtype.md#装饰品孔位)。[基础属性测试](tests/base_stats.rs)覆盖 YAML 清单编译、NTC v1 往返、孔位强化与客制。
 - [武器结算](src/weapon/mod.rs)只读取本体及当前候选的特性。每个功能模块定义 ID、字段范围、默认值、组合校验和结算类型。[模板入口](src/weapon/schema.rs)按 ID 选择适用的武器和字段，只为清单用到的内建特性建立模板。
 - `Weapon` 分开保存固有效果、锋利度、副手属性和扩展参数。`WeaponKind` 表示当前武器的专属数据，炮击、斧瓶、旋律、猎虫、弓和弩炮各有自己的字段。主手属性仍来自 `Stats`。例如[弩炮](src/weapon/bowgun.rs)用空槽、已配置但未解锁、可用三种状态保留弹仓信息。显示与 GU 写入见[插件的同名模块](../../plugins/equipment-newtype/src/features/bowgun.rs)，字段与客制示例见[武器配置](../../plugins/equipment-newtype/weapons.md)。
 - [数值](src/stat.rs)按阶段分组。先加算，合并有理数倍率后向零取整，再加算。显式覆盖和删除互斥，技能和孔位只允许合法操作。具体顺序与改版示例见[流程测试](tests/flow.rs)。
@@ -83,7 +83,7 @@
 ```sh
 cargo test --offline --manifest-path crates/equipment-newtype-core/Cargo.toml
 cargo test --offline --manifest-path crates/equipment-newtype-core/Cargo.toml --test flow nt03
-cargo run --manifest-path crates/equipment-newtype-core/Cargo.toml --example compile -- plugins/equipment-newtype/content/base.json dist/base.ntc
+cargo run --manifest-path crates/equipment-newtype-core/Cargo.toml --example compile -- plugins/equipment-newtype/content/base.yaml dist/base.ntc
 ```
 
 | 编号 | 场景 |
@@ -95,4 +95,4 @@ cargo run --manifest-path crates/equipment-newtype-core/Cargo.toml --example com
 
 工房珠子配方为 `make_<ID>`。一级为 `attack`、`eye`，二级为 `guard`、`tenderizer`、`draw_element`，三级为 `handicraft`，四级为 `attack_2`、`eye_2`、`guard_2`、`handicraft_2`。生产上述两件装备和每种珠子各一颗共需 2,050 z 和 25 个铁矿石。
 
-编译器要求输出目录已存在。正式打包和安装使用[插件打包脚本](../../plugins/equipment-newtype/package.py)。
+输入使用[清单写法](../../plugins/equipment-newtype/weapons.md#yaml-清单)。编译器要求输出目录已存在。正式打包和安装使用[插件打包脚本](../../plugins/equipment-newtype/package.py)。

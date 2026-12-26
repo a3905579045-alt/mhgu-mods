@@ -4,7 +4,7 @@ use std::{env, fs};
 fn main() -> Result<(), String> {
     let args: Vec<_> = env::args_os().skip(1).collect();
     let [input, output] = args.as_slice() else {
-        return Err("usage: compile INPUT.json OUTPUT.ntc".into());
+        return Err("usage: compile INPUT.yaml OUTPUT.ntc".into());
     };
     let bytes = fs::read(input).map_err(|e| e.to_string())?;
     let pack = Pack::compile(&bytes).map_err(|e| format!("{input:?}: {e}"))?;

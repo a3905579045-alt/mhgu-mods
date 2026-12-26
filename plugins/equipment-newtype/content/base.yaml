@@ -1,0 +1,628 @@
+manifest: {namespace: equipment-newtype, version: 1}
+definitions:
+  starter:
+    weapon: starter_blade
+    head: starter_head
+    chest: starter_chest
+    arms: starter_arms
+    waist: starter_waist
+    legs: starter_legs
+
+  groups:
+    starter_gs: {name: 初始大剑, order: 10}
+    starter_armor: {name: 初始防具, order: 0}
+    rathalos_alpha: {name: 火龙 α, order: 10}
+    rathalos_beta: {name: 火龙 β, order: 20}
+    ceanataur_alpha: {name: 铠裂 α, order: 30}
+    ceanataur_beta: {name: 铠裂 β, order: 40}
+    charm_attack: {name: 攻击护石, order: 10}
+    rathalos_great_sword_path: {name: 火龙派生, order: 20}
+
+  equipment:
+    starter_blade:
+      group: starter_gs
+      slot: weapon
+      name: 初始大剑
+      model: {kind: 7, row: 1}
+      stats: {attack: 60}
+      features:
+        "melee:sharpness": {curve: 10, level: 0}
+        "native:special": {}
+
+    starter_head:
+      group: starter_armor
+      slot: head
+      name: 初始头盔
+      model: {kind: 1, row: 1}
+      stats: {defense: 2}
+
+    starter_chest:
+      group: starter_armor
+      slot: chest
+      name: 初始胸甲
+      model: {kind: 2, row: 1}
+      stats: {defense: 2}
+
+    starter_arms:
+      group: starter_armor
+      slot: arms
+      name: 初始腕甲
+      model: {kind: 3, row: 1}
+      stats: {defense: 2}
+
+    starter_waist:
+      group: starter_armor
+      slot: waist
+      name: 初始腰甲
+      model: {kind: 4, row: 1}
+      stats: {defense: 2}
+
+    starter_legs:
+      group: starter_armor
+      slot: legs
+      name: 初始腿甲
+      model: {kind: 5, row: 1}
+      stats: {defense: 2}
+
+    rathalos_head:
+      group: rathalos_alpha
+      slot: head
+      name: 火龙头盔α
+      model: {kind: 1, row: 150}
+      stats:
+        defense: 40
+        skills: {attack_boost: 2}
+        sockets: {1: 1}
+
+    rathalos_head_beta:
+      group: rathalos_beta
+      slot: head
+      name: 火龙头盔β
+      model: {kind: 1, row: 151}
+      stats:
+        defense: 40
+        skills: {attack_boost: 2}
+        sockets: {1: 1}
+
+    rathalos_chest:
+      group: rathalos_alpha
+      slot: chest
+      name: 火龙胸甲α
+      model: {kind: 2, row: 150}
+      stats:
+        defense: 60
+        skills: {weakness_exploit: 2}
+        sockets: {1: 2, 2: 1}
+      # 从 Lv.2 开始，每项是相对基础防御力的累计加成。
+      armor_growth:
+        - [{stat: defense, operations: [{op: Add, value: 2}]}]
+        - [{stat: defense, operations: [{op: Add, value: 4}]}]
+        - [{stat: defense, operations: [{op: Add, value: 6}]}]
+        - [{stat: defense, operations: [{op: Add, value: 10}]}]
+
+    rathalos_chest_beta:
+      group: rathalos_beta
+      slot: chest
+      name: 火龙胸甲β
+      model: {kind: 2, row: 151}
+      stats:
+        defense: 60
+        skills: {weakness_exploit: 2}
+        sockets: {1: 2, 2: 1}
+      armor_growth:
+        - [{stat: defense, operations: [{op: Add, value: 2}]}]
+        - [{stat: defense, operations: [{op: Add, value: 4}]}]
+        - [{stat: defense, operations: [{op: Add, value: 6}]}]
+        - [{stat: defense, operations: [{op: Add, value: 10}]}]
+
+    ceanataur_arms:
+      group: ceanataur_alpha
+      slot: arms
+      name: 铠裂腕甲α
+      model: {kind: 3, row: 127}
+      stats:
+        defense: 45
+        skills: {guard: 1}
+        sockets: {1: 2}
+
+    ceanataur_arms_beta:
+      group: ceanataur_beta
+      slot: arms
+      name: 铠裂腕甲β
+      model: {kind: 3, row: 128}
+      stats:
+        defense: 45
+        skills: {guard: 1}
+        sockets: {1: 2}
+
+    ceanataur_legs:
+      group: ceanataur_alpha
+      slot: legs
+      name: 铠裂腿甲α
+      model: {kind: 5, row: 127}
+      stats: {defense: 45, sockets: {1: 3}}
+
+    ceanataur_legs_beta:
+      group: ceanataur_beta
+      slot: legs
+      name: 铠裂腿甲β
+      model: {kind: 5, row: 128}
+      stats: {defense: 45, sockets: {1: 3}}
+
+    ceanataur_waist:
+      group: ceanataur_alpha
+      slot: waist
+      name: 铠裂腰甲α
+      model: {kind: 4, row: 127}
+      stats: {defense: 45}
+
+    ceanataur_waist_beta:
+      group: ceanataur_beta
+      slot: waist
+      name: 铠裂腰甲β
+      model: {kind: 4, row: 128}
+      stats: {defense: 45}
+
+    attack_charm:
+      group: charm_attack
+      slot: charm
+      name: 攻击护石Ⅰ
+      stats: {skills: {attack_boost: 1}}
+
+    attack_charm_ii:
+      group: charm_attack
+      slot: charm
+      name: 攻击护石Ⅱ
+      stats: {skills: {attack_boost: 2}}
+
+    rathalos_great_sword:
+      group: rathalos_great_sword_path
+      slot: weapon
+      name: 火龙大剑
+      model: {kind: 7, row: 27}
+      stats:
+        attack: 180
+        element: {fire: 30}
+        skills: {draw_element: 1}
+        sockets: {1: 4, 2: 2, 3: 1}
+      features:
+        "melee:sharpness": {curve: 18, level: 7}
+        "native:special": {}
+      effects:
+        - id: "rathalos:pattern"
+          source: Appearance
+          on_enter:
+            - {type: material, id: "rathalos:pattern", preview: true}
+
+  decorations:
+    attack:
+      color: [213, 152, 246]
+      name: 攻击珠
+      sell_price: 20
+      level: 1
+      category: combat
+      stats: {skills: {attack_boost: 1}}
+
+    eye:
+      color: [102, 218, 202]
+      name: 达人珠
+      sell_price: 20
+      level: 1
+      category: combat
+      stats: {skills: {critical_eye: 1}}
+
+    guard:
+      color: [237, 181, 104]
+      name: 铁壁珠
+      sell_price: 30
+      level: 2
+      category: combat
+      stats: {skills: {guard: 1}}
+
+    draw_element:
+      color: [248, 192, 99]
+      name: 拔属珠
+      sell_price: 30
+      level: 2
+      category: combat
+      stats: {skills: {draw_element: 1}}
+
+    tenderizer:
+      color: [252, 136, 119]
+      name: 痛击珠
+      sell_price: 30
+      level: 2
+      category: combat
+      stats: {skills: {weakness_exploit: 1}}
+
+    handicraft:
+      color: [137, 191, 255]
+      name: 匠珠
+      sell_price: 50
+      level: 3
+      category: combat
+      stats: {skills: {handicraft: 1}}
+
+    attack_2:
+      color: [213, 152, 246]
+      name: 攻击珠Ⅱ
+      sell_price: 80
+      level: 4
+      category: combat
+      stats: {skills: {attack_boost: 2}}
+
+    eye_2:
+      color: [102, 218, 202]
+      name: 达人珠Ⅱ
+      sell_price: 80
+      level: 4
+      category: combat
+      stats: {skills: {critical_eye: 2}}
+
+    guard_2:
+      color: [237, 181, 104]
+      name: 铁壁珠Ⅱ
+      sell_price: 80
+      level: 4
+      category: combat
+      stats: {skills: {guard: 2}}
+
+    handicraft_2:
+      color: [137, 191, 255]
+      name: 匠珠Ⅱ
+      sell_price: 80
+      level: 4
+      category: combat
+      stats: {skills: {handicraft: 2}}
+
+  skills:
+    draw_element:
+      name: "拔刀术【属性】"
+      cap: 3
+      stack: sum
+      levels:
+        1:
+          description: "拔刀后 5 秒内，属性伤害提高 10%。"
+          effects:
+            - id: "skill:draw_element"
+              source: Skill
+              while: {after_draw: {seconds: 5}}
+              element_damage_bonus: 10
+              on_enter:
+                - {type: vfx, id: "draw_element:aura"}
+                - {type: material, id: "draw_element:glow"}
+                - {type: sfx, id: "draw_element:start"}
+              on_exit:
+                - {type: sfx, id: "draw_element:end"}
+        2:
+          description: "拔刀后 5 秒内，属性伤害提高 20%。"
+          effects:
+            - id: "skill:draw_element"
+              source: Skill
+              while: {after_draw: {seconds: 5}}
+              element_damage_bonus: 20
+              on_enter:
+                - {type: vfx, id: "draw_element:aura"}
+                - {type: material, id: "draw_element:glow"}
+                - {type: sfx, id: "draw_element:start"}
+              on_exit:
+                - {type: sfx, id: "draw_element:end"}
+        3:
+          description: "拔刀后 5 秒内，属性伤害提高 30%。"
+          effects:
+            - id: "skill:draw_element"
+              source: Skill
+              while: {after_draw: {seconds: 5}}
+              element_damage_bonus: 30
+              on_enter:
+                - {type: vfx, id: "draw_element:aura"}
+                - {type: material, id: "draw_element:glow"}
+                - {type: sfx, id: "draw_element:start"}
+              on_exit:
+                - {type: sfx, id: "draw_element:end"}
+
+    attack_boost:
+      name: 攻击
+      cap: 4
+      levels:
+        1:
+          description: 攻击力提高 3 点。
+          modifiers:
+            - stat: attack
+              operations: [{op: Add, value: 3}]
+        2:
+          description: 攻击力提高 6 点。
+          modifiers:
+            - stat: attack
+              operations: [{op: Add, value: 6}]
+        3:
+          description: 攻击力提高 9 点。
+          modifiers:
+            - stat: attack
+              operations: [{op: Add, value: 9}]
+        4:
+          description: "攻击力提高 12 点，会心率提高 5%。"
+          modifiers:
+            - stat: attack
+              operations: [{op: Add, value: 12}]
+            - stat: affinity
+              operations: [{op: Add, value: 5}]
+
+    weakness_exploit:
+      name: 弱点特效
+      cap: 3
+      levels:
+        1:
+          description: "命中肉质 ≥45 的部位时，会心率提高 15%。"
+          hit_affinity: {min_zone: 45, bonus: 15}
+        2:
+          description: "命中肉质 ≥45 的部位时，会心率提高 30%。"
+          hit_affinity: {min_zone: 45, bonus: 30}
+        3:
+          description: "命中肉质 ≥45 的部位时，会心率提高 50%。"
+          hit_affinity: {min_zone: 45, bonus: 50}
+
+    critical_eye:
+      name: 看破
+      cap: 7
+      levels:
+        1:
+          description: 会心率提高 5%。
+          modifiers:
+            - stat: affinity
+              operations: [{op: Add, value: 5}]
+        2:
+          description: 会心率提高 10%。
+          modifiers:
+            - stat: affinity
+              operations: [{op: Add, value: 10}]
+        3:
+          description: 会心率提高 15%。
+          modifiers:
+            - stat: affinity
+              operations: [{op: Add, value: 15}]
+        4:
+          description: 会心率提高 20%。
+          modifiers:
+            - stat: affinity
+              operations: [{op: Add, value: 20}]
+        5:
+          description: 会心率提高 25%。
+          modifiers:
+            - stat: affinity
+              operations: [{op: Add, value: 25}]
+        6:
+          description: 会心率提高 30%。
+          modifiers:
+            - stat: affinity
+              operations: [{op: Add, value: 30}]
+        7:
+          description: 会心率提高 35%。
+          modifiers:
+            - stat: affinity
+              operations: [{op: Add, value: 35}]
+
+    handicraft:
+      name: 匠
+      cap: 2
+      levels:
+        1: {description: "武器锋利度等级提高 1 级，最高 12 级。", native_skills: [84]}
+        2: {description: "武器锋利度等级提高 2 级，最高 12 级。", native_skills: [83]}
+
+    guard:
+      name: 防御性能
+      cap: 2
+      levels:
+        1: {description: 减轻格挡时受到的冲击。, native_skills: [169]}
+        2: {description: 进一步减轻格挡时受到的冲击。, native_skills: [168]}
+
+    critical_element:
+      name: "会心击【属性】"
+      cap: 1
+      stack: once
+      levels:
+        1: {description: "会心时，属性伤害也会提高。", native_skills: [149]}
+
+  series:
+    rathalos:
+      name: 火龙
+      members: [rathalos_head, rathalos_head_beta, rathalos_chest, rathalos_chest_beta]
+      bonuses:
+        2:
+          name: "会心击【属性】"
+          description: "会心时，属性伤害也会提高。"
+          skills: {critical_element: 1}
+
+    ceanataur:
+      name: 铠裂
+      members:
+        - ceanataur_arms
+        - ceanataur_arms_beta
+        - ceanataur_legs
+        - ceanataur_legs_beta
+        - ceanataur_waist
+        - ceanataur_waist_beta
+      bonuses:
+        3:
+          name: 锋利度回复
+          description: "格挡成功后，下次近战命中回复 5 点锋利度。"
+          reward:
+            effects:
+              - id: "ceanataur:sharpen"
+                source: SetBonus
+                trigger: guard_then_melee
+                action: {restore_sharpness: 5}
+
+  recipes:
+    derive_starter_blade_rathalos_great_sword:
+      cost: {money: 200, materials: {318: 2}}
+      product: {kind: derive, from: starter_blade, into: rathalos_great_sword}
+    make_rathalos_head:
+      cost: {money: 300, materials: {318: 3}}
+      product: {kind: craft, equipment: rathalos_head}
+    make_rathalos_head_beta:
+      cost: {money: 300, materials: {318: 3}}
+      product: {kind: craft, equipment: rathalos_head_beta}
+    make_rathalos_chest:
+      cost: {money: 300, materials: {1214: 2}}
+      product: {kind: craft, equipment: rathalos_chest}
+    make_rathalos_chest_beta:
+      cost: {money: 300, materials: {1214: 2}}
+      product: {kind: craft, equipment: rathalos_chest_beta}
+    make_ceanataur_arms:
+      cost: {money: 300, materials: {318: 3}}
+      product: {kind: craft, equipment: ceanataur_arms}
+    make_ceanataur_arms_beta:
+      cost: {money: 300, materials: {318: 3}}
+      product: {kind: craft, equipment: ceanataur_arms_beta}
+    make_ceanataur_legs:
+      cost: {money: 300, materials: {318: 3}}
+      product: {kind: craft, equipment: ceanataur_legs}
+    make_ceanataur_legs_beta:
+      cost: {money: 300, materials: {318: 3}}
+      product: {kind: craft, equipment: ceanataur_legs_beta}
+    make_ceanataur_waist:
+      cost: {money: 300, materials: {318: 3}}
+      product: {kind: craft, equipment: ceanataur_waist}
+    make_ceanataur_waist_beta:
+      cost: {money: 300, materials: {318: 3}}
+      product: {kind: craft, equipment: ceanataur_waist_beta}
+    make_attack_charm:
+      cost: {money: 300, materials: {318: 3}}
+      product: {kind: craft, equipment: attack_charm}
+    make_rathalos_great_sword:
+      cost: {money: 300, materials: {318: 3}}
+      product: {kind: craft, equipment: rathalos_great_sword}
+    make_tenderizer:
+      cost: {money: 100, materials: {318: 1}}
+      product: {kind: decorate, jewel: tenderizer}
+    make_draw_element:
+      cost: {money: 100, materials: {318: 1}}
+      product: {kind: decorate, jewel: draw_element}
+    make_eye:
+      cost: {money: 100, materials: {318: 1}}
+      product: {kind: decorate, jewel: eye}
+    make_attack:
+      cost: {money: 100, materials: {318: 1}}
+      product: {kind: decorate, jewel: attack}
+    make_guard:
+      cost: {money: 100, materials: {318: 1}}
+      product: {kind: decorate, jewel: guard}
+    make_handicraft:
+      cost: {money: 150, materials: {318: 2}}
+      product: {kind: decorate, jewel: handicraft}
+    make_attack_2:
+      cost: {money: 200, materials: {318: 3}}
+      product: {kind: decorate, jewel: attack_2}
+    make_eye_2:
+      cost: {money: 200, materials: {318: 3}}
+      product: {kind: decorate, jewel: eye_2}
+    make_guard_2:
+      cost: {money: 200, materials: {318: 3}}
+      product: {kind: decorate, jewel: guard_2}
+    make_handicraft_2:
+      cost: {money: 200, materials: {318: 3}}
+      product: {kind: decorate, jewel: handicraft_2}
+    derive_attack_charm_ii:
+      cost: {money: 100, materials: {318: 2}}
+      product: {kind: derive, from: attack_charm, into: attack_charm_ii}
+    upgrade_rathalos_chest_1:
+      cost: {money: 100, materials: {318: 2}}
+      product: {kind: upgrade_armor, equipment: rathalos_chest, level: 1}
+    upgrade_rathalos_chest_beta_1:
+      cost: {money: 100, materials: {318: 2}}
+      product: {kind: upgrade_armor, equipment: rathalos_chest_beta, level: 1}
+    upgrade_rathalos_chest_2:
+      cost: {money: 100, materials: {318: 2}}
+      product: {kind: upgrade_armor, equipment: rathalos_chest, level: 2}
+    upgrade_rathalos_chest_beta_2:
+      cost: {money: 100, materials: {318: 2}}
+      product: {kind: upgrade_armor, equipment: rathalos_chest_beta, level: 2}
+    upgrade_rathalos_chest_3:
+      cost: {money: 100, materials: {318: 2}}
+      product: {kind: upgrade_armor, equipment: rathalos_chest, level: 3}
+    upgrade_rathalos_chest_beta_3:
+      cost: {money: 100, materials: {318: 2}}
+      product: {kind: upgrade_armor, equipment: rathalos_chest_beta, level: 3}
+    upgrade_rathalos_chest_4:
+      cost: {money: 100, materials: {318: 2}}
+      product: {kind: upgrade_armor, equipment: rathalos_chest, level: 4}
+    upgrade_rathalos_chest_beta_4:
+      cost: {money: 100, materials: {318: 2}}
+      product: {kind: upgrade_armor, equipment: rathalos_chest_beta, level: 4}
+
+    socket_up:
+      name: "②号孔 +1"
+      cost: {money: 50, materials: {318: 1}}
+      product:
+        kind: augment
+        equipment: rathalos_chest
+        modifiers:
+          - stat: {socket: 2}
+            operations: [{op: Add, value: 1}]
+
+    socket_up_beta:
+      name: "②号孔 +1"
+      cost: {money: 50, materials: {318: 1}}
+      product:
+        kind: augment
+        equipment: rathalos_chest_beta
+        modifiers:
+          - stat: {socket: 2}
+            operations: [{op: Add, value: 1}]
+
+    reset:
+      name: 原有方案
+      cost: {money: 50, materials: {318: 1}}
+      product:
+        kind: augment
+        equipment: rathalos_chest
+        modifiers: []
+
+    reset_beta:
+      name: 原有方案
+      cost: {money: 50, materials: {318: 1}}
+      product:
+        kind: augment
+        equipment: rathalos_chest_beta
+        modifiers: []
+
+    guard_up:
+      name: 防御性能 +1
+      cost: {money: 50, materials: {318: 1}}
+      product:
+        kind: augment
+        equipment: ceanataur_arms
+        modifiers:
+          - stat: {skill: guard}
+            operations: [{op: Add, value: 1}]
+
+    guard_up_beta:
+      name: 防御性能 +1
+      cost: {money: 50, materials: {318: 1}}
+      product:
+        kind: augment
+        equipment: ceanataur_arms_beta
+        modifiers:
+          - stat: {skill: guard}
+            operations: [{op: Add, value: 1}]
+
+    defense_up:
+      name: 防御 +6
+      cost: {money: 50, materials: {318: 1}}
+      product:
+        kind: augment
+        equipment: rathalos_chest
+        modifiers:
+          - stat: defense
+            operations: [{op: Add, value: 6}]
+
+    defense_up_beta:
+      name: 防御 +6
+      cost: {money: 50, materials: {318: 1}}
+      product:
+        kind: augment
+        equipment: rathalos_chest_beta
+        modifiers:
+          - stat: defense
+            operations: [{op: Add, value: 6}]

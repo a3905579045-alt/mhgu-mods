@@ -64,7 +64,7 @@ const gearIcon=i=>'<span class="ico"><svg viewBox="0 0 32 32"><path d="'+paths[i
 const icon=(n,j,k)=>n?slot(n,gemSize(j),k?'armor':'weapon',jewelTint(j)):'━'
 const key=(b,l,fn)=>'<button class="footkey" data-cmd="'+fn+'"><span class="key k'+b+'">'+b+'</span>'+l+'</button>'
 
-// Values for the local design sample, extracted from equipment-newtype/content/base.json.
+// Values for the local design sample, extracted from equipment-newtype/content/base.yaml.
 const rules={"caps":[0,7,3,0,4,2,1,1],"attack":[0,3,6,9,12],"atkAffinity":[0,0,0,0,5],"weak":[0,15,30,50],"zone":45,"eye":[0,5,10,15,20,25,30,35],"restore":5,"innate":{"R1":{"attack_boost":2},"R2":{"weakness_exploit":2},"R3":{"guard":1},"R6":{"attack_boost":1},"T2":{"attack_boost":2}},"series":{"rathalos":["R1","R2"],"ceanataur":["R3","R4","R5"]}}
 const skill=['','看破','弱点特效','匠','攻击','防御性能','会心击【属性】','锋利度回复','拔刀术【属性】','高速磨刀','体术','回避性能','回避距离','超会心','集中','纳刀术','耳塞','耐震']
 const skillKey={critical_eye:1,weakness_exploit:2,attack_boost:4,guard:5,critical_element:6,draw_element:8}

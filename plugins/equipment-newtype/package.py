@@ -20,7 +20,7 @@ def package():
         shutil.copy2(ROOT / "equipment_newtype.nro", plugins / "equipment_newtype.nro")
         output = nx / "equipment-newtype"
         output.mkdir()
-        for source in sorted((ROOT / "content").glob("*.json")):
+        for source in sorted((ROOT / "content").glob("*.yaml")):
             subprocess.run(
                 [
                     "cargo",

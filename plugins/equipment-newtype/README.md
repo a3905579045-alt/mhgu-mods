@@ -45,7 +45,7 @@
 
 **立即穿戴**　工房或装备商店直接生产武器、防具、护石后，新装备先入库，再询问「是否立即穿戴？」。默认选中「否」。选「是」穿戴弹窗所示编号的那一件，需要卸下不兼容狩技时会在弹窗中提示。选「否」或按 B 保留原配装，已生产的装备仍在库存。强化、派生、客制和制作装饰品跳过这一步。
 
-例如生产两把火龙轻弩，只对其中一把执行「通常弹2 +2」。确认前应看到通常弹 6 → 8、贯通弹 4 → 4。取消不扣料。确认后换上另一把，仍为 6、4。弹种与速射示例见 [weapons.json](content/weapons.json)。
+例如生产两把火龙轻弩，只对其中一把执行「通常弹2 +2」。确认前应看到通常弹 6 → 8、贯通弹 4 → 4。取消不扣料。确认后换上另一把，仍为 6、4。弹种与速射示例见 [weapons.yaml](content/weapons.yaml)。
 
 ## 防具生产
 
@@ -82,7 +82,7 @@
 
 在「铁匠工房 → 装备客制」按武器类型或部位选择装备编号，直接进入方案列表。上下选择，左右翻页。普通方案按 A 客制，青色「已客制」项按 A 撤销。右栏预览变化、费用、素材和退回的装饰品，锋利度变化可对照两条色带。明细较多时按 ZL / ZR 翻页。X 查看候选的能力值，武器可按 Y 查看当前已生效的特性，B 返回。
 
-确认后只修改所选编号，光标停在原方案。同组方案互相替换，撤销只清除这一组。例如火龙轻弩的通常弹 2 从三连发改成四连发后，仍能保留已扩到 8 发的弹仓。撤销速射只把连发数恢复到 3。撤销费用按对应配方计算，取消不扣费。例子见[武器清单](content/weapons.json)，完整字段和取值见[配置说明](weapons.md)。
+确认后只修改所选编号，光标停在原方案。同组方案互相替换，撤销只清除这一组。例如火龙轻弩的通常弹 2 从三连发改成四连发后，仍能保留已扩到 8 发的弹仓。撤销速射只把连发数恢复到 3。撤销费用按对应配方计算，取消不扣费。例子见[武器清单](content/weapons.yaml)，完整字段和取值见[配置说明](weapons.md)。
 
 - 武器属性按图标、短名和数值显示。双剑带有[副手属性](weapons.md#近战与固有能力)时，第一行是主手，第二行是副手。铁制双剑显示「冰 12」「毒 10」，选择「副手毒 +8」只将毒提高到 18。
 - 大剑、太刀、片手、双剑、大锤、笛、长枪、铳枪、斩斧、盾斧和操虫棍使用本体锋利度表，也可自定义各颜色段的长度。其他专属字段包括笛谱、炮击、斧瓶和猎虫。
@@ -96,9 +96,9 @@
 
 | 可选插件 | 型号 | 插件提供的独立客制 |
 | --- | --- | --- |
-| [磁斩锤](../magnet-spike/newtype.json) | 4097、4098 | 磁力消耗、定时回复 |
-| [穿龙棍](../tonfa/newtype.json) | 4353、4354 | EX、连携积蓄 |
-| [爆速斧](../accel-axe/newtype.json) | 4609–4611、4865–4867 | 燃料消耗、自然回油 |
+| [磁斩锤](../magnet-spike/newtype.yaml) | 4097、4098 | 磁力消耗、定时回复 |
+| [穿龙棍](../tonfa/newtype.yaml) | 4353、4354 | EX、连携积蓄 |
+| [爆速斧](../accel-axe/newtype.yaml) | 4609–4611、4865–4867 | 燃料消耗、自然回油 |
 
 ## 内建特性的代码位置
 
@@ -118,13 +118,13 @@ python3 plugins/equipment-newtype/package.py
 将下列两个成品目录分别放入 MHGURecomp 的 `mods/`。战斗和私有装备参数使用 `EquipmentSessionV3`，图标和扩展武器类型名查询使用 `EquipmentMenuV3`。请配套更新 SDK、Newtype 和已启用的扩展武器插件（磁斩锤、穿龙棍、爆速斧），保留一份 `mhgu-sdk.nro`。不需要额外的 UI 插件。安装后下次启动游戏生效。
 
 - `plugins/mhgu-sdk-runtime/dist/mhgu-sdk/` 提供 [GU 装备会话](../../crates/mhgu-sdk/docs/equipment.md#可选装备会话)。
-- `plugins/equipment-newtype/dist/equipment-newtype/` 包含 `romfs/nativeNX/plugins/equipment_newtype.nro` 和 `romfs/nativeNX/equipment-newtype/{base,weapons}.ntc`。打包脚本从 [base.json](content/base.json) 和 [weapons.json](content/weapons.json) 编译，不写入 Classic 装备扫描目录。
+- `plugins/equipment-newtype/dist/equipment-newtype/` 包含 `romfs/nativeNX/plugins/equipment_newtype.nro` 和 `romfs/nativeNX/equipment-newtype/{base,weapons}.ntc`。打包脚本从 [base.yaml](content/base.yaml) 和 [weapons.yaml](content/weapons.yaml) 编译，不写入 Classic 装备扫描目录。
 
 使用[整合包](../../docs/build.md#整合包与归档)时，给合包器和验收脚本同时传入 `--include-newtype`。整合包沿用 `equipment-newtype` 目录名，独立安装过的玩家直接替换原目录。只需保留一份 SDK 和一份 Newtype。
 
-装备与装饰品共用[结构化基础属性](../../docs/design/equipment-newtype.md#统一属性)。例如 `"stats": {"skills": {"guard": 1}, "sockets": {"1": 2}}` 表示装备提供 1 级防御性能和一个 2 级孔。普通孔默认 1–4 级。强化和客制用 `"stat": {"socket": 1}` 指向 1 号孔，用 `"stat": {"skill": "guard"}` 指向防御性能。
+装备与装饰品共用[结构化基础属性](../../docs/design/equipment-newtype.md#统一属性)。例如 `stats: {skills: {guard: 1}, sockets: {1: 2}}` 表示装备提供 1 级防御性能和一个 2 级孔。普通孔默认 1–4 级。强化和客制用 `stat: {socket: 1}` 指向 1 号孔，用 `stat: {skill: guard}` 指向防御性能。
 
-扩展武器的 `build.rs` 各自编译本目录的 `newtype.json` 并把 NTC 嵌入 NRO。内建包和扩展包使用同版核心。只改扩展定义时重建对应插件即可。首次安装要同时带上对应武器插件的模型、图标和 Classic 注册清单。详见[磁斩锤](../magnet-spike/README.md)、[穿龙棍](../tonfa/README.md)、[爆速斧](../accel-axe/README.md)。
+[YAML 清单](weapons.md#yaml-清单)只在宿主编译。扩展武器的 `build.rs` 各自编译本目录的 `newtype.yaml` 并把 NTC 嵌入 NRO。内建包和扩展包使用同版核心。只改扩展定义时重建对应插件即可。首次安装要同时带上对应武器插件的模型、图标和 Classic 注册清单。详见[磁斩锤](../magnet-spike/README.md)、[穿龙棍](../tonfa/README.md)、[爆速斧](../accel-axe/README.md)。
 
 界面通过 Forge 的 ImGui 绘制。插件内嵌思源黑体简体中文子集 Newtype Sans SC，许可和重建方式见 [OFL 1.1](fonts/OFL.txt) 和 [generate.py](fonts/generate.py)。设计稿的背景图仅用于设计对照，成品使用 GU 的试穿模型。
 
@@ -151,7 +151,7 @@ python3 plugins/equipment-newtype/package.py
 
 ## 离线回放
 
-宿主测试使用源清单。成品回放需要本地 `research/mhgu/main.elf`、本地 GU 资源 `$MHGU_ROMFS`（默认 `game_resources/mhgu`，使用 `nativeNX/table`、`nativeNX/eng/GUI/04_lobby/common/menu_left.gui`、`nativeNX/eng/GUI/99_texture/HD_cmn_icon_GSM_NOMIP.tex` 和 `nativeNX/chS/table/` 下的 `Lb_ItemBoxMsg_chS.gmd`、`itemData_chS.gmd`、`weapon00MsgData_chS.gmd`、`weapon00MsgData.w00m`）、Unicorn、`zstd` 命令和上述两个成品。风格回放还会读取 `table/hunterArtsData.hta` 和 `chS/table/hunterArtsData_chS.gmd`，需要六个极之型插件的成品。完整回放还需要三种扩展武器的成品。使用合成猎人和内存文件系统，不读取本机玩家存档。
+先在仓库根目录运行 `uv sync --frozen` 并激活 `.venv`。回放工具使用 PyYAML 读取源清单。成品回放需要本地 `research/mhgu/main.elf`、本地 GU 资源 `$MHGU_ROMFS`（默认 `game_resources/mhgu`，使用 `nativeNX/table`、`nativeNX/eng/GUI/04_lobby/common/menu_left.gui`、`nativeNX/eng/GUI/99_texture/HD_cmn_icon_GSM_NOMIP.tex` 和 `nativeNX/chS/table/` 下的 `Lb_ItemBoxMsg_chS.gmd`、`itemData_chS.gmd`、`weapon00MsgData_chS.gmd`、`weapon00MsgData.w00m`）、Unicorn、`zstd` 命令和上述两个成品。风格回放还会读取 `table/hunterArtsData.hta` 和 `chS/table/hunterArtsData_chS.gmd`，需要六个极之型插件的成品。完整回放还需要三种扩展武器的成品。使用合成猎人和内存文件系统，不读取本机玩家存档。
 
 ```sh
 cargo test --manifest-path crates/equipment-newtype-core/Cargo.toml

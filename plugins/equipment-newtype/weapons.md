@@ -1,12 +1,18 @@
 # Newtype 武器配置
 
-[操作与构建](README.md) · [内建特性模块](#内建特性模块) · [字段结算](../../crates/equipment-newtype-core/src/weapon/mod.rs) · [完整样例](content/weapons.json) · [扩展插件接入](../../crates/equipment-newtype-api/README.md)
+[操作与构建](README.md) · [内建特性模块](#内建特性模块) · [字段结算](../../crates/equipment-newtype-core/src/weapon/mod.rs) · [完整样例](content/weapons.yaml) · [扩展插件接入](../../crates/equipment-newtype-api/README.md)
+
+## YAML 清单
+
+每份 `.yaml` 文件包含一个 `manifest` 和一个 `definitions`。主包使用 [base.yaml](content/base.yaml) 和 [weapons.yaml](content/weapons.yaml)，扩展插件使用自己的 [newtype.yaml](../tonfa/newtype.yaml)。清单版本为 1。编译器会报告重复的键。
+
+用缩进组织装备和配方，短映射和数组可写在一行。孔位、技能等级和素材编号用数字键，例如 `sockets: {1: 4, 2: 2}`。`path` 中的每一项都是字符串，例如 `[rows, "0"]`。特性 ID 含冒号时可加引号，例如 `"bowgun:ammo"`。用 `#` 写注释。
 
 每件装备可以在 `definitions.equipment` 的型号定义中设置 `rarity`，取值为 1 到 11 的整数。省略时，原版使用本体模型所在表行的稀有度，扩展武器读取武器插件登记的稀有度，无模型的装备默认使用第 1 档。该字段只影响图标颜色，不写入实例或战斗属性。
 
-每个型号在 `definitions.equipment` 中有稳定的 ID。武器使用 `slot: "weapon"`，按[统一属性表](../../docs/design/equipment-newtype.md#统一属性)填写 `stats`。普通孔在 `sockets` 中按编号填写 1–4 级，只有特殊限制或预留孔才需要 [`socket_rules`](../../docs/design/equipment-newtype.md#装饰品孔位)。
+每个型号在 `definitions.equipment` 中有稳定的 ID。武器使用 `slot: weapon`，按[统一属性表](../../docs/design/equipment-newtype.md#统一属性)填写 `stats`。普通孔在 `sockets` 中按编号填写 1–4 级，只有特殊限制或预留孔才需要 [`socket_rules`](../../docs/design/equipment-newtype.md#装饰品孔位)。
 
-特性 ID 是 `features` 的键，字段直接写在对应对象内。例如 `"melee:sharpness": {"curve": 12, "level": 5}`。只用模板默认值时写 `{}`，例如 `"native:special": {}`。省略整个特性时，按该特性匹配的客制也不会出现。编辑 JSON 后重建所属插件。两件同款武器共享定义，各自保留客制、镶珠和实例号。派生后只有选中的实例改用目标定义。
+特性 ID 是 `features` 的键，字段直接写在对应对象内。例如 `"melee:sharpness": {curve: 12, level: 5}`。只用模板默认值时写 `{}`，例如 `"native:special": {}`。省略整个特性时，按该特性匹配的客制也不会出现。编辑清单后[重建所属插件](README.md#构建与安装)。两件同款武器共享定义，各自保留客制、镶珠和实例号。派生后只有选中的实例改用目标定义。
 
 ## 本体和外观
 
@@ -22,7 +28,7 @@
 | 13 | 轻弩 | 19 | 狩猎笛 |
 | 20 | 操虫棍 | 21 | 盾斧 |
 
-`model.registered: true` 表示 SDK 注册的独立武器。此时 `kind` 指类型 ID，`row` 指装备 ID。例如 `{"registered": true, "kind": 17, "row": 4353}` 是穿龙棍。只有注册标志和类别同时相同的武器才能互用外观。实际装备提供攻击、技能、属性、锋利度、弹表、猎虫、改造、专属资源参数和风格。武器外观只选择可见模型、颜色与明确标记为外观来源的视听表现。
+`model.registered: true` 表示 SDK 注册的独立武器。此时 `kind` 指类型 ID，`row` 指装备 ID。例如 `{registered: true, kind: 17, row: 4353}` 是穿龙棍。只有注册标志和类别同时相同的武器才能互用外观。实际装备提供攻击、技能、属性、锋利度、弹表、猎虫、改造、专属资源参数和风格。武器外观只选择可见模型、颜色与明确标记为外观来源的视听表现。
 
 ## 装备分组与派生配方
 
@@ -31,34 +37,35 @@
 - `definitions.groups` 用稳定 ID 定义分组。每件装备必填 `group`。行标题取 `name`，按 `order` 升序排列，默认 0，同序按组 ID 排列。不同组可以同名。同一组只能包含同类武器、护石或防具中的一类。
 - `craft.equipment` 指定可以直接生产的节点。`derive.from` 和 `derive.into` 指向来源和目标装备 ID。只有派生配方会产生连线。同一节点可有多个来源，也可直接生产。来源必须是同类武器或同为护石，武器的 `registered` 和 `kind` 都要匹配。
 - 同组节点沿一条链横排。分叉时给另一条路线单独分组。跨组连线也支持汇合，列号取最长前置路径。内容校验会拒绝循环、组内分叉和断开的同组路线。
-- 防具以 `group` 排行，`slot` 排列头、身、腕、腰、脚。只有防具使用 `armor_growth` 和 `upgrade_armor`。例如 `{"kind":"upgrade_armor","equipment":"rathalos_chest","level":1}` 将这件胸甲从 Lv.1 强化到 Lv.2。套装件数仍取 `series.members`。
+- 防具以 `group` 排行，`slot` 排列头、身、腕、腰、脚。只有防具使用 `armor_growth` 和 `upgrade_armor`。例如 `{kind: upgrade_armor, equipment: rathalos_chest, level: 1}` 将这件胸甲从 Lv.1 强化到 Lv.2。套装件数仍取 `series.members`。
 - `augment.group` 是每件装备独立保存的客制栏。例如同一把弩可同时改枪口和瞄准镜。这个字段和装备定义的 `group` 分别管理客制和工房行。
 
-以下片段取自 [base.json](content/base.json) 的 `definitions`。技能表沿用同一文件的 `skills`。
+以下片段取自 [base.yaml](content/base.yaml) 的 `definitions`。技能表沿用同一文件的 `skills`。
 
-```json
-{
-  "groups": {
-    "charm_attack": {"name": "攻击护石", "order": 10}
-  },
-  "equipment": {
-    "attack_charm": {"slot": "charm", "group": "charm_attack", "name": "攻击护石Ⅰ", "stats": {"skills": {"attack_boost": 1}}},
-    "attack_charm_ii": {"slot": "charm", "group": "charm_attack", "name": "攻击护石Ⅱ", "stats": {"skills": {"attack_boost": 2}}}
-  },
-  "recipes": {
-    "make_attack_charm": {
-      "cost": {"money": 300, "materials": {"318": 3}},
-      "product": {"kind": "craft", "equipment": "attack_charm"}
-    },
-    "derive_attack_charm_ii": {
-      "cost": {"money": 100, "materials": {"318": 2}},
-      "product": {"kind": "derive", "from": "attack_charm", "into": "attack_charm_ii"}
-    }
-  }
-}
+```yaml
+groups:
+  charm_attack: {name: 攻击护石, order: 10}
+equipment:
+  attack_charm:
+    group: charm_attack
+    slot: charm
+    name: 攻击护石Ⅰ
+    stats: {skills: {attack_boost: 1}}
+  attack_charm_ii:
+    group: charm_attack
+    slot: charm
+    name: 攻击护石Ⅱ
+    stats: {skills: {attack_boost: 2}}
+recipes:
+  make_attack_charm:
+    cost: {money: 300, materials: {318: 3}}
+    product: {kind: craft, equipment: attack_charm}
+  derive_attack_charm_ii:
+    cost: {money: 100, materials: {318: 2}}
+    product: {kind: derive, from: attack_charm, into: attack_charm_ii}
 ```
 
-[铁制太刀与钢制太刀](content/weapons.json)使用同样的结构。两把武器都能直接生产，另有 `{"kind":"derive","from":"iron_ls","into":"steel_ls"}`。扩展武器由各自插件的 `newtype.json` 声明派生。价格、解锁条件和路线只读 Newtype 配方。
+[铁制太刀与钢制太刀](content/weapons.yaml)使用同样的结构。两把武器都能直接生产，另有 `{kind: derive, from: iron_ls, into: steel_ls}`。扩展武器由各自插件的 `newtype.yaml` 声明派生。价格、解锁条件和路线只读 Newtype 配方。
 
 派生时用目标节点重新结算整件装备。能一起生效的客制全部保留。若有不兼容的客制，按组 ID 顺序逐组尝试，无法生效的组自动撤销。每组的修改一起保留或一起撤销。随后按最终孔位检查镶嵌，只退回装不下的珠子。
 
@@ -69,9 +76,9 @@
 | 初始大剑 | 火龙大剑 | 200 z、铁矿石 ×2 |
 | 铁制轻弩 | 火龙轻弩 | 300 z、铁矿石 ×2 |
 | 其余 12 类铁制武器 | 同类钢制武器 | 180 z、铁矿石 ×1 |
-| [试作型穿龙棍Ⅴ](../tonfa/newtype.json) | 死兆･加利Ⅰ | 748450 z、沿用目标生产素材 |
-| [试作型磁斩锤－αⅤ](../magnet-spike/newtype.json) | 幻影神威Ⅰ | 28450 z、沿用目标生产素材 |
-| [试作型爆速斧Ⅱ](../accel-axe/newtype.json) | 豪火爆速斧Ⅰ 或迅雷爆速斧Ⅰ | 100 z、回复药 ×1 |
+| [试作型穿龙棍Ⅴ](../tonfa/newtype.yaml) | 死兆･加利Ⅰ | 748450 z、沿用目标生产素材 |
+| [试作型磁斩锤－αⅤ](../magnet-spike/newtype.yaml) | 幻影神威Ⅰ | 28450 z、沿用目标生产素材 |
+| [试作型爆速斧Ⅱ](../accel-axe/newtype.yaml) | 豪火爆速斧Ⅰ 或迅雷爆速斧Ⅰ | 100 z、回复药 ×1 |
 | 试作型爆速斧Ⅲ | 霸玉･冰牙爆速斧Ⅰ | 100 z、回复药 ×1 |
 | 豪火爆速斧Ⅱ 或迅雷爆速斧Ⅱ | 分别对应霸玉･极炎爆速斧Ⅰ 或霸玉･天翔爆速斧Ⅰ | 100 z、回复药 ×1 |
 
@@ -124,16 +131,19 @@
 
 双剑主手和其他武器一样，在 `stats` 的 `element` 和 `ailment` 中合计最多填写一项。副手在 `dual_blades:offhand` 中选填一项。元素名为 `fire`、`water`、`thunder`、`ice`、`dragon`，异常名为 `poison`、`paralysis`、`sleep`、`blast`。两手即使用同一种属性也分别结算。
 
-[铁制双剑](content/weapons.json)的主手为冰 12，副手为毒 10。以下片段列出基础面板和副手特性。
+[铁制双剑](content/weapons.yaml)的主手为冰 12，副手为毒 10。以下片段列出基础面板和副手特性。
 
-```json
-{
-  "stats": {"attack": 120, "affinity": 0, "element": {"ice": 12}, "sockets": {"1": 1}},
-  "features": {"dual_blades:offhand": {"poison": 10}}
-}
+```yaml
+stats:
+  attack: 120
+  affinity: 0
+  element: {ice: 12}
+  sockets: {1: 1}
+features:
+  "dual_blades:offhand": {poison: 10}
 ```
 
-「副手毒 +8」的目标为 `{"feature": "dual_blades:offhand", "path": ["poison"]}`。所有副手带毒的双剑共用这一条客制配方。派生成钢制双剑后，副手毒按新基础值算为 18 + 8 = 26。若目标没有 `poison` 字段，派生时自动撤销该组。
+「副手毒 +8」的目标为 `{feature: "dual_blades:offhand", path: [poison]}`。所有副手带毒的双剑共用这一条客制配方。派生成钢制双剑后，副手毒按新基础值算为 18 + 8 = 26。若目标没有 `poison` 字段，派生时自动撤销该组。
 
 GU 的 `0xDB984`、`0xDBA5C` 分别从私有装备行读取两手的种类和值。切换动作时，`0xE6890` 将最终面板的属性值复制给本次攻击。双剑的 `0x11BAD38` 遇到挂点 8 且装备有第二属性时，用 `0x2ACFB8` 读取副手。副手异常判定未触发时，该次命中不附加属性。
 
@@ -147,7 +157,7 @@ GU 的 `0xDB984`、`0xDBA5C` 分别从私有装备行读取两手的种类和值
 | `bowgun:siege` | 重弩 `rows` 为五个 `squatshotData` 行号，1–73 有效，0 留空。GU 据行号取得弹种和蹲射装填数 |
 | `bowgun:mods` | `barrel` 为 0 无部件、1 轻弩消音器或重弩盾牌、2 轻弩长枪管或重弩动力枪管。`scope` 为 0 或 1。枪管在单件攻击上增加向下取整的 5%，消音器由 GU 计算反动减一 |
 
-特殊射击表的行号与弹种编号不同。对应弹种必须已经启用或列入内藏弹。[火龙轻弩](content/weapons.json) 的 `"bowgun:rapid": {"rows": [2, 0, 0, 0, 0]}` 使用 GU 第 2 行，通常弹 2 三连发。四连发方案将 `["rows", "0"]` 改为第 3 行。撤销后恢复武器定义的第 2 行，装填数、枪口和瞄准镜各自保留。
+特殊射击表的行号与弹种编号不同。对应弹种必须已经启用或列入内藏弹。[火龙轻弩](content/weapons.yaml) 的 `"bowgun:rapid": {rows: [2, 0, 0, 0, 0]}` 使用 GU 第 2 行，通常弹 2 三连发。四连发方案将 `[rows, "0"]` 改为第 3 行。撤销后恢复武器定义的第 2 行，装填数、枪口和瞄准镜各自保留。
 
 ## 弓
 
@@ -159,38 +169,31 @@ GU 通过 `0xDC9D4 → 0x11B2A4` 读取弓等级行从偏移 23 开始的瓶位�
 
 ## 按实例客制
 
-`augment` 配方的 `equipment` 可以是具体型号 ID，也可以是 `{"feature": "...", "kind": 13}`，其中 `kind` 可省略。后者只匹配已有特性和数值路径的装备。内建开放的整数字段接受 `Add`、`Override`，数组路径从 0 开始。下例只改接击瓶。
+`augment` 配方的 `equipment` 可以是具体型号 ID，也可以是 `{feature: "...", kind: 13}`，其中 `kind` 可省略。后者只匹配已有特性和数值路径的装备。内建开放的整数字段接受 `Add`、`Override`，数组路径从 0 开始。下例只改接击瓶。
 
-```json
-{
-  "name": "强化接击瓶",
-  "cost": {"money": 110},
-  "product": {
-    "kind": "augment",
-    "equipment": {"feature": "bow:coating"},
-    "group": "close",
-    "modifiers": [{
-      "stat": {"feature": "bow:coating", "path": ["bottles", "4"]},
-      "operations": [{"op": "Override", "value": 2}]
-    }]
-  }
-}
+```yaml
+name: 强化接击瓶
+cost: {money: 110}
+product:
+  kind: augment
+  equipment: {feature: "bow:coating"}
+  group: close
+  modifiers:
+    - stat: {feature: "bow:coating", path: [bottles, "4"]}
+      operations: [{op: Override, value: 2}]
 ```
 
 同组替换，不同组并存。省略 `group` 时使用 `default` 组。实例只在 `tuning` 中保存各组当前生效的操作，重新结算时沿用装备定义的基础值。已应用的方案或不改变结果的操作不会再次扣款。
 
 撤销配方使用相同的组和空 `modifiers`。免费配方省略 `cost`，收费时照常填写金额和素材。例如下面的配方只撤销速射客制。
 
-```json
-{
-  "name": "速射",
-  "product": {
-    "kind": "augment",
-    "equipment": {"feature": "bowgun:rapid"},
-    "group": "rapid",
-    "modifiers": []
-  }
-}
+```yaml
+name: 速射
+product:
+  kind: augment
+  equipment: {feature: "bowgun:rapid"}
+  group: rapid
+  modifiers: []
 ```
 
 工房将同一实例、同一组中与已保存 `modifiers` 一致的方案标为「已客制」。选中它时用该组的撤销配方计算预览和费用，确认后执行撤销。未提供撤销配方时该项置暗。内容更新后若原方案已移除，仍可使用保留的对应撤销配方。客制选项按组 ID 和配方 ID 排列。方案名称原样显示，操作名由当前状态决定。

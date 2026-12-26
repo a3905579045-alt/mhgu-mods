@@ -25,7 +25,7 @@
 
 在「装备客制 → 爆速斧」按编号选择武器，直接进入方案列表。按 A 客制或撤销所选方案，按 Y 查看武器特性。可分别调节攻击、移动共用的燃料消耗倍率和自然回油倍率。命中回油、喷射冲刺暂停回油和爆发时移动免耗保持原规则。默认倍率为 100%。同类型武器可以互换武器外观。Classic 的实例、强化和数值独立保留。
 
-[newtype.json](newtype.json) 中的 `"accel_axe:booster": {}` 使用本插件模板的默认倍率。需要调整基础倍率时，在该对象中填写 `cost_pct` 或 `regen_pct`。节点的罗马数字只用于命名，多个节点可以共用同一模型。`build.rs` 编译后嵌入本插件 NRO，武器注册成功后通过 [Newtype API](../../crates/equipment-newtype-api/README.md) 排队登记。没有启用 Newtype 时沿用原插件行为。
+[newtype.yaml](newtype.yaml) 中的 `"accel_axe:booster": {}` 使用本插件模板的默认倍率。需要调整基础倍率时，在该对象中填写 `cost_pct` 或 `regen_pct`。节点的罗马数字只用于命名，多个节点可以共用同一模型。`build.rs` 编译后嵌入本插件 NRO，武器注册成功后通过 [Newtype API](../../crates/equipment-newtype-api/README.md) 排队登记。没有启用 Newtype 时沿用原插件行为。
 
 ## 操作
 

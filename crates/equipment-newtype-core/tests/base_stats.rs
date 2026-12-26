@@ -1,31 +1,44 @@
+#![cfg(feature = "compiler")]
+
 use equipment_newtype_core::{
     character::{Instance, Slot},
-    content::Catalog,
     pack::Pack,
     stat::{Ailment, Element, FeatureStatKey, Modifier, Operation, Stat},
 };
-use serde_json::{Value, json};
+use serde_json::json;
+use serde_yaml_ng as yaml;
 
 #[test]
 fn equipment_and_jewels_share_structured_stats_in_v1() {
-    let weapon = json!({
-        "attack": 180, "affinity": 0, "element": {"ice": 20},
-        "skills": {"guard": 1}, "sockets": {"1": 1, "3": 4}
-    });
-    let jewel = json!({
-        "defense": 3, "ailment": {"poison": 8}, "resistances": {"fire": 3, "ice": -2},
-        "skills": {"guard": 2}
-    });
-    let source = json!({
-        "manifest": {"namespace": "test", "version": 1},
-        "definitions": {
-            "groups": {"g": {"name": "G"}},
-            "equipment": {"blade": {"group": "g", "name": "Blade", "slot": "weapon", "stats": weapon}},
-            "decorations": {"gem": {"level": 1, "category": "combat", "stats": jewel}},
-            "skills": {"guard": {"cap": 3}}
-        }
-    });
-    let pack = Pack::compile(&serde_json::to_vec(&source).unwrap()).unwrap();
+    let source = br#"
+manifest: {namespace: test, version: 1}
+definitions:
+  groups:
+    g: {name: G}
+  equipment:
+    blade:
+      group: g
+      name: Blade
+      slot: weapon
+      stats:
+        attack: 180
+        affinity: 0
+        element: {ice: 20}
+        skills: {guard: 1}
+        sockets: {1: 1, 3: 4}
+  decorations:
+    gem:
+      level: 1
+      category: combat
+      stats:
+        defense: 3
+        ailment: {poison: 8}
+        resistances: {fire: 3, ice: -2}
+        skills: {guard: 2}
+  skills:
+    guard: {cap: 3}
+"#;
+    let pack = Pack::compile(source).unwrap();
     let bytes = pack.encode().unwrap();
     assert_eq!(&bytes[..4], b"NTC\x01");
     let loaded = Pack::read(&bytes).unwrap();
@@ -38,14 +51,15 @@ fn equipment_and_jewels_share_structured_stats_in_v1() {
     assert_eq!(gem.stats[&Stat::Ailment(Ailment::Poison)], 8);
     assert_eq!(gem.stats[&Stat::Resistance(Element::Ice)], -2);
     assert_eq!(gem.stats[&Stat::Skill("guard".into())], 2);
-    let data = serde_json::to_value(&defs).unwrap();
-    assert_eq!(data["equipment"]["blade"]["stats"], weapon);
-    assert_eq!(data["decorations"]["gem"]["stats"], jewel);
+    let source: yaml::Value = yaml::from_slice(source).unwrap();
+    let data = yaml::to_value(&defs).unwrap();
+    for (group, id) in [("equipment", "blade"), ("decorations", "gem")] {
+        assert_eq!(
+            data[group][id]["stats"],
+            source["definitions"][group][id]["stats"]
+        );
+    }
     assert!(data["equipment"]["blade"].get("socket_rules").is_none());
-    assert_eq!(
-        Catalog::from_json(&serde_json::to_vec(&data).unwrap()).unwrap(),
-        defs
-    );
 }
 
 #[test]
@@ -86,43 +100,50 @@ fn modifier_targets_roundtrip_in_content_and_saved_instances() {
 #[test]
 fn invalid_base_attributes_fail_at_compile_time() {
     for stats in [
-        json!([30]),
-        json!({"attack": null}),
-        json!({"damage": 30}),
-        json!({"element": {"ice": 20, "fire": 15}}),
-        json!({"element": {"ice": 20}, "ailment": {"sleep": 10}}),
-        json!({"ailment": {"ice": 20}}),
-        json!({"resistances": {"poison": 3}}),
-        json!({"sockets": {"0": 1}}),
-        json!({"sockets": {"01": 1}}),
-        json!({"sockets": {"1": 0}}),
-        json!({"sockets": {"1": 5}}),
+        "[30]",
+        "{attack: null}",
+        "{damage: 30}",
+        "{element: {ice: 20, fire: 15}}",
+        "{element: {ice: 20}, ailment: {sleep: 10}}",
+        "{ailment: {ice: 20}}",
+        "{resistances: {poison: 3}}",
+        "{sockets: {0: 1}}",
+        "{sockets: {01: 1}}",
+        "{sockets: {1: 0}}",
+        "{sockets: {1: 5}}",
     ] {
-        let source = json!({
-            "groups": {"g": {"name": "G"}},
-            "equipment": {"w": {"group": "g", "name": "W", "slot": "weapon", "stats": stats}}
-        });
-        assert!(
-            Catalog::from_json(&serde_json::to_vec(&source).unwrap()).is_err(),
-            "{stats}"
+        let source = format!(
+            "
+manifest: {{namespace: test, version: 1}}
+definitions:
+  groups: {{g: {{name: G}}}}
+  equipment:
+    w: {{group: g, name: W, slot: weapon, stats: {stats}}}
+"
         );
+        assert!(Pack::compile(source.as_bytes()).is_err(), "{stats}");
     }
 }
 
 #[test]
 fn socket_limits_apply_after_growth_and_tuning_without_renumbering() {
-    let mut source = json!({
-        "groups": {"g": {"name": "G"}},
-        "equipment": {"head": {
-            "slot": "head", "group": "g", "name": "Head",
-            "stats": {"sockets": {"1": 1, "2": 3}},
-            "armor_growth": [[{"stat": {"socket": 2}, "operations": [{"op": "Add", "value": 1}]}]],
-            "socket_rules": {"3": {}, "4": {"max": 2, "categories": ["combat"]}}
-        }},
-        "decorations": {"gem": {"level": 1, "category": "utility", "stats": {}}}
-    });
-    let read = |v: &Value| Catalog::from_json(&serde_json::to_vec(v).unwrap());
-    let catalog = read(&source).unwrap();
+    let source = "
+manifest: {namespace: test, version: 1}
+definitions:
+  groups: {g: {name: G}}
+  equipment:
+    head:
+      slot: head
+      group: g
+      name: Head
+      stats: {sockets: {1: 1, 2: 3}}
+      armor_growth:
+        - [{stat: {socket: 2}, operations: [{op: Add, value: 1}]}]
+      socket_rules: {3: {}, 4: {max: 2, categories: [combat]}}
+  decorations:
+    gem: {level: 1, category: utility, stats: {}}
+";
+    let catalog = Pack::compile(source.as_bytes()).unwrap().definitions;
     let mut item = Instance::new(1, "head", Slot::Head);
     item.armor_level = Some(2);
     let change = |id, op| Modifier {
@@ -151,6 +172,6 @@ fn socket_limits_apply_after_growth_and_tuning_without_renumbering() {
         item.tuning.insert("upgrade".into(), vec![change(id, op)]);
         assert!(catalog.panel(&item).is_err(), "{id}: {op:?}");
     }
-    source["equipment"]["head"]["stats"]["sockets"]["2"] = json!(4);
-    assert!(read(&source).is_err());
+    let overflow = source.replace("2: 3", "2: 4");
+    assert!(Pack::compile(overflow.as_bytes()).is_err());
 }

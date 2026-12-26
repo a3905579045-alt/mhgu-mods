@@ -10,7 +10,7 @@ doctest = false
 
 [dependencies]
 equipment-newtype-api = { path = "../../crates/equipment-newtype-api" }
-equipment-newtype-core = { path = "../../crates/equipment-newtype-core" }
+equipment-newtype-core = { path = "../../crates/equipment-newtype-core", default-features = false }
 mhgu-ui = { path = "../../crates/mhgu-ui" }
 mhgu-sdk = { path = "../../crates/mhgu-sdk" }
 

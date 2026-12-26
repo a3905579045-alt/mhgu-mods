@@ -1,9 +1,11 @@
 """Read the actual NRO draw lists, including resident extension callbacks."""
 
-import json
 import subprocess
 import tempfile
 from pathlib import Path
+
+import yaml
+
 from panel_cases import (
     A,
     B,
@@ -292,15 +294,17 @@ def verify_weapon_pages(image, replay, capture):
 
 
 def full_ammo_pack():
-    pack = json.loads((CONTENT / "weapons.json").read_text())
+    pack = yaml.safe_load((CONTENT / "weapons.yaml").read_bytes())
     ammo = pack["definitions"]["equipment"]["iron_lbg"]["features"]["bowgun:ammo"]["ammo"]
     for i in range(33):
         key = {0: "normal_1", 1: "normal_2", 4: "pierce_2"}.get(i, f"shell_{i}")
         ammo[key] = {"capacity": i + 1}
     with tempfile.TemporaryDirectory() as tmp:
-        source = Path(tmp) / "weapons.json"
+        source = Path(tmp) / "weapons.yaml"
         result = source.with_suffix(".ntc")
-        source.write_text(json.dumps(pack))
+        source.write_text(
+            yaml.safe_dump(pack, allow_unicode=True, sort_keys=False), encoding="utf-8"
+        )
         subprocess.run(
             [
                 "cargo",

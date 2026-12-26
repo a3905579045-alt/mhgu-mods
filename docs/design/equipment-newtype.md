@@ -56,18 +56,18 @@
 
 ### 统一属性
 
-武器、防具、护石和装饰品在清单中共用[结构化的 `stats`](../../crates/equipment-newtype-core/src/content/base_stats.rs)。只填本件提供的基础值，显式填写的 0 会保留。防具强化、客制和技能效果用 [`Modifier.stat`](../../crates/equipment-newtype-core/src/stat.rs) 指定一个修改目标。攻击、防御和会心直接填写字段名。其余目标用对象指定种类和编号或名称。内容包和角色实例使用同一种表示。
+武器、防具、护石和装饰品在 [YAML 清单](../../plugins/equipment-newtype/weapons.md#yaml-清单)中共用[结构化的 `stats`](../../crates/equipment-newtype-core/src/content/base_stats.rs)。只填本件提供的基础值，显式填写的 0 会保留。防具强化、客制和技能效果用 [`Modifier.stat`](../../crates/equipment-newtype-core/src/stat.rs) 指定一个修改目标。攻击、防御和会心直接填写字段名。其余目标用对象指定种类和编号或名称。内容包和角色实例使用同一种表示。
 
 | 基础属性 | `stats` 内的写法 | 单项修改目标 |
 | --- | --- | --- |
-| 攻击、防御、会心 | `"attack": 180, "defense": 5, "affinity": 0` | `"attack"`、`"defense"`、`"affinity"` |
-| 元素 | `"element": {"ice": 20}` | `{"element": "ice"}` |
-| 异常 | `"ailment": {"poison": 18}` | `{"ailment": "poison"}` |
-| 耐性 | `"resistances": {"fire": 3, "water": -2}` | `{"resistance": "fire"}` |
-| 技能等级 | `"skills": {"guard": 1, "attack_boost": 2}` | `{"skill": "guard"}` |
-| [装备孔位](#装饰品孔位) | `"sockets": {"1": 2, "2": 1}` | `{"socket": 2}` |
+| 攻击、防御、会心 | `{attack: 180, defense: 5, affinity: 0}` | `attack`、`defense`、`affinity` |
+| 元素 | `element: {ice: 20}` | `{element: ice}` |
+| 异常 | `ailment: {poison: 18}` | `{ailment: poison}` |
+| 耐性 | `resistances: {fire: 3, water: -2}` | `{resistance: fire}` |
+| 技能等级 | `skills: {guard: 1, attack_boost: 2}` | `{skill: guard}` |
+| [装备孔位](#装饰品孔位) | `sockets: {1: 2, 2: 1}` | `{socket: 2}` |
 
-例如[攻击珠](../../plugins/equipment-newtype/content/base.json)用 `"stats": {"skills": {"attack_boost": 1}}` 提供 1 级攻击。装饰品的 `level` 表示镶嵌要求，装饰品自身不能提供孔位。轻弩的弹种表等专属数据放在 `features` 中，单个装填数可以用特性 ID 和字段路径指定。
+例如[攻击珠](../../plugins/equipment-newtype/content/base.yaml)用 `stats: {skills: {attack_boost: 1}}` 提供 1 级攻击。装饰品的 `level` 表示镶嵌要求，装饰品自身不能提供孔位。轻弩的弹种表等专属数据放在 `features` 中，单个装填数可以用特性 ID 和字段路径指定。
 
 | 类型 | 负责表达什么 | 示例 |
 | --- | --- | --- |
@@ -100,7 +100,7 @@ enum Operation { Add(i32), Multiply(Ratio), AddAfterMul(i32), Override(i32), Rem
 ```
 
 - `Element` 区分火、水、雷、冰、龙，`Ailment` 区分毒、麻痹、睡眠、爆破的蓄积值。每把武器的主手最多提供一种元素或异常。双剑副手由[内建特性](../../plugins/equipment-newtype/weapons.md#近战与固有能力)独立结算，写入 GU 的第二栏。
-- 技能由插件登记稳定的 `SkillId`。例如 `"attack"` 指攻击力，`{"skill": "attack_boost"}` 指攻击技能等级。新增技能无需修改枚举。会心率增减以百分点计，技能等级取整数，倍率由 `Ratio` 表示。
+- 技能由插件登记稳定的 `SkillId`。例如 `attack` 指攻击力，`{skill: attack_boost}` 指攻击技能等级。新增技能无需修改枚举。会心率增减以百分点计，技能等级取整数，倍率由 `Ratio` 表示。
 - `SocketLevel(SocketId)` 表示本件装备上指定装饰品孔位的等级。两个同级孔各有独立 ID，等级不相加。孔位数量按当前有效的 ID 统计。
 - `FeatureStatKey` 由特性 ID 和字段路径组成。只有特性明确开放的数值字段才能参与修改。模型、幻化和派生关系保留各自的结构。
 
@@ -130,24 +130,12 @@ enum Operation { Add(i32), Multiply(Ratio), AddAfterMul(i32), Override(i32), Rem
 
 一条 `Modifier` 指定一个目标和至少一项操作。例如一项客制使攻击力增加 20 点，再提高 10%，最后额外增加 10 点。
 
-```json
-{
-  "stat": "attack",
-  "operations": [
-    { "op": "Add", "value": 20 },
-    { "op": "Multiply", "value": 1.1 },
-    { "op": "AddAfterMul", "value": 10 }
-  ]
-}
-```
-
-Rust 构建器可用以下写法表达同一组操作。链式调用只收集操作，不提供按书写顺序逐步执行的 `Chain`。
-
-```rust
-Modifier::new(Stat::Attack)
-    .add(20)
-    .multiply(1.1)
-    .add_after_mul(10)
+```yaml
+stat: attack
+operations:
+  - {op: Add, value: 20}
+  - {op: Multiply, value: 1.1}
+  - {op: AddAfterMul, value: 10}
 ```
 
 在同一结算阶段，对同一对象的同一属性，先汇总所有来源的操作，再统一结算。调整数组顺序、拆分成多条 `Modifier` 或改变插件加载顺序都不影响结果。
@@ -161,7 +149,7 @@ Modifier::new(Stat::Attack)
 
 ### 装饰品孔位
 
-装备的 `stats.sockets` 按稳定的 `SocketId` 记录等级。编号从 1 开始，可以跳号。`"sockets": {"1": 2, "2": 1}` 表示 ② ①。移除 1 号孔后，2 号孔仍为原编号，镶嵌和预设引用保持不变。普通孔的基础等级和强化、客制后的等级均为 1–4。
+装备的 `stats.sockets` 按稳定的 `SocketId` 记录等级。编号从 1 开始，可以跳号。`sockets: {1: 2, 2: 1}` 表示 ② ①。移除 1 号孔后，2 号孔仍为原编号，镶嵌和预设引用保持不变。普通孔的基础等级和强化、客制后的等级均为 1–4。
 
 | 记录 | 归属与用途 |
 | --- | --- |
@@ -169,12 +157,13 @@ Modifier::new(Stat::Attack)
 | `socket_rules[SocketId]` | 可选。只为限制珠子类别、自定义等级范围或预留的孔声明。`min` 默认 1，`max` 默认 4，`categories` 默认不限。派生后按目标节点的规则结算 |
 | `(装备实例 ID, SocketId)` | 关联实际镶嵌的珠子。预设用相同的键描述期望的镶嵌方案，排序或改变显示位置不改变归属 |
 
-`Add` 调整已有孔的等级，`Override` 指定等级或开启预留孔，`Remove` 移除指定孔。例如 `"socket_rules": {"2": {"categories": ["combat"]}, "3": {}}` 将 2 号孔限为战斗类珠子，并预留尚未出现在 `stats.sockets` 中的 3 号孔。两处均未声明的编号不能用来开孔。
+`Add` 调整已有孔的等级，`Override` 指定等级或开启预留孔，`Remove` 移除指定孔。例如 `socket_rules: {2: {categories: [combat]}, 3: {}}` 将 2 号孔限为战斗类珠子，并预留尚未出现在 `stats.sockets` 中的 3 号孔。两处均未声明的编号不能用来开孔。
 
 以[火龙胸甲](#火龙胸甲改版示例)为例，客制只升级 2 号孔。
 
-```json
-{ "stat": {"socket": 2}, "operations": [{ "op": "Add", "value": 1 }] }
+```yaml
+stat: {socket: 2}
+operations: [{op: Add, value: 1}]
 ```
 
 1. 孔位从 ② ① 变为 ② ②。两个孔都可以镶二级珠，两颗珠子依然能按孔位编号分别定位。
@@ -194,21 +183,17 @@ Modifier::new(Stat::Attack)
 
 ### 火龙胸甲改版示例
 
-以下 JSON 分别展示装备清单和角色存档中的相关字段。装备的 `stats` 给出基础面板，实例的 `modifiers` 保存已取得的固有词条，`tuning` 按组保存客制。完整格式见[示例清单](../../plugins/equipment-newtype/content/base.json)和[角色结构](../../crates/equipment-newtype-core/src/character.rs)。
+下面两段依次展示 YAML 装备清单和 JSON 角色存档中的相关字段。装备的 `stats` 给出基础面板，实例的 `modifiers` 保存已取得的固有词条，`tuning` 按组保存客制。完整格式见[示例清单](../../plugins/equipment-newtype/content/base.yaml)和[角色结构](../../crates/equipment-newtype-core/src/character.rs)。
 
-```json
-{
-  "rathalos_chest": {
-    "group": "rathalos_alpha",
-    "slot": "chest",
-    "name": "火龙胸甲α",
-    "stats": {
-      "defense": 60,
-      "skills": {"weakness_exploit": 2},
-      "sockets": {"1": 2, "2": 1}
-    }
-  }
-}
+```yaml
+rathalos_chest:
+  group: rathalos_alpha
+  slot: chest
+  name: 火龙胸甲α
+  stats:
+    defense: 60
+    skills: {weakness_exploit: 2}
+    sockets: {1: 2, 2: 1}
 ```
 
 ```json
@@ -257,7 +242,7 @@ Modifier::new(Stat::Attack)
 ### 插件接入流程
 
 1. 原版武器直接引用[内建特性](../../plugins/equipment-newtype/weapons.md)。同一件装备可以组合本类可用的多个特性。不同来源的武器类型编号可重叠，`model.registered` 区分注册类型和 GU 类别。
-2. 扩展武器通过自己的 [newtype.json](../../plugins/tonfa/newtype.json) 提供装备节点、分组、派生与生产配方、特性模板及参数名。通过[装备内容 API](../../crates/equipment-newtype-api/README.md) 在 SDK 注册成功后登记包，支持先于或晚于 Newtype 启动。缺少内容时保留存档中的实例与客制。
+2. 扩展武器通过自己的 [newtype.yaml](../../plugins/tonfa/newtype.yaml) 提供装备节点、分组、派生与生产配方、特性模板及参数名。通过[装备内容 API](../../crates/equipment-newtype-api/README.md) 在 SDK 注册成功后登记包，支持先于或晚于 Newtype 启动。缺少内容时保留存档中的实例与客制。
 3. 结算顺序为节点基础值、实例修改和各组客制、配装与技能。存档中的 `tuning` 以组名保存有效操作，清空一组时不改动其他组。配方省略 `group` 时使用 `default` 组。预览使用同一结算函数，确认后才提交。
 4. `templates` 的键用作特性 ID。装备在 `features` 的同名对象中直接填写字段。模板和特性默认 v1。模板用 `registered_kind` 限定所属类型。插件为顶层整数字段声明四字节 `parameter` 与显示名 `label`，角色绑定时由插件读取参数并执行自身规则。GU SDK 只传递键值并提供原生入口。
 5. 内建面板用当前候选的结算值生成摘要与专页。弹表和扩展模板的嵌套值按字段路径比较。插件可以[登记专用面板](../../crates/equipment-newtype-api/README.md#武器专用面板)。
@@ -274,33 +259,29 @@ Modifier::new(Stat::Attack)
 
 ### 轻弩弹种表
 
-[火龙轻弩](../../plugins/equipment-newtype/content/weapons.json) 的通常弹 2 初始装填 6 发，贯通弹 2 初始装填 4 发。装填数由 `bowgun:ammo` 定义，速射由 `bowgun:rapid` 引用 GU 原生表行。以下是该武器 `features` 中的两个条目。字段范围和默认值见[弩炮模板](../../crates/equipment-newtype-core/src/weapon/bowgun.rs)。
+[火龙轻弩](../../plugins/equipment-newtype/content/weapons.yaml) 的通常弹 2 初始装填 6 发，贯通弹 2 初始装填 4 发。装填数由 `bowgun:ammo` 定义，速射由 `bowgun:rapid` 引用 GU 原生表行。以下是该武器 `features` 中的两个条目。字段范围和默认值见[弩炮模板](../../crates/equipment-newtype-core/src/weapon/bowgun.rs)。
 
-```json
-{
-  "bowgun:ammo": {
-    "reload_speed": 5, "recoil": 6, "deviation": 1,
-    "ammo": {
-      "normal_2": { "capacity": 6 },
-      "pierce_2": { "capacity": 4 }
-    }
-  },
-  "bowgun:rapid": { "rows": [2, 0, 0, 0, 0] }
-}
+```yaml
+"bowgun:ammo":
+  reload_speed: 5
+  recoil: 6
+  deviation: 1
+  ammo:
+    normal_2: {capacity: 6}
+    pierce_2: {capacity: 4}
+"bowgun:rapid": {rows: [2, 0, 0, 0, 0]}
 ```
 
 例如客制让通常弹 Lv.2 的装填数增加两发，实例只需保存一条 `Modifier`，其中 `operations` 记录实际获得的操作及数值。
 
-```json
-{
-  "stat": { "feature": "bowgun:ammo", "path": ["ammo", "normal_2", "capacity"] },
-  "operations": [{ "op": "Add", "value": 2 }]
-}
+```yaml
+stat: {feature: "bowgun:ammo", path: [ammo, normal_2, capacity]}
+operations: [{op: Add, value: 2}]
 ```
 
 装填数客制后，通常弹 2 由 6 发变为 8 发，贯通弹 2 仍为 4 发。该字段允许 `Add` 和 `Override`。缺少目标弹种时，通用技能跳过这项修改。技能加成只在配装结算时生效。
 
-另一项客制将 `bowgun:rapid` 的 `["rows", "0"]` 从 2 改为 3。GU 的 `rapidshotData` 第 2 行为通常弹 2 三连发，第 3 行为四连发。两项客制分属不同组，撤销速射后恢复三连发，装填数仍为 8。弹仓余量、当前锋利度和 EX 槽按任务猎人分别管理。
+另一项客制将 `bowgun:rapid` 的 `[rows, "0"]` 从 2 改为 3。GU 的 `rapidshotData` 第 2 行为通常弹 2 三连发，第 3 行为四连发。两项客制分属不同组，撤销速射后恢复三连发，装填数仍为 8。弹仓余量、当前锋利度和 EX 槽按任务猎人分别管理。
 
 ### 与现有 SDK 的关系
 
@@ -354,7 +335,7 @@ Modifier::new(Stat::Attack)
 
 ### 火龙大剑拔刀示例
 
-[火龙大剑](../../plugins/equipment-newtype/content/base.json)保留基础火属性 30，自带「拔刀术【属性】」1 级。装备和拔属珠在 `stats.skills` 中提供的 `draw_element` 等级相加，最高 3 级。每颗拔属珠占用一个 2 级或更高的孔，提供 1 级。效果由最终等级决定，每次拔刀只启动一次。
+[火龙大剑](../../plugins/equipment-newtype/content/base.yaml)保留基础火属性 30，自带「拔刀术【属性】」1 级。装备和拔属珠在 `stats.skills` 中提供的 `draw_element` 等级相加，最高 3 级。每颗拔属珠占用一个 2 级或更高的孔，提供 1 级。效果由最终等级决定，每次拔刀只启动一次。
 
 | 技能等级 | 拔刀后 5 秒内的属性伤害 | 原属性伤害为 30 时 |
 | --- | --- | --- |
@@ -517,7 +498,7 @@ Newtype 使用自己的装备定义 ID。同款装备每次生产都获得独立
 
 技能定义描述叠加方式、等级效果及适用条件。需要跟踪动作先后顺序的效果由 Newtype 插件处理，SDK 只提供通用事件和操作。
 
-现有[装备扫描器](../../plugins/mhgu-sdk-runtime/src/equipment/scanner.rs)递归读取 `romfs/nativeNX/table/equipment/`。首版在宿主机编译 JSON，插件读取预编译的 `.ntc` 内容包。源码与产物都放在 Classic 扫描范围外，避免重复登记商品或配方。游戏内直接读取 JSON 仍属[开发模式](aot-and-cache.md#开发与发布)规划。需要登记到 GU 的资源仍遵守[编号与清单约定](../content-ids.md)。
+现有[装备扫描器](../../plugins/mhgu-sdk-runtime/src/equipment/scanner.rs)递归读取 `romfs/nativeNX/table/equipment/`。Newtype 的 YAML 清单在[宿主机预编译](aot-and-cache.md#开发与发布)，游戏插件只读取 `.ntc` 内容包。源码与产物都放在 Classic 扫描范围外，避免重复登记商品或配方。需要登记到 GU 的资源仍遵守[编号与清单约定](../content-ids.md)。
 
 ### 接入 GU 的位置
 
@@ -541,7 +522,7 @@ Newtype 使用自己的装备定义 ID。同款装备每次生产都获得独立
 
 现有 [SDK 角色 JSON](../../plugins/mhgu-sdk-runtime/src/save/native.rs) 的读写上限为 2 MiB，[SDK 角色结构](../../plugins/mhgu-sdk-runtime/src/save/mod.rs)也会拒绝未知字段。Newtype 独立管理格式版本和容量预算，无需扩充 `mhgu-sdk-<槽>.json`。实机可用存档空间仍需测量，预算要包含临时文件和备份。
 
-将完整的 UTF-8 JSON 对象压缩成一个标准 Zstd 帧，启用帧内容校验和，不加自定义文件头。用标准 Zstd 工具解压即可检查全部数据。下例使用[基础包](../../plugins/equipment-newtype/content/base.json)中的火龙大剑、火龙胸甲α和攻击护石Ⅱ，实际写入时使用紧凑 JSON。
+将完整的 UTF-8 JSON 对象压缩成一个标准 Zstd 帧，启用帧内容校验和，不加自定义文件头。用标准 Zstd 工具解压即可检查全部数据。下例使用[基础包](../../plugins/equipment-newtype/content/base.yaml)中的火龙大剑、火龙胸甲α和攻击护石Ⅱ，实际写入时使用紧凑 JSON。
 
 ```json
 {

@@ -9,74 +9,9 @@ use alloc::{
     string::{String, ToString},
     vec::Vec,
 };
-use core::{fmt, hash::Hasher};
-use serde::{
-    Deserialize, Deserializer, Serialize,
-    de::{DeserializeOwned, Error, MapAccess, SeqAccess, Visitor},
-};
-use serde_json::Value;
+use core::hash::Hasher;
+use serde::{Deserialize, Serialize};
 use twox_hash::XxHash64;
-
-// serde_json::Value normally keeps the last occurrence of a key. A misspelled duplicate
-// capacity or ingredient must fail the build instead of silently changing a recipe.
-struct Unique(Value);
-impl<'de> Deserialize<'de> for Unique {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> core::result::Result<Self, D::Error> {
-        struct Object;
-        impl<'de> Visitor<'de> for Object {
-            type Value = Unique;
-            fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-                f.write_str("JSON without duplicate keys")
-            }
-            fn visit_map<A: MapAccess<'de>>(
-                self,
-                mut map: A,
-            ) -> core::result::Result<Unique, A::Error> {
-                let mut out = serde_json::Map::new();
-                while let Some((name, Unique(value))) = map.next_entry::<String, Unique>()? {
-                    if out.contains_key(&name) {
-                        return Err(A::Error::custom(format!("duplicate key {name}")));
-                    }
-                    out.insert(name, value);
-                }
-                Ok(Unique(Value::Object(out)))
-            }
-            fn visit_seq<A: SeqAccess<'de>>(
-                self,
-                mut seq: A,
-            ) -> core::result::Result<Unique, A::Error> {
-                let mut out = Vec::new();
-                while let Some(Unique(value)) = seq.next_element()? {
-                    out.push(value);
-                }
-                Ok(Unique(Value::Array(out)))
-            }
-            fn visit_i64<E: Error>(self, v: i64) -> core::result::Result<Unique, E> {
-                Ok(Unique(v.into()))
-            }
-            fn visit_u64<E: Error>(self, v: u64) -> core::result::Result<Unique, E> {
-                Ok(Unique(v.into()))
-            }
-            fn visit_f64<E: Error>(self, v: f64) -> core::result::Result<Unique, E> {
-                Ok(Unique(v.into()))
-            }
-            fn visit_bool<E: Error>(self, v: bool) -> core::result::Result<Unique, E> {
-                Ok(Unique(v.into()))
-            }
-            fn visit_str<E: Error>(self, v: &str) -> core::result::Result<Unique, E> {
-                Ok(Unique(v.into()))
-            }
-            fn visit_unit<E: Error>(self) -> core::result::Result<Unique, E> {
-                Ok(Unique(Value::Null))
-            }
-        }
-        d.deserialize_any(Object)
-    }
-}
-pub(crate) fn parse_json<T: DeserializeOwned>(source: &[u8]) -> Result<T> {
-    let value: Unique = serde_json::from_slice(source).map_err(|e| e.to_string())?;
-    serde_json::from_value(value.0).map_err(|e| e.to_string())
-}
 
 fn hash(data: &[u8]) -> u64 {
     let mut h = XxHash64::with_seed(0);
@@ -103,8 +38,14 @@ const MAGIC: &[u8; 4] = b"NTC\x01";
 pub const LIMIT: usize = 4 * 1024 * 1024;
 
 impl Pack {
-    pub fn compile(json: &[u8]) -> Result<Self> {
-        let mut pack: Self = parse_json(json)?;
+    #[cfg(feature = "compiler")]
+    pub fn compile(source: &[u8]) -> Result<Self> {
+        // YAML mappings reject duplicate keys before typed maps can overwrite them.
+        let doc: serde_yaml_ng::Value =
+            serde_yaml_ng::from_slice(source).map_err(|e| e.to_string())?;
+        // Keep data-bearing enums as ordinary mappings, e.g. after_draw: {seconds: 5}.
+        let mut pack: Self = serde_yaml_ng::with::singleton_map_recursive::deserialize(doc)
+            .map_err(|e| e.to_string())?;
         pack.check()?;
         Ok(pack)
     }

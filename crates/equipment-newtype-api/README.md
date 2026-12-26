@@ -6,7 +6,7 @@
 
 | 接口 | 约定 |
 | --- | --- |
-| `build_pack` | 在宿主构建脚本启用 `compiler` 特性，将本插件的 JSON 编译到 `OUT_DIR/newtype.ntc` |
+| `build_pack` | 在宿主构建脚本启用 `compiler` 特性，将本插件的 [YAML 清单](../../plugins/equipment-newtype/weapons.md#yaml-清单)编译到 `OUT_DIR/newtype.ntc` |
 | `register_embedded_pack!` | 在武器和风格注册成功后调用。通过 `when_ready` 排队，提供方就绪后登记嵌入当前 NRO 的内容。没有提供方时保留原插件功能 |
 | `register_pack` | 提交一份完整 `.ntc`。服务在返回前解析并持有定义。重复注册同样的包只生效一次，冲突的新包被拒绝 |
 | `register_presentation` | 传入带命名空间的 ID、表现类型、播放和停止回调。服务复制 ID，回调所属插件需要常驻。持续表现返回非零句柄，单次音效无需停止。未登记的表现不会阻止数值结算 |
@@ -16,7 +16,7 @@ ABI 使用 `repr(C)`、显式大小和调用期借用。调用方不能保留临
 
 ## 从武器插件登记
 
-参考[穿龙棍入口](../../plugins/tonfa/src/lib.rs)、[构建脚本](../../plugins/tonfa/build.rs)和[内容包](../../plugins/tonfa/newtype.json)。在武器插件的 `Cargo.toml` 中添加两项依赖。编译器只在宿主的构建脚本使用。
+参考[穿龙棍入口](../../plugins/tonfa/src/lib.rs)、[构建脚本](../../plugins/tonfa/build.rs)和[内容包](../../plugins/tonfa/newtype.yaml)。在武器插件的 `Cargo.toml` 中添加两项依赖。编译器只在宿主的构建脚本使用。
 
 ```toml
 [build-dependencies]
@@ -26,10 +26,10 @@ equipment-newtype-api = { path = "../../crates/equipment-newtype-api", features 
 equipment-newtype-api = { path = "../../crates/equipment-newtype-api" }
 ```
 
-1. 在 `build.rs` 的 Switch 构建路径调用 `equipment_newtype_api::build_pack("newtype.json");`。修改清单时 Cargo 会重建嵌入包。
+1. 在 `build.rs` 的 Switch 构建路径调用 `equipment_newtype_api::build_pack("newtype.yaml");`。修改清单时 Cargo 会重建嵌入包。游戏端只登记 NTC v1。
 2. 在插件 `registry::when_ready` 的初始化函数中完成原有注册，成功后调用 `equipment_newtype_api::register_embedded_pack!();`。服务提前或延后加载均可。主插件没有独立武器列表。
 3. 清单中使用 `model.registered = true`，`kind` 和 `row` 对应已在 SDK 注册的武器类型和装备 ID。每个派生节点有独立的装备 ID、[基础属性 `stats`](../../docs/design/equipment-newtype.md#统一属性) 和 `group`，多个节点可共用同一模型。各包通过 [`craft` 和 `derive`](../../plugins/equipment-newtype/weapons.md#装备分组与派生配方) 声明直接生产和派生，独立提供模板和客制组。
-4. `templates` 的键就是特性 ID。`features` 用同一个键引用模板，直接写字段，例如 `"tonfa:ex": {"gain_pct": 120}`。只用默认值时写 `"tonfa:ex": {}`。模板和特性的 `version` 默认都是 1，保留该字段名用于版本匹配。按[字段类型和修改权限](../../docs/design/equipment-newtype.md#特性字段与修改权限)填写 `operations`，例如 `["Add", "Override"]`，省略或留空即只读。
+4. `templates` 的键就是特性 ID。`features` 用同一个键引用模板，直接写字段，例如 `"tonfa:ex": {gain_pct: 120}`。只用默认值时写 `"tonfa:ex": {}`。模板和特性的 `version` 默认都是 1，保留该字段名用于版本匹配。按[字段类型和修改权限](../../docs/design/equipment-newtype.md#特性字段与修改权限)填写 `operations`，例如 `[Add, Override]`，省略或留空即只读。
 5. 特性模板的 `registered_kind` 指定所属类型。顶层整数字段可填 `label` 与四字节可打印 ASCII `parameter`。每把武器最多导出 8 个不同的键，值须能表示为 `i32`。插件在创建本机武器状态时调用 `mhgu_sdk::equipment_session::parameter(actor, *b"TFEX")` 等查询。未绑定时返回 `None`，插件自行使用原值。参数单位、默认值和动作规则均由武器插件定义。
 
 使用 1% 至 500% 且缺省为 100% 的倍率时，可用 `Percent::new(*b"TFEX", "EX")` 在武器插件中声明一次键与名称。`for_actor(actor)` 只读该猎人正在使用的参数。面板的 `Region::percent_pair(left, right)` 只读当前预览，两项都存在才绘制。武器插件自行决定取值时机、取整、消耗和回复规则。其他单位或范围继续用原始参数查询。

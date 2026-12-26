@@ -1,4 +1,6 @@
 //! The tree is a view of Newtype recipes, not a second set of progression rules.
+#![cfg(feature = "compiler")]
+
 use equipment_newtype_core::{
     character::Slot,
     content::{Catalog, Product},
@@ -9,11 +11,11 @@ use equipment_newtype_core::{
 fn catalog() -> Catalog {
     let mut registry = Registry::default();
     for bytes in [
-        include_bytes!("../../../plugins/equipment-newtype/content/base.json").as_slice(),
-        include_bytes!("../../../plugins/equipment-newtype/content/weapons.json"),
-        include_bytes!("../../../plugins/accel-axe/newtype.json"),
-        include_bytes!("../../../plugins/tonfa/newtype.json"),
-        include_bytes!("../../../plugins/magnet-spike/newtype.json"),
+        include_bytes!("../../../plugins/equipment-newtype/content/base.yaml").as_slice(),
+        include_bytes!("../../../plugins/equipment-newtype/content/weapons.yaml"),
+        include_bytes!("../../../plugins/accel-axe/newtype.yaml"),
+        include_bytes!("../../../plugins/tonfa/newtype.yaml"),
+        include_bytes!("../../../plugins/magnet-spike/newtype.yaml"),
     ] {
         let pack = Pack::compile(bytes).unwrap();
         assert_eq!(pack.manifest.version, 1);
@@ -184,7 +186,7 @@ fn invalid_derivations_and_ambiguous_rows_are_rejected_before_publication() {
 #[test]
 fn equipment_groups_are_required_typed_and_checked_across_packs() {
     let mut base = Pack::compile(include_bytes!(
-        "../../../plugins/equipment-newtype/content/base.json"
+        "../../../plugins/equipment-newtype/content/base.yaml"
     ))
     .unwrap();
     let mut registry = Registry::default();

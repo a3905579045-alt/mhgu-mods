@@ -13,7 +13,7 @@
 | 准备项 | 检查方法 |
 | --- | --- |
 | Rust 与 Forge | 插件目录的 `rust-toolchain.toml` 选择 nightly 和 `rust-src`。用 `cargo forge --help` 确认命令可用。插件按 ARM32 小端目标构建 |
-| Python 3.11 及以上 | [项目依赖](../pyproject.toml)包含 Unicorn 2。可用 `uv sync --frozen` 准备环境，激活后检查 `python3 -c 'import unicorn'` |
+| Python 3.11 及以上 | [项目依赖](../pyproject.toml)包含 Unicorn 2 和读取 Newtype 清单的 PyYAML。可用 `uv sync --frozen` 准备环境，激活后检查 `python3 -c 'import unicorn, yaml'` |
 | `MHXR_DAT` | 仅[爆速斧](../plugins/accel-axe/README.md)需要。Android 资源根下有 `arc_cmn/` 与 `arc_adrd/`，也支持[展开目录](../tools/mhxr-weapon-port/README.md) |
 | `ELDENRING_DAT` | [褪色者的本篇资源目录](../plugins/tarnished/docs/implementation.md#资源输入)，包含 `sd/sd.bdt`。玩家动作和武器部件从 `chr`、`parts` 或 `Data3`、`Data0` 的可读条目加载。宿主工具需要 OpenSSL 开发库，详见 [发行版归档索引](../tools/eldenring-resource/README.md#发行版归档索引) |
 | `MH4U_DAT` | [狱狼龙](../plugins/em057_01-stygian-zinogre/README.md)、[蛇王龙与蛇帝龙](../plugins/em090-dalamadur/README.md)和 [MH4U 地图](../plugins/mh4u-maps/README.md)需要。指向 MH4U 3DS 解包 RomFS 根，下含 `data/`、`loc/data/`、`eng/data/` 与 `sound/` |
@@ -30,7 +30,7 @@ export MHFZ_DAT MHGU_ROMFS
 export MHFZ_PYTHON="$(command -v python3)"
 (
   set -e
-  python3 -c 'import sys, unicorn; assert sys.version_info >= (3, 11)'
+  python3 -c 'import sys, unicorn, yaml; assert sys.version_info >= (3, 11)'
   test -f "$MHFZ_DAT/mhfdat.bin"
   test -d "$MHGU_ROMFS/nativeNX"
   test -f research/mhfz/eboot.bin.elf
