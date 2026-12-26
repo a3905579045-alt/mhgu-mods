@@ -279,7 +279,10 @@ pub struct NativeWeaponDerivationRegistration {
 #[cfg(all(target_arch = "arm", target_endian = "little"))]
 mod runtime {
     use super::{NativeWeaponDerivationRegistration, NativeWeaponRegistration};
+    use crate::memory::{Field, Object, entry, singleton};
     use crate::service;
+    use alloc::{string::String, vec::Vec};
+    use core::ffi::{CStr, c_char};
     #[deprecated(note = "Use mhgu_sdk::equipment::when_ready")]
     pub fn when_ready(init: extern "C" fn()) {
         crate::equipment::when_ready(init);
@@ -295,6 +298,127 @@ mod runtime {
 
     const SERVICE: service::Endpoint<Service> =
         service::Endpoint::new(c"mhgu::NativeWeaponRegistry", *b"NWP1");
+
+    // Only access live equipment tables on the game thread. The returned
+    // row stays inside this module and is never retained by callers.
+    fn row_at(tables: Object<'_>, offset: usize, stride: usize, index: u8) -> Option<Object<'_>> {
+        unsafe {
+            let table = Object::at(tables.get(Field::at(offset)))?;
+            if u32::from(index) >= table.get::<u32>(Field::at(100)) {
+                return None;
+            }
+            let records = Object::at(table.get(Field::at(108)))?;
+            Some(records.embedded(usize::from(index) * stride))
+        }
+    }
+
+    fn message(address: u32, index: u32) -> Option<String> {
+        unsafe {
+            let gmd = singleton(address)?;
+            if index >= gmd.get::<u32>(Field::at(136)) || gmd.get::<u32>(Field::at(152)) == 0 {
+                return None;
+            }
+            let lookup: unsafe extern "C" fn(u32, u32) -> *const c_char =
+                core::mem::transmute(entry(0xb84114));
+            let ptr = lookup(gmd.addr(), index);
+            if ptr.is_null() {
+                return None;
+            }
+            let text = CStr::from_ptr(ptr).to_str().ok()?;
+            (!text.is_empty()).then(|| text.into())
+        }
+    }
+
+    /// Localized current or base kinsect name. GU 5838E0 uses the message
+    /// index in the expanded insect record, not the equipment's species ID.
+    pub fn kinsect_name(id: u8) -> Option<String> {
+        if id == 0 || !service::on_game_thread() {
+            return None;
+        }
+        let row = row_at(unsafe { singleton(0x1856b18)? }, 268, 56, id)?;
+        message(0x1856b64, row.get(Field::at(52)))
+    }
+
+    /// Notes in the weapon's three input slots. Song zero is valid.
+    pub fn horn_notes(song: u8) -> Option<[u8; 3]> {
+        if !service::on_game_thread() {
+            return None;
+        }
+        let row = row_at(unsafe { singleton(0x1856b18)? }, 452, 8, song)?;
+        Some(row.get(Field::at(4)))
+    }
+
+    pub struct HornMelody {
+        /// Play from left to right, ignoring zero padding.
+        pub notes: [u8; 4],
+        pub effect: u8,
+    }
+
+    impl HornMelody {
+        /// GU 13F2C0 checks all four slots against the three available
+        /// notes. Preserve score order, including alternate scores per effect.
+        pub fn for_song(song: u8) -> Vec<Self> {
+            let mut result = Vec::new();
+            let Some(tones) = horn_notes(song) else {
+                return result;
+            };
+            let Some(tables) = (unsafe { singleton(0x1856b18) }) else {
+                return result;
+            };
+            for index in 0..75 {
+                let Some(row) = row_at(tables, 460, 12, index) else {
+                    break;
+                };
+                let mut notes = row.get::<[u8; 4]>(Field::at(4));
+                if notes.iter().all(|n| *n == 0 || tones.contains(n)) {
+                    // 11C93F0 compares +4 against the most recent input.
+                    notes.reverse();
+                    result.push(Self {
+                        notes,
+                        effect: row.get(Field::at(8)),
+                    });
+                }
+            }
+            result
+        }
+
+        /// Localized title, the first of three messages per effect (581308).
+        pub fn name(&self) -> Option<String> {
+            if !service::on_game_thread() {
+                return None;
+            }
+            let row = row_at(unsafe { singleton(0x1856b18)? }, 456, 16, self.effect)?;
+            message(0x1856b60, row.get::<u32>(Field::at(4)).checked_mul(3)?)
+        }
+    }
+
+    /// Shell index and either burst length (rapid) or crouching magazine
+    /// size (siege). GU's special-shot row numbers are not shell indices.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub struct SpecialShot {
+        pub shell: u8,
+        pub count: u8,
+    }
+
+    impl SpecialShot {
+        pub fn rapid(row: u8) -> Option<Self> {
+            Self::load(256, row)
+        }
+
+        pub fn siege(row: u8) -> Option<Self> {
+            Self::load(264, row)
+        }
+
+        fn load(offset: usize, row: u8) -> Option<Self> {
+            if row == 0 || !service::on_game_thread() {
+                return None;
+            }
+            // GU 13F298 / 13F2A0: vtable prefix followed by shell and count.
+            let shot = row_at(unsafe { singleton(0x1856b18)? }, offset, 8, row)?;
+            let [shell, count] = shot.get::<[u8; 2]>(Field::at(4));
+            (shell < 74 && count != 0).then_some(Self { shell, count })
+        }
+    }
 
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     pub enum Error {

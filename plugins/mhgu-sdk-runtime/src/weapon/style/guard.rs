@@ -334,7 +334,7 @@ unsafe fn block(actor: u32, angle: u32) -> u32 {
 
 #[forge::hook(offset = 0x2f0670)]
 unsafe fn settle(actor: u32, kind: u32, damage: *mut i32, special: *mut u8) -> u32 {
-    unsafe {
+    let guarded = (|| unsafe {
         let (group, slot) = action::current(actor);
         let custom = action::custom(group, slot);
         if (!custom && group != GROUP) || !mhgu_sdk::weapon::style::input::commands_enabled(actor) {
@@ -388,7 +388,11 @@ unsafe fn settle(actor: u32, kind: u32, damage: *mut i32, special: *mut u8) -> u
         let result = original!(actor, kind, damage, special);
         SETTLING_ACTOR.store(previous, Relaxed);
         result
+    })();
+    if guarded == 1 && crate::weapon::projection::in_battle(actor) {
+        crate::weapon::projection::guarded(actor);
     }
+    guarded
 }
 
 #[forge::hook(offset = 0x2f4b20)]

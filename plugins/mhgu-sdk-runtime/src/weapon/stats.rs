@@ -3,11 +3,20 @@
 use super::{gu, inventory, profile};
 use crate::weapon::records;
 
+// A projected record may have a registered style and model. Its own native
+// rows supply every stat, independently of the registered item's Classic level.
+unsafe fn stats_record(record: u32) -> Option<records::DisplayEquipment> {
+    if crate::weapon::projection::bound(record.wrapping_sub(24)) {
+        return None;
+    }
+    unsafe { records::for_record(record) }
+}
+
 // DDD48 writes the points through record+40. It skips jewels on an empty
 // native row, so give the temporary input a neutral weapon category as well.
 #[forge::hook(offset = 0xddd48)]
 unsafe fn skill_points(record: u32) -> u32 {
-    if let Some(w) = unsafe { records::for_record(record) } {
+    if let Some(w) = unsafe { stats_record(record) } {
         return unsafe { records::with_display_record(record, w, |ptr| original!(ptr)) };
     }
     original!(record)
@@ -15,13 +24,13 @@ unsafe fn skill_points(record: u32) -> u32 {
 
 #[forge::hook(offset = 0xdb028)]
 unsafe fn upgrade_level(record: u32) -> u32 {
-    unsafe { records::for_record(record) }
+    unsafe { stats_record(record) }
         .map_or_else(|| original!(record), |w| u32::from(w.upgrade) + 1)
 }
 
 #[forge::hook(offset = 0xdb7e0)]
 unsafe fn attack(r: u32) -> i32 {
-    let Some(w) = (unsafe { records::for_record(r) }) else {
+    let Some(w) = (unsafe { stats_record(r) }) else {
         return original!(r);
     };
     if w.definition.native.is_some_and(|n| matches!(n.kind, 4 | 6)) {
@@ -32,28 +41,28 @@ unsafe fn attack(r: u32) -> i32 {
 }
 #[forge::hook(offset = 0xdb88c)]
 unsafe fn affinity(r: u32) -> i32 {
-    unsafe { records::for_record(r) }
+    unsafe { stats_record(r) }
         .map_or_else(|| original!(r), |s| i32::from(s.level().affinity))
 }
 #[forge::hook(offset = 0xdb900)]
 unsafe fn sharpness_level(r: u32) -> u32 {
-    unsafe { records::for_record(r) }
+    unsafe { stats_record(r) }
         .map_or_else(|| original!(r), |s| u32::from(s.level().sharpness_level))
 }
 #[forge::hook(offset = 0xdbe74)]
 unsafe fn defense(r: u32) -> u32 {
-    unsafe { records::for_record(r) }.map_or_else(|| original!(r), |s| u32::from(s.level().defense))
+    unsafe { stats_record(r) }.map_or_else(|| original!(r), |s| u32::from(s.level().defense))
 }
 #[forge::hook(offset = 0xdb984)]
 unsafe fn element(r: u32, hand: usize) -> u32 {
-    unsafe { records::for_record(r) }.map_or_else(
+    unsafe { stats_record(r) }.map_or_else(
         || original!(r, hand),
         |s| s.elements().get(hand).map_or(0, |e| e.id().into()),
     )
 }
 #[forge::hook(offset = 0xdba5c)]
 unsafe fn magnitude(r: u32, hand: usize) -> i32 {
-    unsafe { records::for_record(r) }.map_or_else(
+    unsafe { stats_record(r) }.map_or_else(
         || original!(r, hand),
         |s| {
             s.level()
@@ -70,7 +79,7 @@ unsafe fn magnitude(r: u32, hand: usize) -> i32 {
 // 57F468. In particular DC0CC checks the class before looking up recoil.
 // Project the same record as the full page, including mutable smithy copies.
 unsafe fn native_query(record: u32, query: impl FnOnce(u32) -> u32) -> u32 {
-    if let Some(w) = unsafe { records::for_record(record) } {
+    if let Some(w) = unsafe { stats_record(record) } {
         if w.definition.native.is_none() {
             return 0;
         }
@@ -115,7 +124,7 @@ pub(crate) fn install_native_queries(base: u32) {
 
 #[forge::hook(offset = 0xdd4c4)]
 unsafe fn has_effect(record: u32, effect: u32) -> u32 {
-    let Some(w) = (unsafe { records::for_record(record) }) else {
+    let Some(w) = (unsafe { stats_record(record) }) else {
         return original!(record, effect);
     };
     if !w.definition.native.is_some_and(|n| n.kind == 13) {
@@ -132,7 +141,7 @@ unsafe fn has_effect(record: u32, effect: u32) -> u32 {
 
 #[forge::hook(offset = 0xde16c)]
 unsafe fn special(record: u32) -> u32 {
-    if let Some(s) = unsafe { records::for_record(record) } && s.definition.native.is_none() {
+    if let Some(s) = unsafe { stats_record(record) } && s.definition.native.is_none() {
         return s.definition.equipment.special_skill.into();
     }
     original!(record)
@@ -142,7 +151,7 @@ unsafe fn frenzy_affinity(record: u32) -> bool {
     if crate::equipment::traits::has_chaotic_affinity(record) {
         return true;
     }
-    if let Some(s) = unsafe { records::for_record(record) } {
+    if let Some(s) = unsafe { stats_record(record) } {
         return s.definition.equipment.special_skill == 3;
     }
     original!(record)
@@ -162,6 +171,13 @@ unsafe fn extended_melee(equipment: u32) -> bool {
 unsafe fn base_stats(stats: u32) -> u32 {
     if stats == 0 {
         return original!(stats);
+    }
+    if crate::weapon::projection::bound(stats - 4) {
+        let result = original!(stats);
+        unsafe {
+            crate::weapon::projection::after_base(stats);
+        }
+        return result;
     }
     unsafe {
         if let Some(w) = records::display(stats - 4)
@@ -258,7 +274,9 @@ unsafe fn ranged_weapon(actor: u32, mode: u32) -> u32 {
 #[forge::hook(offset = 0x29cdfc)]
 unsafe fn sharpness_grade(actor: u32, remaining: u32) -> u32 {
     if actor != 0
-        && let Some(shown) = unsafe { records::display(inventory::actor_equipment(actor)) }
+        && let equipment = unsafe { inventory::actor_equipment(actor) }
+        && !crate::weapon::projection::bound(equipment)
+        && let Some(shown) = unsafe { records::display(equipment) }
         && let Some(curve) = shown.sharpness()
     {
         return curve[..6].partition_point(|&limit| u32::from(limit) < remaining) as u32;

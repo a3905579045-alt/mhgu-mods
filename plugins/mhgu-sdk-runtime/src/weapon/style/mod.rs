@@ -234,6 +234,9 @@ pub(super) unsafe fn active_equipment(equipment: u32) -> Option<&'static Entry> 
     if equipment == 0 {
         return None;
     }
+    if let Some(extra) = crate::weapon::projection::bound_style(equipment) {
+        return extra;
+    }
     active(unsafe { profile::equipment_weapon(equipment) })
 }
 
@@ -248,6 +251,16 @@ pub(crate) fn active(weapon: u32) -> Option<&'static Entry> {
 extern "C" fn selected(weapon: u32) -> u32 {
     if controller::player_mode_active() {
         return 0;
+    }
+    if let Some(equipment) = crate::weapon::projection::local_binding()
+        && let Some(extra) = crate::weapon::projection::bound_style(equipment)
+    {
+        return extra
+            .or_else(|| {
+                unsafe { crate::weapon::records::display(equipment) }.and_then(|w| w.definition.entry)
+            })
+            .filter(|entry| entry.style.weapon == weapon)
+            .map_or(0, |entry| entry.style.id);
     }
     inventory::selected()
         .filter(|(_, entry)| entry.style.weapon == weapon)
@@ -402,9 +415,10 @@ unsafe fn init_hunter(actor: u32) -> u32 {
     if let Some(entry) = unsafe { controlled_entry(actor) } {
         let callback = entry.prepare.load(Ordering::Acquire);
         if !callback.is_null() {
+            let equipment = unsafe { inventory::actor_equipment(actor) };
             if entry.kind.is_some()
                 && let Some(display) =
-                    unsafe { crate::weapon::records::display(inventory::actor_equipment(actor)) }
+                    unsafe { crate::weapon::records::display(equipment) }
                 && let Some(model) = display.definition.model
             {
                 // Expanded equipment can carry its private motions alongside

@@ -1,8 +1,11 @@
-//! Private icon textures on GU's native category, inventory and trade sprites.
+//! GU category, inventory and trade sprites, including registered icon textures.
 use super::{gu, inventory::RegisteredEquipment, resource, set};
 use alloc::{boxed::Box, collections::BTreeMap};
 use core::ffi::{CStr, c_char};
-use mhgu_sdk::sync::Shared;
+use mhgu_sdk::{
+    equipment_session::{EquipmentIcon, Part},
+    sync::Shared,
+};
 
 mod overhead;
 
@@ -13,6 +16,107 @@ const SIZE: u32 = 64;
 
 static ICONS: Shared<BTreeMap<u8, &'static CStr>> = Shared::new(BTreeMap::new());
 static DESCRIPTORS: Shared<BTreeMap<&'static CStr, u32>> = Shared::new(BTreeMap::new());
+
+// 56EB24 reads +28 on the actual base row, not on the skin. GU bases
+// return a zero-based palette index (F6D08, CF280). Registry rarity starts at 1.
+fn native_rarity(part: Part) -> Option<u8> {
+    unsafe {
+        let tables = read(forge::mem::text_addr() + 0x1856b18);
+        if part.row == 0
+            || !super::projection::table_ready(tables, part.kind)
+            || (part.kind <= 5 && read(tables + 28 + 4 * u32::from(part.kind)) == 0)
+        {
+            return None;
+        }
+        let base = gu!(0x13c208, tables, u32::from(part.kind), u32::from(part.row));
+        if base == 0 || (part.kind <= 5 && read(base + 4) == 0) {
+            return None;
+        }
+        let vt = read(base);
+        if vt == 0 || read(vt + 28) == 0 {
+            return None;
+        }
+        let get: unsafe extern "C" fn(u32) -> u32 = core::mem::transmute(read(vt + 28));
+        let index = get(base);
+        (index < 11).then(|| index as u8 + 1)
+    }
+}
+
+pub(crate) unsafe extern "C" fn resolve(
+    part: Part,
+    registered: bool,
+    rarity: u8,
+    out: *mut EquipmentIcon,
+) -> bool {
+    if out.is_null() || rarity > 11 {
+        return false;
+    }
+    let (slot, rarity) = if registered && part.row == 0 {
+        let Some((_, weapon)) = super::inventory::weapon_type(part.kind) else {
+            return false;
+        };
+        (weapon.icon, rarity.max(1))
+    } else if registered {
+        let Some(entry) = super::inventory::definition(part.row)
+            .filter(|w| w.equipment.weapon.get() == part.kind)
+        else {
+            return false;
+        };
+        (
+            entry.kind.icon,
+            if rarity == 0 {
+                entry.equipment.rarity
+            } else {
+                rarity
+            },
+        )
+    } else {
+        if !matches!(part.kind, 1..=11 | 13..=21) {
+            return false;
+        }
+        let slot = unsafe { gu!(0x560c5c, 0, u32::from(part.kind)) } as u8;
+        (
+            slot,
+            if rarity == 0 {
+                native_rarity(part).unwrap_or(1)
+            } else {
+                rarity
+            },
+        )
+    };
+    let mut texture = [0; 72];
+    let crop = if slot < FIRST_PRIVATE {
+        // Atlas 1 is the 48 px variant. GU handles the non-linear slot order.
+        let mut uv = [0f32; 4];
+        unsafe { gu!(0x560918, 0, 1, u32::from(slot), uv.as_mut_ptr() as u32) };
+        let path = b"eng/GUI/99_texture/HD_cmn_icon_GSM_NOMIP.tex";
+        texture[..path.len()].copy_from_slice(path);
+        uv.map(|n| n as u16)
+    } else {
+        let Some(path) = ICONS.with(|icons| icons.get(&slot).copied()) else {
+            return false;
+        };
+        let bytes = path.to_bytes();
+        for (byte, &src) in texture.iter_mut().zip(bytes) {
+            *byte = if src == b'\\' { b'/' } else { src };
+        }
+        texture[bytes.len()..bytes.len() + 4].copy_from_slice(b".tex");
+        [0, 0, SIZE as u16, SIZE as u16]
+    };
+    let rgba = unsafe { gu!(0x560ef0, 0, u32::from(rarity - 1), 1) };
+    let [r, g, b, a] = rgba.to_le_bytes();
+    let tint = u32::from_be_bytes([a, r, g, b]);
+    unsafe {
+        out.write(EquipmentIcon {
+            slot,
+            rarity,
+            crop,
+            tint,
+            texture,
+        });
+    }
+    true
+}
 
 pub(crate) unsafe fn equipment(
     panel: u32,

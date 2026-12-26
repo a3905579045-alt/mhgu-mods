@@ -195,6 +195,7 @@ unsafe fn resolve(manager: u32, hit: u32) -> u32 {
 
 #[forge::hook(offset = 0x29cec4)]
 unsafe fn tick(actor: u32) -> u32 {
+    crate::weapon::projection::tick(actor);
     if !HAS_PENDING.load(Acquire) {
         return original!(actor);
     }

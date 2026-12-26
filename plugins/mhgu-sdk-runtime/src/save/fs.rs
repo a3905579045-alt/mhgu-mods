@@ -45,6 +45,10 @@ impl Drop for File {
     }
 }
 
+pub(super) fn exists(path: &CStr) -> Result<bool> {
+    Ok(File::open(path, 1)?.is_some())
+}
+
 pub(crate) fn read(path: &CStr, limit: usize) -> Result<Option<Vec<u8>>> {
     let Some(file) = File::open(path, 1)? else {
         return Ok(None);

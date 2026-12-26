@@ -414,7 +414,11 @@ unsafe fn resolve_affinity(
 ) -> u32 {
     unsafe {
         let (mut result, zone) = weights::resolve(actor, hit, target, || {
+            let previous = crate::weapon::projection::before_affinity(actor, hit, target, part);
             let result = original!(manager, hit, target, part, actor, affinity);
+            if let Some(value) = previous {
+                crate::gu::set(hit, 144, value);
+            }
             let zone = crate::monster::damage::observed_zone(actor, hit, target, part);
             (result, zone)
         });

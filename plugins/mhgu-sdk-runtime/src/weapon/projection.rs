@@ -1,0 +1,491 @@
+//! Optional GU box page and private cEquip overrides. No changes to the save's seven slots.
+use super::{gu, inventory, quest_equipment, read, set, style};
+use crate::equipment::private_weapon;
+use crate::save::extension;
+use mhgu_sdk::{
+    equipment_session::{self as api, Loadout},
+    sync::Shared,
+};
+
+mod battle;
+pub(crate) use battle::{before_affinity, guarded, in_battle, melee, tick};
+pub(super) use battle::{enter, leave};
+mod box_menu;
+mod element;
+mod preview;
+mod scene_menu;
+pub(super) mod smithy_menu;
+mod status_menu;
+mod vitals;
+pub(crate) use box_menu::input;
+pub(crate) use scene_menu::{native_back, publish_menus};
+
+// Keep the registry entry beside the exact private cEquip. The old and new
+// equipment can coexist during refresh. GU only ever sees a native style byte.
+#[derive(Clone, Copy)]
+pub(crate) struct Projected {
+    pub view: Loadout,
+    extra: Option<&'static style::Entry>,
+}
+
+static ACTIVE: Shared<Option<Projected>> = Shared::new(None);
+
+pub(crate) fn reset() {
+    scene_menu::reset();
+    smithy_menu::reset();
+    battle::reset();
+    if ACTIVE.with(|v| v.is_some()) {
+        quest_equipment::refresh(None);
+    }
+    ACTIVE.with(|v| *v = None);
+    box_menu::reset();
+}
+
+fn global(offset: u32) -> u32 {
+    unsafe { read(forge::mem::text_addr(), offset) }
+}
+
+fn flags() -> u32 {
+    let scene = global(0x188ca48);
+    if scene == 0
+        || !matches!(unsafe { read::<u32>(scene, 28) }, 2..=4)
+        || inventory::hunter_equipment().is_none()
+    {
+        return api::BLOCKED;
+    }
+    let mut flags = match unsafe { read::<u8>(scene, 76) } {
+        0 | 7 => api::HUB,
+        1..=6 => 0,
+        _ => api::BLOCKED,
+    };
+    if online() {
+        flags |= api::ONLINE;
+    }
+    if mhgu_sdk::scene::Scene::has_quest_data() {
+        flags |= api::QUEST_READY;
+    }
+    flags
+}
+
+fn online() -> bool {
+    let network = global(0x18843f0);
+    network != 0 && unsafe { gu!(0x227ba8, network) != 0 }
+}
+
+pub(crate) fn install(base: u32) {
+    private_weapon::install(base);
+    box_menu::install(base);
+    battle::install(base);
+}
+
+pub(crate) extern "C" fn art_limit(style: u8) -> api::ArtLimit {
+    if style > 5 {
+        return api::ArtLimit::default();
+    }
+    let base = forge::mem::text_addr();
+    // 2778AC and 54AD6C use separate tables for slot count and SP limit.
+    unsafe {
+        api::ArtLimit {
+            slots: read::<u32>(base, 0x1628430 + 4 * u32::from(style)).min(3) as u8,
+            sp: read(base, 0x16398ac + u32::from(style)),
+        }
+    }
+}
+
+pub(crate) unsafe extern "C" fn art(
+    kind: u16,
+    id: u16,
+    name: *mut *const core::ffi::c_char,
+) -> bool {
+    let player = global(0x1897f78);
+    let mgr = global(0x1885b58);
+    // 548B7C filters the character's unlocked list with the native category.
+    if player == 0
+        || mgr == 0
+        || (kind != 0 && !(7..=21).contains(&kind))
+        || kind == 12
+        || !(1..=u16::from(crate::save::styles::LAST_ART)).contains(&id)
+        || unsafe {
+            gu!(0x524040, player, u32::from(id)) == 0
+                || gu!(
+                    0x277848,
+                    mgr,
+                    u32::from(kind).wrapping_sub(7),
+                    u32::from(id)
+                ) == 0
+        }
+    {
+        return false;
+    }
+    if !name.is_null() {
+        unsafe { *name = art_text(id, 0) };
+    }
+    true
+}
+
+// 62FB78 reads the name and the short description from offsets 0 and 2
+// of the same four-string block in hunterArtsData.
+fn art_text(id: u16, offset: u32) -> *const core::ffi::c_char {
+    let data = global(0x1896b98);
+    let text = global(0x1896b9c);
+    unsafe {
+        if data != 0 && text != 0 && read::<u32>(data, 28) != 0 {
+            let row = gu!(0x4cf2d0, data, u32::from(id));
+            if row != 0 {
+                return gu!(0xb84114, text, 4 * read::<u32>(row, 4) + offset) as *const _;
+            }
+        }
+    }
+    core::ptr::null()
+}
+
+extern "C" fn art_description(id: u16) -> *const core::ffi::c_char {
+    art_text(id, 2)
+}
+
+// Registered IDs never share the native equipment kind namespace. Passing
+// kind zero to art() above selects the shared (non-exclusive) Hunter Arts.
+pub(crate) extern "C" fn registered(kind: u16, id: u16, upgrade: u16) -> u32 {
+    super::records::DisplayEquipment::registered(id, upgrade)
+        .filter(|w| {
+            w.definition.equipment.weapon.get() == kind
+                && !w.definition.kind.ranged
+                && w.definition.model.is_some()
+        })
+        .and_then(|w| w.definition.entry)
+        .map_or(u32::MAX, |entry| u32::from(entry.style.art_slots.min(3)))
+}
+
+pub(crate) unsafe extern "C" fn parameter(actor: u32, key: u32, out: *mut i32) -> bool {
+    // The public API accepts a raw actor ID. Check the current local owner
+    // before following the actor pointer, including during slot replacement.
+    if actor == 0
+        || key == 0
+        || out.is_null()
+        || !private_weapon::active()
+        || unsafe { super::local_hunter() } != actor
+    {
+        return false;
+    }
+    let eq = unsafe { inventory::actor_equipment(actor) };
+    // During a refresh two cEquip objects can point at the same actor.
+    // A preview or another hunter must not inherit a borrowed cEquip's parameters.
+    let Some(value) = private_weapon::get(eq, |projected| {
+        if unsafe { read::<u32>(eq, 1292) } != actor {
+            return None;
+        }
+        projected
+            .view
+            .weapon
+            .parameters
+            .iter()
+            .find(|p| p.key == key)
+            .map(|p| p.value)
+    })
+    .flatten() else {
+        return false;
+    };
+    unsafe { out.write(value) };
+    true
+}
+
+pub(crate) fn negative_affinity(record: u32) -> Option<u8> {
+    private_weapon::get(record.checked_sub(24)?, |p| p.view.weapon.negative_affinity)
+}
+
+pub(super) fn model(eq: u32) -> Option<super::records::DisplayEquipment> {
+    let id = private_weapon::get(eq, |v| v.view.weapon.registered_look)?;
+    if id == 0 {
+        return None;
+    }
+    super::records::DisplayEquipment::registered(id, 0)
+}
+
+// 13C208 reads the row count before checking the requested row. During
+// scene setup the table can still be absent.
+pub(super) fn table_ready(tables: u32, kind: u16) -> bool {
+    let offset = match kind {
+        1..=5 => 60,
+        6 => 248,
+        7..=11 => 80 + 4 * u32::from(kind - 7),
+        13..=21 => 100 + 4 * u32::from(kind - 13),
+        _ => return false,
+    };
+    tables != 0 && unsafe { read::<u32>(tables, offset) != 0 }
+}
+
+fn extra_styles(kind: u16) -> impl Iterator<Item = &'static style::Entry> {
+    style::entries(u32::from(kind).wrapping_sub(7))
+        .filter(move |e| kind != 12 && (7..=21).contains(&kind) && e.kind.is_none())
+}
+
+fn extra_limit(entry: &style::Entry) -> api::ArtLimit {
+    let mut limit = art_limit(0);
+    if entry.style.independent || entry.style.art_slots != 0 {
+        limit.slots = entry.style.art_slots;
+    }
+    limit
+}
+
+pub(super) static STYLES: api::StyleService = api::StyleService {
+    get: style_record,
+    art_description,
+    project: project_style,
+};
+
+unsafe extern "C" fn style_record(kind: u16, index: u32, out: *mut api::StyleRecord) -> bool {
+    let Some(entry) = extra_styles(kind).nth(index as usize) else {
+        return false;
+    };
+    let Some(out) = core::ptr::NonNull::new(out) else {
+        return false;
+    };
+    unsafe {
+        out.write(api::StyleRecord {
+            id: entry.style.id as u16,
+            limit: extra_limit(entry),
+            name: entry.name.as_ptr(),
+            details: entry.details.as_ptr(),
+        });
+    }
+    true
+}
+
+fn valid(projected: &Projected) -> bool {
+    let loadout = &projected.view;
+    let tables = global(0x1856b18);
+    if tables == 0
+        || loadout.style > 5
+        || loadout.skills.iter().any(|&id| id >= 352)
+        || loadout.elements.iter().any(|&id| !(0..=9).contains(&id))
+    {
+        return false;
+    }
+    for (i, part) in loadout.parts.iter().enumerate() {
+        if i == 0 {
+            if !(7..=21).contains(&part.kind)
+                || part.kind == 12
+                || !(1..=255).contains(&part.row)
+                || loadout.appearances[0] > 255
+            {
+                return false;
+            }
+        } else if usize::from(part.kind) != i {
+            return false;
+        }
+        if part.row != 0 {
+            if !table_ready(tables, part.kind) {
+                return false;
+            }
+            for row in [part.row, loadout.appearances[i]] {
+                if row != 0
+                    && unsafe { gu!(0x13c208, tables, u32::from(part.kind), u32::from(row)) == 0 }
+                {
+                    return false;
+                }
+            }
+        }
+    }
+    let w = &loadout.weapon;
+    let kind = loadout.parts[0].kind;
+    let mut limit = projected
+        .extra
+        .map_or_else(|| art_limit(loadout.style), extra_limit);
+    let mut art_kind = kind;
+    if w.registered_kind == 0 && (w.registered_id != 0 || w.registered_look != 0) {
+        return false;
+    }
+    if w.registered_kind != 0 {
+        let slots = registered(w.registered_kind, w.registered_id, w.upgrade);
+        if slots > 3
+            || kind != 7
+            || loadout.style != 0
+            || loadout.appearances[0] != 0
+            || (w.registered_look != 0 && registered(w.registered_kind, w.registered_look, 0) > 3)
+        {
+            return false;
+        }
+        limit.slots = slots as u8;
+        art_kind = 0;
+    }
+    if !private_weapon::valid(tables, kind, w) {
+        return false;
+    }
+    if loadout.sp & !7 != 0 || loadout.sp.count_ones() > u32::from(limit.sp) {
+        return false;
+    }
+    for (i, &id) in loadout.arts.iter().enumerate() {
+        if id == 0 && loadout.sp & (1 << i) == 0 {
+            continue;
+        }
+        if i >= usize::from(limit.slots)
+            || loadout.arts[..i].contains(&id)
+            || !unsafe { art(art_kind, id, core::ptr::null_mut()) }
+        {
+            return false;
+        }
+    }
+    true
+}
+
+pub(crate) unsafe extern "C" fn project(data: *const Loadout) -> bool {
+    apply(unsafe { data.as_ref() }.map(|&view| Projected { view, extra: None }))
+}
+
+unsafe extern "C" fn project_style(data: *const Loadout, id: u16) -> bool {
+    let Some(&view) = (unsafe { data.as_ref() }) else {
+        return false;
+    };
+    if view.style != 0 || view.weapon.registered_kind != 0 {
+        return false;
+    }
+    let Some(entry) = extra_styles(view.parts[0].kind).find(|e| e.style.id == u32::from(id)) else {
+        return false;
+    };
+    apply(Some(Projected {
+        view,
+        extra: Some(entry),
+    }))
+}
+
+fn apply(next: Option<Projected>) -> bool {
+    if extension::listener().is_none() {
+        return false;
+    }
+    if next.as_ref().is_some_and(|view| !valid(view)) {
+        return false;
+    }
+    fn identity(p: &Projected) -> (&Loadout, Option<u32>) {
+        (&p.view, p.extra.map(|e| e.style.id))
+    }
+    if ACTIVE.with(|a| a.as_ref().map(identity) == next.as_ref().map(identity)) {
+        return true;
+    }
+    if !quest_equipment::refresh(next.as_ref()) {
+        return false;
+    }
+    if next.is_some_and(|v| v.view.events & api::MELEE != 0) {
+        crate::monster::damage::enable();
+    }
+    if next.is_some_and(|v| v.view.events & api::ELEMENT_DAMAGE != 0) {
+        element::enable();
+    }
+    ACTIVE.with(|a| *a = next);
+    true
+}
+
+pub(crate) extern "C" fn projected() -> bool {
+    ACTIVE.with(|v| v.is_some())
+        && !online()
+        && inventory::hunter_equipment().is_some()
+        && !matches!(
+            mhgu_sdk::scene::Scene::quest_rank(),
+            Some(mhgu_sdk::monster::QuestRank::Arena)
+        )
+}
+
+pub(super) fn selected(source: u32) -> Option<Projected> {
+    if !projected()
+        || (inventory::hunter_equipment() != Some(source)
+            && !unsafe { inventory::is_local_room(source) })
+    {
+        return None;
+    }
+    ACTIVE.with(|v| *v)
+}
+
+// Keep native inventory queries independent of the hunter manager during startup.
+pub(super) fn local_binding() -> Option<u32> {
+    if !private_weapon::active() {
+        return None;
+    }
+    let eq = unsafe { inventory::local_equipment() };
+    bound(eq).then_some(eq)
+}
+
+pub(crate) fn bound(eq: u32) -> bool {
+    private_weapon::get(eq, |_| ()).is_some()
+}
+/// Some(None) is a private loadout with no extra GU style. Never look up
+/// the Classic preference for these equipment records.
+pub(super) fn bound_style(eq: u32) -> Option<Option<&'static style::Entry>> {
+    private_weapon::get(eq, |p| p.extra)
+}
+
+pub(super) fn forget(eq: u32) {
+    private_weapon::remove(eq);
+}
+
+pub(super) unsafe fn fill(dest: u32, projected: &Projected) -> bool {
+    let view = &projected.view;
+    let w = &view.weapon;
+    let display = if w.registered_kind == 0 {
+        None
+    } else {
+        let Some(weapon) = super::records::DisplayEquipment::registered(w.registered_id, w.upgrade)
+        else {
+            return false;
+        };
+        Some(weapon)
+    };
+    if !private_weapon::bind(dest, projected) {
+        return false;
+    }
+    super::records::remember(dest, display);
+    unsafe {
+        for (i, part) in view.parts.iter().enumerate() {
+            let record = dest + 24 + i as u32 * 44;
+            // Retain GU's vtable and the destination-owned skill scratch pointer at +40.
+            set(record, 4, [0u32; 9]);
+            set(record, 4, part.kind);
+            set(record, 6, part.row);
+            if i == 0 {
+                set(record, 4, part.kind | (u16::from(w.level.level - 1) << 5));
+                // Only the private record holds the modification flags or kinsect.
+                match part.kind {
+                    11 | 13 => set(record, 16, u32::from(w.modifications)),
+                    20 => set(record, 16, w.insect),
+                    _ => {}
+                }
+            } else if i < 6 {
+                // GU DB09C selects +8 for armour visuals and keeps +6 for combat.
+                set(record, 8, view.appearances[i]);
+            }
+            gu!(0xe1018, dest + 4, i as u32, 0xffff);
+        }
+        set(dest, 1236, (view.parts[0].kind - 7) as u8);
+        set(dest, 1241, view.style);
+        set(dest, 576, view.arts);
+        set(dest, 582, u16::from(view.sp));
+    }
+    true
+}
+
+/// DEE34 has collected the seven native records. Replace base equipment values before
+/// E1FE4 applies GU's independent food, item and quest modifiers.
+pub(super) unsafe fn after_base(stats: u32) {
+    let Some(view) = private_weapon::get(stats - 4, |p| p.view) else {
+        return;
+    };
+    unsafe {
+        set(stats, 332, view.attack);
+        set(stats, 334, view.affinity);
+        set(stats, 338, view.elements);
+        set(stats, 342, view.amounts);
+        set(stats, 346, view.defense);
+        set(stats, 348, view.resistances);
+        // The native calculation already consumed the private weapon level
+        // (sharpness, coatings, shell rows, melodies, phials and kinsect).
+        let skills = read::<u32>(stats, 392);
+        if skills != 0 {
+            core::ptr::write_bytes((skills + 4) as *mut u8, 0, 964);
+            set(skills, 928, view.skills);
+            set(skills, 968, [0xffu8; 20]);
+            let mut bits = [0u32; 11];
+            for id in view.skills.into_iter().filter(|&id| id != 0) {
+                bits[usize::from(id / 32)] |= 1u32 << (id % 32);
+            }
+            set(skills, 988, bits);
+        }
+    }
+}

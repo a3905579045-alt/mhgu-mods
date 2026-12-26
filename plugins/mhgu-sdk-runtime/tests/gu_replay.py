@@ -603,6 +603,16 @@ class Game:
                 else:
                     assert kind in (21, 22)
                     name = names[info >> 8]
+                    sym = tags[6] + 16 * (info >> 8)
+                    # STB_WEAK + SHN_UNDEF has a null address when no host
+                    # supplies the symbol. Strong imports still trap if called.
+                    if (
+                        b[sym + 12] >> 4 == 2
+                        and b[sym + 14 : sym + 16] == bytes(2)
+                        and name not in services
+                    ):
+                        self.put(base + dest, 0)
+                        continue
                     if name not in imports:
                         # Import thunks must never overlap the NRO's text or BSS.
                         p = imports[name] = self.alloc(4)

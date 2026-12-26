@@ -1,11 +1,12 @@
 //! Shared weapon catalogues in the native Buy Weapon and Forge Weapon selectors.
 //! Panel 2 consumes GU's 8-row catalogue, and smithy panel 10 its recipe.
 use super::{Offer, global, has_offers, inventory, offers, read};
+use crate::weapon::projection::smithy_menu;
 use alloc::vec::Vec;
 use core::sync::atomic::{AtomicU32, Ordering};
 use core::{cell::Cell, ffi::CStr};
 use forge::log::prelude::info;
-use mhgu_sdk::sync::Shared;
+use mhgu_sdk::{equipment_session as api, sync::Shared};
 
 mod native;
 mod page;
@@ -221,7 +222,11 @@ unsafe fn update(owner: u32, place: Place, original: impl FnOnce() -> u32) -> Op
         }
         if !place.category(owner) {
             crate::weapon::model::clear_preview();
-            return None;
+            let scene = match place {
+                Place::Shop => api::SHOP,
+                Place::Smith => api::SMITHY,
+            };
+            return smithy_menu::update(owner, scene, original);
         }
         let loaded = crate::save::character_loaded();
         let weapons = weapon_categories(place);

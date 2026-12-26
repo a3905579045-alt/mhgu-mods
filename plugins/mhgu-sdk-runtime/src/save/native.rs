@@ -1,17 +1,18 @@
+use super::extension::notify;
 use super::{CHARACTER, CharacterData, Header, Save, VERSION, fs};
 use crate::equipment::{grid, inventory::Bank};
 use alloc::vec::Vec;
 use alloc::{ffi::CString, format};
 use core::ffi::CStr;
 use forge::{fs::savedata, log::prelude::error};
-use mhgu_sdk::sync::Shared;
+use mhgu_sdk::{equipment_session as events, sync::Shared};
 
 // Includes three usage counters per registered u16 weapon type.
 const LIMIT: usize = 2 * 1024 * 1024;
 
-struct Mount;
+pub(super) struct Mount;
 impl Mount {
-    fn open() -> fs::Result<Self> {
+    pub(super) fn open() -> fs::Result<Self> {
         if savedata::mount() {
             Ok(Self)
         } else {
@@ -165,6 +166,7 @@ fn use_character(slot: u8, result: fs::Result<Session>) {
     SESSION.with(|session| *session = save);
     crate::equipment::fallback::load_character();
     crate::item::finish_character_load();
+    notify(events::LOAD, slot);
 }
 
 fn write_checked(path: &CStr, bytes: &[u8]) -> fs::Result<()> {
@@ -261,6 +263,7 @@ fn begin(slot: u8) {
         })
     });
     PENDING.with(|pending| *pending = Some((slot, file)));
+    notify(events::SNAPSHOT, slot);
 }
 
 fn finish(success: bool) {
@@ -268,6 +271,7 @@ fn finish(success: bool) {
         return;
     };
     if !success {
+        notify(events::ABORTED, slot);
         return;
     }
     if let Some(file) = file {
@@ -292,11 +296,15 @@ fn finish(success: bool) {
                     }
                 });
                 error!("mhgu-sdk: failed to save character data slot={slot}: {reason}");
+                notify(events::INTERRUPTED, slot);
+                return;
             }
         }
     } else if !character_loaded() {
         use_character(slot, load(slot));
+        return;
     }
+    notify(events::COMMITTED, slot);
 }
 
 unsafe fn read<T: Copy>(p: u32, offset: u32) -> T {

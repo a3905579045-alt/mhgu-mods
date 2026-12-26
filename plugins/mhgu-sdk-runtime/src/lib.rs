@@ -52,6 +52,7 @@ mod entry {
             equipment::install_inventory(base);
         }
         save::install(base);
+        save::extension::publish();
         world_contact::install(base);
         ground_hold::install(base);
         crate::hunter_interaction::install();

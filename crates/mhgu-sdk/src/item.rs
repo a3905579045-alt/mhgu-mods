@@ -6,6 +6,27 @@
 
 use core::ffi::CStr;
 
+/// Resolve the current language's material name, including registered items.
+/// Copies the text while the GU item message table is live.
+#[cfg(all(target_arch = "arm", target_endian = "little"))]
+pub fn name(id: u16) -> Option<alloc::string::String> {
+    use crate::memory::{entry, singleton};
+    if id == 0 || id == u16::MAX || !crate::service::on_game_thread() {
+        return None;
+    }
+    unsafe {
+        let gmd = singleton(0x18583ac)?;
+        let lookup: unsafe extern "C" fn(u32, u32) -> *const core::ffi::c_char =
+            core::mem::transmute(entry(0xb84114));
+        let ptr = lookup(gmd.addr(), u32::from(id) * 2);
+        if ptr.is_null() {
+            return None;
+        }
+        let text = CStr::from_ptr(ptr).to_str().ok()?;
+        (!text.is_empty()).then(|| text.into())
+    }
+}
+
 /// Number of retail `rItemData` rows in GU 1.4 (`0..=2990`, where `0` is empty).
 pub const NATIVE_ITEM_COUNT: u16 = 2991;
 /// First custom item ID available to content plugins and JSON manifests.
@@ -120,9 +141,7 @@ pub struct ItemDefinition {
 
 #[cfg(all(target_arch = "arm", target_endian = "little"))]
 mod runtime {
-    use super::{
-        ItemDefinition, ItemRowData, ItemText, LANGUAGE_SLOTS, is_valid_custom_item_id,
-    };
+    use super::{ItemDefinition, ItemRowData, ItemText, LANGUAGE_SLOTS, is_valid_custom_item_id};
     use core::{ffi::c_char, marker::PhantomData, ptr};
 
     /// FFI payload passed across the `mhgu::ItemRegistry` (`ITM1`) ABI boundary.

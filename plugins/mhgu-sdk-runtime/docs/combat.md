@@ -14,6 +14,8 @@
 
 每次调用独立保存判定、目标和受击行。返回时恢复外层状态，只向订阅方派发已匹配且接受正值的记录（`source` 为 `DamageSource::NONE`）。跳过未提交的接触和未显式上报的独立部位写入。内容插件通过 `report_hunter_damage` 提交的合法正值事件会原样保留可选 `source`（可为 `DamageSource::NONE` 或自定义 `(namespace, kind)`）并转发给当前订阅方。物种回调仍要求本机控制怪物。参见[成品回放](../../mhgu-utilities/tests/verify_damage_numbers.py)。
 
+[私有配装的战斗回调](../src/weapon/projection/battle.rs)复用同一条命中链。会心修正只在斩打权重生效期间应用，原版判定后恢复。记录命中时保存攻击者，GU 接受正伤害后才派发一次近战事件。装备提供方不重复绑定风格的 `HitHooks`。属性伤害倍率由提供方显式订阅，在 `0x1772A0` 应用，退出战斗即清除。
+
 ## 战斗判定、规则与格挡转接
 
 ### 猎人攻击结算链

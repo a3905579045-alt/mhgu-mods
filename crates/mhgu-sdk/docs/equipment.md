@@ -153,3 +153,54 @@ SDK 实例的工房列表预留一行同名强化，另有七个派生目标。�
 - 构造常驻 `TraitTemplate::new(name, schema, instantiate)`，与特效共用 `equipment` 模块中的参数和目标类型。
 - **事件回调**。按需实现 `on_evade`（`TraitEvadeContext`）、`on_art_gauge`（`TraitArtGaugeContext`，来源为 `Hit`、`Other`、`Alchemy`）、`on_crit_roll`（`TraitCritContext`）、`on_stats`（`TraitStatsContext`）、`query_chaotic_affinity` 与 `query_named`。
 - 在游戏线程用 `manager.traits()` 注册和查询。`equipment::traits::combat_fx` 提供原生斩味恢复、回避装填、狩技槽增加、技能查询与音效反馈。
+
+### 弩炮特殊射击表
+
+游戏线程可用 [`weapon::native::SpecialShot`](../src/weapon/native.rs) 的 `rapid(row)` 和 `siege(row)` 查询 GU 速射、蹲射表，取得弹种编号与连发数或蹲射装填数。行号 0、数据未就绪或行越界返回 `None`。GU 的 `0x13F298` 和 `0x13F2A0` 分别从 `0x1856B18` 单例的 +256、+264 取表，表 +100 为行数，+108 指向 8 字节记录，记录 +4、+5 为弹种和数量。此查询只读，无需注册内容。
+
+### 狩猎笛与猎虫
+
+游戏线程通过 [`weapon::native`](../src/weapon/native.rs) 读取 GU 1.4 当前加载的表。接口仅返回复制出的值，无需注册。表未就绪、索引越界或调用线程不符时，单项查询返回 `None`，旋律列表可为空。名称按当前语言通过 `0xB84114` 查询。
+
+- 狩猎笛（装备类别 19）的等级行 +18 为 `song`。`horn_notes(song)` 从 `0x1856B18` 单例 +452 的 `fueMusicData` 读取 8 字节记录 +4 至 +6，原版 0–49 行均有效。
+- `HornMelody::for_song(song)` 按 `0x13F2C0` 的规则扫描 +460 的 `fueMusicScData` 前 75 行。12 字节记录 +4 至 +7 的每个非零音必须属于该笛，+8 为效果行号。原生判定 `0x11C93F0` 将最新输入与 +4 比较，因此返回的 `notes` 已按吹奏顺序反转，忽略零位即可。保留原谱号顺序及同效果的不同谱。
+- `HornMelody::name()` 沿用 `0x581308` 的查法。从单例 +456 的 `fueMusicInfData` 取 16 字节记录 +4 的消息号，乘三后取 `0x1856B60` 的每组三条文本中的标题。
+- 操虫棍（装备类别 20）的 `kinsect_name(id)` 可查当前虫种及初始种。与 `0x5838E0` 一致，按单例 +268 的 `insectData` 取 56 字节记录 +52 的消息号，查询 `0x1856B64`。文件中该字段在行首，由 `0xED7D8` 展开。
+
+## 可选装备会话
+
+[equipment_session](../src/equipment_session.rs) 通过 `mhgu::EquipmentSessionV3`（`EQS3`）向一个常驻提供方开放本机猎人的装备管理页、独立角色文件、共用扣料和私有装备副本。通过 `scene::when_ready` 在游戏线程调用 `register`，传入 `Listener`、文件名前缀和扩展名。服务复制描述符，回调和接收缓冲区只在调用期间借用。无提供方、未选定角色或未匹配对象时保留 GU 原有流程。
+
+| 调用或事件 | 约定 |
+| --- | --- |
+| `Listener::character` | `LOAD` 给出角色槽和八字节身份。身份为零时停用会话。`SNAPSHOT` 时可调用 `stage`，再用 `read_file` 读取 `TEMP` 检查内容。`COMMITTED` 后调用 `finish(slot, true)`，`ABORTED` 时可撤回当前暂存，`INTERRUPTED` 要保留待恢复数据。文件格式、版本、重试和冲突处理由提供方决定 |
+| `Listener::menu` | `ENTRY` 查询原版装备管理菜单的追加项，返回 `DISPLAY` 和一行非空文字启用，返回 `PASS` 保留六项。`OPEN` 和 `ROOT` 进入页面，`INPUT` 收到 GU 按键与场景标志，`CLOSED` 释放临时状态。子页面返回 `DISPLAY` 时提交至多六行 UTF-8 文本和选中行，宿主同步光标、高亮和行首标记。`PASS` 交回 GU，`DISMISS` 关闭页面并消费当前按键 |
+| `enable_menus()` | 已注册的提供方按需启用 `mhgu::EquipmentMenuV3`（`EQM3`）。个人状态、铁匠工房、装备店分别发送 `STATUS`、`SMITHY`、`SHOP`。开始菜单的「装备详情」也发送 `STATUS`，本次打开和后续 `INPUT` 的 flags 含 `EQUIPMENT_DETAILS`，可据此默认选中武器。首次事件不携带进入时的确认键。返回 `OVERLAY` 后由提供方绘制，逐帧收到 `INPUT`，返回 `PASS` 时原生控制器继续处理。鼠标等非手柄输入退出最外层时可返回 `BACK`，由宿主在本次更新中执行一次返回。两个 `STATUS` 入口在原版窗口初始化前请求接管，接管后退出时只调用取消音效和关闭流程。退出和强制关闭释放临时状态 |
+| `equipment_icon(part, registered, rarity)` | 在游戏线程按装备本体查询。原版部件和扩展武器分别传入各自的类型与行号。返回图标槽、相对 `nativeNX` 的 TEX 路径、像素裁剪框、1–11 级稀有度及 ARGB 颜色。省略稀有度时沿用原表或注册值。第 0 行查询部位或武器类型图标。原版与扩展类型均默认使用第 1 档颜色。未注册的扩展类型或无效参数返回 `None` |
+| `registered_weapon_name(kind)` | 在游戏线程读取武器插件登记的类型名称，返回独立字符串。没有对应注册时返回 `None`。扩展类型号与 GU 装备种类号分开解释 |
+| `preview`、`sharpness` | 装备箱、工房和商店可传递候选部件供 GU 原生试穿模型使用。个人状态和装备详情不创建试穿场景。传入 `None` 恢复当前外观。可按原生表行读取锋利度曲线。试穿不调用 `project` |
+| `vitals`、`status_values` | 在游戏线程读取体力、耐力上限和本机猎人当前私有副本的 GU 结算结果。攻击、会心、防御、双属性与五耐性均为有符号值。没有有效副本时 `status_values` 返回 `None`。村庄或集会所可以用 `native_status` 单独读取原穿戴的武器名及状态，无需解除私有副本。耐性依次为火、水、雷、冰、龙，武器属性编号仍按 GU 编码 |
+| `balance`、`stock`、`credit` | 查询钱包与素材，预检或实际发放一笔款项。超过钱包上限时拒绝整笔入账 |
+| `progress`、`cost` | 查询角色进度，按 GU 钱包和至多四种普通素材分别预检或扣除。不允许以原生装饰品充当共用素材 |
+| `art_limit`、`hunter_arts`、`allows_art` | 按 GU 风格取得狩技栏和 SP 上限，按原生装备类别查询当前猎人已解锁且可用的狩技 |
+| `extra_styles(kind)`、`project_style(loadout, id)` | 可选的 `mhgu::EquipmentStylesV1`（`EYS1`）按原生装备类别列出已注册的额外风格、说明、狩技槽和 SP 上限。用 `u16` 单独提交风格编号，`Loadout.style` 保持公会索引 0。缺服务、类别不符或独立武器均不会绑定额外风格 |
+| `art_description(id)` | 从同一可选服务复制 GU 狩技的本地化简短说明。无服务或无法读取时返回 `None` |
+| `project`、`projected` | 提交已计算的 `Loadout` 或传入 `None` 恢复原装备。检查模型表行、风格、狩技和弹种，匹配时仅改猎人的私有副本。固定斗技配装、联机、猎猫及其他猎人不应用个人副本 |
+| `registered(kind, id, upgrade)` | 通过注册器核对具有可用模型的独立近战武器，返回此风格的狩技栏位数。强化从 0 开始，缺定义或类型不匹配返回 `None`。狩技查询类别 0 只返回通用狩技 |
+| `parameter(actor, tag)` | 只读取当前猎人所绑定的私有装备参数。键是四字节，值是有符号 32 位整数。其他猎人、普通装备、未提交参数时返回 `None`。参数的含义由提交者和使用方约定 |
+| `Listener::battle` | 仅派发已订阅的事件。拔收刀时设置 `BattleReply.update_stats` 才提交返回的绝对属性值。成功格挡及近战命中后可请求一次锋利度回复。内容方负责条件、数值和资源清理 |
+
+`Loadout.parts` 保存七个实际部位，`appearances` 只存同类外观 ID，零表示沿用本体。武器的 `WeaponData.level` 是独立的 [NativeWeaponLevel](../src/weapon/native.rs)。传入枪管改造前的武器攻击，配装总攻击已经计入枪管。可选 `sharpness` 填七色累计终点，末项 450，全零使用等级行的 `kire_type`。改造旗标、猎虫、二名与特殊能力也由实际武器提交。
+
+`Loadout.events` 可按需启用以下能力。
+
+- `TICK` 允许提供方在拔收刀或计时回调中用 `BattleReply.ticking` 请求下一次更新。计时回调的 `elapsed` 为当前猎人本次经过的 GU 时间单位，每秒 60 单位，允许小数。返回 `false` 的 `ticking` 停止后续更新。
+- `ELEMENT_DAMAGE` 允许提供方在拔收刀或计时回调中返回当前 `element_damage_bonus`，以额外百分比表示。0 恢复原倍率。只影响当前绑定猎人命中的正元素伤害，保留 GU 的物理与异常结算。
+
+`EquipmentSessionV3` 扩展了 `BattleReply`，提供方和查询私有武器参数的插件须与运行时配套构建。
+
+独立近战类型用 `registered_kind`、`registered_id` 和 `upgrade` 选取实际注册武器，`registered_look` 仅选同类型外观。原生承载部位为类别 7，风格字节为 0。注册风格的动作和模型仍由原提供方负责。临时配装没有 Classic 实例号，`equipped()` 返回实际类型，`equipped_instance()` 返回 `None`。菜单扩展使用独立服务表，保留 `EquipmentSessionV3` 布局。
+
+游戏线程可以使用 [`keyboard::edit`](../src/keyboard.rs) 打开 GU 的全键盘。传入标题、初始值和长度上限，确认时返回新文本，取消返回 `Ok(None)`。调用前释放插件状态锁。[`item::name`](../src/item.rs) 通过当前语言的 `itemData` 消息表查询素材名称，包含已注册的扩展道具。
+
+具体原生调用和回退见[运行时装备会话](../../../plugins/mhgu-sdk-runtime/docs/equipment.md#私有装备会话)。

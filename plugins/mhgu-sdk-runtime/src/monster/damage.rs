@@ -26,6 +26,7 @@ struct Contact {
     status_crit: bool,
     hitzone: u8,
     roll: Option<Roll>,
+    private_melee: Option<u32>,
     receipt: Option<crate::weapon::style::attack::Recipient>,
     event: Option<HunterDamage>,
 }
@@ -137,6 +138,7 @@ unsafe fn dispatch(
             status_crit: false,
             hitzone: 0,
             roll: None,
+            private_melee: None,
             receipt: None,
             event: None,
         });
@@ -148,6 +150,9 @@ unsafe fn dispatch(
     {
         if let Some(recipient) = contact.receipt {
             recipient.applied(&event);
+        }
+        if event.amount > 0 && let Some(actor) = contact.private_melee {
+            crate::weapon::projection::melee(actor);
         }
         notify(&event);
     }
@@ -237,7 +242,7 @@ extern "C" fn record_element(hit: u32, value: u32, multiplier: u32) -> u32 {
 
 // Match 17885C's Weakness Exploit choice. The weights choose the
 // physical channel, but the threshold is applied to its unscaled value.
-unsafe fn physical_zone(actor: u32, hit: u32, target: u32, part: u32) -> u8 {
+pub(crate) unsafe fn physical_zone(actor: u32, hit: u32, target: u32, part: u32) -> u8 {
     unsafe {
         let flags = read::<u32>(hit, 48);
         if flags & 0x21 == 0 {
@@ -295,6 +300,12 @@ pub(crate) unsafe fn resolved(
         }
         c.hitzone = zone;
         c.receipt = receipt;
+        // Sample the owner and contact flags before callbacks can reuse the
+        // hit buffer. Publish only after this exact contact commits damage.
+        c.private_melee = (local
+            && crate::weapon::projection::in_battle(actor)
+            && unsafe { read::<u32>(hit, 48) } & 0x21 == 0x20)
+            .then_some(actor);
         unsafe {
             c.roll = Some(Roll {
                 position: read(hit, 32),
