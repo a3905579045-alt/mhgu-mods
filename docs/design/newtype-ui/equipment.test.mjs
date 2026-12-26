@@ -23,6 +23,22 @@ function menu(page){
   }
 }
 
+test('人物状态与装备箱共用能力值，个人总览不重复展开',()=>{
+  const {keys}=menu('status')
+  const overview=keys()
+  const panel=html=>html.match(/<section class="panel abilityPanel"[^>]*>(.*?)<\/section>/s)[1]
+  assert.deepEqual(panel(overview).match(/[火水雷冰龙]耐性/g),['火耐性','水耐性','雷耐性','冰耐性','龙耐性'])
+  assert.doesNotMatch(overview,/role="dialog"|data-cmd="stats"/)
+  assert.equal(keys('x'),overview)
+  const detail=keys('q')
+  assert.match(detail,/data-cmd="stats"/)
+  const opened=keys('x')
+  assert.match(opened,/role="dialog"/)
+  assert.equal(panel(opened),panel(overview))
+  assert.equal(keys('b'),detail)
+  assert.equal(panel(menu('equip').keys('x')),panel(overview))
+})
+
 test('切回标签时恢复根页初始焦点',()=>{
   for(const [page,...path] of [
     ['equip','ArrowDown','a','a','ArrowDown','e','a'],

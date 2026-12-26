@@ -684,7 +684,7 @@ const trialResists={
 }
 for(const [id,stats] of Object.entries(trialResists))gearById[id][5]=stats
 let statsOpen=false
-const canShowStats=()=>!presetMenuOpen()&&!editName&&!saleAmount&&
+const canShowStats=()=>!presetMenuOpen()&&!editName&&!saleAmount&&!(view==='status'&&focusRight)&&
  (view==='mode'||(!mode&&['equip','pick','presets','record','status','forge'].includes(view)))
 function benchPreview(){
  const mods=upgrades.map((on,i)=>on||forgeChoice===i)
@@ -698,7 +698,7 @@ function abilityTitle(){
  if(pickingGem()&&canFit(choice))return choice?'试装　'+jewels[choice]:'取下装饰品'
  if(view==='forge')return '客制预览　'+['弹仓','枪口','瞄准镜','速射'][forgeChoice]
  if(view==='mode')return modelabel(modeChoice)
- return '当前配装'
+ return ''
 }
 function abilitySource(){
  const stats=viewedStats()
@@ -838,13 +838,8 @@ function summary(){
  if(!mode&&['equip','commands','status'].includes(view))return skillPanel()
  return classicSummary()
 }
-function heroStats(){
- const r=totals()
- return `<aside class="panel detail characterStats"><h2>能力与外观</h2><div class="stats">${ask('体力',r.health,'plus')}${ask('耐力',r.stamina,'gold')}${ask('攻击力',r.attack)}${ask('会心率',r.crit+'%')}${ask('防御力',r.def)}${elementRow(r.element)}</div>
- ${sec('当前显示')}${ask('武器外观',bladeNames[currentBlade()])}${ask('防具幻化',namedArmor(armorLook))}</aside>`
-}
 function statusView(){
- return loadout()+(mode?'':focusRight?heroStats():detail())+summary()
+ return loadout()+(mode?'':focusRight?abilityPanel():detail())+summary()
 }
 function forge(){
  if(mode) return `<aside class="panel" style="left:1.9%;width:27%;height:auto;bottom:auto;padding:1em"><h2>原版铁匠工房</h2><h3>铁刀</h3>${ask('攻击力',120)}${sec('装饰孔')}<div style="width:2em">${slot(1,0)}</div></aside>${summary()}`
@@ -1060,7 +1055,8 @@ function abilityPanel(){
    const n=r.resists[key]
    return ask(elementMark(key)+name+'耐性',n>0?'+'+n:n,n<0?'minus':n>0?'plus':'neutral')
  }).join('')
- return `<div class="shade abilityShade" data-close="1"></div><section class="panel abilityPanel" role="dialog" aria-modal="true" aria-label="完整能力值" tabindex="-1">
+ const dialog=statsOpen?' role="dialog" aria-modal="true" tabindex="-1"':''
+ return `<section class="panel abilityPanel" aria-label="能力值"${dialog}>
    <h2>能力值<span>${abilityTitle()}</span></h2>
    <div class="vitalRow">${vitals('体力',r.health,'life')}${vitals('耐力',r.stamina,'energy')}</div>
    <div class="abilityColumns"><div>${sec('攻击状态')}${offense}</div><div>${sec('防御状态')}${defense}</div></div>
@@ -1111,7 +1107,7 @@ function render(){
  const pane=pages[view]?pages[view]():loadout()+detail()+summary()+(pickingGem()?jewelPicker():view==='commands'?gearCommands():'')
  const sceneMode=view==='mode'?modeChoice:mode
  const content=sceneHead()+pane+notice()
- const visible=statsOpen?`<div class="abilityBase" inert>${content}</div>${abilityPanel()}`:content
+ const visible=statsOpen?`<div class="abilityBase" inert>${content}</div><div class="shade abilityShade" data-close="1"></div>${abilityPanel()}`:content
  stage.innerHTML=jewelAtlas+`<div class="scene ${focusRight||browsingArmor()?'rightFocus':'leftFocus'} page-${view}${socketEdit?(pickingGem()?' choosingGem':' choosingSocket'):''} ${sceneMode?'game-classic':'game-newtype'}">${hunterArt(sceneMode)}${visible}<footer>${footerKeys()}</footer></div>`
  if(statsOpen)stage.querySelector?.('.abilityPanel')?.focus({preventScroll:true})
 }

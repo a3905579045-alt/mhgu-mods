@@ -136,14 +136,14 @@ impl Panels {
             if self.view() == ForgeArmor
                 && let Command::Forge { recipe, .. } = &cmd
             {
-                self.display = session.inspect_armor(recipe).ok();
+                self.display = session.inspect_armor(recipe, &Game).ok();
             }
             match session.preview(cmd, &Game) {
                 Ok(p) => {
                     if p.item().is_some()
                         && matches!(self.view(), Workshop(..) | Modify(..) | Craft(_) | Tree(_))
                     {
-                        self.display = session.fitting_snapshot(&p).ok();
+                        self.display = session.fitting_snapshot(&p, &Game).ok();
                     }
                     self.preview = Some(p);
                 }
@@ -160,7 +160,7 @@ impl Panels {
             && let Some(node) = self.tree.graph.nodes.get(self.current.index)
         {
             self.display = session
-                .inspect_node(&node.equipment, self.inspected_copy())
+                .inspect_node(&node.equipment, self.inspected_copy(), &Game)
                 .ok();
         }
     }

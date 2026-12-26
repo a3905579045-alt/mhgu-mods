@@ -338,7 +338,7 @@ def verify_categories(image, replay, player, file, unpack, capture=None):
             assert "火龙胸甲α" in blocked and "金钱或素材不足" in blocked
             assert "生产" not in blocked and "镶嵌槽" in blocked
             shot("armor-missing")
-            assert "完整能力值" in go(X)
+            assert "攻击状态" in go(X)
             assert "68" in g.draw_ui()
             go(B)
             g.put(g.chest + 26, stash)
@@ -441,7 +441,7 @@ def verify_categories(image, replay, player, file, unpack, capture=None):
         assert "火龙胸甲β" in go(DOWN)
         assert "铠裂腕甲α" in go(DOWN)
         assert "火龙胸甲β" in go(UP)  # restore the preferred column
-        assert "完整能力值" in go(X)
+        assert "攻击状态" in go(X)
         shot("armor-stats")
         assert "火龙胸甲β" in go(B)
         shot("chest")

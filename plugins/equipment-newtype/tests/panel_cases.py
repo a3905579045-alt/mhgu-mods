@@ -1,7 +1,7 @@
 """Play actual edges into the GU controllers, then inspect the Forge draw list."""
 
 from smithy_scene import verify_smithy_scene
-from status_scene import verify_status
+from status_scene import check_abilities, verify_status
 from vitals_scene import verify_vitals
 
 A, B, X, Y = 0x2000, 0x4000, 0x1000, 0x8000
@@ -233,8 +233,11 @@ def verify_panels(image, replay):
     rows = step(g, A)
     assert "装备详情" in rows and "初始大剑 #01" in rows and "锋利度" in rows, rows
     assert g.snapshot()[1] == 1
-    assert "完整能力值" in step(g, X)
-    assert "完整能力值" in step(g, R, DOWN, A)
+    overview = step(g, X)
+    check_abilities(overview)
+    assert "公会风格" not in overview and "公会" in overview
+    assert "狩技 2" in overview and "狩技 3" not in overview
+    assert step(g, R, DOWN, A) == overview
     assert "装备详情" in step(g, B)
     assert "更换武器" in step(g, A)
     assert "更换武器" in step(g, R)
@@ -467,7 +470,7 @@ def showcase(image, replay, capture=None):
         sources
     )
     assert "第2孔 +1" in "".join(step(g, DOWN))
-    assert "完整能力值" in step(g, X, ZL)
+    check_abilities(step(g, X, ZL))
     assert "第2孔 +1" in "".join(step(g, B))
     assert "收起来源" in step(g, ZL, ZR)
     round_trip("装备组合", rows)
@@ -532,7 +535,7 @@ def showcase(image, replay, capture=None):
     assert "2/2" in " ".join(more) and more != jewels
     assert active() == first
     values = take("ability", X)
-    assert "完整能力值" in values and "体力" in values and "耐力" in values
+    check_abilities(values)
     for label, value in [
         ("火耐性", "+3"),
         ("水耐性", "+6"),
@@ -746,6 +749,7 @@ def showcase(image, replay, capture=None):
     assert "操作说明" in guide and "不兼容的客制自动撤销，装不下的珠子退回库存" in guide
     assert step(g, B) == switching
     totals = take("classic", X)
+    assert "狩猎风格" not in totals and "火龙焰剑" in totals, totals
     for field, value in (
         ("体力", "125"),
         ("耐力", "120"),

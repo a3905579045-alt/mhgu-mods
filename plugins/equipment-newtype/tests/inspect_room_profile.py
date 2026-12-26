@@ -16,6 +16,7 @@ from panel_cases import (
     step,
 )
 from room_transport import deliver
+from status_scene import check_abilities
 from unicorn import UC_HOOK_CODE
 from unicorn import arm_const as arm
 from verify_newtype import PLAYER, ROOT, Replay, StrictGame, install_fake_heap
@@ -408,6 +409,7 @@ def verify_roster(rx, results, classic, request):
     assert not frame() and native
     rx.receive(results["dual"][1])
     page = frame()
+    check_abilities(page, peer=True)
     assert page[0] == "队友装备    " + "猎人" * 5 + "A", page
     assert {"冰", "12", "毒", "10", "攻击护石Ⅰ", "Lv.4", "火龙", "2 件", "匠"} <= set(
         page
@@ -420,7 +422,7 @@ def verify_roster(rx, results, classic, request):
     assert "攻击珠" in frame(DOWN)
     assert "62" in frame(DOWN)
     assert not frame(B)
-    assert "装备能力值" in frame(slot=1)
+    assert "能力值" in frame(slot=1)
     bare, tuned, heavy = (results[n][1] for n in ("bare", "tuned", "heavy"))
     rx.receive(bare)
     assert frame()[0] == "队友装备    霜月"
@@ -432,20 +434,20 @@ def verify_roster(rx, results, classic, request):
 
     magazine(4)
     rx.receive(tuned)
-    assert "装备能力值" in frame()
+    assert "能力值" in frame()
     magazine(6)
     assert count == len(native)
     rx.receive(heavy)
     assert "盾牌" in frame() and "钢制重弩" in frame(RIGHT)
     assert "弹种表" in frame(RIGHT)
     assert "未装备" in frame(DOWN)
-    assert not frame(X) and "装备能力值" in frame(X)
+    assert not frame(X) and "能力值" in frame(X)
     assert not frame(B)
-    assert "装备能力值" in frame(slot=1)
+    assert "能力值" in frame(slot=1)
     rx.receive(classic, slot=2)
     assert not frame(slot=2)
     assert not frame(slot=0)
-    assert "装备能力值" in frame(slot=1)
+    assert "能力值" in frame(slot=1)
     assert (g.snapshot(), g.files) == before and not g.snapshot()[1]
 
     # Unlocked arts belong to the sender. A Classic viewer may have none.
@@ -504,7 +506,7 @@ def verify_roster(rx, results, classic, request):
         assert rx.receive(bad, transport=len(bad) == 2048) == results["heavy"][0]
         assert not frame()
         rx.receive(tuned)
-        assert "装备能力值" in frame()
+        assert "能力值" in frame()
     print(
         "Classic viewer, same weapon 4/6, slots, Palico, B, invalid or over-budget details passed"
     )
@@ -520,7 +522,7 @@ def verify_roster(rx, results, classic, request):
     page = frame(slot=3)
     assert "炼金" in page and "拖刀斩Ⅰ" in page and page.count("SP") == 2, page
     assert page[0] == "队友装备    " + "猎人" * 5 + "A"
-    assert "装备能力值" in frame(slot=1)
+    assert "能力值" in frame(slot=1)
     magazine(6)
     desc = g.alloc(128)
     g.put(desc + 44, 3)
@@ -528,7 +530,7 @@ def verify_roster(rx, results, classic, request):
     assert not frame()  # Fixed arena equipment never borrows the normal departure.
     g.put(g.get(0x188AD90) + 164, 0)
     g.put(g.scene + 28, 2)
-    assert "装备能力值" in frame()
+    assert "能力值" in frame()
     magazine(4)
     g.run(0x2776D4, g.manager, 1)
     assert not g.draw_ui() and not frame()
@@ -553,7 +555,7 @@ def verify_roster(rx, results, classic, request):
     assert len(rx.sent) == 1 and rx.sent[0][0] == 1
     _, reply, flags = rx.sent[0]
     assert flags == 0x90 and reply[NATIVE : NATIVE + 4] == TAG
-    assert "装备能力值" in frame()
+    assert "能力值" in frame()
     assert rx.receive(reply, transport=True) == results["heavy"][0]
     assert not rx.sent and "盾牌" in frame()
     assert (g.snapshot(), g.files) == local

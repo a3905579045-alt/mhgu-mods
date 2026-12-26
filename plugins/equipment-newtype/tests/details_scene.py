@@ -74,7 +74,7 @@ def verify_details(image, replay, capture):
         before, files = g.snapshot(), g.files.copy()
         enter()
         weapon = read()
-        assert {"狩猎笛", "音色"} <= set(weapon) and "能力与外观" not in weapon, weapon
+        assert {"狩猎笛", "音色"} <= set(weapon) and "攻击状态" not in weapon, weapon
         if capture and location == 1:
             capture("equipment-details", g.ui.commands)
         assert read(A, L, R) == weapon
@@ -82,7 +82,10 @@ def verify_details(image, replay, capture):
         assert read(B) == weapon
         head = read(DOWN)
         assert {"头部", "初始头盔"} <= set(head) and "音色" not in head
-        assert "能力与外观" in read(ZR)
+        overview = read(ZR)
+        assert {"能力值", "武器专页", "狩猎风格"} <= set(overview)
+        assert "旋律表" in read(X)
+        assert read(B) == overview
         assert read(ZL) == head and read(DOWN) == weapon
         assert g.snapshot()[3:] == before[3:] and files == g.files
         if location == 1:

@@ -9,6 +9,23 @@ L, R, ZL, ZR = 0x100, 0x200, 0x400, 0x800
 UP, RIGHT, DOWN, LEFT = 0x10, 0x20, 0x40, 0x80
 
 
+def check_abilities(rows, *, peer=False):
+    # The box tabs remain visible above the read-only equipment panel.
+    rows = rows[rows.index("能力值") :]
+    assert rows.index("攻击状态") < rows.index("防御状态") < rows.index("狩猎风格")
+    for label in ("体力", "耐力"):
+        assert (label in rows) == (not peer), rows
+    assert not {"武器外观", "防具幻化", "显示本体"}.intersection(rows)
+    assert rows.count("狩猎风格") == 1
+    assert [key for key in rows if key.endswith("耐性")] == [
+        "火耐性",
+        "水耐性",
+        "雷耐性",
+        "冰耐性",
+        "龙耐性",
+    ], rows
+
+
 def verify_quest_status(image, replay):
     """Run 677EE0 -> 672B98 with the real stock status and equipment copy."""
     from gu_replay import PLAYER
@@ -101,8 +118,9 @@ def verify_quest_status(image, replay):
             "绝对闪避【临战】",
             "SP",
         ], hunting
-        assert frame(X) == 0 and "完整能力值" in g.draw_ui()
-        assert frame(B) == 0 and frame(B | RIGHT) == 2
+        check_abilities(overview)
+        assert "X" not in overview and frame(X) == 0 and g.draw_ui() == overview
+        assert frame(B | RIGHT) == 2
         assert not g.draw_ui() and not recalcs
     print(
         "Quest status: Classic recalculated its copy, private status never touched it"
@@ -221,7 +239,7 @@ def verify_status(g, cancel=None, *, on_open=None, capture=None):
                 return g.draw_ui()
 
             def detail(rows):
-                assert "装备详情" in rows and "能力与外观" not in rows, rows
+                assert "装备详情" in rows and "攻击状态" not in rows, rows
                 assert not {
                     "狩猎风格",
                     "操作",
@@ -237,8 +255,8 @@ def verify_status(g, cancel=None, *, on_open=None, capture=None):
             # hunter with no skills. Status never accepts editing shortcuts.
             opened = g.snapshot()
             overview = g.draw_ui()
-            assert {"ZL", "ZR", "能力与外观"} <= set(overview), overview
-            assert overview.count("狩猎风格") == 1, overview
+            assert {"ZL", "ZR"} <= set(overview), overview
+            check_abilities(overview)
             show("status")
             for key in (Y, L, R):
                 assert press(key) == overview
@@ -256,10 +274,10 @@ def verify_status(g, cancel=None, *, on_open=None, capture=None):
             head = detail(press(DOWN))
             assert head != weapon
             show("status-head")
-            assert "完整能力值" in press(X)
-            assert "完整能力值" in press(ZR, DOWN, A)
+            check_abilities(press(X))
+            check_abilities(press(ZR, DOWN, A))
             assert detail(press(B)) == head
-            assert "能力与外观" in press(ZR, ZR)
+            check_abilities(press(ZR, ZR))
             assert detail(press(LEFT)) == head
             if location == 1:
                 names = [weapon, head]
@@ -275,24 +293,32 @@ def verify_status(g, cancel=None, *, on_open=None, capture=None):
                 if len(names) == 7:
                     show("status-charm")
             back = press(RIGHT)
-            assert "能力与外观" in back and back.count("狩猎风格") == 1
+            check_abilities(back)
             assert ("收起来源" in back) == has_skills
             assert g.snapshot() == opened
             # A temporary GU buff while the menu is open must appear without
             # any input, with no change to the loadout or its saved base stats.
             opened = g.snapshot()
             old = g.run(0xE173C, stats, 15)
+            fire = g.run(0xE173C, stats, 22)
             g.run(0xE174C, stats, 15, old + 23)
+            g.run(0xE174C, stats, 22, -7 & 0xFFFF)
             assert frame() == 0
             body()
+            active = g.draw_ui()
+            assert active[active.index("火耐性") + 1] == "-7", active
             assert g.snapshot() == opened
             g.run(0xE174C, stats, 15, old)
+            g.run(0xE174C, stats, 22, fire)
             g.put(g.pad + 27700, 0x40)
             assert frame() == 0 and not native
             g.put(g.pad + 27700, 0)
-            assert frame(X) == 0
-            assert "耐性" in " ".join(g.draw_ui())
-            assert frame(B) == 0 and not native
+            current = g.draw_ui()
+            if "武器专页" in current:
+                assert "攻击状态" not in press(X)
+                assert press(B) == current
+            else:
+                assert "X" not in current and press(X) == current
             body()
             g.put(owner + 404, 1)
             assert (cancel(frame) if cancel else frame(B)) == 2 and not native

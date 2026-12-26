@@ -183,7 +183,7 @@ impl Panels {
         };
         let Rect(x, y, w, _) = LEFT_BOX;
         let part = self.part_index();
-        let overview = self.view() == Status && self.current.on_right && !self.stats;
+        let overview = self.status_overview();
         let socket = match self.selected().map(|r| &r.intent) {
             Some(Intent::Hole(n)) => Some(*n),
             _ if self.view() == Jewels => Some(self.socket),
@@ -192,7 +192,7 @@ impl Panels {
         panel(c, LEFT_BOX);
         for (i, slot) in SLOTS.iter().enumerate() {
             let y = y + 5 + i as i32 * CELL;
-            let selected = i == part && (self.view() != Status || !self.current.on_right);
+            let selected = i == part && !overview;
             let selectable = self.view() == Equipment
                 || self.view() == Status && save.outfit.equipped.contains_key(slot);
             let focused = selectable && selected && !self.current.on_right;
@@ -234,6 +234,7 @@ impl Panels {
             if *slot == Slot::Weapon {
                 name.push_str(&format!(" #{id:02}"));
                 if !overview
+                    && !self.stats
                     && let Some(style) = d.session.snapshot().and_then(styles::equipped_name)
                 {
                     title = Rect(x + 82, y + 7, w - 146, 36);
@@ -269,7 +270,8 @@ impl Panels {
             return;
         }
         if overview {
-            self.status(c, d);
+            panel(c, CENTER);
+            self.status(c, d, CENTER, "");
             return;
         }
         let id = if self.view() == Replace {

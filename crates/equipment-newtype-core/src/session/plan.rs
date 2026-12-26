@@ -42,7 +42,11 @@ impl<'a> Draft<'a> {
     pub(super) fn prepare(mut self, command: Command, world: &impl World) -> Result<()> {
         match command {
             Command::Switch(_) => {}
-            Command::Equip(id) => self.equip(id, world)?,
+            Command::Equip(id) => {
+                let def = self.catalog.definition(self.item(id)?)?;
+                self.outfit
+                    .equip(id, def, self.previous.as_deref(), world)?;
+            }
             Command::Forge { recipe, target } => self.forge(&recipe, target, world)?,
             Command::Socket {
                 item,
@@ -107,34 +111,6 @@ impl<'a> Draft<'a> {
         }
         self.build_snapshot()?;
         self.validate_style(world)
-    }
-
-    fn equip(&mut self, id: Id, world: &impl World) -> Result<()> {
-        let selected = self.item(id)?;
-        let def = self.catalog.definition(selected)?;
-        if def.slot == Slot::Weapon
-            && let Some(model) = def.model
-        {
-            if reset_style(self.previous.as_deref(), model, self.outfit.style) {
-                self.outfit.style = 0;
-                // Both cases use Guild's SP allowance.
-                if self.outfit.sp != 0 {
-                    self.outfit.sp &= self.outfit.sp.wrapping_neg();
-                }
-            }
-            let slots = world.weapon_slots(model, self.outfit.style)?.min(3);
-            self.outfit.arts.truncate(usize::from(slots));
-            self.outfit.sp &= (1 << slots) - 1;
-            let art_kind = if model.registered { 0 } else { model.kind };
-            for (i, art) in self.outfit.arts.iter_mut().enumerate() {
-                if *art != 0 && !world.allows_art(art_kind, *art) {
-                    *art = 0;
-                    self.outfit.sp &= !(1 << i);
-                }
-            }
-        }
-        self.outfit.equipped.insert(def.slot, id);
-        Ok(())
     }
 
     fn socket(&mut self, id: Id, socket: u16, jewel: Option<String>) -> Result<()> {

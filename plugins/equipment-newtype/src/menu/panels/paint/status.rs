@@ -2,47 +2,62 @@ use super::*;
 use details::{attack, value};
 use equipment_newtype_core::session::World;
 
+// The owner supplies the weapon lines because a teammate's sharpness is
+// already settled, while a local outfit still needs its active skills.
+pub(super) fn overview(
+    c: &mut Canvas,
+    area: Rect,
+    counter: &str,
+    stats: &Stats,
+    offhand: Option<&Attribute>,
+    weapon: impl FnOnce(&mut Canvas, Rect),
+) -> Rect {
+    let body @ Rect(x, y, w, _) = page_body(c, area, "能力值", counter);
+    let col = w / 2 - 14;
+    heading(c, x, y, col, "攻击状态");
+    // Allow eight bowgun rows and one registered feature above the arts.
+    let top = attack(c, stats, offhand, Rect(x, y + 37, col, 32));
+    weapon(c, Rect(x, top, col, 32));
+    Panels::defense(c, stats, x + w - col, y, col);
+    body
+}
+
 impl Panels {
-    pub(super) fn status(&self, c: &mut Canvas, d: &Data) {
-        let Some(s) = d.snapshot else {
+    pub(super) fn status(&self, c: &mut Canvas, d: &Data, area: Rect, counter: &str) {
+        let Some(stats) = d.live.as_ref().or_else(|| d.snapshot.map(|s| &s.stats)) else {
             return;
         };
-        let stats = d.live.as_ref().unwrap_or(&s.stats);
-        panel(c, CENTER);
-        let body @ Rect(x, y, w, _) = page_body(c, CENTER, "能力与外观", "");
-        let col = w / 2 - 14;
-        let right = x + w - col;
-        heading(c, x, y, col, "攻防状态");
-        let row = |top| Rect(x, top, col, 35);
-        let top = attack(c, stats, d.offhand.as_ref(), row(y + 37));
-        let top = sharpness::draw(c, s, row(top));
-        let top = self.weapon_summary(c, s, equipment_newtype_api::panel::STATUS, row(top));
-        field(c, row(top), "防御力", &value(stats, Stat::Defense), WHITE);
-
-        let appearance = |slot| appearance_name(d.catalog, s.appearances.get(&slot));
-        heading(c, right, y, col, "武器外观");
-        c.label(
-            Rect(right, y + 37, col, 35),
-            18,
-            WHITE,
-            Left,
-            appearance(Slot::Weapon),
-        );
-        rule(c, right, y + 72, col);
-        heading(c, right, y + 82, col, "防具幻化");
-        for i in 1..=5 {
-            let top = y + 119 + (i - 1) as i32 * 38;
-            c.label(Rect(right, top, 60, 38), 17, PALE, Left, PARTS[i]);
-            c.label(
-                Rect(right + 60, top, col - 60, 38),
-                18,
-                WHITE,
-                Right,
-                appearance(SLOTS[i]),
-            );
-            rule(c, right, top + 38, col);
+        let body = overview(c, area, counter, stats, d.offhand.as_ref(), |c, r| {
+            if let Some(s) = d.snapshot {
+                let Rect(x, _, w, h) = r;
+                let top = sharpness::draw(c, s, r);
+                let position = if self.stats {
+                    equipment_newtype_api::panel::STATS
+                } else {
+                    equipment_newtype_api::panel::STATUS
+                };
+                self.weapon_summary(c, s, position, Rect(x, top, w, h));
+            }
+        });
+        self.draw_vitals(c, area);
+        let Rect(x, y, w, _) = body;
+        let label = Rect(x + 100, y, w / 2 - 114, 30);
+        let Some(s) = d.snapshot else {
+            c.label(label, 17, WHITE, Right, self.native_weapon());
+            return;
+        };
+        // The left equipment list already identifies its weapon. Previews
+        // from other lists still need the name of the candidate here.
+        if !matches!(self.view(), Status | Equipment | Slots)
+            && let Some(key) = s.definitions.get(&Slot::Weapon)
+        {
+            let name = equipment_name(d.catalog, key);
+            let title = match self.view() {
+                Tree(Category::Weapon { .. }) => name.to_string(),
+                _ => format!("{name} #{:02}", s.outfit.equipped[&Slot::Weapon]),
+            };
+            c.label(label, 17, WHITE, Right, &title);
         }
-
         if let Some(&weapon) = s.equipment_models.get(&Slot::Weapon) {
             let outfit = &s.outfit;
             let kind = if weapon.registered { 0 } else { weapon.kind };
@@ -53,10 +68,33 @@ impl Panels {
         }
     }
 
+    fn draw_vitals(&self, c: &mut Canvas, Rect(x, y, w, _): Rect) {
+        let width = (w - 260) / 2;
+        for (i, key, n, color) in [
+            (0, "体力", self.vitals.map(|pair| pair.0), MINT),
+            (1, "耐力", self.vitals.map(|pair| pair.1), GOLD),
+        ] {
+            let x = x + 138 + i * (width + 16);
+            c.label(Rect(x, y + 8, 38, 36), 17, WHITE, Left, key);
+            let bar = width - 84;
+            c.fill(Rect(x + 44, y + 21, bar, 10), 0xff0b0905);
+            if let Some(n) = n {
+                c.fill(
+                    Rect(x + 45, y + 22, (bar - 2) * i32::from(n.min(150)) / 150, 8),
+                    color,
+                );
+            }
+            c.label(
+                Rect(x + width - 39, y + 8, 39, 36),
+                18,
+                color,
+                Right,
+                &n.map_or_else(|| "—".into(), |v| v.to_string()),
+            );
+        }
+    }
+
     pub(super) fn abilities(&self, c: &mut Canvas, d: &Data) {
-        let Some(stats) = d.live.as_ref().or_else(|| d.snapshot.map(|s| &s.stats)) else {
-            return;
-        };
         let wide = self.native.is_some()
             || matches!(
                 self.view(),
@@ -86,9 +124,7 @@ impl Panels {
         if !wide && self.view() != System {
             self.skills(c, d);
         }
-        // Keep both outer columns visible. The opaque centre covers only
-        // the mannequin and the compact item summary behind this modal.
-        let r @ Rect(x, _, width, _) = if wide {
+        let r = if wide {
             Rect(467, 74, 789, 570)
         } else {
             CENTER
@@ -96,70 +132,7 @@ impl Panels {
         c.fill(r, 0xff16120c);
         panel(c, r);
         c.hits.modal();
-        if self.weapon_page(c, d, r) {
-            return;
-        }
-        let left = x + 23;
-        let right = x + width / 2 + 14;
-        let w = width / 2 - 39;
-        let vitals = self.vitals;
-        for (x, key, n, color) in [
-            (left, "体力", vitals.map(|pair| pair.0), MINT),
-            (right, "耐力", vitals.map(|pair| pair.1), GOLD),
-        ] {
-            c.label(Rect(x, 145, 54, 36), 19, WHITE, Left, key);
-            c.fill(Rect(x + 59, 157, w - 121, 12), 0xff0b0905);
-            if let Some(n) = n {
-                c.fill(
-                    Rect(x + 60, 158, (w - 123) * i32::from(n.min(150)) / 150, 10),
-                    color,
-                );
-            }
-            c.label(
-                Rect(x + w - 58, 145, 58, 36),
-                20,
-                color,
-                Right,
-                &n.map_or_else(|| "—".into(), |v| v.to_string()),
-            );
-        }
-        heading(c, left, 201, w, "攻击状态");
-        if let Some(s) = d.snapshot {
-            if let Some(key) = s.definitions.get(&Slot::Weapon) {
-                let label = equipment_name(d.catalog, key);
-                let title = match self.view() {
-                    Tree(Category::Weapon { .. }) => label.to_string(),
-                    _ => format!("{label} #{:02}", s.outfit.equipped[&Slot::Weapon]),
-                };
-                c.label(Rect(left, 238, w, 44), 20, WHITE, Left, &title);
-                rule(c, left, 282, w);
-            }
-            let gun = s.weapon.bowgun().is_some();
-            let y = attack(
-                c,
-                stats,
-                d.offhand.as_ref(),
-                Rect(left, 283, w, if gun { 35 } else { 43 }),
-            );
-            let y = sharpness::draw(c, s, Rect(left, y, w, 46));
-            self.weapon_summary(
-                c,
-                s,
-                equipment_newtype_api::panel::STATS,
-                Rect(left, y, w, if gun { 32 } else { 36 }),
-            );
-        } else {
-            c.label(
-                Rect(left, 238, w, 44),
-                20,
-                WHITE,
-                Left,
-                self.native_weapon(),
-            );
-            rule(c, left, 282, w);
-            attack(c, stats, d.offhand.as_ref(), Rect(left, 283, w, 43));
-        }
-        Self::defense(c, stats, right, 201, w);
+        self.weapon_page(c, d, r);
     }
 
     pub(super) fn defense(c: &mut Canvas, stats: &Stats, right: i32, top: i32, w: i32) {

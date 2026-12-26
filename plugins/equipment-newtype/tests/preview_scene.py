@@ -357,7 +357,7 @@ def verify_personal_status(g):
     ]
     g.put(g.render + BACKDROP, 0xBBAA9988)
     g.put(g.pad + 27636, 0x30000)
-    for key, label in ((0, "人物状态"), (0x400, "装备详情"), (0x1000, "完整能力值")):
+    for key, label in ((0, "人物状态"), (0x400, "装备详情"), (0x1000, "攻击状态")):
         g.put(g.pad + 27644, key)
         g.run(0x672B98, owner, count=45000000)
         assert label in g.draw_ui()

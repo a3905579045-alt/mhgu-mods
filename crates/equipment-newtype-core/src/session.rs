@@ -270,16 +270,6 @@ fn derive_item(
     Ok(next)
 }
 
-// Native styles are shared. An extra style belongs to one weapon class,
-// and an independent weapon always supplies its own style.
-fn reset_style(current: Option<&Snapshot>, model: crate::content::Model, style: u16) -> bool {
-    model.registered
-        || (style > 5
-            && !current
-                .and_then(|s| s.equipment_models.get(&Slot::Weapon))
-                .is_some_and(|old| !old.registered && old.kind == model.kind))
-}
-
 impl Session {
     pub fn open(catalog: Arc<Catalog>, character: u64, mut save: Option<Save>) -> Result<Self> {
         if character == 0 {

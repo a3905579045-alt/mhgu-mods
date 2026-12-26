@@ -8,7 +8,7 @@
 - 用 L、R 依次切换[装备组合](index.html#presets)、[防具幻化](index.html#looks)、[装饰品](index.html#bag)、[铁匠工房](index.html#forge)和[切换系统](index.html#mode)。[武器外观](index.html#weapon)从武器的操作菜单进入。
 - 按 L、R 或点击其他标签后，从目标页主列表的第一项开始。切走时放弃试装、未应用的幻化和未登记的组合名称。已穿戴的装备、已应用的幻化和已保存的组合保持不变。
 - 在同一页用 ZL、ZR 切换左右栏会保留候选。确认换装后回到刚更换的部位，登记装备组合后选中新行。
-- [人物状态](index.html#status)是游戏菜单的独立只读页面，可查看技能来源和完整能力值。
+- [人物状态](index.html#status)是独立的只读页面，默认显示与装备箱相同的能力值和五项耐性。切至单件详情后可用 X 查看能力值。
 - [防具幻化](index.html#looks)中先试穿单件，移到脚部下方的「幻化组合」，按 ZR（键盘 E）进入，选「保存当前搭配」命名保存。选用组合后，可继续调整，按 Y 应用。
 - [孔位对照](sockets.html)可切换武器、防具和图标尺寸。[系列效果](series.html)对比火龙两件、铠裂三件的发动条件。
 
@@ -17,7 +17,7 @@
 | 选择、列表翻页 | 方向键 | 方向键 |
 | 确认、返回 | A、B | Enter、Esc 或 A、B |
 | 从任一栏切换标签页 | L、R | L、R |
-| 查看完整能力值 | X | X |
+| 查看能力值 | X | X |
 | 切换左右栏，技能栏按确认查看来源 | ZL、ZR | Q、E |
 | 当前页面的快捷操作 | Y | Y |
 
@@ -25,7 +25,7 @@
 
 ## 维护
 
-在仓库根目录运行 `node --test docs/design/newtype-ui/equipment.test.mjs`，检查六个标签的切换、页内换栏、草稿丢弃和确认后的焦点。
+在仓库根目录运行 `node --test docs/design/newtype-ui/equipment.test.mjs`，检查能力值面板、六个标签的切换、页内换栏、草稿丢弃和确认后的焦点。
 
 [装备界面](equipment.js)与[系列效果页](series.html)共用装备数据、技能结算和[面板样式](equipment.css)。三个页面都通过 [jewels.js](jewels.js) 绘制散珠、孔座和镶嵌结果。场景图位于 `images/`。调整设计时同步核对[装备规则](../equipment-newtype.md)和[手柄交互](../mhgu-ui.md)。
 

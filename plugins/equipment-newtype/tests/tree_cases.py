@@ -67,7 +67,7 @@ def verify_tree(image, replay, player, file, unpack, capture=None):
     note = "自动撤销 1 组客制  退还 1 颗装饰品"
     assert note in other, other
     shot("source")
-    assert "完整能力值" in step(g, X)
+    assert "攻击状态" in step(g, X)
     assert step(g, B) == other
     confirm = step(g, A)
     assert any("派生 #02" in r for r in confirm) and confirm.count(note) == 2, confirm
@@ -142,7 +142,7 @@ def verify_tree(image, replay, player, file, unpack, capture=None):
     step(g, *([LEFT] * 7), DOWN)
     costly = g.draw_ui()
     assert "750000 z" in costly and "280" in costly and "直接生产" in costly, costly
-    assert "完整能力值" in step(g, X)
+    assert "攻击状态" in step(g, X)
     assert step(g, B) == costly
     assert "操作未完成" in step(g, A)
     assert stock() == (3920, 65, 8)

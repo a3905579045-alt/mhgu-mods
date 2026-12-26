@@ -297,7 +297,13 @@ impl Panels {
             .or_else(|| self.preview.as_ref().and_then(Preview::snapshot))
             .or_else(|| session.snapshot())
     }
+    fn status_overview(&self) -> bool {
+        self.view() == Status && self.current.on_right
+    }
     fn stats_allowed(&self, session: &Session) -> bool {
+        if self.status_overview() {
+            return self.stats_pages(session) != 0;
+        }
         if self.native.is_some() {
             return true;
         }
@@ -337,7 +343,7 @@ impl Panels {
         } else {
             self.native.map(|v| v.stats)
         };
-        let vitals = if self.stats {
+        let vitals = if self.stats || self.status_overview() {
             self.native
                 .map(|v| (v.health, v.stamina))
                 .or_else(host::vitals)

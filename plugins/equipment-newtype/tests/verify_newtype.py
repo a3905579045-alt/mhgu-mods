@@ -890,7 +890,21 @@ def verify_styles(image, capture=None):
     step(g, 0, L, L)
     choose(g, "生产武器", "轻弩")
     assert "火龙轻弩" in step(g, RIGHT)
-    step(g, A)
+    preview = step(g, X)
+    start = preview.index("狩猎风格")
+    assert preview[start : start + 8] == [
+        "狩猎风格",
+        "强袭",
+        "狩技 1",
+        "空",
+        "狩技 2",
+        "#1",
+        "狩技 3",
+        "空",
+    ], preview
+    assert "SP" not in preview
+    assert g.run(0xE79C8, eq + 4, 0) == 11 and g.run(0xE7A6C, eq + 4, 0)
+    step(g, B, A)
     g.check([A], "是否立即穿戴？将卸下不兼容的狩技")
     assert g.snapshot()[3] == 1 and g.run(0xE79C8, eq + 4, 0) == 11
     g.check([B, B, B, R, R, A, A], "更换装备")

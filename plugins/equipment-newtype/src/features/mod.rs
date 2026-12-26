@@ -54,14 +54,15 @@ pub(crate) fn project(weapon: &Weapon, loadout: &mut host::Loadout) -> Result<()
 }
 
 pub(crate) fn summary(c: &mut Canvas, weapon: &Weapon, position: u32, r: Rect) -> i32 {
+    let full = matches!(position, region::STATS | region::STATUS);
     match &weapon.kind {
         WeaponKind::Normal => r.1,
         WeaponKind::Shelling(data) => shelling::summary(c, r, data),
         WeaponKind::Phial(data) => phial::summary(c, r, data),
         WeaponKind::Melody(data) => melody::summary(c, r, data),
         WeaponKind::Kinsect(data) => kinsect::summary(c, r, data),
-        WeaponKind::Bow(data) => bow::summary(c, r, data, position == region::STATS),
-        WeaponKind::Bowgun(data) => bowgun::summary(c, r, data, position == region::STATS),
+        WeaponKind::Bow(data) => bow::summary(c, r, data, full),
+        WeaponKind::Bowgun(data) => bowgun::summary(c, r, data, full),
     }
 }
 

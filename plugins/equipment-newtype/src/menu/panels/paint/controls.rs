@@ -40,7 +40,14 @@ impl Panels {
                     ));
                 }
                 if self.stats_allowed(session) {
-                    hints.push((X, "能力值"));
+                    hints.push((
+                        X,
+                        if self.status_overview() {
+                            "武器专页"
+                        } else {
+                            "能力值"
+                        },
+                    ));
                 }
                 hints.push((B, "返回"));
             } else {

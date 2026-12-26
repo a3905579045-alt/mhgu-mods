@@ -162,18 +162,16 @@ impl Panels {
     }
 }
 
-fn attack(c: &mut Canvas, stats: &Stats, weapon: Option<&Weapon>, r: Rect) {
+fn weapon_summary(c: &mut Canvas, weapon: Option<&Weapon>, r: Rect) {
+    let Some(weapon) = weapon else { return };
     let Rect(x, _, w, h) = r;
-    let top = details::attack(c, stats, weapon.and_then(|w| w.offhand.as_ref()), r);
-    if let Some(weapon) = weapon {
-        let top = sharpness::draw_edge(c, weapon.sharpness, Rect(x, top, w, h));
-        features::summary(
-            c,
-            weapon,
-            equipment_newtype_api::panel::STATS,
-            Rect(x, top, w, h),
-        );
-    }
+    let top = sharpness::draw_edge(c, weapon.sharpness, r);
+    features::summary(
+        c,
+        weapon,
+        equipment_newtype_api::panel::STATS,
+        Rect(x, top, w, h),
+    );
 }
 
 fn overview(
@@ -183,11 +181,14 @@ fn overview(
     member: &host::PeerEquipment,
     counter: &str,
 ) {
-    let body @ Rect(x, y, w, _) = page_body(c, CENTER, "装备能力值", counter);
-    let col = w / 2 - 14;
-    heading(c, x, y, col, "攻击状态");
-    attack(c, &s.stats, weapon, Rect(x, y + 37, col, 35));
-    Panels::defense(c, &s.stats, x + w - col, y, col);
+    let body = status::overview(
+        c,
+        CENTER,
+        counter,
+        &s.stats,
+        weapon.and_then(|w| w.offhand.as_ref()),
+        |c, r| weapon_summary(c, weapon, r),
+    );
     hunting::summary(
         c,
         body,
@@ -232,7 +233,9 @@ fn piece(
     let col = w / 2 - 14;
     let right = x + w - col;
     if slot == Slot::Weapon {
-        attack(c, &item.stats, weapon, Rect(x, top, col, 35));
+        let offhand = weapon.and_then(|w| w.offhand.as_ref());
+        let y = details::attack(c, &item.stats, offhand, Rect(x, top, col, 35));
+        weapon_summary(c, weapon, Rect(x, y, col, 35));
     } else if slot.is_armor() {
         Panels::defense(c, &item.stats, x, top, col);
     }

@@ -24,9 +24,9 @@
 
 在村庄或准备出发前的集会所（含联机）调用 `Session::preview(command, world)`。用 `Preview::snapshot()` 显示候选配装，`Preview::edited(id)` 读取本次编辑的实例。确认时提交同一个 `Preview`，取消调用 `Session::cancel()`。每次新预览都会使旧令牌失效。
 
-工房可以用 `Session::fitting_snapshot(&preview)` 临时穿上候选装备，查看尚未生产或放在库存里的实例。试穿沿用其余已穿戴部件与角色防具幻化。确认生产或客制时只提交原来的修改，试穿不会触发额外换装，令牌失效后不能再次读取候选。
+工房可以用 `Session::fitting_snapshot(&preview, world)` 临时穿上候选装备，查看尚未生产或放在库存里的实例。试穿沿用其余已穿戴部件与角色防具幻化。试穿和穿戴共用换装规则，按目标武器和风格的可用槽数保留兼容狩技，清空失效槽及对应的 SP。确认生产或客制时只提交原来的修改，试穿不会触发额外换装，令牌失效后不能再次读取候选。
 
-防具生产表按装备 `group` 和部位排列，系列效果单独读取 `series.members`。`Session::inspect_armor(recipe)` 可在缺料时试穿单件，只在预览中移除对应部位的幻化。它不会创建或替换交易令牌。生产仍须预览并确认 `Command::Forge`。
+防具生产表按装备 `group` 和部位排列，系列效果单独读取 `series.members`。`Session::inspect_armor(recipe, world)` 可在缺料时试穿单件，只在预览中移除对应部位的幻化。它不会创建或替换交易令牌。生产仍须预览并确认 `Command::Forge`。
 
 | 操作 | 保存与读取 |
 | --- | --- |
@@ -53,7 +53,7 @@
 
 `Instance::new(id, equipment, slot)` 仅为防具初始化 `armor_level = Some(1)`。`Product::UpgradeArmor` 校验来源防具和当前等级，保留装备 ID。武器和护石只保存当前节点的装备 ID。计算单件面板时才应用该件防具的强化值。
 
-`Session::inspect_node(equipment, source)` 为缺料或缺前置的节点提供只读试穿。选择来源时按实例 ID 绑定。实际生产、派生和防具强化统一走 `Command::Forge`。试穿和交易共用目标节点的结算规则，保留实例 ID、外观和独立词条。优先保留全部客制，若整件装备无法结算，先验证不带客制的目标，再按组 ID 顺序恢复可用组。基础定义或独立词条出错仍会中止。最终孔位决定哪些珠子需要退还。`Preview::removed_tuning()` 返回自动撤销的组数，`Preview::returned()` 列出退回的珠子。确认派生时只收派生费用，取消或失败不改动原件。参见[分组与派生配方](../../plugins/equipment-newtype/weapons.md#装备分组与派生配方)与[装备树测试](tests/equipment_tree.rs)。
+`Session::inspect_node(equipment, source, world)` 为缺料或缺前置的节点提供只读试穿。选择来源时按实例 ID 绑定。实际生产、派生和防具强化统一走 `Command::Forge`。试穿和交易共用目标节点的结算规则，保留实例 ID、外观和独立词条。优先保留全部客制，若整件装备无法结算，先验证不带客制的目标，再按组 ID 顺序恢复可用组。基础定义或独立词条出错仍会中止。最终孔位决定哪些珠子需要退还。`Preview::removed_tuning()` 返回自动撤销的组数，`Preview::returned()` 列出退回的珠子。确认派生时只收派生费用，取消或失败不改动原件。参见[分组与派生配方](../../plugins/equipment-newtype/weapons.md#装备分组与派生配方)与[装备树测试](tests/equipment_tree.rs)。
 
 [`view::Row`](src/view.rs) 在比较特性时分别保存标签、原值和新值。`view::rows` 将原始字段路径交给标签和值的格式化函数，工房可直接分列绘制。单行展示由 `Display` 格式化。
 

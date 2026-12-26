@@ -145,9 +145,9 @@ def verify_mouse(image, replay, plugin, player):
     move(120, 118, 1)
     m.inside = True
     assert "更换武器" not in move(120, 118, 1)
-    assert "完整能力值" in click(185, 690)
-    assert "完整能力值" in click(861, 26)
-    assert "完整能力值" not in back()
+    assert "攻击状态" in click(185, 690)
+    assert "攻击状态" in click(861, 26)
+    assert "攻击状态" not in back()
     # On a wider screen the host already reports centred HUD coordinates.
     g.ui.display(2560, 1080)
     g.draw_ui()

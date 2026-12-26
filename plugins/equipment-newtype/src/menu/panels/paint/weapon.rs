@@ -6,12 +6,18 @@ use equipment_newtype_api::panel as region;
 impl Panels {
     fn weapon_pages<'a>(&self, s: &'a Snapshot) -> (features::Pages<'a>, usize) {
         let pages = features::Pages::new(&s.weapon);
-        let total = 1 + pages.len() + self.panels_for(s, region::PAGE).count();
+        // The personal overview is already page zero before X is pressed.
+        let total = usize::from(!self.status_overview())
+            + pages.len()
+            + self.panels_for(s, region::PAGE).count();
         (pages, total)
     }
 
     pub(in crate::menu::panels) fn stats_pages(&self, session: &Session) -> usize {
-        self.snapshot(session).map_or(1, |s| self.weapon_pages(s).1)
+        self.snapshot(session)
+            .map_or(usize::from(self.native.is_some()), |s| {
+                self.weapon_pages(s).1
+            })
     }
 
     pub(super) fn weapon_summary(
@@ -33,13 +39,12 @@ impl Panels {
         y
     }
 
-    pub(super) fn weapon_page(&self, c: &mut Canvas, d: &Data, r: Rect) -> bool {
+    pub(super) fn weapon_page(&self, c: &mut Canvas, d: &Data, r: Rect) {
         let Some(s) = d.snapshot else {
-            header(c, r, "完整能力值", "");
-            return false;
+            return self.status(c, d, r, "");
         };
         let (pages, count) = self.weapon_pages(s);
-        let page = self.stats_page.min(count - 1);
+        let page = self.stats_page.min(count.saturating_sub(1));
         let Rect(x, y, w, _) = r;
         let counter = if count > 1 {
             key_target(c, Rect(x + w - 105, y + 6, 93, 41), PAGE_KEYS);
@@ -47,11 +52,9 @@ impl Panels {
         } else {
             String::new()
         };
-        if page == 0 {
-            header(c, r, "完整能力值", &counter);
-            return false;
-        }
-        let n = page - 1;
+        let Some(n) = page.checked_sub(usize::from(!self.status_overview())) else {
+            return self.status(c, d, r, &counter);
+        };
         let native = pages.len();
         if n < native {
             pages.draw(c, r, n, &counter);
@@ -59,6 +62,5 @@ impl Panels {
             let body = page_body(c, r, &ext.title, &counter);
             ext.draw(c, s, region::PAGE, body);
         }
-        true
     }
 }

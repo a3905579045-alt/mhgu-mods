@@ -1,10 +1,47 @@
-//! Read-only fitting builds temporary snapshots. It never publishes a transaction.
+//! Resolve equipment changes on a draft outfit. Smithy fittings only build a snapshot.
 use super::*;
+use crate::{character::Outfit, content::Equipment};
+
+impl Outfit {
+    pub(super) fn equip(
+        &mut self,
+        id: Id,
+        def: &Equipment,
+        previous: Option<&Snapshot>,
+        world: &impl World,
+    ) -> Result<()> {
+        if def.slot == Slot::Weapon
+            && let Some(model) = def.model
+        {
+            let old_kind = previous
+                .and_then(|s| s.equipment_models.get(&Slot::Weapon))
+                .and_then(|m| m.native_kind());
+            // Extra styles belong to one class. Independent weapons have a dedicated style.
+            if model.registered || self.style > 5 && old_kind != Some(model.kind) {
+                self.style = 0;
+                // Keep only the first SP slot when switching back to Guild.
+                self.sp &= self.sp.wrapping_neg();
+            }
+            let slots = world.weapon_slots(model, self.style)?.min(3);
+            self.arts.truncate(usize::from(slots));
+            self.sp &= (1 << slots) - 1;
+            let kind = model.native_kind().unwrap_or_default();
+            for (i, art) in self.arts.iter_mut().enumerate() {
+                if *art != 0 && !world.allows_art(kind, *art) {
+                    *art = 0;
+                    self.sp &= !(1 << i);
+                }
+            }
+        }
+        self.equipped.insert(def.slot, id);
+        Ok(())
+    }
+}
 
 impl Session {
     /// Fit a smithy candidate only for display. Crafting or upgrading a stored
     /// item must not change the loadout that confirm() will actually publish.
-    pub fn fitting_snapshot(&mut self, preview: &Preview) -> Result<Snapshot> {
+    pub fn fitting_snapshot(&mut self, preview: &Preview, world: &impl World) -> Result<Snapshot> {
         if !self
             .ticket
             .as_ref()
@@ -14,12 +51,12 @@ impl Session {
         }
         let (id, _) = preview.item().ok_or("missing candidate")?;
         let candidate = preview.patch.edited.get(&id).ok_or("missing candidate")?;
-        self.fit_item(candidate, None)
+        self.fit_item(candidate, None, world)
     }
 
     /// Try on the actual armor even when the recipe cannot be paid for.
     /// Keep other layered pieces and leave both the save and trade ticket alone.
-    pub fn inspect_armor(&mut self, recipe: &str) -> Result<Snapshot> {
+    pub fn inspect_armor(&mut self, recipe: &str, world: &impl World) -> Result<Snapshot> {
         let save = self.save.as_ref().ok_or("no inventory")?;
         let recipe = self.catalog.recipes.get(recipe).ok_or("missing recipe")?;
         let Product::Craft { equipment } = &recipe.product else {
@@ -37,12 +74,17 @@ impl Session {
         let candidate = Instance::new(save.next_id, equipment, slot);
         let mut looks = save.armor_appearances.clone();
         looks.remove(&slot);
-        self.fit_item(&candidate, Some(&looks))
+        self.fit_item(&candidate, Some(&looks), world)
     }
 
     /// Inspect a recipe node without making a purchase request or granting an item.
     /// Used when no matching predecessor exists or the price cannot be paid yet.
-    pub fn inspect_node(&mut self, equipment: &str, source: Option<Id>) -> Result<Snapshot> {
+    pub fn inspect_node(
+        &mut self,
+        equipment: &str,
+        source: Option<Id>,
+        world: &impl World,
+    ) -> Result<Snapshot> {
         let save = self.save.as_ref().ok_or("no inventory")?;
         let target = self
             .catalog
@@ -65,25 +107,19 @@ impl Session {
             let panel = self.panels.get(&self.catalog, &candidate)?;
             self.catalog.detach_unfit(&mut candidate, &panel)?;
         }
-        self.fit_item(&candidate, None)
+        self.fit_item(&candidate, None, world)
     }
 
     fn fit_item(
         &mut self,
         candidate: &Instance,
         looks: Option<&ArmorAppearances>,
+        world: &impl World,
     ) -> Result<Snapshot> {
         let save = self.save.as_ref().ok_or("no inventory")?;
         let mut outfit = save.outfit.clone();
         let def = self.catalog.definition(candidate)?;
-        outfit.equipped.insert(def.slot, candidate.id);
-        if def.slot == Slot::Weapon
-            && def
-                .model
-                .is_some_and(|m| reset_style(self.snapshot(), m, outfit.style))
-        {
-            outfit.style = 0;
-        }
+        outfit.equip(candidate.id, def, self.snapshot(), world)?;
         Snapshot::build(
             &self.catalog,
             &outfit,

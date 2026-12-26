@@ -196,7 +196,7 @@ nav button.chosen:focus-visible{outline:none;box-shadow:0 2px #d9de7a}
 .below button{border:1px solid #cebb823d;padding:.24em .8em;color:#e2d9c3}
 
 .scene.game-newtype .loadout{width:24.95%}
-.game-newtype .itemDetail,.game-newtype .characterStats{left:51.45%;width:22.3%;right:auto}
+.game-newtype .itemDetail{left:51.45%;width:22.3%;right:auto}
 .skillPanel{width:23.42%;right:1.9%;padding:.73em .78em .85em;display:flex;flex-direction:column}
 .skillHead{display:flex;align-items:center;border-bottom:1px solid var(--line);margin-bottom:.22em}
 .skillHead h2{flex:1;border:0;padding:.15em .15em .41em}
@@ -207,8 +207,6 @@ nav button.chosen:focus-visible{outline:none;box-shadow:0 2px #d9de7a}
 .skillRow.active:before{content:"";position:absolute;top:calc(50% - .18em);left:-.15em;border-radius:50%;width:.34em;height:.34em;background:#fcffb6;box-shadow:0 0 .24em .13em #d0e65bab}
 .skillRow:hover{background-color:#d2cb5520;color:var(--lime)}
 .skillPanel .section{margin:.7em .08em .19em;font-size:.96em}
-.game-newtype .characterStats .r{min-height:1.94em}
-.scene.game-newtype .characterStats{bottom:auto;padding-bottom:.9em}
 .game-newtype.page-presets .rightWing,.game-newtype.page-record .rightWing,.game-newtype.page-pick .rightWing{width:25.45%;right:26.25%}
 .game-newtype .cgear{grid-template-columns:2.73em minmax(0,1fr) auto;font-size:.88em;min-height:2.48em}
 .game-newtype .compactslots{gap:.02em}
@@ -247,7 +245,6 @@ nav button.chosen:focus-visible{outline:none;box-shadow:0 2px #d9de7a}
 .game-newtype .cgear{grid-template-columns:2.62em minmax(0,1fr) auto;font-size:.86em;min-height:2.54em}
 .game-newtype .cgear .compactslots .glyph{width:1.54em;height:1.39em}
 .page-presets .feedback{left:39%;width:24%}
-.game-newtype .characterStats{width:21.98%}
 
 .skillPanel.dense.expanded .skillRow{padding-block:.145em;gap:.06em}
 .skillPanel.dense.expanded .sourceDetail{line-height:1.23}
@@ -414,7 +411,7 @@ nav button.chosen:focus-visible{outline:none;box-shadow:0 2px #d9de7a}
 .presetInfo.missing .section{margin-top:.48em}
 .presetInfo.missing .shortage{line-height:1.3;margin-top:.3em}
 .abilityBase{pointer-events:none}
-.abilityBase :is(.itemDetail,.presetInfo,.characterStats,.compareItem,.jewelAnchor,.feedback){display:none}
+.abilityBase :is(.itemDetail,.presetInfo,.compareItem,.jewelAnchor,.feedback){display:none}
 .abilityBase .skillHead button{visibility:hidden}
 .abilityBase .opt.active:before,.abilityBase .gear.active:before{display:none}
 .abilityShade{inset:0 0 7.6%;background:linear-gradient(90deg,#100d0b4d 20%,#0b090730 50%,#100d0b4d 80%)}

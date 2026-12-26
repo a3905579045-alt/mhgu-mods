@@ -269,12 +269,12 @@ fn derive_one_charm_in_place_without_spending_twice_or_changing_the_other_copy()
         s.preview(smith("upgrade_rathalos_chest_1", Some(worn)), &w)
             .is_err()
     );
-    assert!(s.inspect_node("attack_charm_ii", Some(weapon)).is_err());
-    let candidate = s.inspect_node("attack_charm_ii", Some(stored)).unwrap();
+    assert!(s.inspect_node("attack_charm_ii", Some(weapon), &w).is_err());
+    let candidate = s.inspect_node("attack_charm_ii", Some(stored), &w).unwrap();
     assert_eq!(candidate.skills["attack_boost"].active, 2);
     let preview = s.preview(derive(stored), &w).unwrap();
     assert_eq!(preview.edited(stored).unwrap().equipment, "attack_charm_ii");
-    assert_eq!(s.fitting_snapshot(&preview).unwrap(), candidate);
+    assert_eq!(s.fitting_snapshot(&preview, &w).unwrap(), candidate);
     s.cancel();
     assert!(s.confirm(&preview, &mut w).is_err());
     let preview = s.preview(derive(stored), &w).unwrap();
@@ -632,17 +632,17 @@ fn armor_smithy_inspects_unaffordable_parts_without_replacing_layered_armor() {
     let recipe = "make_rathalos_chest_beta";
     w.items.remove(&RUBY);
     assert!(s.preview(smith(recipe, None), &w).is_err());
-    let fitted = s.inspect_armor(recipe).unwrap();
+    let fitted = s.inspect_armor(recipe, &w).unwrap();
     assert_eq!(fitted.models[&Slot::Head].row, 1);
     assert_eq!(fitted.models[&Slot::Chest].row, 151);
     assert_eq!(fitted.counts["rathalos"], 2);
     assert_eq!(fitted.skills["critical_element"].active, 1);
     assert_eq!(s.saved(), Some(&save));
     assert_eq!(s.snapshot(), Some(&before));
-    assert!(s.inspect_armor("make_rathalos_great_sword").is_err());
+    assert!(s.inspect_armor("make_rathalos_great_sword", &w).is_err());
     w.items.insert(RUBY, 2);
     let pending = s.preview(smith(recipe, None), &w).unwrap();
-    assert_eq!(s.inspect_armor(recipe).unwrap(), fitted);
+    assert_eq!(s.inspect_armor(recipe, &w).unwrap(), fitted);
     s.confirm(&pending, &mut w).unwrap();
     assert_eq!(s.snapshot(), Some(&before));
     assert_eq!(s.saved().unwrap().armor_appearances, save.armor_appearances);
@@ -663,7 +663,7 @@ fn smithy_fitting_is_transient_even_when_working_on_stored_items() {
     let order = s
         .preview(smith("make_rathalos_great_sword", None), &w)
         .unwrap();
-    let fitted = s.fitting_snapshot(&order).unwrap();
+    let fitted = s.fitting_snapshot(&order, &w).unwrap();
     assert_eq!(fitted.stats[&Stat::Attack], 180);
     assert_eq!(fitted.outfit.equipped[&Slot::Weapon], 7);
     assert_eq!(fitted.definitions[&Slot::Weapon], "rathalos_great_sword");
@@ -671,7 +671,7 @@ fn smithy_fitting_is_transient_even_when_working_on_stored_items() {
     assert_eq!(order.snapshot(), Some(&before));
     assert!(!s.saved().unwrap().instances.contains_key(&7));
     s.confirm(&order, &mut w).unwrap();
-    assert!(s.fitting_snapshot(&order).is_err());
+    assert!(s.fitting_snapshot(&order, &w).is_err());
     assert_eq!(
         s.saved().unwrap().instances[&7].equipment,
         "rathalos_great_sword"
@@ -679,7 +679,7 @@ fn smithy_fitting_is_transient_even_when_working_on_stored_items() {
     assert_eq!(s.snapshot(), Some(&before));
     let chest = make(&mut s, &mut w, "rathalos_chest");
     let tune = s.preview(smith("defense_up", Some(chest)), &w).unwrap();
-    let fitted = s.fitting_snapshot(&tune).unwrap();
+    let fitted = s.fitting_snapshot(&tune, &w).unwrap();
     assert_eq!(fitted.outfit.equipped[&Slot::Chest], chest);
     assert_eq!(fitted.stats[&Stat::Attack], 60);
     let defense = fitted.stats[&Stat::Defense];
@@ -2009,7 +2009,7 @@ fn derive_rechecks_jewels_after_whole_tuning_groups_are_removed() {
     let request = || smith("derive_attack_charm_ii", Some(id));
     g.items.insert(ORE, 0);
     assert!(s.preview(request(), &g).is_err());
-    let fitted = s.inspect_node("attack_charm_ii", Some(id)).unwrap();
+    let fitted = s.inspect_node("attack_charm_ii", Some(id), &g).unwrap();
     assert!(s.saved().unwrap().decorations.is_empty());
     g.items.insert(ORE, 2);
     let preview = s.preview(request(), &g).unwrap();
@@ -2043,7 +2043,7 @@ fn deriving_a_bowgun_drops_only_incompatible_tuning_on_confirmation() {
     let before = s.saved().unwrap().clone();
     let wallet = (g.money, g.items[&ORE], g.debits);
     let original = s.snapshot().unwrap().clone();
-    let fitted = s.inspect_node("rathalos_lbg", Some(id)).unwrap();
+    let fitted = s.inspect_node("rathalos_lbg", Some(id), &g).unwrap();
     let gun = fitted.weapon.bowgun().unwrap();
     assert_eq!(gun.ammo[6], None);
     assert!(gun.scope);
@@ -2269,7 +2269,7 @@ fn offhand_tuning_follows_the_attribute_across_dual_blade_nodes() {
             })
         );
 
-        let fit = s.inspect_node("steel_db", Some(id)).unwrap();
+        let fit = s.inspect_node("steel_db", Some(id), &g).unwrap();
         assert_eq!(fit.stats[&ice], 20);
         assert_eq!(fit.weapon.offhand, expected);
         let preview = s.preview(forge("derive_iron_db_steel_db"), &g).unwrap();
