@@ -1,0 +1,510 @@
+//! Build offers from recipe keys and instance IDs. Display text is never parsed.
+use super::{rows::available, *};
+use alloc::collections::BTreeMap;
+use equipment_newtype_core::{
+    character::Instance,
+    content::{Equipment as Definition, Recipe},
+};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Section {
+    Weapons,
+    Owned(Operation),
+}
+
+impl Section {
+    pub(super) fn title(self) -> &'static str {
+        match self {
+            Self::Weapons => "生产武器",
+            Self::Owned(operation) => operation.title(),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Operation {
+    Upgrade,
+    Augment,
+}
+
+impl Operation {
+    pub(super) fn title(self) -> &'static str {
+        match self {
+            Self::Upgrade => "装备强化",
+            Self::Augment => "装备客制",
+        }
+    }
+
+    fn accepts(self, product: &Product, item: &Instance, piece: &Definition) -> bool {
+        match (self, product) {
+            (
+                Self::Upgrade,
+                Product::Upgrade {
+                    equipment,
+                    level,
+                    into: None,
+                },
+            ) => *equipment == item.equipment && *level == item.level,
+            (
+                Self::Augment,
+                Product::Augment {
+                    equipment,
+                    group,
+                    modifiers,
+                },
+            ) => {
+                equipment.matches(&item.equipment, piece, modifiers)
+                    && (!modifiers.is_empty()
+                        || group
+                            .as_ref()
+                            .map_or(!item.augment.is_empty(), |g| item.tuning.contains_key(g)))
+            }
+            _ => false,
+        }
+    }
+
+    pub(super) fn intent(
+        self,
+        id: Id,
+        item: &Instance,
+        piece: &Definition,
+        catalog: &Catalog,
+    ) -> Intent {
+        if self == Self::Upgrade {
+            let mut offers = catalog
+                .recipes
+                .iter()
+                .filter(|(_, r)| self.accepts(&r.product, item, piece));
+            let Some((key, _)) = offers.next() else {
+                return Intent::None;
+            };
+            // A single next level needs no additional recipe picker.
+            if offers.next().is_none() {
+                return Intent::Commit(Command::Forge {
+                    recipe: key.clone(),
+                    target: Some(id),
+                });
+            }
+        }
+        Intent::Go(Modify(id, self))
+    }
+
+    // Keep completed equipment visible in the upgrade list. A custom
+    // modification is offered only when it can apply to this exact copy.
+    pub(super) fn includes(self, item: &Instance, piece: &Definition, catalog: &Catalog) -> bool {
+        self == Self::Upgrade
+            || catalog
+                .recipes
+                .values()
+                .any(|r| self.accepts(&r.product, item, piece))
+    }
+}
+
+// GU equipment table kinds, in weapon selection order. Registered weapon
+// types use an independent namespace even when their numeric IDs overlap.
+const GU_WEAPONS: [(u16, &str); 14] = [
+    (7, "大剑"),
+    (14, "太刀"),
+    (8, "片手剑"),
+    (18, "双剑"),
+    (9, "大锤"),
+    (19, "狩猎笛"),
+    (10, "长枪"),
+    (16, "铳枪"),
+    (15, "斩斧"),
+    (21, "盾斧"),
+    (20, "操虫棍"),
+    (13, "轻弩"),
+    (11, "重弩"),
+    (17, "弓"),
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Category {
+    Weapon { registered: bool, kind: u16 },
+    Part(Slot),
+}
+
+impl Category {
+    pub(super) fn of(piece: &Definition) -> Self {
+        if piece.slot == Slot::Weapon
+            && let Some(model) = piece.model
+        {
+            Self::Weapon {
+                registered: model.registered,
+                kind: model.kind,
+            }
+        } else {
+            Self::Part(piece.slot)
+        }
+    }
+
+    fn order(self) -> (u8, u16) {
+        match self {
+            Self::Weapon {
+                registered: false,
+                kind,
+            } => GU_WEAPONS
+                .iter()
+                .position(|&(id, _)| id == kind)
+                .map_or((1, kind), |i| (0, i as u16)),
+            Self::Weapon {
+                registered: true,
+                kind,
+            } => (2, kind),
+            Self::Part(slot) => (3, slot as u16),
+        }
+    }
+
+    pub(super) fn label(self) -> String {
+        match self {
+            Self::Weapon {
+                registered: false,
+                kind,
+            } => GU_WEAPONS
+                .iter()
+                .find(|&&(id, _)| id == kind)
+                .map_or_else(|| format!("武器 {kind}"), |&(_, name)| name.into()),
+            Self::Weapon {
+                registered: true,
+                kind,
+            } => host::registered_weapon_name(kind).unwrap_or_else(|| format!("扩展武器 {kind}")),
+            Self::Part(Slot::Weapon) => "其他武器".into(),
+            Self::Part(slot) => PARTS[slot as usize].into(),
+        }
+    }
+
+    pub(super) fn product_title(self) -> String {
+        match self {
+            Self::Part(Slot::Charm) => "生产护石".into(),
+            _ => format!("生产武器 · {}", self.label()),
+        }
+    }
+}
+
+fn crafts(catalog: &Catalog) -> impl Iterator<Item = (&str, &Recipe, &str, &Definition)> {
+    catalog.recipes.iter().filter_map(|(key, recipe)| {
+        let Product::Craft { equipment } = &recipe.product else {
+            return None;
+        };
+        let piece = catalog.equipment.get(equipment)?;
+        Some((key.as_str(), recipe, equipment.as_str(), piece))
+    })
+}
+
+pub(super) fn owned<'a>(
+    save: &'a Save,
+    catalog: &'a Catalog,
+) -> impl Iterator<Item = (Id, &'a Instance, &'a Definition)> {
+    save.instances
+        .iter()
+        .filter_map(|(&id, item)| Some((id, item, catalog.definition(item).ok()?)))
+}
+
+pub(super) fn categories(
+    session: &Session,
+    catalog: &Catalog,
+    section: Section,
+    shop: bool,
+) -> Result<Vec<Entry>> {
+    let mut counts = BTreeMap::<Category, usize>::new();
+    if let Section::Owned(operation) = section {
+        for (_, item, piece) in owned(session.saved().ok_or("装备不可用")?, catalog) {
+            if available(piece, item.level) && operation.includes(item, piece, catalog) {
+                *counts.entry(Category::of(piece)).or_default() += 1;
+            }
+        }
+    } else {
+        for (_, _, _, piece) in crafts(catalog) {
+            if piece.slot == Slot::Weapon && available(piece, 1) {
+                *counts.entry(Category::of(piece)).or_default() += 1;
+            }
+        }
+    }
+    let mut categories: Vec<_> = counts.into_iter().collect();
+    categories.sort_unstable_by_key(|(category, _)| category.order());
+    Ok(categories
+        .into_iter()
+        .map(|(category, count)| {
+            let view = match section {
+                Section::Owned(operation) => Workshop(category, operation),
+                Section::Weapons if !shop => Tree(category),
+                _ => Craft(category),
+            };
+            Entry {
+                badge: format!("×{count}"),
+                ..Entry::go(category.label(), view)
+            }
+        })
+        .collect())
+}
+
+fn offer(label: &str, key: &str, recipe: &Recipe, target: Option<Id>) -> Entry {
+    Entry {
+        badge: format!("{} z", recipe.cost.money),
+        ..Entry::plan(
+            label,
+            Command::Forge {
+                recipe: key.into(),
+                target,
+            },
+        )
+    }
+}
+
+pub(super) fn products(catalog: &Catalog, category: Category) -> impl Iterator<Item = Entry> {
+    crafts(catalog)
+        .filter(move |(_, _, _, piece)| Category::of(piece) == category && available(piece, 1))
+        .map(|(key, recipe, _, piece)| offer(&piece.name, key, recipe, None))
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct ArmorCell {
+    pub index: usize,
+    pub owned: bool,
+    pub equipped: bool,
+}
+
+pub(super) struct ArmorLine {
+    pub label: String,
+    pub cells: [Option<ArmorCell>; 5],
+}
+
+#[derive(Default)]
+pub(super) struct ArmorGrid {
+    pub lines: Vec<ArmorLine>,
+    // A sparse row must not erase the player's preferred part.
+    column: usize,
+}
+
+impl ArmorGrid {
+    pub fn build(&mut self, catalog: &Catalog, save: &Save, first: bool) -> Vec<Entry> {
+        let held: alloc::collections::BTreeSet<_> = save
+            .instances
+            .values()
+            .map(|item| item.equipment.as_str())
+            .collect();
+        let mut groups = BTreeMap::<&str, Vec<[Option<ArmorCell>; 5]>>::new();
+        let mut offers = Vec::new();
+        for (key, recipe, equipment, piece) in crafts(catalog) {
+            if !piece.slot.is_armor() || !available(piece, 1) {
+                continue;
+            }
+            // An explicit display group can span several bonuses or subdivide one.
+            // Fallback grouping never infers a family from the item name or ID.
+            let label = recipe
+                .forge_series
+                .as_deref()
+                .filter(|s| !s.is_empty())
+                .or_else(|| {
+                    catalog
+                        .series
+                        .values()
+                        .find(|s| !s.name.is_empty() && s.members.contains(equipment))
+                        .map(|s| s.name.as_str())
+                })
+                .unwrap_or(&piece.name);
+            let column = piece.slot as usize - Slot::Head as usize;
+            let group = groups.entry(label).or_default();
+            // Preserve every recipe, including two offers for the same part.
+            let line = group
+                .iter()
+                .position(|r| r[column].is_none())
+                .unwrap_or(group.len());
+            if line == group.len() {
+                group.push([None; 5]);
+            }
+            group[line][column] = Some(ArmorCell {
+                index: offers.len(),
+                owned: held.contains(equipment),
+                equipped: save
+                    .outfit
+                    .equipped
+                    .get(&piece.slot)
+                    .and_then(|id| save.instances.get(id))
+                    .is_some_and(|item| item.equipment == equipment),
+            });
+            offers.push(offer(&piece.name, key, recipe, None));
+        }
+        self.lines = groups
+            .into_iter()
+            .flat_map(|(label, lines)| {
+                lines.into_iter().map(move |cells| ArmorLine {
+                    label: label.into(),
+                    cells,
+                })
+            })
+            .collect();
+        if first
+            && let Some(line) = self.lines.first()
+            && let Some((col, cell)) = line
+                .cells
+                .iter()
+                .enumerate()
+                .find_map(|(i, c)| Some((i, c.as_ref()?)))
+        {
+            self.column = col;
+            offers[cell.index].current = true;
+        }
+        offers
+    }
+
+    pub fn position(&self, index: usize) -> Option<(usize, usize)> {
+        self.lines.iter().enumerate().find_map(|(row, line)| {
+            let col = line
+                .cells
+                .iter()
+                .position(|cell| cell.is_some_and(|c| c.index == index))?;
+            Some((row, col))
+        })
+    }
+
+    pub fn point(&mut self, index: usize) {
+        if let Some((_, column)) = self.position(index) {
+            self.column = column;
+        }
+    }
+
+    pub fn navigate(&mut self, index: usize, key: u32, step: isize) -> Option<usize> {
+        let (row, col) = self.position(index)?;
+        let cell = if matches!(key, LEFT | RIGHT) {
+            let cells = &self.lines[row].cells;
+            let next = (1..cells.len())
+                .map(|n| circle(col, n as isize * step, cells.len()))
+                .find(|&i| cells[i].is_some())?;
+            self.column = next;
+            cells[next]?
+        } else {
+            let next = circle(row, step, self.lines.len());
+            *self.lines[next]
+                .cells
+                .iter()
+                .enumerate()
+                .filter_map(|(i, cell)| Some((i, cell.as_ref()?)))
+                .min_by_key(|(i, _)| i.abs_diff(self.column))?
+                .1
+        };
+        (cell.index != index).then_some(cell.index)
+    }
+}
+
+pub(super) fn jewels(catalog: &Catalog) -> Vec<Entry> {
+    catalog
+        .recipes
+        .iter()
+        .filter_map(|(key, recipe)| {
+            let Product::Decorate { jewel } = &recipe.product else {
+                return None;
+            };
+            let mut row = offer(jewel_name(catalog, jewel), key, recipe, None);
+            row.jewel = Some(jewel.clone());
+            Some(row)
+        })
+        .collect()
+}
+
+pub(super) fn offers(
+    session: &Session,
+    catalog: &Catalog,
+    id: Id,
+    operation: Operation,
+) -> Result<Vec<Entry>> {
+    let item = session
+        .saved()
+        .and_then(|save| save.instances.get(&id))
+        .ok_or("找不到这件装备")?;
+    let piece = catalog.definition(item)?;
+    if !available(piece, item.level) {
+        return Err("请启用对应扩展武器插件".into());
+    }
+    let mut rows = Vec::new();
+    let mut resets = BTreeMap::new();
+    let mut options = Vec::new();
+    for (key, recipe) in &catalog.recipes {
+        if !operation.accepts(&recipe.product, item, piece) {
+            continue;
+        }
+        if let Product::Augment {
+            group, modifiers, ..
+        } = &recipe.product
+        {
+            let group = group.as_deref();
+            if modifiers.is_empty() {
+                resets.insert(group, key);
+            } else {
+                options.push((group, key, recipe, modifiers));
+            }
+        } else {
+            rows.push(offer(
+                recipe.name.as_deref().unwrap_or("强化"),
+                key,
+                recipe,
+                Some(id),
+            ));
+        }
+    }
+    // Keep each option in the same position after applying, replacing or
+    // clearing a group. The displayed recipe and the payable one may differ.
+    options.sort_by_key(|(group, ..)| match group {
+        Some("sharp") => 0,
+        Some("edge") => 1,
+        Some("deviant") => 3,
+        Some("special") => 4,
+        _ => 2,
+    });
+    for (group, key, recipe, modifiers) in options {
+        let current = match group {
+            Some(group) => item.tuning.get(group) == Some(modifiers),
+            None => &item.augment == modifiers,
+        };
+        let action = if current {
+            resets.remove(&group)
+        } else {
+            Some(key)
+        };
+        let name = recipe.name.as_deref().unwrap_or(key);
+        let mut row = Entry::new(name.strip_prefix("客制 ").unwrap_or(name), Intent::None);
+        row.current = current;
+        row.disabled = action.is_none();
+        if let Some(key) = action {
+            row.intent = Intent::Commit(Command::Forge {
+                recipe: key.clone(),
+                target: Some(id),
+            });
+        }
+        rows.push(row);
+    }
+    // A content update may remove a fitted recipe but retain its reset.
+    for key in resets.into_values() {
+        let recipe = &catalog.recipes[key];
+        let label = recipe.name.as_deref().unwrap_or(key);
+        let label = label.strip_prefix("撤销").unwrap_or(label).trim();
+        let label = if label.is_empty() || label == "客制" {
+            "原有方案"
+        } else {
+            label
+        };
+        rows.push(Entry {
+            current: true,
+            ..Entry::plan(
+                label,
+                Command::Forge {
+                    recipe: key.clone(),
+                    target: Some(id),
+                },
+            )
+        });
+    }
+    Ok(rows)
+}
+
+pub(super) fn traits(session: &mut Session, catalog: &Catalog, id: Id) -> Result<Vec<Entry>> {
+    let panel = session.panel(id)?;
+    let kind = weapon_kind(session, catalog, id);
+    let ammo = crate::bowgun::details(&panel.features, true);
+    let features = crate::features::rows(kind, catalog, &panel.features, None);
+    Ok(ammo
+        .chain(features)
+        .map(|text| Entry::new(text, Intent::None))
+        .collect())
+}

@@ -1,0 +1,162 @@
+use super::*;
+
+impl Panels {
+    pub(super) fn list(
+        &self,
+        c: &mut Canvas,
+        d: &Data,
+        r: Rect,
+        title: &str,
+        rows: &[Entry],
+        index: usize,
+        role: List,
+    ) {
+        let focused = match role {
+            List::Main => !self.current.on_right,
+            List::Secondary => self.current.on_right,
+            List::Context => false,
+        };
+        let Rect(x, y, w, h) = r;
+        panel(c, r);
+        header(c, r, title, &page(index, rows.len()));
+        if focused && rows.len() > PAGE {
+            key_target(c, Rect(x + w - 94, y + 7, 78, 40), "←→");
+        }
+        if rows.is_empty() {
+            c.label(
+                Rect(x + 10, y + 75, w - 20, 55),
+                20,
+                PALE,
+                Center,
+                match self.view() {
+                    Stock => "暂无剩余装饰品",
+                    Sets => "尚未登记组合",
+                    Replace => "没有可更换的装备",
+                    Categories(Section::Owned(Operation::Augment))
+                    | Modify(_, Operation::Augment) => "暂无适用客制",
+                    Traits(_) => "没有专属特性",
+                    _ => "暂无可选项目",
+                },
+            );
+            return;
+        }
+        let tuning = matches!(self.view(), Modify(_, Operation::Augment));
+        let line = if tuning { 53 } else { (h - 62) / PAGE as i32 };
+        let first = index / PAGE * PAGE;
+        for (j, row) in rows.iter().enumerate().skip(first).take(PAGE) {
+            let y = y + 56 + (j - first) as i32 * line;
+            let selected = j == index && (focused || role != List::Secondary);
+            let r = Rect(x + 12, y, w - 24, line - 1);
+            match role {
+                List::Main => c.hits.add(r, Target::Row(j)),
+                List::Secondary => c.hits.add(r, Target::Secondary(j)),
+                List::Context => {}
+            }
+            rule(c, x + 12, y + line - 1, w - 24);
+            if selected && role == List::Main {
+                self.row_highlight(c, r);
+                if self.view() == Replace && self.shows_source(self.part_index()) {
+                    marker(c, x + 12, y + line / 2, MINT);
+                }
+            } else if selected && focused {
+                active(c, r);
+            }
+            let color = if row.disabled {
+                DIM
+            } else if selected {
+                if focused { LIME } else { GOLD }
+            } else {
+                WHITE
+            };
+            let mut tx = x + 25;
+            if self.view() == Sets || self.view() == SetMenu {
+                c.label(
+                    Rect(tx, y, 34, line),
+                    17,
+                    GOLD,
+                    Left,
+                    &format!("{:02}", j + 1),
+                );
+                tx += 37;
+            }
+            if let Some(jewel) = row.jewel.as_ref().and_then(|k| d.jewel(k)) {
+                icons::jewel(c, tx + 22, y + line / 2, 62, None, Some(jewel));
+                tx += 56;
+            } else if matches!(self.view(), Categories(_))
+                && let Intent::Go(Craft(category) | Workshop(category, _) | Tree(category)) =
+                    row.intent
+            {
+                self.icons.category(
+                    c,
+                    category,
+                    Rect(tx, y + line / 2 - 20, 40, 40),
+                    selected && focused,
+                );
+                tx += 52;
+            } else if let Some(piece) = d.listed(row) {
+                self.icons.draw(
+                    c,
+                    piece.slot,
+                    Some(piece),
+                    Rect(tx, y + line / 2 - 20, 40, 40),
+                    selected && focused,
+                );
+                tx += 52;
+            }
+            // Keep the instance number out of the name's ellipsis. The
+            // narrow replacement panel must distinguish two identical pieces.
+            if matches!(
+                self.view(),
+                Workshop(..) | Replace | Categories(Section::Owned(_))
+            ) && let Some(id) = row.gear
+            {
+                let number = format!("#{id:02}");
+                let width = (number.len() as i32 * 11).max(48);
+                let right = x + w - 22 - width;
+                c.label(
+                    Rect(tx, y, right - tx - 5, line),
+                    20,
+                    color,
+                    Left,
+                    &row.label,
+                );
+                c.label(Rect(right, y + 7, width, 29), 18, color, Right, &number);
+                let (badge, tint) = if row.current {
+                    ("当前", MINT)
+                } else {
+                    (row.badge.as_str(), PALE)
+                };
+                c.label(Rect(right, y + 35, width, 29), 17, tint, Right, badge);
+                continue;
+            }
+            let badge = if row.current {
+                if tuning { "已客制" } else { "当前" }
+            } else {
+                row.badge.as_str()
+            };
+            let gap = if badge.is_empty() {
+                0
+            } else if tuning || badge.len() < 7 {
+                68
+            } else {
+                101
+            };
+            c.label(
+                Rect(tx, y, x + w - 22 - tx - gap, line),
+                20,
+                color,
+                Left,
+                &row.label,
+            );
+            if gap > 0 {
+                c.label(
+                    Rect(x + w - gap - 22, y, gap, line),
+                    17,
+                    if row.current { MINT } else { PALE },
+                    Right,
+                    badge,
+                );
+            }
+        }
+    }
+}

@@ -1,0 +1,220 @@
+//! Bind the recipe graph to this hunter. Node indices are never payment targets.
+use super::*;
+use alloc::collections::BTreeMap;
+use equipment_newtype_core::view::tree::{Node, Route, WeaponTree};
+
+pub(super) const COLUMNS: usize = 7;
+pub(super) const LANES: usize = 6;
+
+#[derive(Default)]
+pub(super) struct State {
+    pub graph: WeaponTree,
+    pub owned: Vec<Vec<Id>>,
+    // (incoming recipe, particular source instance). A missing instance on
+    // an upgrade is useful for inspection, but can never authorize a trade.
+    choices: Vec<(usize, Option<Id>)>,
+    pub(super) choice: usize,
+    // Do not let a short lane pull later vertical moves into another level.
+    column: usize,
+    pub first_row: usize,
+    pub first_col: usize,
+}
+
+impl State {
+    pub fn has_options(&self) -> bool {
+        self.choices.len() > 1
+    }
+
+    pub fn selected<'a>(&self, node: &'a Node) -> Option<(&'a Route, Option<Id>)> {
+        let &(route, target) = self.choices.get(self.choice)?;
+        Some((&node.routes[route], target))
+    }
+
+    pub fn action(&self, node: &Node) -> &'static str {
+        match self.selected(node).and_then(|(r, _)| r.from) {
+            None => "生产",
+            Some(_) => "派生",
+        }
+    }
+
+    pub(super) fn production(&mut self, recipe: &str) -> Option<usize> {
+        let (index, route) = self
+            .graph
+            .nodes
+            .iter()
+            .enumerate()
+            .find_map(|(index, node)| {
+                node.routes
+                    .iter()
+                    .position(|r| r.from.is_none() && r.recipe == recipe)
+                    .map(|route| (index, route))
+            })?;
+        self.point(index);
+        self.choice = self
+            .choices
+            .iter()
+            .position(|item| *item == (route, None))?;
+        Some(index)
+    }
+
+    pub(super) fn point(&mut self, index: usize) {
+        self.column = self.graph.nodes[index].column;
+        self.focus(index);
+    }
+
+    fn focus(&mut self, index: usize) {
+        let node = &self.graph.nodes[index];
+        self.first_row = window(self.first_row, node.row, LANES);
+        self.first_col = window(self.first_col, node.column, COLUMNS);
+        self.choices.clear();
+        // Same-model links retain their position in the graph for browsing.
+        // Only crafting and cross-model derivations can be bought here.
+        for (j, route) in node.routes.iter().enumerate() {
+            if route.from.is_none() {
+                self.choices.push((j, None));
+            }
+        }
+        let mut missing = Vec::new();
+        for (j, route) in node.routes.iter().enumerate() {
+            let Some(from) = route.from else { continue };
+            if self.graph.nodes[from].equipment == node.equipment {
+                continue;
+            }
+            if self.owned[from].is_empty() {
+                missing.push((j, None));
+            } else {
+                self.choices
+                    .extend(self.owned[from].iter().map(|&id| (j, Some(id))));
+            }
+        }
+        self.choices.extend(missing);
+        self.choice = 0;
+    }
+}
+
+fn window(first: usize, selected: usize, visible: usize) -> usize {
+    first
+        .min(selected)
+        .max((selected + 1).saturating_sub(visible))
+}
+
+impl Panels {
+    pub(super) fn tree_rows(
+        &mut self,
+        save: &Save,
+        catalog: &Catalog,
+        category: Category,
+        first: bool,
+    ) -> Result<Vec<Entry>> {
+        let graph = WeaponTree::build(catalog, |piece, level| {
+            Category::of(piece) == category && rows::available(piece, level)
+        })?;
+        let mut owned = vec![Vec::new(); graph.nodes.len()];
+        let ids: BTreeMap<_, _> = graph
+            .nodes
+            .iter()
+            .enumerate()
+            .map(|(i, node)| ((node.equipment.as_str(), node.level), i))
+            .collect();
+        for (&id, item) in &save.instances {
+            if let Some(&i) = ids.get(&(item.equipment.as_str(), item.level)) {
+                owned[i].push(id);
+            }
+        }
+        let rows: Vec<_> = graph
+            .nodes
+            .iter()
+            .map(|node| Entry::new(rows::equipment_name(catalog, &node.equipment), Intent::None))
+            .collect();
+        if first {
+            self.current.index = graph
+                .rows
+                .iter()
+                .flatten()
+                .copied()
+                .find(|&i| graph.nodes[i].routes.iter().any(|r| r.from.is_none()))
+                .unwrap_or_default();
+        }
+        self.tree.graph = graph;
+        self.tree.owned = owned;
+        if !rows.is_empty() {
+            self.current.index = self.current.index.min(rows.len() - 1);
+            if first {
+                self.tree.column = self.tree.graph.nodes[self.current.index].column;
+            }
+            self.tree.focus(self.current.index);
+        }
+        Ok(rows)
+    }
+
+    pub(super) fn bind_tree_offer(&mut self) {
+        let Some(node) = self.tree.graph.nodes.get(self.current.index) else {
+            return;
+        };
+        let entry = &mut self.rows[self.current.index];
+        entry.intent = self
+            .tree
+            .selected(node)
+            .and_then(|(route, target)| {
+                (route.from.is_none() || target.is_some()).then(|| {
+                    Intent::Commit(Command::Forge {
+                        recipe: route.recipe.clone(),
+                        target,
+                    })
+                })
+            })
+            .unwrap_or_default();
+        entry.disabled = matches!(entry.intent, Intent::None);
+    }
+
+    pub(super) fn move_tree(&mut self, key: u32, step: isize) -> bool {
+        let i = self.current.index;
+        let tree = &mut self.tree;
+        let Some(node) = tree.graph.nodes.get(i) else {
+            return false;
+        };
+        let next = match key {
+            ZL | ZR if tree.has_options() => {
+                tree.choice = circle(tree.choice, step, tree.choices.len());
+                return true;
+            }
+            LEFT => tree
+                .selected(node)
+                .and_then(|(route, _)| route.from)
+                .or_else(|| node.routes.iter().find_map(|r| r.from)),
+            RIGHT => node.children.first().copied(),
+            UP | DOWN => Some(tree.graph.vertical(i, tree.column, key == DOWN)),
+            _ => None,
+        };
+        let Some(next) = next.filter(|&j| j != i) else {
+            return false;
+        };
+        if matches!(key, LEFT | RIGHT) {
+            tree.column = tree.graph.nodes[next].column;
+        }
+        self.current.index = next;
+        tree.focus(next);
+        true
+    }
+
+    pub(super) fn inspected_copy(&self) -> Option<Id> {
+        let i = self.current.index;
+        let node = self.tree.graph.nodes.get(i)?;
+        match self.tree.selected(node) {
+            Some((_, target)) => target,
+            None => self.tree.owned[i].first().copied(),
+        }
+    }
+
+    pub(super) fn tree_question(&self, catalog: &Catalog) -> String {
+        let node = &self.tree.graph.nodes[self.current.index];
+        let name = rows::equipment_name(catalog, &node.equipment);
+        if let Some((route, Some(id))) = self.tree.selected(node)
+            && let Some(parent) = route.from.map(|i| &self.tree.graph.nodes[i])
+        {
+            let before = rows::equipment_name(catalog, &parent.equipment);
+            return format!("派生 #{id:02}  {before} → {name}");
+        }
+        format!("生产  {name}")
+    }
+}

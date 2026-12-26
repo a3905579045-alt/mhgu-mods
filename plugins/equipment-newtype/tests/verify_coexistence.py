@@ -1,0 +1,157 @@
+"""Check private equipment alongside high IDs, simulated slots and weapon plugins."""
+
+import argparse
+import json
+
+from verify_newtype import (
+    A, B, DOWN, L, ROOT, SDK_FILE, X, Replay, choose, enter_quest, start_ui, step,
+)
+from verify_hunter_party import Party, vts
+from verify_style import api_for, character_save
+from verify_weapon_ids import HOOKS, entry
+
+WEAPON = 60000
+BASE = 0x13F03C
+
+
+class Mixed(Replay):
+    grid_hooks = Replay.grid_hooks.union(HOOKS)
+    inline_hooks = Replay.inline_hooks.union(HOOKS)
+
+    def setup_resources(self):
+        super().setup_resources()
+        path = "app:/nativeNX/table/equipment/weapon/w00.json"
+        self.romfs[path] = json.dumps(
+            dict(weapon=0, equipments=[entry(WEAPON, 223)])
+        ).encode()
+
+    def hook(self, ret, addr, detour, saved):
+        if addr == BASE:
+            assert addr not in self.hooks, "duplicate weapon base hook"
+        return super().hook(ret, addr, detour, saved)
+
+
+def verify(image):
+    for order in (["sdk", "plugin"], ["plugin", "sdk"]):
+        save = character_save({}, equipment=WEAPON, upgrade=1)
+        g = Mixed(image, order, {SDK_FILE: save})
+        start_ui(g)
+        record = g.classic + 24
+        row = g.run(BASE, g.tables, record)
+        assert row and g.half(row + 4) == WEAPON, g.logs[-6:]
+        assert g.run(0xDB7E0, record) == 230
+        original = bytes(g.cpu.mem_read(record, 44 * 7))
+        g.check([X, DOWN, A, A], "更换装备")
+        private = g.get(g.actor + 5060) + 24
+        assert private != record
+        assert g.run(BASE, g.tables, private) not in (0, row)
+        assert g.run(0xDB7E0, private) == 60
+        assert g.run(BASE, g.tables, record) == row
+        assert g.run(0xDB7E0, record) == 230
+        g.check([L], "切换装备系统")
+        choose(g, "Classic")
+        assert not step(g, A)
+        assert g.get(g.actor + 5060) == g.classic
+        assert bytes(g.cpu.mem_read(record, 44 * 7)) == original
+        assert g.run(BASE, g.tables, record) == row
+        assert g.run(0xDB7E0, record) == 230
+        assert g.files[SDK_FILE] == save
+        print("One hook, Classic Lv.2 and private starter both preserved:", order)
+
+
+def verify_party(image):
+    g = Replay(image, ["sdk", "plugin"])
+    start_ui(g)
+    g.check([X, DOWN, A, A], "更换装备")
+    g.press(B)
+    private = enter_quest(g)
+    classic = g.classic
+    assert g.half(private + 30) == 1 and g.half(classic + 30) == 27
+    original = bytes(g.cpu.mem_read(classic + 24, 44 * 7))
+    # The regular equipment fixture skips the quest actor vtable and DTI.
+    g.put(g.actor, vts[0])
+    g.put(g.run(g.get(vts[0] + 20)) + 16, 0x1886BB8)
+    party = Party(g)
+    dest = g.manager + 1500 + 1376
+    g.run(0x26E354, dest)
+    g.stub(0x22D8B4, lambda *_: 0)
+    ticket = party.copy(1, g.actor)
+    assert ticket and g.run(party.equipment, 1) == dest
+    assert g.half(dest + 30) == 27
+    assert g.get(dest + 1292) == 0
+    assert g.run(party.cancel, ticket)
+    assert not g.run(party.equipment, 1)
+    assert g.get(g.actor + 5060) == private and g.half(private + 30) == 1
+    assert bytes(g.cpu.mem_read(classic + 24, 44 * 7)) == original
+    print("Simulated slot copies Classic, leaves active private equipment intact")
+
+
+def verify_tarnished(image):
+    # A real independent weapon with a V3 payload must survive a complete
+    # switch, including a save while its Classic box is inactive.
+    payload = json.loads(character_save({}, equipment=40000, upgrade=1))
+    payload["version"] = 3
+    payload["data"]["equipment_box"]["instances"]["1"]["parameters"] = {"custom": [1]}
+    g = Replay(image, ["sdk", "plugin", "tarnished"], {SDK_FILE: json.dumps(payload).encode()})
+    start_ui(g)
+    api = api_for(g, b"mhgu::WeaponCustomizationV2", b"WCM2")
+    read_actor, read_instance = g.get(api + 4), g.get(api + 8)
+    buf = g.alloc(8)
+
+    def check_classic():
+        assert g.run(read_actor, g.actor, buf)
+        assert bytes(g.cpu.mem_read(buf, 8)) == bytes([1]) + bytes(7)
+        assert g.run(0xDB7E0, g.classic + 24) == 115
+
+    check_classic()
+    g.check([X, DOWN, A, A], "更换装备")
+    assert not g.run(read_actor, g.actor, buf)
+    assert g.run(read_instance, 1, buf) and g.get(buf) == 1
+    g.save()
+    box = json.loads(g.files[SDK_FILE])["data"]["equipment_box"]
+    assert box["instances"]["1"]["parameters"] == {"custom": [1]}
+    assert box["equipped"] == 1
+    g.check([L], "切换装备系统")
+    choose(g, "Classic")
+    assert not step(g, A)
+    check_classic()
+    print("Tarnished: V3 skill retained across private switch, save and return")
+
+
+def verify_load_orders(image, tarnished):
+    from verify_weapon_styles import CASES
+
+    content = [name + "-extreme" for name, *_ in CASES]
+    content.extend(["magnet-spike", "accel-axe", "tonfa"])
+    if tarnished:
+        content.append("tarnished")
+    filenames = {"sdk": "mhgu-sdk", "plugin": "equipment_newtype"}
+    by_name = sorted(
+        [*filenames, *content],
+        key=lambda name: filenames.get(name, name.replace("-", "_")),
+    )
+    for order in (by_name, ["sdk", *content, "plugin"], ["plugin", *content, "sdk"]):
+        g = Replay(image, order)
+        start_ui(g)
+        g.check([X, DOWN, A, A], "更换装备")
+        assert g.snapshot()[1] == 1
+        g.press(B)
+        for key in ("magnet_spike_4097", "tonfa_4353", "accel_axe_4609", "starter_blade"):
+            # Reload a synthetic hunter with each pack's weapon actually equipped.
+            g.equip_file(key)
+        assert not [msg for _, msg in g.logs if "registration failed" in msg.lower()], g.logs
+        print(f"{len(order)} NROs, switch and three optional content packs:", order)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--tarnished", action="store_true")
+    parser.add_argument("--all-weapons", action="store_true")
+    args = parser.parse_args()
+    image = (ROOT / "research/mhgu/main.elf").read_bytes()
+    verify(image)
+    verify_party(image)
+    if args.tarnished:
+        verify_tarnished(image)
+    if args.all_weapons:
+        verify_load_orders(image, args.tarnished)

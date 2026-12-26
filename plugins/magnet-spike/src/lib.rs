@@ -11,6 +11,7 @@ mod flight;
 mod fx;
 mod magnet;
 mod motion;
+mod newtype;
 mod native_media;
 mod peer;
 mod program;
@@ -92,6 +93,7 @@ mod entry {
     extern "C" fn register() {
         match register_weapon() {
             Ok(()) => {
+                equipment_newtype_api::register_embedded_pack!(crate::newtype::register);
                 forge::log::prelude::info!("Magnet Spike: weapon, icon and trade offers registered")
             }
             Err(error) => forge::log::prelude::warn!("Magnet Spike registration failed: {error:?}"),

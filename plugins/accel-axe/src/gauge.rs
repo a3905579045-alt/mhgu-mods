@@ -51,6 +51,8 @@ impl HitProfile {
 struct GaugeState {
     actor: u32,
     fuel: f32,
+    fuel_cost: f32,
+    fuel_regen: f32,
     accel: f32,
     full_accel: bool,
     accel_decay_hold: f32,
@@ -63,6 +65,8 @@ struct GaugeState {
 const EMPTY: GaugeState = GaugeState {
     actor: 0,
     fuel: FUEL_MAX,
+    fuel_cost: 1.0,
+    fuel_regen: 1.0,
     accel: if TEST_INFINITE_ENERGY { ACCEL_MAX } else { 0.0 },
     full_accel: false,
     accel_decay_hold: 0.0,
@@ -78,9 +82,18 @@ pub fn remove(actor: u32) {
     GAUGES.remove(actor);
 }
 
+fn for_actor(actor: u32) -> GaugeState {
+    GaugeState {
+        actor,
+        fuel_cost: crate::newtype::COST.for_actor(actor) as f32 / 100.0,
+        fuel_regen: crate::newtype::REGEN.for_actor(actor) as f32 / 100.0,
+        ..EMPTY
+    }
+}
+
 pub fn reset(actor: u32) {
     GAUGES.with(actor, |g| {
-        *g = GaugeState { actor, ..EMPTY };
+        *g = for_actor(actor);
     });
 }
 
@@ -103,6 +116,7 @@ pub fn spend_attack_fuel(actor: u32, cost: f32) -> bool {
         return true;
     }
     GAUGES.with(actor, |g| {
+        let cost = cost * g.fuel_cost;
         if g.fuel + 0.001 >= cost {
             g.fuel = (g.fuel - cost).max(0.0);
             true
@@ -122,6 +136,7 @@ pub fn spend_mobility_fuel(actor: u32, cost: f32) -> bool {
         if g.full_accel {
             return true;
         }
+        let cost = cost * g.fuel_cost;
         if g.fuel + 0.001 >= cost {
             g.fuel = (g.fuel - cost).max(0.0);
             true
@@ -191,7 +206,7 @@ pub fn speed_rate(actor: u32) -> f32 {
 pub fn tick(actor: u32, raw_dt: f32, pause_fuel_regen: bool) {
     GAUGES.with(actor, |g| {
         if g.actor != actor {
-            *g = GaugeState { actor, ..EMPTY };
+            *g = for_actor(actor);
         }
         g.anim_ticks = (g.anim_ticks + raw_dt) % 600.0;
         if TEST_INFINITE_ENERGY {
@@ -200,9 +215,9 @@ pub fn tick(actor: u32, raw_dt: f32, pause_fuel_regen: bool) {
             return;
         }
 
-        // Fuel passive regen (+2.0/s unconditionally except during Jet Dash)
+        // Passive recovery only. Hit rewards and Jet Dash keep their own rules.
         if !pause_fuel_regen && g.fuel < FUEL_MAX {
-            g.fuel = (g.fuel + raw_dt * FUEL_REGEN_PER_FRAME).min(FUEL_MAX);
+            g.fuel = (g.fuel + raw_dt * FUEL_REGEN_PER_FRAME * g.fuel_regen).min(FUEL_MAX);
         }
 
         // Accel Gauge decay rules

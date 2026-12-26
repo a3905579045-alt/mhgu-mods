@@ -1,0 +1,513 @@
+"""Replay the GU facility dispatcher, root input, viewer and exit with verify_newtype.Replay."""
+
+from unicorn import UC_HOOK_CODE
+
+
+A, B, X, DOWN = 0x2000, 0x4000, 0x1000, 0x40
+UI, HEAP = 0x1899458, 0x18A62EC
+# kind, title, vtable, update, destructor, root, exit, cursor, viewer
+FACILITIES = (
+    (3, "铁匠工房", 0x177D988, 0x6F1AE8, 0x6F02FC, 1, 8, 8036, 12816),
+    (2, "装备商店", 0x177D838, 0x6E8558, 0x6E7C3C, 2, 7, 92, 2016),
+)
+
+
+def verify_smithy_scene(g, visit=None, cancel=None):
+    """Pass a Newtype Replay with draw_ui ready, or an SDK-only Replay for native input.
+
+    Include 0x6E7C3C and 0x6F02FC in Replay.grid_hooks before loading the SDK.
+    """
+    active = "plugin" in g.modules
+    before = g.snapshot() if active else None
+    if active:
+        assert before[1] == 1
+    saved = {
+        p: bytes(g.cpu.mem_read(p, n))
+        for p, n in (
+            (UI, 4),
+            (HEAP, 4),
+            (0x176FDF8, 4),
+            (g.scene + 76, 1),
+            (g.manager + 40028, 1),
+            (g.net + 1598, 1),
+            (g.pad + 27644, 4),
+            (g.pad + 27700, 4),
+        )
+    }
+    # Use GU's owner+52 panel array in place of Replay's box-only lookup.
+    g.cpu.hook_del(g.traps.pop(0x65CB3C))
+    existing = set(g.traps)
+    seen, native, ticks, released = [], [], [], []
+
+    def byte(p):
+        return g.cpu.mem_read(p, 1)[0]
+
+    def frame(key=0):
+        g.put(g.pad + 27644, key)
+        return g.run(g.get(g.get(owner) + 0x24), owner, count=45000000)
+
+    def body():
+        # Other screens include the smithy tab too. Require facility content.
+        text = " ".join(g.draw_ui())
+        assert "人物状态" not in text
+        assert all(
+            term in text
+            for term in (
+                title,
+                "生产武器",
+                "生产防具",
+                "生产护石",
+                "生产装饰品",
+            )
+        ), (title, text)
+        assert ("出售装饰品" in text) == (kind == 2), text
+        for label in ("装备强化", "装备客制"):
+            assert (label in text) == (kind == 3), text
+        assert not any(byte(p + 24) for p in panels)
+
+    def enter(hub):
+        ui = g.alloc(1024)
+        g.put(UI, ui)
+        g.cpu.mem_write(g.scene + 76, bytes([0 if hub else 1]))
+        g.put(g.pad + 27644, A)
+        if hub:
+            # uUIArmsUtility, original two-choice counter. Its slot 0 selects
+            # the smithy, slot 1 the shop. It waits on the child's +409 flag.
+            parent = g.run(0x6EDADC, g.alloc(160))
+            g.run(0x54EDEC, parent + 60, 2, 1, 0)
+            g.run(0x6EDCD8, parent)
+            if kind == 2:
+                g.put(g.pad + 27644, DOWN)
+                g.run(0x6EDCD8, parent)
+                g.put(g.pad + 27644, A)
+            g.run(0x6EDCD8, parent)
+            assert byte(parent + 4) == 2 and byte(ui + 408) == 1
+        else:
+            # 6CE4B8 dialogue actions 3/4 dispatch facilities 2/3.
+            parent = 0
+            g.run(0x55E4F8, ui, kind, 0, 0, kind)
+        obj = g.get(ui + 348)
+        assert obj and g.get(obj) == table and byte(obj + 56) == kind
+        assert byte(ui + 409) == 1
+        # C07640 schedules group 24. Stand in for the resource loader, using
+        # the real cUIOShopTopPanel, page and cUIOSignboard show/hide methods.
+        g.put(obj + 12, (24 << 3) | 0x402)
+        widgets = []
+        for slot, vt in ((0, 0x176F384), (1, 0x176F45C), (4, 0x1775FE0)):
+            panel = g.alloc(96)
+            g.put(panel, vt)
+            g.put(g.get(obj + 52) + 4 * slot, panel)
+            g.run(0x65CB48, obj, slot)
+            widgets.append(panel)
+        viewer = g.alloc(1680)
+        g.put(obj + viewer_offset, viewer)
+        native.clear()
+        ticks.clear()
+        released.clear()
+        return obj, widgets, viewer, parent
+
+    try:
+        g.put(HEAP, g.get(0x18A6308))  # install_fake_heap's new[] / delete
+        g.put(g.pad + 27700, 0)
+        # These two DTI allocators read PC-relative literals below 64 KiB,
+        # which StrictGame deliberately protects. Keep both real constructors.
+        for allocator in (0xDD8C, 0xDECC):
+            g.stub(allocator, lambda size, *_: g.alloc(size))
+        g.stub(0x3EA218, lambda *_: 1)  # no live unit scheduler
+        g.stub(0x26E580, lambda *_: 0)  # preview hunter appearance setup
+        g.stub(0x4AD0E8, lambda v, *_: ticks.append(v) or v)
+        g.stub(0x4AF8A0, lambda v, *_: released.append(v))
+        for vt in (0x176F384, 0x176F45C, 0x1775FE0):
+            g.stub(g.get(vt + 4), lambda *_: 0)  # no backing .gui resources
+        # Item shop, Palico smithy and parent must not acquire these hooks.
+        for vt in (0x177DC7C, 0x177DFB0, 0x177D88C):
+            assert g.get(vt + 0x24) not in g.hooks
+
+        for facility in FACILITIES:
+            (
+                kind,
+                title,
+                table,
+                update,
+                destroy,
+                root,
+                exit_phase,
+                cursor,
+                viewer_offset,
+            ) = facility
+            assert g.get(table + 0x24) == update and g.get(table) == destroy
+            assert (destroy in g.trampolines) == active
+            if active:
+                g.stub(g.trampolines[destroy], lambda obj, *_: obj)
+            pc = update + 8  # past both instructions copied by Forge's trampoline
+            seen.append(
+                g.cpu.hook_add(
+                    UC_HOOK_CODE, lambda *_: native.append(1), begin=pc, end=pc
+                )
+            )
+            for hub in (False, True):
+                owner, panels, viewer, parent = enter(hub)
+                assert frame(A) == viewer and byte(owner + 4) == root
+                assert ticks == [viewer] and len(native) == 1
+                if active:
+                    body()
+                    assert frame(X) == viewer and "耐性" in " ".join(g.draw_ui())
+                    assert frame(B) == viewer and len(native) == 1
+                    assert ticks == [viewer] * 3
+                    body()
+                    if visit and hub:
+                        visit(kind, frame)
+                        body()
+                    assert byte(owner + cursor + 13) == 0
+                else:
+                    assert frame(DOWN) == viewer and byte(owner + cursor + 13) == 1
+                # The same B edge that dismisses the overlay must reach GU once.
+                calls = len(native)
+                assert (cancel(frame) if cancel else frame(B)) == viewer and len(
+                    native
+                ) == calls + 1
+                assert byte(owner + 4) == exit_phase and not released
+                assert all(byte(p + 24) for p in panels)
+                assert not active or not g.draw_ui()
+                assert frame() == 2 and (g.get(owner + 12) & 7) == 3
+                assert released == [viewer] and not byte(g.get(UI) + 409)
+                if parent:
+                    g.run(0x6EDCD8, parent)
+                    assert byte(parent + 4) == 1
+
+            if active:
+                # On font loss, the input meant for the overlay cannot open
+                # a native shop action. The next frame returns control to GU.
+                owner, panels, viewer, _ = enter(False)
+                frame()
+                body()
+                g.put(g.ui.io + 44, 0)
+                g.run(g.ui.init, 0, 0, 0)
+                calls = len(native)
+                assert frame(A) == viewer and len(native) == calls and not g.draw_ui()
+                assert frame(DOWN) == viewer and byte(owner + cursor + 13) == 1
+                assert all(byte(p + 24) for p in panels)
+                assert frame(B) == viewer and byte(owner + 4) == exit_phase
+                frame()
+                g.put(g.ui.io + 44, g.ui.atlas)
+                g.run(g.ui.init, 0, 0, 0)
+                assert not g.draw_ui()
+
+                # Invalidate a live projection. The native cursor must resume
+                # on this very frame. Prowler equipment also bypasses the page.
+                owner, panels, viewer, _ = enter(False)
+                g.run(0x65CB74, owner, 1)  # an already-hidden page stays hidden
+                frame()
+                body()
+                g.cpu.mem_write(g.net + 1598, b"\x01")
+                assert frame(DOWN) == viewer and byte(owner + cursor + 13) == 1
+                assert [byte(p + 24) for p in panels] == [1, 0, 1] and not g.draw_ui()
+                g.cpu.mem_write(g.net + 1598, b"\0")
+                g.cpu.mem_write(g.manager + 40028, b"\x01")
+                assert frame(B) == viewer and byte(owner + 4) == exit_phase
+                assert not g.draw_ui()
+                frame()
+                g.cpu.mem_write(g.manager + 40028, b"\0")
+
+                # No B on forced destruction. Only the owning controller closes.
+                owner, panels, viewer, _ = enter(False)
+                frame()
+                if kind == 3:
+                    # 65D9E8 sees a native modal in the resident UI's slot 7.
+                    # Its B cannot also dismiss the underlying smithy.
+                    resident, slots = g.alloc(64), g.alloc(32)
+                    g.put(g.get(UI) + 328, resident)
+                    g.put(resident + 52, slots)
+                    g.put(slots + 7 * 4, g.alloc(80))
+                    assert frame(B) == 1 and byte(owner + 4) == root
+                    assert all(byte(p + 24) for p in panels) and not g.draw_ui()
+                    g.put(g.get(UI) + 328, 0)
+                    assert frame() == viewer
+                assert g.run(destroy, g.alloc(12824)) != owner
+                body()
+                assert g.run(g.get(table), owner) == owner and not g.draw_ui()
+    finally:
+        for p, data in saved.items():
+            g.cpu.mem_write(p, data)
+        for hook in seen:
+            g.cpu.hook_del(hook)
+        for addr in set(g.traps) - existing:
+            g.cpu.hook_del(g.traps.pop(addr))
+        g.stub(0x65CB3C, lambda *_: g.panel)
+    if active:
+        # The village/hub transitions invalidate previews, advancing the
+        # session revision. Neither the active outfit nor its stats change.
+        after = g.snapshot()
+        assert after[:2] == before[:2] and after[3:] == before[3:], (before, after)
+        assert after[2] > before[2]
+    mode = "Newtype" if active else "native"
+    print(f"Village and hub smithy / arms shop ({mode}): input and exit passed")
+
+
+def verify_categories(image, replay, player, file, unpack, capture=None):
+    """Drive the actual hub counters and compare their rows with the loaded packs."""
+    from collections import defaultdict
+    from panel_cases import (
+        LEFT,
+        RIGHT,
+        UP,
+        ZL,
+        ZR,
+        install_localized_tables,
+        start_ui,
+        step,
+    )
+    from weapon_cases import definitions
+
+    g = replay(image, ["sdk", "plugin", "tonfa", "magnet-spike", "accel-axe"])
+    install_localized_tables(g)
+    start_ui(g)
+    assert "装备详情" in step(g, X, DOWN, A, A)
+    assert not step(g, B)
+    expected = defaultdict(list)
+    for source in ("base", "weapons", "extended"):
+        pack = definitions(source)
+        for recipe in pack["recipes"].values():
+            product = recipe["product"]
+            if product["kind"] != "craft":
+                continue
+            item = pack["equipment"][product["equipment"]]
+            key = item["slot"]
+            if key == "weapon":
+                model = item["model"]
+                key = model.get("registered", False), model["kind"]
+            expected[key].append(item["name"])
+
+    def names(right=False):
+        return [
+            r[-1]
+            for r in g.ui.commands
+            if r[0] == "text"
+            and r[1] != 0xB0000000
+            and 128 < r[3] < 644
+            and (850 < r[2] < 1100 if right else r[2] < 300)
+        ]
+
+    def shot(tag):
+        if capture:
+            capture("smithy-" + tag, g.ui.commands)
+
+    def visit(kind, frame):
+        def go(*keys):
+            for key in keys:
+                frame(key)
+            return g.draw_ui()
+
+        def buy(label):
+            assert label in names()
+            assert label in go(A)
+            result = go(A)
+            assert "操作未完成" not in result
+            if label == "攻击护石":
+                assert "是否立即穿戴？" in result
+                assert "是否立即穿戴？" not in go(A)
+            else:
+                assert "是否立即穿戴？" not in result
+
+        if kind == 2:
+            assert "轻弩" in go(A, RIGHT)
+            offers = names(True)
+            assert len(offers) == 2 and "查看" in go(ZR, DOWN)
+            assert "生产武器 · 铳枪" in go(A)
+            assert any(
+                r[0] == "text" and r[1] == 0xFFA0FFF5 and r[-1] == offers[1]
+                for r in g.ui.commands
+            )
+            assert "查看" in go(B)
+            assert "火龙胸甲α" in go(ZL, B, DOWN, A, RIGHT)
+            assert "火龙胸甲β" in go(DOWN)
+            # No material: inspect the candidate without granting it or paying.
+            stash = g.get(g.chest + 26)
+            g.put(g.chest + 26, stash & 0xFFFF | 1 << 16)
+            blocked = go(UP)
+            assert "火龙胸甲α" in blocked and "金钱或素材不足" in blocked
+            assert "生产" not in blocked and "镶嵌槽" in blocked
+            shot("armor-missing")
+            assert "完整能力值" in go(X)
+            assert "68" in g.draw_ui()
+            go(B)
+            g.put(g.chest + 26, stash)
+            assert "攻击护石" in go(B, DOWN, A)
+            go(B)
+            return
+        shot("home")
+        assert "初始大剑" not in go(A)
+        shot("weapons")
+        assert "< 2/3 >" in go(RIGHT)
+        assert "< 3/3 >" in go(RIGHT)
+        assert names() == ["磁斩锤", "穿龙棍", "爆速斧"]
+        go(DOWN, DOWN)
+        shot("extended")
+        price = (g.get(player + 36), g.ruby())
+        selected = names(True)[3]
+        assert "查看" in go(ZR, DOWN, DOWN, DOWN)
+        shot("focus")
+        assert "武器树 · 爆速斧" in go(A)
+        assert any(
+            r[0] == "text" and r[2] > 830 and r[-1] == selected for r in g.ui.commands
+        ), g.draw_ui()
+        assert "查看" in go(B)
+        assert "选择" in go(B)
+        assert (g.get(player + 36), g.ruby()) == price
+        assert "< 3/3 >" in go(LEFT, RIGHT)
+        go(DOWN)
+        pages = [
+            (
+                "大剑 太刀 片手剑 双剑 大锤 狩猎笛 长枪".split(),
+                [7, 14, 8, 18, 9, 19, 10],
+            ),
+            (
+                "铳枪 斩斧 盾斧 操虫棍 轻弩 重弩 弓".split(),
+                [16, 15, 21, 20, 13, 11, 17],
+            ),
+            (["磁斩锤", "穿龙棍", "爆速斧"], [16, 17, 18]),
+        ]
+        for page, (labels, ids) in enumerate(pages):
+            assert names() == labels, names()
+            for label, category in zip(labels, ids, strict=True):
+                items = sorted(expected[page == 2, category])
+                assert items and sorted(names(True)) == items, (
+                    label,
+                    names(True),
+                    items,
+                )
+                assert "武器树 · " + label in go(A)
+                lanes = [
+                    r[-1]
+                    for r in g.ui.commands
+                    if r[0] == "text"
+                    and r[1] != 0xB0000000
+                    and 128 < r[3] < 644
+                    and r[2] < 240
+                ]
+                models = items + (["初始大剑"] if label == "大剑" else [])
+                assert sorted(lanes) == sorted(models), (label, lanes, models)
+                assert f"< {page + 1}/3 >" in go(B)
+                assert sorted(names(True)) == items
+                go(DOWN)
+
+        def craft(label):
+            assert label in g.draw_ui()
+            assert label in go(A)
+            assert "是否立即穿戴？" in go(A)
+            if label == "火龙头盔α":
+                shot("wear")
+            assert label in go(B)
+
+        # All five columns stay aligned, even for incomplete families.
+        grid = go(B, DOWN, A)
+        slots = ["head", "chest", "arms", "waist", "legs"]
+        labels = ["头部", "身体", "腕部", "腰部", "脚部"]
+        assert all(
+            label in grid for label in [*labels, "火龙 α", "火龙 β", "铠裂 α", "铠裂 β"]
+        ), grid
+        assert "火龙头盔α" in grid
+        shot("armor")
+        seen = set()
+        for row in [
+            ("head", "chest"),
+            ("head", "chest"),
+            ("arms", "waist", "legs"),
+            ("arms", "waist", "legs"),
+        ]:
+            for slot in row:
+                (item,) = set(g.draw_ui()).intersection(expected[slot])
+                seen.add(item)
+                go(RIGHT)
+            go(DOWN)
+        assert seen == {name for slot in slots for name in expected[slot]}
+        assert "火龙头盔α" in go(LEFT)
+        craft("火龙头盔α")
+        assert "火龙胸甲α" in go(RIGHT)
+        assert "弱点特效" in g.draw_ui() and "火龙 1/2" in g.draw_ui()
+        before = g.get(player + 36), g.ruby()
+        go(A, B)
+        assert before == (g.get(player + 36), g.ruby())
+        assert "火龙胸甲β" in go(DOWN)
+        assert "铠裂腕甲α" in go(DOWN)
+        assert "火龙胸甲β" in go(UP)  # restore the preferred column
+        assert "完整能力值" in go(X)
+        shot("armor-stats")
+        assert "火龙胸甲β" in go(B)
+        shot("chest")
+        craft("火龙胸甲β")
+        go(DOWN)
+        craft("铠裂腕甲α")
+        go(RIGHT)
+        craft("铠裂腰甲α")
+        go(RIGHT)
+        craft("铠裂腿甲α")
+        shot("armor-owned")
+        go(B, DOWN, A)
+        assert names() == expected["charm"]
+        shot("charm")
+        buy("攻击护石")
+        go(B, DOWN, A)
+        assert names() == ["大剑", *labels, "护石"]
+        go(DOWN, DOWN)
+        assert names(True) == ["初始胸甲", "火龙胸甲β"]
+        shot("owned")
+        assert "查看" in go(ZR, DOWN)
+        assert "强化  Lv.1 → 2" in go(A)
+        assert any(
+            r[0] == "text" and r[1] == 0xFFA0FFF5 and r[-1] == "#08"
+            for r in g.ui.commands
+        )
+        assert "选择" in go(B, ZL)
+        assert "#03" in go(A)
+        assert "#08" in go(DOWN)
+        assert "强化" in g.draw_ui() and "②号孔 +1" not in g.draw_ui()
+        go(B, DOWN, DOWN, DOWN, DOWN, A)
+        assert names() == ["攻击护石"] and "#12" in g.draw_ui()
+        offer = g.draw_ui()
+        assert "强化  Lv.1 → 2" in offer and "攻击  1 → 2" in offer, offer
+        assert "客制预览" not in offer
+        shot("charm-upgrade")
+        wallet = g.get(player + 36), g.half(g.chest + 32)
+        assert go(A, B) == offer and wallet == (
+            g.get(player + 36),
+            g.half(g.chest + 32),
+        )
+        result = go(A, A)
+        assert "是否立即穿戴？" not in result and "#12" in result
+        assert "Lv.2" in result and go(A) == result
+        assert (g.get(player + 36), g.half(g.chest + 32)) == (
+            wallet[0] - 100,
+            wallet[1] - 2,
+        )
+        go(B, B, DOWN, A)
+        assert "护石" not in names() and "身体" in names(), names()
+        go(B, DOWN, A)
+        assert "< 2/2 >" in go(RIGHT)
+        assert "< 1/2 >" in go(LEFT)
+        shot("jewel")
+        buy("攻击珠")
+        go(B)
+        assert (
+            g.get(player + 36) == 3000 and g.ruby() == 8 and g.half(g.chest + 32) == 52
+        )
+
+    verify_smithy_scene(g, visit)
+    g.save()
+    state = unpack(g.files[file])
+    assert [item["equipment"] for item in state["instances"][6:]] == [
+        "rathalos_head",
+        "rathalos_chest_beta",
+        "ceanataur_arms",
+        "ceanataur_waist",
+        "ceanataur_legs",
+        "attack_charm",
+    ]
+    assert state["instances"][-1]["level"] == 2
+    assert state["decorations"] == {"attack": 1}
+    assert state["equipped"] == dict(
+        zip(("weapon", "head", "chest", "arms", "waist", "legs"), range(1, 7))
+    )
+    print(
+        "Hub smithy and shop: 17 weapon types, armor series and 5 part columns, charm, owned copies, payment and inventory passed"
+    )

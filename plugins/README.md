@@ -8,6 +8,10 @@
 
 [MHGU 实用插件](mhgu-utilities/README.md)提供任务内伤害数字，默认只显示本人的命中。可在 Forge 菜单调整大小和队友显示，并支持外部 Mod 通过 `mhgu::DamageNumbersV1`（[Rust 客户端库](../crates/mhgu-utilities-api/README.md) 或 C ABI）为自定义 `DamageSource` 登记专用配色、缩放、会心角标开关与自动生成的 Forge UI 勾选框。配合新版 SDK 使用，可单独安装或启用整合包内的 `5-mhgu-utilities`。
 
+## 可选装备系统
+
+[Newtype](equipment-newtype/README.md)提供离线独立配装、工房和状态页。初次使用保持 Classic，在「道具箱 → 装备管理」切换。两套装备共用角色金钱与普通素材。联机前切回 Classic 并保存。
+
 ## 武器
 
 [边境装备](frontier-equipment/README.md)为 GU 原生大剑、片手剑和双剑增加三条名剑路线。装备插件、清单和私有 ARC 一起加载，配合同版 SDK 使用，可与各武器风格分别选用。

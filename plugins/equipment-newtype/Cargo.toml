@@ -1,0 +1,23 @@
+[package]
+name = "equipment-newtype"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+doctest = false
+
+[dependencies]
+equipment-newtype-api = { path = "../../crates/equipment-newtype-api" }
+equipment-newtype-core = { path = "../../crates/equipment-newtype-core" }
+mhgu-ui = { path = "../../crates/mhgu-ui" }
+mhgu-sdk = { path = "../../crates/mhgu-sdk" }
+
+[target.'cfg(all(target_arch = "arm", target_endian = "little"))'.dependencies]
+mhgu-forge = { version = "1.5.0", features = ["imgui"] }
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
