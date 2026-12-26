@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Newtype · 装饰品与孔位对照</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#e5c993;--lime:#e6f87f;--mint:#8ce1c3;--edge:#c6b58c51;--pale:#f3eddc}
+html{min-height:100%;background:#100f0c}
+body{margin:0;color:var(--pale);font:500 clamp(14px,1.38vw,23px)/1.45 "PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;background:radial-gradient(ellipse at 35% 85%,#a37b3d24,transparent 55%),radial-gradient(ellipse at 80% 2%,#78643944,transparent 48%),linear-gradient(135deg,#2d271d,#19170f 50%,#332819);min-height:100vh;display:grid;place-items:center}
+main{width:min(100%,1550px);padding:1em 2em;isolation:isolate}
+h1,h2,p{margin:0}
+h1{font-weight:500;font-size:1.28em;color:var(--gold);letter-spacing:.03em}
+h1 span{color:#92d1d6;margin-left:.7em;font-size:.82em;letter-spacing:.025em}
+h1 i{font-style:normal;color:#a79573;padding:0 .5em}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+header,footer,.tools,.row,.row button,.title,.modes,.note,.chip,.preview{display:flex;align-items:center}
+header,footer,.title,.tools{justify-content:space-between;gap:.5em}
+header{padding:0 .4em .7em;border-bottom:1px solid var(--edge);gap:1.1em}
+header small{color:#d0ba8c;font-size:.78em}
+.tools{margin:.95em 0;color:#c9bea8}
+.modes{gap:.3em}
+.modes button{border:1px solid #ad9c744f;background:#120f0a4f;border-radius:.18em;font-size:.86em;min-width:4.2em;padding:.32em 1em}
+.modes button[aria-pressed=true]{color:#fffec8;border-color:#bfc889aa;background:#8c942d4d;box-shadow:inset 0 0 16px #d7eb6421}
+.panel{position:relative;background:linear-gradient(94deg,#191813df,#252015df 45%,#1d1912ca);border-top:1px solid #afa37d88;border-bottom:1px solid #afa37d55;outline:1px solid #0f0e0b88;box-shadow:0 10px 40px #0a09074d;padding:.28em 1.25em}
+.panel:before,.panel:after{position:absolute;content:"";width:1.35em;height:1.35em;border-top:3px double #b59d69;border-left:3px double #b59d69;top:0;left:0;background:linear-gradient(-45deg,transparent 43%,#b59d69 44% 47%,transparent 48%)}
+.panel:after{transform:rotate(180deg);inset:auto 0 0 auto}
+.row{border-bottom:1px solid #b6a47d37;display:grid;grid-template-columns:1.08fr repeat(4,1fr);gap:.2em;padding:.15em 0}
+.row:last-child{border:0}
+.row>*{text-align:center}
+.row>strong{font-weight:500;padding-left:.7em;text-align:left}
+.head{color:var(--gold);font-size:1.03em;height:2.55em}
+.head div{font-weight:600}
+.row button{position:relative;justify-content:center;min-height:4.56em;flex-direction:column;border:1px solid transparent;margin:.17em .1em;border-radius:.15em}
+.row button:hover{background:#e3f1630c;border-color:#c5d76972}
+.row button.on{background:radial-gradient(ellipse at center,#949b304d,#c3cf3615);border:1px solid #bbd9518c;box-shadow:inset 0 0 1em #d2ee3c15}
+.row button.on:before{content:"";position:absolute;left:-.21em;top:calc(50% - .22em);background:#ffffb4;border:1px solid #647230;border-radius:50%;width:.42em;height:.42em;box-shadow:0 0 3px 2px #f6f569,0 0 11px 6px #d3ec4e80}
+.glyph{width:var(--size,82px);height:auto;max-width:94%;display:block;overflow:visible;filter:drop-shadow(0 1px 1px #0009);pointer-events:none}
+.note{gap:.7em;font-size:.88em;color:#d8ceba;flex-wrap:wrap}
+.note .chip{gap:.25em}
+.chip em{font-style:normal;color:var(--mint);letter-spacing:1px}
+.chip b{font-weight:500;color:#998c72}
+.preview{margin-top:.95em;gap:1.3em;padding:.75em 1.35em;min-height:4.85em}
+.preview strong{font-size:1.03em;color:var(--lime);font-weight:600}
+.preview .glyph{width:4.2em}
+.preview span{margin-left:auto;font-size:.85em;color:var(--mint)}
+.preview p{font-size:.84em;color:#d5cdbb;margin-top:.16em}
+footer{margin-top:.9em;font-size:.79em;color:#ddd4bd;flex-wrap:wrap}
+footer a{color:#c9ba9b;text-decoration:none;border-bottom:1px dotted #c9ba9b5e}
+@media(max-width:780px){main{padding:.8em}
+.row button{min-height:4.6em}
+.panel{padding:.2em .36em}
+.row{grid-template-columns:1fr repeat(4,1fr)}
+.modes button{padding:.22em .4em;min-width:3em}
+.note{font-size:.78em}
+.preview{padding:.55em;gap:.5em}
+.row>strong{padding:0;text-align:center;font-size:.87em}
+.preview span{display:none}
+.head{font-size:.9em}
+header small{display:none}
+.tools{flex-wrap:wrap}
+h1{font-size:1.12em}
+.preview .glyph{width:3.2em}
+footer{gap:.6em}
+.row button{padding:0}
+.row button.on:before{left:-.13em}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>孔位对照<span>Newtype</span></h1><a href="index.html#equip" style="color:var(--lime);font-size:.85em;text-decoration:none">更换装备 ↗</a></header>
+<div class="tools">
+  <div class="modes" id="equipment"><button data-type="weapon" aria-pressed="true">武器</button><button data-type="armor" aria-pressed="false">防具</button></div>
+  <div class="modes" id="scale"><button data-size="24">24 px</button><button data-size="32">32 px</button><button data-size="48">48 px</button><button data-size="84" aria-pressed="true">放大</button></div>
+</div>
+<section class="panel" id="grid" aria-label="未镶嵌的装饰品与孔位对照"></section>
+<section class="panel preview" id="info" aria-live="polite"></section>
+<footer><div class="note"><span class="chip">孔座刻齿数表示孔级</span><span class="chip"><em>▲</em>亮起数量表示珠级</span><span class="chip"><b>━</b> 未开孔</span></div><div>方向键选中　·　点按图标查看　·　<a href="https://www.shacknews.com/article/143332/decorations-monster-hunter-wilds">荒野界面参考</a></div></footer>
+</main>
+<script src="jewels.js"></script>
+<script>
+const grid=document.getElementById('grid'),info=document.getElementById('info')
+let type='weapon',idx=3
+const names=['未镶嵌','空槽','镶入一级珠','镶入同级珠']
+function state(i){
+ const level=i%4+1,row=Math.floor(i/4)
+ return row===0?[0,level]:[level,row===1?0:row===2?1:level]
+}
+function example(i){
+ const [cap,gem]=state(i)
+ return cap?slot(cap,gem,type,stoneColors[gem]):looseStone(gem)
+}
+function select(i,focus=false){
+    idx=i
+    const [cap,gem]=state(i)
+    grid.querySelectorAll('button').forEach((b,j)=>{
+        b.classList.toggle('on',i===j)
+        b.tabIndex=i===j?0:-1
+        b.setAttribute('aria-pressed',i===j?'true':'false')
+        if(focus&&i===j)b.focus({preventScroll:true})
+    })
+    if(!cap){
+        info.innerHTML=example(i)+'<div><strong>'+gem+' 级珠</strong><p>下方的三角数量表示珠级。</p></div>'
+        return
+    }
+    const kind=type==='weapon'?'武器':'防具'
+    let title=kind+'　'+cap+'级孔　·　'+(gem?gem+'级珠':'空槽')
+    let message=gem?(gem===cap?'同级镶嵌，珠面贴合孔座。':'珠子小于孔位，两侧留缝。此孔已占用。'):'可镶一颗'+(cap>1?'1 至 '+cap:'1')+'级的'+kind+'珠。'
+    info.innerHTML=example(i)+'<div><strong>'+title+'</strong><p>'+message+'</p></div><span>'+gem+' 个亮起　/　'+cap+' 个刻齿</span>'
+}
+function render(){
+    let markup='<div class="row head"><strong>图标</strong><div>1 级</div><div>2 级</div><div>3 级</div><div>4 级</div></div>'
+    for(let r=0;r<names.length;r++){
+        markup+='<div class="row"><strong>'+names[r]+'</strong>'
+        for(let c=0;c<4;c++){
+            const n=4*r+c
+            markup+='<button data-i="'+n+'">'+example(n)+'</button>'
+        }
+        markup+='</div>'
+    }
+    grid.innerHTML=jewelAtlas+markup
+    select(idx)
+}
+grid.addEventListener('click',e=>{const b=e.target.closest('button');if(b)select(+b.dataset.i)})
+document.addEventListener('keydown',e=>{
+    const k=e.key
+    if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k))return
+    e.preventDefault()
+    const count=names.length*4
+    select(k==='ArrowUp'?(idx+count-4)%count:k==='ArrowDown'?(idx+4)%count:idx-idx%4+(idx%4+(k==='ArrowLeft'?3:1))%4,true)
+})
+document.querySelectorAll('.modes').forEach(el=>el.addEventListener('click',e=>{
+    const b=e.target.closest('button');if(!b)return
+    el.querySelectorAll('button').forEach(s=>s.setAttribute('aria-pressed',String(s===b)))
+    if(b.dataset.type){type=b.dataset.type;render()}else document.documentElement.style.setProperty('--size',b.dataset.size+'px')
+}))
+render()
+</script>
+</body>
+</html>
