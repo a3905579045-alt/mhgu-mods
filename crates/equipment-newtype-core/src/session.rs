@@ -344,7 +344,7 @@ impl Session {
             .save
             .as_ref()
             .and_then(|s| s.instances.get(&id))
-            .ok_or("missing instance")?;
+            .ok_or("找不到这件装备")?;
         self.panels.get(&self.catalog, item)
     }
     pub fn cancel(&mut self) {
@@ -412,7 +412,7 @@ impl Session {
                 .as_ref()
                 .is_some_and(|t| Arc::ptr_eq(t, &request.ticket))
         {
-            return Err("expired preview".into());
+            return Err("预览已过期".into());
         }
         self.cancel();
         if let Some(sale) = &request.sale {
@@ -436,7 +436,7 @@ impl Session {
             return Ok(());
         }
         if request.rank != 0 && world.rank() < request.rank {
-            return Err("recipe locked".into());
+            return Err("尚未解锁配方".into());
         }
         if request.cost != Cost::default() {
             world.check(&request.cost)?;

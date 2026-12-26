@@ -20,7 +20,7 @@
       "rathalos_great_sword_path": {"name": "火龙派生", "order": 20}
     },
     "equipment": {
-      "starter_blade": {"group": "starter_gs", "slot": "weapon", "name": "初始大剑", "model": {"kind": 7, "row": 1}, "stats": {"attack": 60}, "features": {"melee:sharpness": {"version": 1, "data": {"curve": 10, "level": 0}}, "native:special": {"version": 1, "data": {}}}},
+      "starter_blade": {"group": "starter_gs", "slot": "weapon", "name": "初始大剑", "model": {"kind": 7, "row": 1}, "stats": {"attack": 60}, "features": {"melee:sharpness": {"curve": 10, "level": 0}, "native:special": {}}},
       "starter_head": {"group": "starter_armor", "slot": "head", "name": "初始头盔", "model": {"kind": 1, "row": 1}, "stats": {"defense": 2}},
       "starter_chest": {"group": "starter_armor", "slot": "chest", "name": "初始胸甲", "model": {"kind": 2, "row": 1}, "stats": {"defense": 2}},
       "starter_arms": {"group": "starter_armor", "slot": "arms", "name": "初始腕甲", "model": {"kind": 3, "row": 1}, "stats": {"defense": 2}},
@@ -117,8 +117,8 @@
         "model": {"kind": 7, "row": 27},
         "stats": {"attack": 180, "element.fire": 30, "skill.draw_element": 1, "socket.1": 4, "socket.2": 2, "socket.3": 1},
         "features": {
-          "melee:sharpness": {"version": 1, "data": {"curve": 18, "level": 7}},
-          "native:special": {"version": 1, "data": {}}
+          "melee:sharpness": {"curve": 18, "level": 7},
+          "native:special": {}
         },
         "effects": [
           {

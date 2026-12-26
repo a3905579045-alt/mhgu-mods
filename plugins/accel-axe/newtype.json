@@ -3,8 +3,6 @@
   "definitions": {
     "templates": {
       "accel_axe:booster": {
-        "id": "accel_axe:booster",
-        "version": 1,
         "registered_kind": 18,
         "fields": {
           "cost_pct": {
@@ -14,7 +12,6 @@
             "default": 100,
             "min": 1,
             "max": 500,
-            "modifiable": true,
             "operations": ["Add", "Override"]
           },
           "regen_pct": {
@@ -24,7 +21,6 @@
             "default": 100,
             "min": 1,
             "max": 500,
-            "modifiable": true,
             "operations": ["Add", "Override"]
           }
         }
@@ -46,11 +42,10 @@
         "model": {"registered": true, "kind": 18, "row": 4609},
         "stats": {"attack": 110, "socket.1": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 12, "level": 0}},
-          "accel_axe:booster": {"version": 1, "data": {}}
-        },
-        "socket_rules": {"2": {"min": 1, "max": 4}, "3": {"min": 1, "max": 4}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 12, "level": 0},
+          "accel_axe:booster": {}
+        }
       },
       "accel_axe_4609_ii": {
         "slot": "weapon",
@@ -59,11 +54,10 @@
         "model": {"registered": true, "kind": 18, "row": 4609},
         "stats": {"attack": 140, "socket.1": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 17, "level": 5}},
-          "accel_axe:booster": {"version": 1, "data": {}}
-        },
-        "socket_rules": {"2": {"min": 1, "max": 4}, "3": {"min": 1, "max": 4}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 17, "level": 5},
+          "accel_axe:booster": {}
+        }
       },
       "accel_axe_4609_iii": {
         "slot": "weapon",
@@ -72,11 +66,11 @@
         "model": {"registered": true, "kind": 18, "row": 4609},
         "stats": {"attack": 180, "socket.1": 1, "socket.2": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 13, "level": 7}},
-          "accel_axe:booster": {"version": 1, "data": {}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 13, "level": 7},
+          "accel_axe:booster": {}
         },
-        "socket_rules": {"2": {"min": 1, "max": 4}, "3": {"min": 1, "max": 4}}
+        "socket_rules": {"2": {"min": 1, "max": 4}}
       },
       "accel_axe_4609_iv": {
         "slot": "weapon",
@@ -85,11 +79,11 @@
         "model": {"registered": true, "kind": 18, "row": 4609},
         "stats": {"attack": 220, "socket.1": 1, "socket.2": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 16, "level": 9}},
-          "accel_axe:booster": {"version": 1, "data": {}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 16, "level": 9},
+          "accel_axe:booster": {}
         },
-        "socket_rules": {"2": {"min": 1, "max": 4}, "3": {"min": 1, "max": 4}}
+        "socket_rules": {"2": {"min": 1, "max": 4}}
       },
       "accel_axe_4609_v": {
         "slot": "weapon",
@@ -98,11 +92,11 @@
         "model": {"registered": true, "kind": 18, "row": 4609},
         "stats": {"attack": 260, "socket.1": 1, "socket.2": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 18, "level": 9}},
-          "accel_axe:booster": {"version": 1, "data": {}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 18, "level": 9},
+          "accel_axe:booster": {}
         },
-        "socket_rules": {"2": {"min": 1, "max": 4}, "3": {"min": 1, "max": 4}}
+        "socket_rules": {"2": {"min": 1, "max": 4}}
       },
       "accel_axe_4609_vi": {
         "slot": "weapon",
@@ -111,9 +105,9 @@
         "model": {"registered": true, "kind": 18, "row": 4609},
         "stats": {"attack": 300, "socket.1": 1, "socket.2": 1, "socket.3": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 14, "level": 10}},
-          "accel_axe:booster": {"version": 1, "data": {}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 14, "level": 10},
+          "accel_axe:booster": {}
         },
         "socket_rules": {"2": {"min": 1, "max": 4}, "3": {"min": 1, "max": 4}}
       },
@@ -124,9 +118,9 @@
         "model": {"registered": true, "kind": 18, "row": 4609},
         "stats": {"attack": 330, "socket.1": 1, "socket.2": 1, "socket.3": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 129, "level": 10}},
-          "accel_axe:booster": {"version": 1, "data": {}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 129, "level": 10},
+          "accel_axe:booster": {}
         },
         "socket_rules": {"2": {"min": 1, "max": 4}, "3": {"min": 1, "max": 4}}
       },
@@ -137,11 +131,10 @@
         "model": {"registered": true, "kind": 18, "row": 4610},
         "stats": {"attack": 170, "element.fire": 24, "socket.1": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 13, "level": 7}},
-          "accel_axe:booster": {"version": 1, "data": {}}
-        },
-        "socket_rules": {"2": {"min": 1, "max": 4}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 13, "level": 7},
+          "accel_axe:booster": {}
+        }
       },
       "accel_axe_4610_ii": {
         "slot": "weapon",
@@ -150,9 +143,9 @@
         "model": {"registered": true, "kind": 18, "row": 4610},
         "stats": {"attack": 230, "element.fire": 32, "socket.1": 1, "socket.2": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 18, "level": 9}},
-          "accel_axe:booster": {"version": 1, "data": {}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 18, "level": 9},
+          "accel_axe:booster": {}
         },
         "socket_rules": {"2": {"min": 1, "max": 4}}
       },
@@ -163,9 +156,9 @@
         "model": {"registered": true, "kind": 18, "row": 4610},
         "stats": {"attack": 310, "element.fire": 42, "socket.1": 1, "socket.2": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 129, "level": 10}},
-          "accel_axe:booster": {"version": 1, "data": {}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 129, "level": 10},
+          "accel_axe:booster": {}
         },
         "socket_rules": {"2": {"min": 1, "max": 4}}
       },
@@ -176,11 +169,10 @@
         "model": {"registered": true, "kind": 18, "row": 4611},
         "stats": {"attack": 200, "affinity": 10, "element.thunder": 28, "socket.1": 1, "socket.2": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 16, "level": 9}},
-          "accel_axe:booster": {"version": 1, "data": {}}
-        },
-        "socket_rules": {"3": {"min": 1, "max": 4}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 16, "level": 9},
+          "accel_axe:booster": {}
+        }
       },
       "accel_axe_4611_ii": {
         "slot": "weapon",
@@ -189,11 +181,10 @@
         "model": {"registered": true, "kind": 18, "row": 4611},
         "stats": {"attack": 270, "affinity": 15, "element.thunder": 36, "socket.1": 1, "socket.2": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 14, "level": 10}},
-          "accel_axe:booster": {"version": 1, "data": {}}
-        },
-        "socket_rules": {"3": {"min": 1, "max": 4}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 14, "level": 10},
+          "accel_axe:booster": {}
+        }
       },
       "accel_axe_4611_iii": {
         "slot": "weapon",
@@ -202,9 +193,9 @@
         "model": {"registered": true, "kind": 18, "row": 4611},
         "stats": {"attack": 320, "affinity": 15, "element.thunder": 45, "socket.1": 1, "socket.2": 1, "socket.3": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 129, "level": 10}},
-          "accel_axe:booster": {"version": 1, "data": {}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 129, "level": 10},
+          "accel_axe:booster": {}
         },
         "socket_rules": {"3": {"min": 1, "max": 4}}
       },
@@ -215,9 +206,9 @@
         "model": {"registered": true, "kind": 18, "row": 4865},
         "stats": {"attack": 220, "affinity": 20, "element.ice": 30, "socket.1": 1, "socket.2": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 18, "level": 9}},
-          "accel_axe:booster": {"version": 1, "data": {}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 18, "level": 9},
+          "accel_axe:booster": {}
         }
       },
       "accel_axe_4865_ii": {
@@ -227,9 +218,9 @@
         "model": {"registered": true, "kind": 18, "row": 4865},
         "stats": {"attack": 310, "affinity": 25, "element.ice": 42, "socket.1": 1, "socket.2": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 131, "level": 10}},
-          "accel_axe:booster": {"version": 1, "data": {}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 131, "level": 10},
+          "accel_axe:booster": {}
         }
       },
       "accel_axe_4866": {
@@ -239,9 +230,9 @@
         "model": {"registered": true, "kind": 18, "row": 4866},
         "stats": {"attack": 300, "affinity": 10, "element.fire": 40, "socket.1": 1, "socket.2": 1, "socket.3": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 131, "level": 10}},
-          "accel_axe:booster": {"version": 1, "data": {}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 131, "level": 10},
+          "accel_axe:booster": {}
         }
       },
       "accel_axe_4866_ii": {
@@ -251,9 +242,9 @@
         "model": {"registered": true, "kind": 18, "row": 4866},
         "stats": {"attack": 340, "affinity": 15, "element.fire": 48, "socket.1": 1, "socket.2": 1, "socket.3": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 131, "level": 12}},
-          "accel_axe:booster": {"version": 1, "data": {}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 131, "level": 12},
+          "accel_axe:booster": {}
         }
       },
       "accel_axe_4867": {
@@ -263,9 +254,9 @@
         "model": {"registered": true, "kind": 18, "row": 4867},
         "stats": {"attack": 320, "affinity": 20, "socket.1": 1, "socket.2": 1, "socket.3": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 131, "level": 10}},
-          "accel_axe:booster": {"version": 1, "data": {}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 131, "level": 10},
+          "accel_axe:booster": {}
         }
       },
       "accel_axe_4867_ii": {
@@ -275,9 +266,9 @@
         "model": {"registered": true, "kind": 18, "row": 4867},
         "stats": {"attack": 350, "affinity": 25, "socket.1": 1, "socket.2": 1, "socket.3": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 131, "level": 12}},
-          "accel_axe:booster": {"version": 1, "data": {}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 131, "level": 12},
+          "accel_axe:booster": {}
         }
       }
     },
@@ -307,9 +298,9 @@
       "derive_accel_axe_4867_ii": {"cost": {"money": 200, "materials": {"9": 1}}, "product": {"kind": "derive", "from": "accel_axe_4867", "into": "accel_axe_4867_ii"}},
       "make_accel_axe_4867": {"cost": {"money": 150, "materials": {"9": 1}}, "product": {"kind": "craft", "equipment": "accel_axe_4867"}},
       "axe_cost_80": {"name": "燃料消耗 80%", "cost": {"money": 110}, "product": {"kind": "augment", "equipment": {"feature": "accel_axe:booster"}, "group": "axe_cost", "modifiers": [{"stat": {"feature": "accel_axe:booster", "path": ["cost_pct"]}, "operations": [{"op": "Override", "value": 80}]}]}},
-      "axe_cost_remove": {"name": "燃料消耗", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "accel_axe:booster"}, "group": "axe_cost", "modifiers": []}},
+      "axe_cost_remove": {"name": "燃料消耗", "product": {"kind": "augment", "equipment": {"feature": "accel_axe:booster"}, "group": "axe_cost", "modifiers": []}},
       "axe_regen_150": {"name": "自然回油 150%", "cost": {"money": 110}, "product": {"kind": "augment", "equipment": {"feature": "accel_axe:booster"}, "group": "axe_regen", "modifiers": [{"stat": {"feature": "accel_axe:booster", "path": ["regen_pct"]}, "operations": [{"op": "Override", "value": 150}]}]}},
-      "axe_regen_remove": {"name": "自然回油", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "accel_axe:booster"}, "group": "axe_regen", "modifiers": []}}
+      "axe_regen_remove": {"name": "自然回油", "product": {"kind": "augment", "equipment": {"feature": "accel_axe:booster"}, "group": "axe_regen", "modifiers": []}}
     }
   }
 }

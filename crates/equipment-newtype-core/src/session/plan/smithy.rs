@@ -13,14 +13,14 @@ impl Draft<'_> {
         self.request.rank = recipe.rank;
         self.request.cost = recipe.cost.clone();
         if self.request.rank != 0 && world.rank() < self.request.rank {
-            return Err("recipe locked".into());
+            return Err("尚未解锁配方".into());
         }
         world.check(&self.request.cost)?;
         let mut previous_panel = None;
         let next = match (&recipe.product, target) {
             (Product::Craft { equipment }, None) => {
                 if self.save.instances.len() >= CAPACITY || self.save.next_id == Id::MAX {
-                    return Err("box full".into());
+                    return Err("装备箱已满".into());
                 }
                 let slot = self
                     .catalog
@@ -62,24 +62,14 @@ impl Draft<'_> {
                 if !equipment.matches(&next.equipment, self.catalog.definition(&next)?, modifiers) {
                     return Err("wrong augment target".into());
                 }
-                let old = match group {
-                    Some(key) => next.tuning.get(key).map(Vec::as_slice).unwrap_or_default(),
-                    None => next.augment.as_slice(),
-                };
-                if old == modifiers {
-                    return Err("已应用该客制".into());
-                }
-                if !modifiers.is_empty() {
-                    previous_panel = Some(self.panels.get(self.catalog, &next)?);
-                }
-                if let Some(key) = group {
-                    if modifiers.is_empty() {
-                        next.tuning.remove(key);
-                    } else {
-                        next.tuning.insert(key.clone(), modifiers.clone());
-                    }
+                if modifiers.is_empty() {
+                    next.tuning.remove(group).ok_or("未应用该客制")?;
                 } else {
-                    next.augment = modifiers.clone();
+                    if next.tuning.get(group) == Some(modifiers) {
+                        return Err("已应用该客制".into());
+                    }
+                    previous_panel = Some(self.panels.get(self.catalog, &next)?);
+                    next.tuning.insert(group.clone(), modifiers.clone());
                 }
                 Some(next)
             }

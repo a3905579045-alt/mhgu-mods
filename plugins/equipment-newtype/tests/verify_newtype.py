@@ -1606,7 +1606,7 @@ def verify_ammo(image):
 
     equip(7, 6)
 
-    def capacity(normal):
+    def capacity(normal, shot=(3, 80, 0)):
         eq = g.get(g.actor + 5060)
         assert g.half(eq + 28) == 13 and g.half(eq + 30) == 36
         assert g.get(eq + 332) == 6
@@ -1614,7 +1614,7 @@ def verify_ammo(image):
         for table in [g.get(eq + 400), g.get(eq + 1060)]:
             assert table
             assert bytes(g.cpu.mem_read(table + 12 + 4, 2)) == bytes([11, normal])
-            assert bytes(g.cpu.mem_read(table + 12 + 8, 3)) == bytes([3, 80, 0])
+            assert bytes(g.cpu.mem_read(table + 12 + 8, 3)) == bytes(shot)
             assert bytes(g.cpu.mem_read(table + 48 + 4, 2)) == bytes([9, 4])
 
     capacity(6)
@@ -1625,17 +1625,32 @@ def verify_ammo(image):
     assert "通常弹2 6 → 8" in " ".join(lines) and "4 → 4" not in " ".join(lines), lines
     step(g, B)
     capacity(6)
-    rows = step(g, A, A, B, B, B, R, R, X, RIGHT)
-    assert rows[rows.index("通常弹2") + 1] == "8发", rows
+    step(g, A, A)
     capacity(8)
-    step(g, B)
+
+    # X shows the fitting. Y and the two native tables read the committed item.
+    focus(g, "通常弹2 四连发")
+    for old, new in ((3, 4), (4, 3)):
+        change = f"速射 通常弹2×{old} → 通常弹2×{new}"
+        assert change in " ".join(g.draw_ui()), g.draw_ui()
+        rows = step(g, X, RIGHT)
+        i = rows.index("通常弹2")
+        assert rows[i + 1 : i + 3] == ["8发", f"×{new}"], rows
+        step(g, B)
+        capacity(8, (old, 80 if old == 3 else 70, 0))
+        rows = step(g, A, A, Y)
+        assert f"通常弹2  8发 速射×{new}" in rows, rows
+        capacity(8, (new, 80 if new == 3 else 70, 0))
+        step(g, B)
+    step(g, B, B, B, R, R)
     equip(8, 6)
     capacity(6)
     equip(7, 8)
     capacity(8)
     g.save()
     data = unpack(g.files[FILE])
-    assert data["equipped"]["weapon"] == 7 and "augment" not in data["instances"][7]
+    assert data["equipped"]["weapon"] == 7 and "tuning" not in data["instances"][7]
+    assert set(data["instances"][6]["tuning"]) == {"default"}
     g.select()
     capacity(8)
     h = Replay(image, ["sdk", "plugin"], g.files, weapons=False)
@@ -1643,7 +1658,7 @@ def verify_ammo(image):
     h.save()
     assert h.files[FILE] == g.files[FILE]
     print(
-        "GU E7164: two light bowguns 6/4 -> 8/4 vs 6/4, rapid fire, reload, missing pack fallback"
+        "GU E7164: independent 8/4 vs 6/4, rapid 3 -> 4 -> 3, X/Y pages, reload and missing pack fallback"
     )
 
 

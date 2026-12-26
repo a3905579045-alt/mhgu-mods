@@ -282,11 +282,11 @@ pub fn settle<'a>(base: &Stats, sources: impl IntoIterator<Item = &'a Modifier>)
     }
     let mut output = base.clone();
     for (stat, group) in groups {
-        if matches!(stat, Stat::SocketLevel(_))
+        if let Stat::SocketLevel(id) = stat
             && !base.contains_key(stat)
             && group.terminal.is_none()
         {
-            return Err(format!("missing socket {stat:?}"));
+            return Err(format!("第{id}孔已失效"));
         }
         if let Some(value) = group.value(base.get(stat).copied())? {
             output.insert(stat.clone(), value);

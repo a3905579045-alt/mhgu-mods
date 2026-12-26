@@ -7,8 +7,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct FeatureTemplate {
-    pub id: String,
+    #[serde(default = "v1")]
     pub version: u32,
     /// A registered weapon plugin can scope its feature to its own SDK type.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -18,8 +19,14 @@ pub struct FeatureTemplate {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Feature {
+    #[serde(default = "v1")]
     pub version: u32,
+    #[serde(flatten)]
     pub data: Value,
+}
+
+fn v1() -> u32 {
+    1
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -35,8 +42,6 @@ pub struct Field {
     pub required: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default: Option<Value>,
-    #[serde(default, skip_serializing_if = "is_false")]
-    pub modifiable: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub operations: Vec<String>,
 }
@@ -113,7 +118,6 @@ impl Field {
 
     pub fn allows(&self, operation: &str) -> bool {
         matches!(self.kind, FieldKind::Int { .. } | FieldKind::Float { .. })
-            && self.modifiable
             && self.operations.iter().any(|op| op.as_str() == operation)
     }
 }
@@ -142,7 +146,7 @@ impl FeatureTemplate {
         let mut current = self
             .fields
             .get(first)
-            .ok_or_else(|| format!("unknown field '{first}' in feature '{}'", self.id))?;
+            .ok_or_else(|| format!("unknown field '{first}'"))?;
         let mut walked = first.clone();
 
         for segment in rest {
@@ -185,14 +189,14 @@ impl FeatureTemplate {
     ) -> Result<(), String> {
         if feature.version != self.version {
             return Err(format!(
-                "feature '{}': version mismatch (expected {}, got {})",
-                self.id, self.version, feature.version
+                "feature version mismatch (expected {}, got {})",
+                self.version, feature.version
             ));
         }
 
         let mut data = feature.data.clone();
         let Some(root) = data.as_object_mut() else {
-            return Err(format!("feature '{}': data must be a JSON object", self.id));
+            return Err("feature data must be a JSON object".into());
         };
 
         validate_object(&self.fields, root, "", &mut check_ref)?;
@@ -367,7 +371,6 @@ mod tests {
 
     fn bowgun_template() -> FeatureTemplate {
         serde_json::from_value(json!({
-            "id": "bowgun:ammo",
             "version": 1,
             "fields": {
                 "reload_speed": { "type": "int", "required": true, "min": 0, "max": 5 },
@@ -381,10 +384,9 @@ mod tests {
                         "fields": {
                             "capacity": {
                                 "type": "int", "required": true, "min": 1, "max": 99,
-                                "modifiable": true, "operations": ["Add", "Override"]
+                                "operations": ["Add", "Override"]
                             },
-                            "rapid_fire": { "type": "bool", "default": false },
-                            "burst_count": { "type": "int", "min": 1, "default": 1 }
+                            "enabled": { "type": "bool", "default": true }
                         }
                     }
                 }
@@ -393,16 +395,13 @@ mod tests {
         .unwrap()
     }
 
-    fn rathalos_lbg_feature() -> Feature {
+    fn sample_ammo() -> Feature {
         serde_json::from_value(json!({
-            "version": 1,
-            "data": {
-                "reload_speed": 2,
-                "recoil": 1,
-                "ammo": {
-                    "normal_2": { "capacity": 6, "rapid_fire": true, "burst_count": 3 },
-                    "pierce_2": { "capacity": 4 }
-                }
+            "reload_speed": 2,
+            "recoil": 1,
+            "ammo": {
+                "normal_2": { "capacity": 6, "enabled": false },
+                "pierce_2": { "capacity": 4 }
             }
         }))
         .unwrap()
@@ -411,7 +410,7 @@ mod tests {
     #[test]
     fn bowgun_ammo_defaults_roundtrip_and_refs() {
         let template = bowgun_template();
-        let mut feature = rathalos_lbg_feature();
+        let mut feature = sample_ammo();
 
         let template_rt: FeatureTemplate =
             serde_json::from_str(&serde_json::to_string(&template).unwrap()).unwrap();
@@ -422,9 +421,9 @@ mod tests {
         assert_eq!(feature, feature_rt);
 
         template.validate(&mut feature).unwrap();
-        assert_eq!(feature.data["ammo"]["pierce_2"]["rapid_fire"], json!(false));
-        assert_eq!(feature.data["ammo"]["pierce_2"]["burst_count"], json!(1));
-        assert_eq!(feature.data["ammo"]["normal_2"]["burst_count"], json!(3));
+        assert_eq!(feature.version, 1);
+        assert_eq!(feature.data["ammo"]["pierce_2"]["enabled"], json!(true));
+        assert_eq!(feature.data["ammo"]["normal_2"]["enabled"], json!(false));
 
         let registered = ["normal_2", "pierce_2"];
         template
@@ -433,7 +432,7 @@ mod tests {
             })
             .unwrap();
 
-        let mut bad_ref = rathalos_lbg_feature();
+        let mut bad_ref = sample_ammo();
         bad_ref.data["ammo"]
             .as_object_mut()
             .unwrap()
@@ -457,10 +456,10 @@ mod tests {
         assert!(capacity.allows("Override"));
         assert!(!capacity.allows("Multiply"));
 
-        let rapid_fire = template
-            .field(&path(&["ammo", "normal_2", "rapid_fire"]))
+        let enabled = template
+            .field(&path(&["ammo", "normal_2", "enabled"]))
             .unwrap();
-        assert!(!rapid_fire.allows("Override"));
+        assert!(!enabled.allows("Override"));
 
         let reload_speed = template.field(&path(&["reload_speed"])).unwrap();
         assert!(!reload_speed.allows("Add"));
@@ -481,31 +480,31 @@ mod tests {
     fn validation_errors_and_atomicity() {
         let template = bowgun_template();
 
-        let mut wrong_ver = rathalos_lbg_feature();
+        let mut wrong_ver = sample_ammo();
         wrong_ver.version = 2;
         assert!(template.validate(&mut wrong_ver).is_err());
 
-        let mut missing_req = rathalos_lbg_feature();
+        let mut missing_req = sample_ammo();
         missing_req.data.as_object_mut().unwrap().remove("recoil");
         assert!(template.validate(&mut missing_req).is_err());
 
-        let mut out_of_range = rathalos_lbg_feature();
+        let mut out_of_range = sample_ammo();
         out_of_range.data["reload_speed"] = json!(6);
         assert!(template.validate(&mut out_of_range).is_err());
 
-        let mut wrong_type = rathalos_lbg_feature();
+        let mut wrong_type = sample_ammo();
         wrong_type.data["reload_speed"] = json!("2");
         assert!(template.validate(&mut wrong_type).is_err());
 
-        let mut extra_root = rathalos_lbg_feature();
+        let mut extra_root = sample_ammo();
         extra_root.data["deviation"] = json!(1);
         assert!(template.validate(&mut extra_root).is_err());
 
-        let mut extra_nested = rathalos_lbg_feature();
+        let mut extra_nested = sample_ammo();
         extra_nested.data["ammo"]["normal_2"]["internal"] = json!(true);
         assert!(template.validate(&mut extra_nested).is_err());
 
-        let mut atomic = rathalos_lbg_feature();
+        let mut atomic = sample_ammo();
         atomic.data["ammo"]["normal_2"]["capacity"] = json!(0);
         let before = atomic.data.clone();
         assert!(template.validate(&mut atomic).is_err());
@@ -515,7 +514,6 @@ mod tests {
     #[test]
     fn array_enum_float_and_string_reference() {
         let template: FeatureTemplate = serde_json::from_value(json!({
-            "id": "bow:charge",
             "version": 1,
             "fields": {
                 "levels": {
@@ -537,7 +535,6 @@ mod tests {
                                 "min": 0.4,
                                 "max": 2.0,
                                 "default": 1.0,
-                                "modifiable": true,
                                 "operations": ["Multiply"]
                             }
                         }

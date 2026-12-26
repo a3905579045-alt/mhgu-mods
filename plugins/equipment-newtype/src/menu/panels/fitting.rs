@@ -1,5 +1,6 @@
 //! Read-only fitting and transaction previews share the same selected row.
 use super::*;
+use equipment_newtype_core::view::Row;
 
 impl Panels {
     pub(super) fn matching_preset(&self, save: &Save, parts: &ArmorAppearances) -> Option<usize> {
@@ -57,10 +58,49 @@ impl Panels {
     }
     pub(super) fn refresh(&mut self, session: &mut Session, catalog: &Catalog) {
         self.refresh_preview(session);
+        self.changes = self.preview_changes(session, catalog);
         self.refresh_skills(session, catalog);
         self.refresh_category(session, catalog);
     }
-    pub(super) fn refresh_preview(&mut self, session: &mut Session) {
+    fn preview_changes(&self, session: &mut Session, catalog: &Catalog) -> Vec<Row> {
+        if !matches!(self.view(), Workshop(..) | Modify(..) | Craft(_)) {
+            return Vec::new();
+        }
+        let Some((id, next)) = self.preview.as_ref().and_then(Preview::item) else {
+            return Vec::new();
+        };
+        let old = session.panel(id).ok();
+        let mut rows = old.as_deref().map_or_else(Vec::new, |panel| {
+            crate::features::rows(catalog, next, Some(panel))
+        });
+        let removed = old
+            .iter()
+            .flat_map(|p| p.stats.keys())
+            .filter(|key| !next.stats.contains_key(*key));
+        for stat in next.stats.keys().chain(removed) {
+            let previous = old
+                .as_ref()
+                .and_then(|p| p.stats.get(stat))
+                .copied()
+                .unwrap_or_default();
+            let n = next.stats.get(stat).copied().unwrap_or_default();
+            if n == previous {
+                continue;
+            }
+            let label = match stat {
+                Stat::Skill(id) => skill_name(catalog, id).into(),
+                _ => stat_name(stat),
+            };
+            rows.push(if old.is_some() {
+                Row::change(label, previous, n)
+            } else {
+                Row::Text(format!("{label}  {n}"))
+            });
+        }
+        rows
+    }
+
+    fn refresh_preview(&mut self, session: &mut Session) {
         self.preview = None;
         self.display = None;
         self.problem = None;

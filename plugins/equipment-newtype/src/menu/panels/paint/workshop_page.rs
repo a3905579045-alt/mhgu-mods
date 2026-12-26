@@ -79,7 +79,7 @@ impl Panels {
         let x = 864;
         let w = 373;
         let mut y = 137;
-        let changes = self.changes(d.session, d.catalog);
+        let changes = &self.changes;
         if let Product::Decorate { jewel } = &offer.product
             && let Some(gem) = d.jewel(jewel)
         {
@@ -99,8 +99,8 @@ impl Panels {
             };
             heading(c, x, y, w, title);
             if changes.len() > 6 {
-                keycap(c, x + 211, y, "ZL", true);
-                keycap(c, x + 339, y, "ZR", true);
+                keycap(c, x + 211, y, ZL);
+                keycap(c, x + 339, y, ZR);
                 c.label(
                     Rect(x + 247, y, 88, 26),
                     17,
@@ -117,7 +117,7 @@ impl Panels {
             }
         }
         if let Some(reason) = &self.problem {
-            c.label(Rect(x, y + 4, w, 36), 18, RED, Left, error_text(reason));
+            c.label(Rect(x, y + 4, w, 36), 18, RED, Left, reason);
             y += 44;
         }
         heading(c, x, y + 7, w, "所需素材");

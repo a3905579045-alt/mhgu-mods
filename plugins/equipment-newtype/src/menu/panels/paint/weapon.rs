@@ -3,18 +3,12 @@ use super::*;
 use crate::{bowgun, features};
 use equipment_newtype_api::panel as region;
 use equipment_newtype_core::weapon::{Gun, SHELL_KEYS};
-use mhgu_sdk::weapon::native::{HornMelody, SpecialShot, horn_notes};
+use mhgu_sdk::weapon::native::{HornMelody, horn_notes};
 
 mod melee;
 
 const PER_COLUMN: usize = 8;
 const PER_PAGE: usize = 2 * PER_COLUMN;
-
-fn heavy(s: &Snapshot) -> bool {
-    s.equipment_models
-        .get(&Slot::Weapon)
-        .is_some_and(|m| !m.registered && m.kind == 11)
-}
 
 fn standard(gun: &Gun) -> impl Iterator<Item = usize> + '_ {
     (0..SHELL_KEYS.len()).filter(|&i| gun.enabled[i] != 0 && gun.capacity[i] != 0)
@@ -72,15 +66,14 @@ impl Panels {
             .into_iter()
             .find(|&id| s.weapon_features.contains_key(id))
         {
-            let mut name = features::display(0, feature, &["type"], weapon.extra.to_string());
+            let mut name = features::type_name(feature, weapon.extra.into());
             name.push('瓶');
             if weapon.value > 0 {
                 name.push_str(&format!(" {}", weapon.value));
             }
             line("瓶种", &name);
         } else if s.weapon_features.contains_key("gunlance:shelling") {
-            let kind =
-                features::display(16, "gunlance:shelling", &["type"], weapon.extra.to_string());
+            let kind = features::type_name("gunlance:shelling", weapon.extra.into());
             line("炮击", &format!("{kind}型 Lv.{}", weapon.value + 1));
         } else if s.weapon_features.contains_key("hunting_horn:melody") {
             if let Some(notes) = horn_notes(weapon.value as u8) {
@@ -105,7 +98,7 @@ impl Panels {
             let barrel = match gun.modifications & !8 {
                 2 => "消音器",
                 16 => "盾牌",
-                4 if heavy(s) => "动力枪管",
+                4 if gun.heavy => "动力枪管",
                 4 => "长枪管",
                 _ => "标准",
             };
@@ -128,7 +121,7 @@ impl Panels {
                 rule(c, x, y, w);
             }
         } else if weapon.charges > 0 {
-            let arc = features::display(17, "bow:charge", &["arc"], weapon.arc.to_string());
+            let arc = features::type_name("bow:charge", weapon.arc.into());
             line("曲射", &arc);
             if position == region::STATS {
                 line("蓄力阶段", &weapon.charges.to_string());
@@ -163,7 +156,7 @@ impl Panels {
         let page = self.stats_page.min(count - 1);
         let Rect(x, y, w, h) = r;
         let counter = if count > 1 {
-            key_target(c, Rect(x + w - 105, y + 6, 93, 41), "←→");
+            key_target(c, Rect(x + w - 105, y + 6, 93, 41), PAGE_KEYS);
             format!("< {}/{} >", page + 1, count)
         } else {
             String::new()
@@ -188,7 +181,7 @@ impl Panels {
         } else if let Some(gun) = &s.weapon.gun {
             let inside = n >= standard(gun).count().div_ceil(PER_PAGE);
             header(c, r, if inside { "内藏弹" } else { "弹种表" }, &counter);
-            ammo(c, body, gun, heavy(s), n, inside);
+            ammo(c, body, gun, n, inside);
         } else if n == 0 {
             header(c, r, "蓄力箭种", &counter);
             arrows(c, body, s);
@@ -200,17 +193,8 @@ impl Panels {
     }
 }
 
-fn ammo(c: &mut Canvas, Rect(x, y, w, _): Rect, gun: &Gun, heavy: bool, page: usize, inside: bool) {
-    let mut special = [0; 74];
-    for &row in &gun.special {
-        if let Some(shot) = if heavy {
-            SpecialShot::siege(row)
-        } else {
-            SpecialShot::rapid(row)
-        } {
-            special[shot.shell as usize] = shot.count;
-        }
-    }
+fn ammo(c: &mut Canvas, Rect(x, y, w, _): Rect, gun: &Gun, page: usize, inside: bool) {
+    let special = bowgun::special(gun);
     let rows: Vec<_> = if inside {
         internal(gun).collect()
     } else {
@@ -223,18 +207,12 @@ fn ammo(c: &mut Canvas, Rect(x, y, w, _): Rect, gun: &Gun, heavy: bool, page: us
         let extra = if inside { 90 } else { 0 };
         let mag = x + width - 151 - extra;
         let last = x + width - 79;
-        for (x, w, title) in [
-            (x, mag - x, "弹种"),
-            (mag, 70, "装填"),
-            (last, 79, if heavy { "蹲射" } else { "速射" }),
+        for (x, w, align, title) in [
+            (x, mag - x, Left, "弹种"),
+            (mag, 70, Right, "装填"),
+            (last, 79, Right, if gun.heavy { "蹲射" } else { "速射" }),
         ] {
-            c.label(
-                Rect(x, y, w, 36),
-                17,
-                GOLD,
-                if title == "弹种" { Left } else { Right },
-                title,
-            );
+            c.label(Rect(x, y, w, 36), 17, GOLD, align, title);
         }
         if inside {
             c.label(Rect(mag + 79, y, 80, 36), 17, GOLD, Right, "携带");
@@ -247,11 +225,7 @@ fn ammo(c: &mut Canvas, Rect(x, y, w, _): Rect, gun: &Gun, heavy: bool, page: us
             .enumerate()
         {
             let top = y + 43 + 53 * j as i32;
-            let (shell, name, capacity) = if inside {
-                let id = gun.internal[i];
-                // GU 18E8E8: internal ammunition items 164..204.
-                let name = mhgu_sdk::item::name(164 + u16::from(id) - 33)
-                    .unwrap_or_else(|| format!("内藏弹 #{id}"));
+            let (shell, capacity) = if inside {
                 c.label(
                     Rect(mag + 79, top, 80, 52),
                     20,
@@ -259,10 +233,11 @@ fn ammo(c: &mut Canvas, Rect(x, y, w, _): Rect, gun: &Gun, heavy: bool, page: us
                     Right,
                     &gun.carry[i].to_string(),
                 );
-                (id as usize, name, gun.magazine[i])
+                (gun.internal[i] as usize, gun.magazine[i])
             } else {
-                (i, bowgun::name(SHELL_KEYS[i]).into(), gun.capacity[i])
+                (i, gun.capacity[i])
             };
+            let name = bowgun::shell_name(shell);
             let burst = special[shell];
             c.label(
                 Rect(x, top, mag - x + 15, 52),
@@ -288,13 +263,7 @@ fn ammo(c: &mut Canvas, Rect(x, y, w, _): Rect, gun: &Gun, heavy: bool, page: us
                 Right,
                 &format!("{capacity}发"),
             );
-            let shot = if burst == 0 {
-                "—".into()
-            } else if heavy {
-                format!("{burst}发")
-            } else {
-                format!("×{burst}")
-            };
+            let shot = bowgun::shot_count(gun.heavy, burst);
             c.label(
                 Rect(last, top, 79, 52),
                 20,
@@ -313,7 +282,7 @@ fn arrows(c: &mut Canvas, Rect(x, y, w, _): Rect, s: &Snapshot) {
         c,
         Rect(x, y, w, 46),
         "曲射",
-        &features::display(17, "bow:charge", &["arc"], bow.arc.to_string()),
+        &features::type_name("bow:charge", bow.arc.into()),
         WHITE,
     );
     for (i, &id) in bow.shots.iter().enumerate() {

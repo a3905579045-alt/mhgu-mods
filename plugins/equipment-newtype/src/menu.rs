@@ -2,7 +2,7 @@
 use crate::game::Game;
 use alloc::{format, string::String};
 use equipment_newtype_core::{
-    character::{Id, System},
+    character::System,
     content::Catalog,
     session::{Command, Place, Session},
     stat::{Ailment, Channel, Element, Stat},
@@ -97,7 +97,7 @@ pub(super) fn unavailable(
             .and_then(|preview| session.confirm(&preview, &mut Game))
         {
             Ok(()) => return host::DISMISS,
-            Err(reason) => page.push(error_text(&reason)),
+            Err(reason) => page.push(&reason),
         }
     } else {
         page.push("Newtype 界面不可用");
@@ -126,14 +126,6 @@ fn skill_name<'a>(catalog: &'a Catalog, id: &'a str) -> &'a str {
 }
 fn material(id: u16) -> String {
     mhgu_sdk::item::name(id).unwrap_or_else(|| format!("素材 #{id}"))
-}
-
-fn weapon_kind(session: &Session, catalog: &Catalog, id: Id) -> u16 {
-    session
-        .saved()
-        .and_then(|save| catalog.definition(save.instances.get(&id)?).ok()?.model)
-        .filter(|m| !m.registered)
-        .map_or(0, |m| m.kind)
 }
 
 fn stat_name(stat: &Stat) -> String {
@@ -170,26 +162,5 @@ fn stat_name(stat: &Stat) -> String {
         ),
         Stat::SocketLevel(id) => format!("孔{id} 等级"),
         Stat::Feature(key) => key.feature.clone(),
-    }
-}
-
-fn error_text(reason: &str) -> &str {
-    match reason {
-        "incompatible decoration" => "珠子与孔位不符",
-        "missing socket" => "孔位已失效",
-        "expired preview" => "预览已过期",
-        "recipe locked" => "尚未解锁配方",
-        "box full" => "装备箱已满",
-        "missing or incompatible appearance" => "外观缺失或类型不符",
-        msg if msg.starts_with("not enough ") => "珠子数量不足",
-        msg if msg.starts_with("missing instance") => "找不到这件装备",
-        msg if msg.contains("does not fit socket") => "组合中的孔位已失效",
-        msg if msg.starts_with("missing definition")
-            || msg.starts_with("missing template")
-            || msg.starts_with("incompatible feature") =>
-        {
-            "缺少匹配的装备内容包"
-        }
-        _ => reason,
     }
 }

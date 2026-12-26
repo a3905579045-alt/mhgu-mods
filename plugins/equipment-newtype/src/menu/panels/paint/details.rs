@@ -3,11 +3,11 @@ use super::*;
 struct PieceSkill<'a> {
     key: &'a str,
     points: i32,
-    origins: Vec<(&'a str, usize)>,
+    origins: Vec<(Option<&'a str>, usize)>,
 }
 
 // Keep the first source's position as we visit the item, then each socket.
-fn add_piece_skills<'a>(rows: &mut Vec<PieceSkill<'a>>, stats: &'a Stats, origin: &'a str) {
+fn add_piece_skills<'a>(rows: &mut Vec<PieceSkill<'a>>, stats: &'a Stats, origin: Option<&'a str>) {
     for (stat, &points) in stats {
         let Stat::Skill(key) = stat else { continue };
         if points == 0 {
@@ -15,7 +15,7 @@ fn add_piece_skills<'a>(rows: &mut Vec<PieceSkill<'a>>, stats: &'a Stats, origin
         }
         if let Some(row) = rows.iter_mut().find(|row| row.key == key) {
             row.points += points;
-            if let Some((_, count)) = row.origins.iter_mut().find(|(name, _)| *name == origin) {
+            if let Some((_, count)) = row.origins.iter_mut().find(|(source, _)| *source == origin) {
                 *count += 1;
             } else {
                 row.origins.push((origin, 1));
@@ -318,7 +318,7 @@ impl Panels {
             rule(c, x + 14, yy + h, w - 28);
         }
         if paged {
-            key_target(c, Rect(x + w / 2 - 50, y + height - 37, 100, 29), "←→");
+            key_target(c, Rect(x + w / 2 - 50, y + height - 37, 100, 29), PAGE_KEYS);
             c.label(
                 Rect(x, y + height - 37, w, 29),
                 17,
@@ -376,7 +376,7 @@ impl Panels {
             ly += 34;
         }
         let mut skills = Vec::new();
-        add_piece_skills(&mut skills, &p.stats, "本体");
+        add_piece_skills(&mut skills, &p.stats, None);
         let mut holes = sockets(p).peekable();
         if holes.peek().is_some() {
             heading(c, x, ly + 11, w, "镶嵌槽");
@@ -394,7 +394,7 @@ impl Panels {
                     };
                 let stone = jewel.and_then(|k| d.jewel(k));
                 if let (Some(k), Some(j)) = (jewel, stone) {
-                    add_piece_skills(&mut skills, &j.stats, jewel_name(d.catalog, k));
+                    add_piece_skills(&mut skills, &j.stats, Some(k));
                 }
                 let xx = x + (i % 3) as i32 * (space + 8);
                 let yy = ly + (i / 3) as i32 * 57;
@@ -434,11 +434,11 @@ impl Panels {
                     w * 3 / 5
                 };
                 let mut sources = String::new();
-                for (name, count) in row.origins {
+                for (jewel, count) in row.origins {
                     if !sources.is_empty() {
                         sources.push('·');
                     }
-                    sources.push_str(name);
+                    sources.push_str(jewel.map_or("本体", |id| jewel_name(d.catalog, id)));
                     if count > 1 {
                         sources.push_str(&format!("×{count}"));
                     }

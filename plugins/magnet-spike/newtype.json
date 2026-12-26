@@ -3,8 +3,6 @@
   "definitions": {
     "templates": {
       "magnet_spike:magnetism": {
-        "id": "magnet_spike:magnetism",
-        "version": 1,
         "registered_kind": 16,
         "fields": {
           "cost_pct": {
@@ -14,7 +12,6 @@
             "default": 100,
             "min": 1,
             "max": 500,
-            "modifiable": true,
             "operations": ["Add", "Override"]
           },
           "recharge_pct": {
@@ -24,7 +21,6 @@
             "default": 100,
             "min": 1,
             "max": 500,
-            "modifiable": true,
             "operations": ["Add", "Override"]
           }
         }
@@ -42,11 +38,10 @@
         "model": {"registered": true, "kind": 16, "row": 4097},
         "stats": {"attack": 100},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 12, "level": 0}},
-          "magnet_spike:magnetism": {"version": 1, "data": {}}
-        },
-        "socket_rules": {"1": {"min": 1, "max": 4}, "2": {"min": 1, "max": 4}, "3": {"min": 1, "max": 4}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 12, "level": 0},
+          "magnet_spike:magnetism": {}
+        }
       },
       "magnet_spike_4097_ii": {
         "slot": "weapon",
@@ -55,11 +50,10 @@
         "model": {"registered": true, "kind": 16, "row": 4097},
         "stats": {"attack": 110},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 17, "level": 5}},
-          "magnet_spike:magnetism": {"version": 1, "data": {}}
-        },
-        "socket_rules": {"1": {"min": 1, "max": 4}, "2": {"min": 1, "max": 4}, "3": {"min": 1, "max": 4}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 17, "level": 5},
+          "magnet_spike:magnetism": {}
+        }
       },
       "magnet_spike_4097_iii": {
         "slot": "weapon",
@@ -68,11 +62,11 @@
         "model": {"registered": true, "kind": 16, "row": 4097},
         "stats": {"attack": 140, "socket.1": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 13, "level": 7}},
-          "magnet_spike:magnetism": {"version": 1, "data": {}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 13, "level": 7},
+          "magnet_spike:magnetism": {}
         },
-        "socket_rules": {"1": {"min": 1, "max": 4}, "2": {"min": 1, "max": 4}, "3": {"min": 1, "max": 4}}
+        "socket_rules": {"1": {"min": 1, "max": 4}}
       },
       "magnet_spike_4097_iv": {
         "slot": "weapon",
@@ -81,11 +75,11 @@
         "model": {"registered": true, "kind": 16, "row": 4097},
         "stats": {"attack": 170, "socket.1": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 16, "level": 9}},
-          "magnet_spike:magnetism": {"version": 1, "data": {}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 16, "level": 9},
+          "magnet_spike:magnetism": {}
         },
-        "socket_rules": {"1": {"min": 1, "max": 4}, "2": {"min": 1, "max": 4}, "3": {"min": 1, "max": 4}}
+        "socket_rules": {"1": {"min": 1, "max": 4}}
       },
       "magnet_spike_4097_v": {
         "slot": "weapon",
@@ -94,11 +88,11 @@
         "model": {"registered": true, "kind": 16, "row": 4097},
         "stats": {"attack": 210, "socket.1": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 18, "level": 9}},
-          "magnet_spike:magnetism": {"version": 1, "data": {}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 18, "level": 9},
+          "magnet_spike:magnetism": {}
         },
-        "socket_rules": {"1": {"min": 1, "max": 4}, "2": {"min": 1, "max": 4}, "3": {"min": 1, "max": 4}}
+        "socket_rules": {"1": {"min": 1, "max": 4}}
       },
       "magnet_spike_4097_vi": {
         "slot": "weapon",
@@ -107,11 +101,11 @@
         "model": {"registered": true, "kind": 16, "row": 4097},
         "stats": {"attack": 240, "socket.1": 1, "socket.2": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 68, "level": 9}},
-          "magnet_spike:magnetism": {"version": 1, "data": {}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 68, "level": 9},
+          "magnet_spike:magnetism": {}
         },
-        "socket_rules": {"1": {"min": 1, "max": 4}, "2": {"min": 1, "max": 4}, "3": {"min": 1, "max": 4}}
+        "socket_rules": {"1": {"min": 1, "max": 4}, "2": {"min": 1, "max": 4}}
       },
       "magnet_spike_4097_vii": {
         "slot": "weapon",
@@ -120,11 +114,11 @@
         "model": {"registered": true, "kind": 16, "row": 4097},
         "stats": {"attack": 270, "socket.1": 1, "socket.2": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 14, "level": 10}},
-          "magnet_spike:magnetism": {"version": 1, "data": {}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 14, "level": 10},
+          "magnet_spike:magnetism": {}
         },
-        "socket_rules": {"1": {"min": 1, "max": 4}, "2": {"min": 1, "max": 4}, "3": {"min": 1, "max": 4}}
+        "socket_rules": {"1": {"min": 1, "max": 4}, "2": {"min": 1, "max": 4}}
       },
       "magnet_spike_4097_viii": {
         "slot": "weapon",
@@ -133,9 +127,9 @@
         "model": {"registered": true, "kind": 16, "row": 4097},
         "stats": {"attack": 300, "socket.1": 1, "socket.2": 1, "socket.3": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 129, "level": 10}},
-          "magnet_spike:magnetism": {"version": 1, "data": {}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 129, "level": 10},
+          "magnet_spike:magnetism": {}
         },
         "socket_rules": {"1": {"min": 1, "max": 4}, "2": {"min": 1, "max": 4}, "3": {"min": 1, "max": 4}}
       },
@@ -146,9 +140,9 @@
         "model": {"registered": true, "kind": 16, "row": 4098},
         "stats": {"attack": 300, "socket.1": 1, "socket.2": 1, "socket.3": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 68, "level": 9}},
-          "magnet_spike:magnetism": {"version": 1, "data": {}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 68, "level": 9},
+          "magnet_spike:magnetism": {}
         }
       },
       "magnet_spike_4098_ii": {
@@ -158,9 +152,9 @@
         "model": {"registered": true, "kind": 16, "row": 4098},
         "stats": {"attack": 320, "socket.1": 1, "socket.2": 1, "socket.3": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 68, "level": 10}},
-          "magnet_spike:magnetism": {"version": 1, "data": {}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 68, "level": 10},
+          "magnet_spike:magnetism": {}
         }
       },
       "magnet_spike_4098_iii": {
@@ -170,9 +164,9 @@
         "model": {"registered": true, "kind": 16, "row": 4098},
         "stats": {"attack": 335, "socket.1": 1, "socket.2": 1, "socket.3": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 68, "level": 10}},
-          "magnet_spike:magnetism": {"version": 1, "data": {}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 68, "level": 10},
+          "magnet_spike:magnetism": {}
         }
       }
     },
@@ -190,9 +184,9 @@
       "derive_magnet_spike_4098_iii": {"cost": {"money": 60000, "materials": {"331": 10, "333": 3, "428": 3}}, "product": {"kind": "derive", "from": "magnet_spike_4098_ii", "into": "magnet_spike_4098_iii"}},
       "make_magnet_spike_4098": {"cost": {"money": 30000, "materials": {"331": 5, "333": 1, "428": 1}}, "product": {"kind": "craft", "equipment": "magnet_spike_4098"}},
       "magnet_cost_80": {"name": "磁力消耗 80%", "cost": {"money": 110}, "product": {"kind": "augment", "equipment": {"feature": "magnet_spike:magnetism"}, "group": "magnet_cost", "modifiers": [{"stat": {"feature": "magnet_spike:magnetism", "path": ["cost_pct"]}, "operations": [{"op": "Override", "value": 80}]}]}},
-      "magnet_cost_remove": {"name": "磁力消耗", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "magnet_spike:magnetism"}, "group": "magnet_cost", "modifiers": []}},
+      "magnet_cost_remove": {"name": "磁力消耗", "product": {"kind": "augment", "equipment": {"feature": "magnet_spike:magnetism"}, "group": "magnet_cost", "modifiers": []}},
       "magnet_gain_150": {"name": "磁力回复 150%", "cost": {"money": 110}, "product": {"kind": "augment", "equipment": {"feature": "magnet_spike:magnetism"}, "group": "magnet_gain", "modifiers": [{"stat": {"feature": "magnet_spike:magnetism", "path": ["recharge_pct"]}, "operations": [{"op": "Override", "value": 150}]}]}},
-      "magnet_gain_remove": {"name": "磁力回复", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "magnet_spike:magnetism"}, "group": "magnet_gain", "modifiers": []}}
+      "magnet_gain_remove": {"name": "磁力回复", "product": {"kind": "augment", "equipment": {"feature": "magnet_spike:magnetism"}, "group": "magnet_gain", "modifiers": []}}
     }
   }
 }

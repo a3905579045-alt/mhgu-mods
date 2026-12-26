@@ -3,8 +3,6 @@
   "definitions": {
     "templates": {
       "tonfa:ex": {
-        "id": "tonfa:ex",
-        "version": 1,
         "registered_kind": 17,
         "fields": {
           "gain_pct": {
@@ -14,7 +12,6 @@
             "default": 100,
             "min": 1,
             "max": 500,
-            "modifiable": true,
             "operations": ["Add", "Override"]
           },
           "combo_pct": {
@@ -24,7 +21,6 @@
             "default": 100,
             "min": 1,
             "max": 500,
-            "modifiable": true,
             "operations": ["Add", "Override"]
           }
         }
@@ -42,11 +38,10 @@
         "model": {"registered": true, "kind": 17, "row": 4353},
         "stats": {"attack": 100},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 12, "level": 0}},
-          "tonfa:ex": {"version": 1, "data": {}}
-        },
-        "socket_rules": {"1": {"min": 1, "max": 4}, "2": {"min": 1, "max": 4}, "3": {"min": 1, "max": 4}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 12, "level": 0},
+          "tonfa:ex": {}
+        }
       },
       "tonfa_4353_ii": {
         "slot": "weapon",
@@ -55,11 +50,10 @@
         "model": {"registered": true, "kind": 17, "row": 4353},
         "stats": {"attack": 110},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 17, "level": 5}},
-          "tonfa:ex": {"version": 1, "data": {}}
-        },
-        "socket_rules": {"1": {"min": 1, "max": 4}, "2": {"min": 1, "max": 4}, "3": {"min": 1, "max": 4}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 17, "level": 5},
+          "tonfa:ex": {}
+        }
       },
       "tonfa_4353_iii": {
         "slot": "weapon",
@@ -68,11 +62,11 @@
         "model": {"registered": true, "kind": 17, "row": 4353},
         "stats": {"attack": 140, "socket.1": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 13, "level": 7}},
-          "tonfa:ex": {"version": 1, "data": {}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 13, "level": 7},
+          "tonfa:ex": {}
         },
-        "socket_rules": {"1": {"min": 1, "max": 4}, "2": {"min": 1, "max": 4}, "3": {"min": 1, "max": 4}}
+        "socket_rules": {"1": {"min": 1, "max": 4}}
       },
       "tonfa_4353_iv": {
         "slot": "weapon",
@@ -81,11 +75,11 @@
         "model": {"registered": true, "kind": 17, "row": 4353},
         "stats": {"attack": 170, "socket.1": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 16, "level": 9}},
-          "tonfa:ex": {"version": 1, "data": {}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 16, "level": 9},
+          "tonfa:ex": {}
         },
-        "socket_rules": {"1": {"min": 1, "max": 4}, "2": {"min": 1, "max": 4}, "3": {"min": 1, "max": 4}}
+        "socket_rules": {"1": {"min": 1, "max": 4}}
       },
       "tonfa_4353_v": {
         "slot": "weapon",
@@ -94,11 +88,11 @@
         "model": {"registered": true, "kind": 17, "row": 4353},
         "stats": {"attack": 210, "socket.1": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 18, "level": 9}},
-          "tonfa:ex": {"version": 1, "data": {}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 18, "level": 9},
+          "tonfa:ex": {}
         },
-        "socket_rules": {"1": {"min": 1, "max": 4}, "2": {"min": 1, "max": 4}, "3": {"min": 1, "max": 4}}
+        "socket_rules": {"1": {"min": 1, "max": 4}}
       },
       "tonfa_4353_vi": {
         "slot": "weapon",
@@ -107,11 +101,11 @@
         "model": {"registered": true, "kind": 17, "row": 4353},
         "stats": {"attack": 240, "socket.1": 1, "socket.2": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 68, "level": 9}},
-          "tonfa:ex": {"version": 1, "data": {}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 68, "level": 9},
+          "tonfa:ex": {}
         },
-        "socket_rules": {"1": {"min": 1, "max": 4}, "2": {"min": 1, "max": 4}, "3": {"min": 1, "max": 4}}
+        "socket_rules": {"1": {"min": 1, "max": 4}, "2": {"min": 1, "max": 4}}
       },
       "tonfa_4353_vii": {
         "slot": "weapon",
@@ -120,11 +114,11 @@
         "model": {"registered": true, "kind": 17, "row": 4353},
         "stats": {"attack": 290, "socket.1": 1, "socket.2": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 14, "level": 10}},
-          "tonfa:ex": {"version": 1, "data": {}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 14, "level": 10},
+          "tonfa:ex": {}
         },
-        "socket_rules": {"1": {"min": 1, "max": 4}, "2": {"min": 1, "max": 4}, "3": {"min": 1, "max": 4}}
+        "socket_rules": {"1": {"min": 1, "max": 4}, "2": {"min": 1, "max": 4}}
       },
       "tonfa_4353_viii": {
         "slot": "weapon",
@@ -133,9 +127,9 @@
         "model": {"registered": true, "kind": 17, "row": 4353},
         "stats": {"attack": 320, "socket.1": 1, "socket.2": 1, "socket.3": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 129, "level": 10}},
-          "tonfa:ex": {"version": 1, "data": {}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 129, "level": 10},
+          "tonfa:ex": {}
         },
         "socket_rules": {"1": {"min": 1, "max": 4}, "2": {"min": 1, "max": 4}, "3": {"min": 1, "max": 4}}
       },
@@ -146,9 +140,9 @@
         "model": {"registered": true, "kind": 17, "row": 4354},
         "stats": {"attack": 280, "affinity": -15, "socket.1": 1, "socket.2": 1, "socket.3": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 131, "level": 10}},
-          "tonfa:ex": {"version": 1, "data": {}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 131, "level": 10},
+          "tonfa:ex": {}
         }
       },
       "tonfa_4354_ii": {
@@ -158,9 +152,9 @@
         "model": {"registered": true, "kind": 17, "row": 4354},
         "stats": {"attack": 300, "affinity": -15, "socket.1": 1, "socket.2": 1, "socket.3": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 131, "level": 10}},
-          "tonfa:ex": {"version": 1, "data": {}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 131, "level": 10},
+          "tonfa:ex": {}
         }
       },
       "tonfa_4354_iii": {
@@ -170,9 +164,9 @@
         "model": {"registered": true, "kind": 17, "row": 4354},
         "stats": {"attack": 320, "affinity": -15, "socket.1": 1, "socket.2": 1, "socket.3": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 131, "level": 10}},
-          "tonfa:ex": {"version": 1, "data": {}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 131, "level": 10},
+          "tonfa:ex": {}
         }
       },
       "tonfa_4354_iv": {
@@ -182,9 +176,9 @@
         "model": {"registered": true, "kind": 17, "row": 4354},
         "stats": {"attack": 340, "affinity": -15, "socket.1": 1, "socket.2": 1, "socket.3": 1},
         "features": {
-          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
-          "melee:sharpness": {"version": 1, "data": {"curve": 131, "level": 12}},
-          "tonfa:ex": {"version": 1, "data": {}}
+          "native:special": {},
+          "melee:sharpness": {"curve": 131, "level": 12},
+          "tonfa:ex": {}
         }
       }
     },
@@ -203,9 +197,9 @@
       "derive_tonfa_4354_iv": {"cost": {"money": 2000000, "materials": {"1391": 1, "1385": 5, "1388": 3, "1390": 2}}, "product": {"kind": "derive", "from": "tonfa_4354_iii", "into": "tonfa_4354_iv"}},
       "make_tonfa_4354": {"cost": {"money": 750000, "materials": {"1380": 3, "1385": 2, "1377": 4}}, "product": {"kind": "craft", "equipment": "tonfa_4354"}},
       "tonfa_ex_150": {"name": "EX 积蓄 150%", "cost": {"money": 110}, "product": {"kind": "augment", "equipment": {"feature": "tonfa:ex"}, "group": "tonfa_ex", "modifiers": [{"stat": {"feature": "tonfa:ex", "path": ["gain_pct"]}, "operations": [{"op": "Override", "value": 150}]}]}},
-      "tonfa_ex_remove": {"name": "EX 积蓄", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "tonfa:ex"}, "group": "tonfa_ex", "modifiers": []}},
+      "tonfa_ex_remove": {"name": "EX 积蓄", "product": {"kind": "augment", "equipment": {"feature": "tonfa:ex"}, "group": "tonfa_ex", "modifiers": []}},
       "tonfa_combo_125": {"name": "连携积蓄 125%", "cost": {"money": 110}, "product": {"kind": "augment", "equipment": {"feature": "tonfa:ex"}, "group": "tonfa_combo", "modifiers": [{"stat": {"feature": "tonfa:ex", "path": ["combo_pct"]}, "operations": [{"op": "Override", "value": 125}]}]}},
-      "tonfa_combo_remove": {"name": "连携积蓄", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "tonfa:ex"}, "group": "tonfa_combo", "modifiers": []}}
+      "tonfa_combo_remove": {"name": "连携积蓄", "product": {"kind": "augment", "equipment": {"feature": "tonfa:ex"}, "group": "tonfa_combo", "modifiers": []}}
     }
   }
 }

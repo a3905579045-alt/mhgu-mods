@@ -22,38 +22,22 @@ impl SkillRow {
     }
 }
 
-fn skill_rows(
-    catalog: &Catalog,
-    save: Option<&Save>,
-    before: Option<&Snapshot>,
-    s: &Snapshot,
-) -> Vec<SkillRow> {
+fn skill_rows(catalog: &Catalog, before: Option<&Snapshot>, s: &Snapshot) -> Vec<SkillRow> {
     let mut out = Vec::new();
-    let name = |id: &Id| {
-        save.and_then(|s| s.instances.get(id)).map_or_else(
-            || format!("#{id}"),
-            |item| equipment_name(catalog, &item.equipment).into(),
-        )
-    };
-    // Resolve through the actual outfit, including preview sockets and
-    // presets. Neither the localized label nor the displayed skin is a key.
-    let part = |id: Id| {
+    let name = |slot: &Slot| equipment_name(catalog, &s.definitions[slot]);
+    let part = |slot: &Slot| {
         SLOTS
             .iter()
-            .position(|slot| s.outfit.equipped.get(slot) == Some(&id))
+            .position(|key| key == slot)
             .map_or(0, |i| 1u8 << i)
     };
     let members = |series: &str| {
-        let Some(set) = catalog.series.get(series) else {
-            return 0;
-        };
-        s.outfit
-            .equipped
-            .values()
-            .filter_map(|id| save?.instances.get(id))
-            .filter(|gear| set.members.contains(&gear.equipment))
-            .fold(0, |mask, gear| mask | part(gear.id))
+        let set = &catalog.series[series];
+        s.definitions
+            .iter()
+            .filter_map(move |(slot, key)| set.members.contains(key).then_some(slot))
     };
+    let parts_of = |series: &str| members(series).fold(0, |mask, slot| mask | part(slot));
     for (key, state) in &s.skills {
         if state
             .contributions
@@ -70,23 +54,24 @@ fn skill_rows(
             .unwrap_or(state.active);
         let description = skill
             .levels
-            .range(..=state.active)
-            .next_back()
-            .map_or_else(String::new, |(_, r)| r.description.clone());
+            .get(&state.active)
+            .map_or_else(String::new, |r| r.description.clone());
         let mut sources = Vec::new();
         let mut parts = 0;
         for (origin, level) in &state.contributions {
-            parts |= match origin {
-                Contributor::Item(id) | Contributor::Decoration(id, _) => part(*id),
-                Contributor::Set(series, _) => members(series),
-            };
             sources.push(match origin {
-                Contributor::Item(id) => format!("{} +{level}", name(id)),
-                Contributor::Decoration(id, n) => format!("{} 第{n}孔 +{level}", name(id)),
-                Contributor::Set(k, n) => format!(
-                    "{} {n}件 +{level}",
-                    catalog.series.get(k).map_or(k, |set| &set.name)
-                ),
+                Contributor::Item(slot) => {
+                    parts |= part(slot);
+                    format!("{} +{level}", name(slot))
+                }
+                Contributor::Decoration(slot, n) => {
+                    parts |= part(slot);
+                    format!("{} 第{n}孔 +{level}", name(slot))
+                }
+                Contributor::Set(k, n) => {
+                    parts |= parts_of(k);
+                    format!("{} {n}件 +{level}", catalog.series[k].name)
+                }
             });
         }
         out.push(SkillRow {
@@ -136,15 +121,7 @@ fn skill_rows(
             if count < min && prev < min {
                 continue;
             }
-            let source = s
-                .outfit
-                .equipped
-                .values()
-                .filter_map(|i| save?.instances.get(i))
-                .filter(|p| set.members.contains(&p.equipment))
-                .map(|p| equipment_name(catalog, &p.equipment))
-                .collect::<Vec<_>>()
-                .join("、");
+            let source = members(id).map(name).collect::<Vec<_>>().join("、");
             out.push(SkillRow {
                 key: id.clone(),
                 title: bonus.name.clone(),
@@ -154,7 +131,7 @@ fn skill_rows(
                 series: true,
                 active: count >= min,
                 changed: (count >= min) != (prev >= min),
-                parts: members(id),
+                parts: parts_of(id),
             });
         }
     }
@@ -202,7 +179,7 @@ impl Panels {
                     .then(|| session.snapshot())
                     .flatten();
                 self.snapshot(session)
-                    .map(|s| skill_rows(catalog, session.saved(), before, s))
+                    .map(|s| skill_rows(catalog, before, s))
                     .unwrap_or_default()
             }
             _ => Vec::new(),

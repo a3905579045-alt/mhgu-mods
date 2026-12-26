@@ -154,7 +154,7 @@ Modifier::new(Stat::Attack)
 | 记录 | 归属与用途 |
 | --- | --- |
 | `Stat::SocketLevel(SocketId)` | 定义提供初始等级，强化、派生和客制决定本件装备当前有哪些孔、各为几级 |
-| `socket_rules[SocketId]` | 可选的孔位规则。普通孔只填等级，专用孔可声明允许的珠子类别、等级范围等限制 |
+| `socket_rules[SocketId]` | 可选的孔位规则。普通孔只填等级。仅在限制珠子类别、等级范围或需要由本节点的强化或客制开启孔位时声明。派生后按目标节点的孔位结算 |
 | `(装备实例 ID, SocketId)` | 关联实际镶嵌的珠子。预设用相同的键描述期望的镶嵌方案，排序或改变显示位置不改变归属 |
 
 `Add` 调整已有孔的等级，`Override` 指定等级，也可按配方开启预留 ID 的新孔，`Remove` 移除指定孔。结果必须在该孔允许的等级范围内。开孔需由装备或配方声明合法 ID，不能因字段拼写错误凭空增加一个孔。
@@ -182,7 +182,7 @@ Modifier::new(Stat::Attack)
 
 ### 火龙胸甲改版示例
 
-以下 JSON 分别展示装备清单和角色存档中的相关字段。`stats` 中每一项对应一个 `StatValue`，`modifiers` 记录该实例保留的修改。全文示例用于说明设计，当前格式见[示例清单](../../plugins/equipment-newtype/content/base.json)和[角色结构](../../crates/equipment-newtype-core/src/character.rs)。
+以下 JSON 分别展示装备清单和角色存档中的相关字段。`stats` 中每一项对应一个 `StatValue`。实例的 `modifiers` 保存已取得的固有词条，`tuning` 按组保存客制。全文示例用于说明设计，当前格式见[示例清单](../../plugins/equipment-newtype/content/base.json)和[角色结构](../../crates/equipment-newtype-core/src/character.rs)。
 
 ```json
 {
@@ -207,10 +207,12 @@ Modifier::new(Stat::Attack)
     "id": 1002,
     "equipment": "rathalos_chest",
     "armor_level": 5,
-    "modifiers": [
-      { "stat": "defense", "operations": [{ "op": "Add", "value": 8 }] },
-      { "stat": "skill.critical_eye", "operations": [{ "op": "Add", "value": 1 }] }
-    ]
+    "tuning": {
+      "default": [
+        { "stat": "defense", "operations": [{ "op": "Add", "value": 8 }] },
+        { "stat": "skill.critical_eye", "operations": [{ "op": "Add", "value": 1 }] }
+      ]
+    }
   }
 ]
 ```
@@ -242,24 +244,24 @@ Modifier::new(Stat::Attack)
 
 1. 原版武器直接引用[内建特性](../../plugins/equipment-newtype/weapons.md)。同一件装备可以组合本类可用的多个特性。不同来源的武器类型编号可重叠，`model.registered` 区分注册类型和 GU 类别。
 2. 扩展武器通过自己的 [newtype.json](../../plugins/tonfa/newtype.json) 提供装备节点、分组、派生与生产配方、特性模板及参数名。通过[装备内容 API](../../crates/equipment-newtype-api/README.md) 在 SDK 注册成功后登记包，支持先于或晚于 Newtype 启动。缺少内容时保留存档中的实例与客制。
-3. 结算顺序为节点基础值、实例修改和各组客制、配装与技能。存档中的 `tuning` 以组名保存有效操作，清空一组时不改动其他组。原有未分组的 `augment` 仍有效。预览使用同一结算函数，确认后才提交。
-4. 每个模板可以用 `registered_kind` 限定所属类型。插件为整数字段声明四字节 `parameter` 与显示名 `label`，角色绑定时由插件读取参数并执行自身规则。GU SDK 只传递键值并提供原生入口。战斗中无需反复解释 Schema。
-5. 通用视图按稳定路径展示嵌套标量和变化，弹量按弹种 ID 比较。更复杂的显示和战斗回调仍是后续设计。
+3. 结算顺序为节点基础值、实例修改和各组客制、配装与技能。存档中的 `tuning` 以组名保存有效操作，清空一组时不改动其他组。配方省略 `group` 时使用 `default` 组。预览使用同一结算函数，确认后才提交。
+4. `templates` 的键用作特性 ID。装备在 `features` 的同名对象中直接填写字段。模板和特性默认 v1，字段的 `operations` 默认留空，表示只读。模板用 `registered_kind` 限定所属类型。插件为整数字段声明四字节 `parameter` 与显示名 `label`，角色绑定时由插件读取参数并执行自身规则。GU SDK 只传递键值并提供原生入口。战斗中无需反复解释 Schema。
+5. 通用视图按字段路径比较嵌套值。武器面板解释 GU 的弹种、速射和蹲射表行。插件可以[登记专用面板](../../crates/equipment-newtype-api/README.md#武器专用面板)。
 
 ### 轻弩弹种表
 
-`bowgun:ammo` 由核心提供，范围与默认值见 [schema.rs](../../crates/equipment-newtype-core/src/weapon/schema.rs)。[火龙轻弩](../../plugins/equipment-newtype/content/weapons.json) 的通常弹 Lv.2 初始装填 6 发、三连发，贯通弹 Lv.2 初始装填 4 发。另可指定完整速射或蹲射表行。以下内容可直接用作特性值。
+[火龙轻弩](../../plugins/equipment-newtype/content/weapons.json) 的通常弹 2 初始装填 6 发，贯通弹 2 初始装填 4 发。装填数由 `bowgun:ammo` 定义，速射由 `bowgun:rapid` 引用 GU 原生表行。以下是该武器 `features` 中的两个条目。字段范围和默认值见[内建模板](../../crates/equipment-newtype-core/src/weapon/schema.rs)。
 
 ```json
 {
-  "version": 1,
-  "data": {
+  "bowgun:ammo": {
     "reload_speed": 5, "recoil": 6, "deviation": 1,
     "ammo": {
-      "normal_2": { "capacity": 6, "rapid_fire": true, "burst_count": 3 },
+      "normal_2": { "capacity": 6 },
       "pierce_2": { "capacity": 4 }
     }
-  }
+  },
+  "bowgun:rapid": { "rows": [2, 0, 0, 0, 0] }
 }
 ```
 
@@ -272,9 +274,9 @@ Modifier::new(Stat::Attack)
 }
 ```
 
-这把轻弩的通常弹装填数由 6 变 8，贯通弹仍为 4。相同目标也能由技能临时修改，技能加成不写入实例存档。缺少目标弹种时不创建新行。客制应提示不适用，通用技能跳过无匹配的武器。禁止把 `Multiply` 用于此处的装填数，也不能直接修改只读的速射标志。
+装填数客制后，通常弹 2 由 6 发变为 8 发，贯通弹 2 仍为 4 发。该字段允许 `Add` 和 `Override`。缺少目标弹种时，通用技能跳过这项修改。技能加成只在配装结算时生效。
 
-弹种表和锋利度曲线属于基础配置，已取得的专属词条随实例保存。弹仓余量、当前锋利度和 EX 槽按任务猎人分别管理。特性升级时按稳定字段 ID 和版本迁移旧记录，保留无法解析的原始数据，避免误用新版默认值。
+另一项客制将 `bowgun:rapid` 的 `["rows", "0"]` 从 2 改为 3。GU 的 `rapidshotData` 第 2 行为通常弹 2 三连发，第 3 行为四连发。两项客制分属不同组，撤销速射后恢复三连发，装填数仍为 8。弹仓余量、当前锋利度和 EX 槽按任务猎人分别管理。
 
 ### 与现有 SDK 的关系
 
@@ -541,7 +543,7 @@ Newtype 使用自己的装备定义 ID。同款装备每次生产都获得独立
 | `character_id` | 绑定猎人身份。文件名中的槽号只用于定位文件，复用角色槽时必须能区分新旧猎人。首版按 GU 公会卡的八字节标识绑定，已回放同一槽位的不同身份 |
 | `generation` | 标识同一猎人的 Newtype 保存批次，用于核对正式档、临时文件和备份。重试同一批次时保持不变 |
 | `preferred_system` | 该角色主动选择的 `classic` 或 `newtype`。尚未选择时默认 `classic`。切回 Classic 也要记录选择，保留 Newtype 的上次穿戴 |
-| `instances`、`equipped` | 记录当前装备节点、实例属性和防具等级，穿戴部位按实例 ID 引用 |
+| `instances`、`equipped` | 实例保存当前装备定义、词条、各组客制和镶嵌。只有防具有 `armor_level`。穿戴部位按实例 ID 引用 |
 | `decorations`、`loadouts`、`armor_appearances` | 保存空闲珠子、装备组合和防具幻化。武器外观存于实例的 `weapon_appearance`。镶嵌按装备实例 ID 和 `SocketId` 定位 |
 | `plugin_data` | 按插件命名空间和版本保留私有数据，插件暂时缺失时原样保留 |
 
@@ -566,7 +568,7 @@ Newtype 使用自己的装备定义 ID。同款装备每次生产都获得独立
 
 ### 既有装备的版本迁移
 
-常规平衡调整只更新定义和规则。例如从火龙胸甲的基础面板移除弱点特效后，珠子或客制提供的弱点特效仍然有效。若整个技能 ID 被废弃，才需要处理仍引用该 ID 的记录。插件暂时缺失时保留原记录。
+当前清单、NTC 与角色存档均为 v1，五个内容包均未声明迁移。常规平衡调整只更新定义和规则。例如从火龙胸甲的基础面板移除弱点特效后，珠子或客制提供的弱点特效仍然有效。若整个技能 ID 被废弃，才需要处理仍引用该 ID 的记录。插件暂时缺失时保留原记录。
 
 需要改写存档时，按来源版本、目标版本和受影响的装备、技能或词条 ID 指定迁移范围。存档格式版本与已完成的内容迁移分别记录，避免格式未变时漏掉修正。
 

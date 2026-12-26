@@ -7,7 +7,7 @@
 - [内容](src/content.rs)和[特性](src/feature.rs)定义装备、孔位、珠子、技能、系列、配方和特性 Schema。普通装备可只提供基础面板。仅防具使用 `armor_growth`，第一个元素是 Lv.2 相对基础值的累计变化。
 - [原版武器特性](src/weapon.rs)由[内建模板](src/weapon/schema.rs)提供。只按本体结算，外观另存。武器插件通过自己的模板登记整数字段、显示名和参数键。示例、各类取值和客制组见[武器配置](../../plugins/equipment-newtype/weapons.md)。
 - [数值](src/stat.rs)按阶段分组。先加算，合并有理数倍率后向零取整，再加算。显式覆盖和删除互斥，技能和孔位只允许合法操作。具体顺序与改版示例见[流程测试](tests/flow.rs)。
-- [配装](src/loadout.rs)只计算穿戴实例及请求查看的面板。每个会话缓存至多 128 个单件面板，按实例 ID、定义、防具强化等级、实际词条、单一客制与各独立客制组区分。`tuning` 的键是组名，值是已生效的操作列表。撤销时移除对应键。镶嵌和幻化独立处理。[战斗](src/battle.rs)预先计算持刀与收刀属性，按事件索引派发。
+- [配装](src/loadout.rs)只计算穿戴实例及请求查看的面板。每个会话缓存至多 128 个单件面板，按实例 ID、定义、防具强化等级、实际词条和 `tuning` 区分。所有客制按组名保存有效操作，省略组名时归入 `default`。撤销时仅移除对应键。单件面板缓存结算后的武器，整套配装有技能或效果改动武器特性时才重新解析。镶嵌和幻化独立处理。[战斗](src/battle.rs)预先计算持刀与收刀属性，按事件索引派发。
 - [角色会话](src/session.rs)的预览只保存本次修改。确认时核对会话令牌、场景、进度和库存。由 `World` 负责 GU 模型、狩技、扣料和失败恢复。取消、切换角色或场景变更会使旧令牌失效。
 - [角色档](src/character.rs)按 ID 保存实例、解放的孔位及配装引用。[压缩](src/save.rs)使用一个带校验和的标准 Zstd 帧，限制文件和窗口各 2 MiB，JSON 上限为 8 MiB。格式版本与[按命名空间记录的迁移进度](src/migration.rs)分开保存。
 - [NTC v1](src/pack.rs)的 24 字节文件头依次为 `NTC\x01`、包信息长度、定义偏移、定义长度和 XXH64。三个 32 位整数及校验值使用小端序。校验范围从头部结束到文件结束。两个区段为带字段名的 CBOR，定义区按四字节对齐。单包上限为 4 MiB。编译时省略重复的内建模板，加载时根据特性 ID 和版本绑定。扩展模板留在各自 NTC 中。模板版本不符时拒绝计算相关实例，保留其存档记录。
@@ -33,7 +33,7 @@
 | `Command::Remember(name)` | 追加当前实际穿戴、风格、狩技、SP 和镶嵌方案。同名组合可并存，按列表索引区分。组合只引用实例，既不保存外观也不占有珠子 |
 | `Command::Apply(index)` | 按目标实例的当前面板检查孔位。只允许调用空闲库存和这些目标实例上可卸下的珠子。缺珠或孔位失效时保持原状 |
 
-`Session::preset_snapshot(index)` 可查看缺珠方案，`Session::missing_decorations(index)` 返回各缺货 ID 和数量。两者只读，不产生或替换确认令牌。预览和套用均读取当前角色防具幻化和目标武器自己的最新外观。用 `Snapshot::appearance(slot)` 查询已穿戴部位的外观 ID，返回 `None` 表示显示本体。实际型号取自 `equipment_models`，显示型号取自 `models`。
+`Session::preset_snapshot(index)` 可查看缺珠方案，`Session::missing_decorations(index)` 返回各缺货 ID 和数量。两者只读，不产生或替换确认令牌。预览和套用均读取当前角色防具幻化和目标武器自己的最新外观。用 `Snapshot::appearance(slot)` 查询已穿戴部位的外观 ID，返回 `None` 表示显示本体。`Snapshot.definitions` 按部位记录候选装备定义 ID，包括试穿且尚未入库的装备。技能来源记录部位及孔位，界面根据同一份快照查名称和系列成员。实际型号取自 `equipment_models`，显示型号取自 `models`。
 
 每件防具只提供一个固定的 `model`。同部位的装备各有独立 ID、名称、配方、成长和客制。α、β 仅是样例名称的一部分。战斗系列由 `series.members` 指定。
 
@@ -51,7 +51,7 @@
 
 `Session::inspect_node(equipment, source)` 为缺料或缺前置的节点提供只读试穿。选择来源时按实例 ID 绑定。实际生产、派生和防具强化统一走 `Command::Forge`。派生更换定义，保留实例 ID、可用的客制和外观，退还不适配的珠子。参见[分组与派生配方](../../plugins/equipment-newtype/weapons.md#装备分组与派生配方)与[装备树测试](tests/equipment_tree.rs)。
 
-[`view::Row`](src/view.rs) 在比较特性时分别保存标签、原值和新值，工房可直接分列绘制。单行展示由 `Display` 格式化。
+[`view::Row`](src/view.rs) 在比较特性时分别保存标签、原值和新值。`view::rows` 将原始字段路径交给标签和值的格式化函数，工房可直接分列绘制。单行展示由 `Display` 格式化。
 
 ## 装饰品与共用金钱
 

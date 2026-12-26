@@ -275,8 +275,8 @@ impl Panels {
         };
         c.fill(Rect(x, source_y, w, 44), 0xba0c0b07);
         if tree.has_options() {
-            keycap(c, x + 5, source_y + 8, "ZL", true);
-            keycap(c, x + w - 37, source_y + 8, "ZR", true);
+            keycap(c, x + 5, source_y + 8, ZL);
+            keycap(c, x + w - 37, source_y + 8, ZR);
         }
         let inset = if tree.has_options() { 40 } else { 7 };
         c.label(

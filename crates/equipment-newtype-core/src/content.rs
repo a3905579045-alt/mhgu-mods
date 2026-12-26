@@ -214,10 +214,13 @@ pub enum Product {
     Augment {
         equipment: Target,
         modifiers: Vec<Modifier>,
-        /// Only replace the selected customization. No group denotes the original augmentation.
-        #[serde(default)]
-        group: Option<String>,
+        #[serde(default = "default_tuning_group")]
+        group: String,
     },
+}
+
+fn default_tuning_group() -> String {
+    "default".into()
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -225,6 +228,7 @@ pub enum Product {
 pub struct Recipe {
     #[serde(default)]
     pub name: Option<String>,
+    #[serde(default)]
     pub cost: Cost,
     #[serde(default)]
     pub rank: u16,
@@ -247,6 +251,8 @@ pub struct Catalog {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Panel {
+    /// Resolved once per item revision, shared by fitting and the weapon pages.
+    pub weapon: Option<crate::weapon::Weapon>,
     /// Already included in the displayed attack. GU applies it to raw attack itself.
     pub(crate) barrel_bonus: i32,
     pub stats: Stats,
@@ -259,25 +265,31 @@ impl Panel {
             .get(&Stat::SocketLevel(id))
             .and_then(|&n| u16::try_from(n).ok())
     }
+}
 
-    /// Only fields which really exist on this instance are eligible for modification.
+impl Catalog {
+    /// Returns whether a feature was edited and the weapon needs resolving again.
     pub(crate) fn apply<'a>(
-        &mut self,
-        catalog: &Catalog,
+        &self,
+        stats: &mut Stats,
+        features: &mut Table<Feature>,
         modifiers: impl IntoIterator<Item = &'a Modifier>,
         optional: bool,
-    ) -> Result<()> {
+    ) -> Result<bool> {
         let mut applied = Vec::new();
+        let mut changed = BTreeSet::new();
         for m in modifiers {
             if let Stat::Feature(key) = &m.stat {
-                let Some(feature) = self.features.get(&key.feature) else {
+                let Some(feature) = features.get(&key.feature) else {
                     if optional {
                         continue;
                     }
                     return Err(format!("missing feature {}", key.feature));
                 };
-                let template = catalog.template(&key.feature)?;
-                let field = template.field(&key.path)?;
+                let template = self.template(&key.feature)?;
+                let field = template
+                    .field(&key.path)
+                    .map_err(|e| format!("{}: {e}", key.feature))?;
                 if !m.operations.iter().all(|op| field.allows(op.name())) {
                     return Err(format!("read-only operation {:?}", key.path));
                 }
@@ -291,20 +303,18 @@ impl Panel {
                     .as_i64()
                     .and_then(|v| i32::try_from(v).ok())
                     .ok_or("expected integer field")?;
-                self.stats.insert(m.stat.clone(), n);
+                stats.insert(m.stat.clone(), n);
+                changed.insert(&key.feature);
             }
             applied.push(m);
         }
         if applied.is_empty() {
-            return Ok(());
+            return Ok(false);
         }
-        self.stats = settle(&self.stats, applied)?;
-        for (stat, &value) in &self.stats {
+        *stats = settle(stats, applied)?;
+        for (stat, &value) in stats.iter() {
             if let Stat::Feature(key) = stat {
-                let feature = self
-                    .features
-                    .get_mut(&key.feature)
-                    .ok_or("missing feature")?;
+                let feature = features.get_mut(&key.feature).ok_or("missing feature")?;
                 let mut node = &mut feature.data;
                 for name in &key.path {
                     node = if node.is_array() {
@@ -317,17 +327,12 @@ impl Panel {
                 *node = value.into();
             }
         }
-        for (name, feature) in &mut self.features {
-            if self
-                .stats
-                .keys()
-                .any(|s| matches!(s,Stat::Feature(k) if k.feature==*name))
-            {
-                catalog.template(name)?.validate(feature)?;
-            }
+        for &name in &changed {
+            let feature = features.get_mut(name).ok_or("missing feature")?;
+            self.template(name)?.validate(feature)?;
         }
-        self.stats.retain(|k, _| !matches!(k, Stat::Feature(_)));
-        Ok(())
+        stats.retain(|k, _| !matches!(k, Stat::Feature(_)));
+        Ok(!changed.is_empty())
     }
 }
 
@@ -355,21 +360,22 @@ impl Catalog {
     pub fn definition(&self, item: &Instance) -> Result<&Equipment> {
         self.equipment
             .get(&item.equipment)
-            .ok_or_else(|| format!("missing definition {}", item.equipment))
+            .ok_or_else(|| format!("缺少装备定义 {}", item.equipment))
     }
     fn template(&self, id: &str) -> Result<&FeatureTemplate> {
         self.templates
             .get(id)
-            .ok_or_else(|| format!("missing template {id}"))
+            .ok_or_else(|| format!("缺少特性模板 {id}"))
     }
     pub fn panel(&self, item: &Instance) -> Result<Panel> {
         let definition = self.definition(item)?;
         for (name, feature) in &definition.features {
             if self.template(name)?.version != feature.version {
-                return Err(format!("incompatible feature {name}"));
+                return Err(format!("特性模板版本不符 {name}"));
             }
         }
         let mut panel = Panel {
+            weapon: None,
             barrel_bonus: 0,
             stats: definition.stats.clone(),
             features: definition.features.clone(),
@@ -379,13 +385,9 @@ impl Catalog {
                 .armor_growth
                 .get(usize::from(level - 2))
                 .ok_or("invalid armor level")?;
-            panel.apply(self, growth, false)?;
+            self.apply(&mut panel.stats, &mut panel.features, growth, false)?;
         }
-        let all = item
-            .modifiers
-            .iter()
-            .chain(&item.augment)
-            .chain(item.tuning.values().flatten());
+        let all = item.all_modifiers();
         for m in all.clone() {
             if let Stat::SocketLevel(id) = m.stat
                 && !definition.stats.contains_key(&m.stat)
@@ -394,7 +396,7 @@ impl Catalog {
                 return Err(format!("unknown socket {id}"));
             }
         }
-        panel.apply(self, all, false)?;
+        self.apply(&mut panel.stats, &mut panel.features, all, false)?;
         for (stat, &n) in &panel.stats {
             match stat {
                 Stat::SocketLevel(id) => {
@@ -421,6 +423,7 @@ impl Catalog {
             let weapon = crate::weapon::Weapon::resolve(model, &panel.features, &self.templates)?;
             let raw = panel.stats.get(&Stat::Attack).copied().unwrap_or(0);
             panel.barrel_bonus = weapon.barrel_bonus(raw);
+            panel.weapon = Some(weapon);
             let attack = raw
                 .checked_add(panel.barrel_bonus)
                 .ok_or("攻击力超出范围")?;
@@ -472,7 +475,10 @@ impl Catalog {
     pub fn validate(&mut self) -> Result<()> {
         self.validate_migrations()?;
         for (name, template) in &self.templates {
-            if !name.contains(':') || template.id != *name || template.version == 0 {
+            if !name.contains(':')
+                || template.version == 0
+                || template.fields.contains_key("version")
+            {
                 return Err(format!("invalid feature template {name}"));
             }
             for (key, field) in &template.fields {
@@ -631,7 +637,7 @@ impl Catalog {
                     modifiers,
                     group,
                 } => {
-                    if group.as_ref().is_some_and(|key| key.trim().is_empty()) {
+                    if group.trim().is_empty() {
                         return Err(invalid());
                     }
                     let mut matched = false;
@@ -640,9 +646,9 @@ impl Catalog {
                             continue;
                         }
                         matched = true;
-                        if def.bound(&self.templates) {
+                        if !modifiers.is_empty() && def.bound(&self.templates) {
                             let mut item = Instance::new(1, name, def.slot);
-                            item.augment = modifiers.clone();
+                            item.tuning.insert(group.clone(), modifiers.clone());
                             self.panel(&item).map_err(|e| format!("{id}.{name}: {e}"))?;
                         }
                     }

@@ -1,8 +1,12 @@
 //! Weapon feature display. Both views consume the settled instance, never its skin.
 use super::bowgun;
-use alloc::{format, string::String, vec::Vec};
+use alloc::{
+    format,
+    string::{String, ToString},
+    vec::Vec,
+};
 use equipment_newtype_core::{
-    content::Table,
+    content::{Catalog, Panel, Table},
     feature::Feature,
     view::{self, Row},
 };
@@ -53,7 +57,7 @@ pub fn shot(id: usize) -> Option<String> {
     Some(format!("{family} Lv.{}", n % 5 + 1))
 }
 
-pub fn label(id: &str, p: &[&str]) -> String {
+fn label(id: &str, p: &[&str]) -> String {
     let i = |s: &str| s.parse::<usize>().unwrap_or(0);
     let named = |s: &str, names: &[&str]| String::from(names.get(i(s)).copied().unwrap_or(s));
     match (id, p) {
@@ -63,9 +67,8 @@ pub fn label(id: &str, p: &[&str]) -> String {
             "{}色锋利度上限",
             named(n, &["红", "橙", "黄", "绿", "蓝", "白", "紫"])
         ),
-        ("bowgun:ammo", ["ammo", _, "capacity" | "rapid_fire"]) => String::new(),
+        ("bowgun:ammo", ["ammo", key, "capacity"]) => bowgun::name(key).into(),
         ("bowgun:ammo", ["ammo", key, "enabled"]) => format!("{} 可用", bowgun::name(key)),
-        ("bowgun:ammo", ["ammo", key, "burst_count"]) => format!("{} 连发", bowgun::name(key)),
         ("bowgun:ammo", ["deviation"]) => "偏移".into(),
         ("bowgun:ammo", ["reload_speed"]) => "装填速度".into(),
         ("bowgun:ammo", ["recoil"]) => "基础反动".into(),
@@ -81,15 +84,8 @@ pub fn label(id: &str, p: &[&str]) -> String {
                 _ => key,
             }
         ),
-        ("bowgun:rapid" | "bowgun:siege", ["rows", n]) => format!(
-            "{}{} 表行",
-            if id == "bowgun:rapid" {
-                "速射"
-            } else {
-                "蹲射"
-            },
-            i(n) + 1
-        ),
+        ("bowgun:rapid", ["rows", _]) => "速射".into(),
+        ("bowgun:siege", ["rows", _]) => "蹲射".into(),
         ("bow:charge", ["arc"]) => "曲射类型".into(),
         ("bow:charge", ["levels"]) => "蓄力段数".into(),
         ("bow:charge", ["shots", n]) => format!("{}段箭种", i(n) + 1),
@@ -118,18 +114,37 @@ pub fn label(id: &str, p: &[&str]) -> String {
     }
 }
 
-pub fn display(kind: u16, id: &str, p: &[&str], raw: String) -> String {
+pub fn type_name(id: &str, index: usize) -> String {
+    let values: &[&str] = match id {
+        "bow:charge" => &["集中", "放射", "爆裂"],
+        "gunlance:shelling" => &["通常", "扩散", "放射"],
+        "switch_axe:phial" => &["强击", "强属性", "麻痹", "灭龙", "减气", "毒"],
+        "charge_blade:phial" => &["榴弹", "强属性"],
+        _ => &[],
+    };
+    values
+        .get(index)
+        .map_or_else(|| index.to_string(), |v| (*v).into())
+}
+
+fn display(heavy: bool, id: &str, p: &[&str], raw: String) -> String {
     let Ok(n) = raw.parse::<usize>() else {
         return raw;
     };
     let values: &[&str] = match (id, p) {
-        ("bowgun:mods", ["scope"]) => &["关", "开"],
-        ("bowgun:mods", ["barrel"]) if kind == 11 => &["无", "盾牌", "动力枪管"],
+        ("bowgun:mods", ["scope"]) | ("bowgun:ammo", ["ammo", _, "enabled"]) => &["关", "开"],
+        ("bowgun:rapid" | "bowgun:siege", ["rows", _]) => {
+            return bowgun::shot_value(heavy, n as u8);
+        }
+        ("bowgun:internal", ["shell", _]) => return bowgun::shell_name(n),
+        ("bowgun:mods", ["barrel"]) if heavy => &["无", "盾牌", "动力枪管"],
         ("bowgun:mods", ["barrel"]) => &["无", "消音器", "长枪管"],
-        ("bow:charge", ["arc"]) => &["集中", "放射", "爆裂"],
+        ("bow:charge", ["arc"])
+        | ("gunlance:shelling" | "switch_axe:phial" | "charge_blade:phial", ["type"]) => {
+            return type_name(id, n);
+        }
         ("bow:charge", ["shots", _]) => return shot(n).unwrap_or(raw),
         ("bow:coating", ["bottles", _]) => &["不可用", "可用", "强化"],
-        ("gunlance:shelling", ["type"]) => &["通常", "扩散", "放射"],
         ("hunting_horn:melody", ["song"]) => {
             return u8::try_from(n)
                 .ok()
@@ -140,8 +155,6 @@ pub fn display(kind: u16, id: &str, p: &[&str], raw: String) -> String {
         ("insect_glaive:kinsect", ["base" | "id"]) => {
             return u8::try_from(n).map(kinsect).unwrap_or(raw);
         }
-        ("switch_axe:phial", ["type"]) => &["强击", "强属性", "麻痹", "灭龙", "减气", "毒"],
-        ("charge_blade:phial", ["type"]) => &["榴弹", "强属性"],
         _ => return raw,
     };
     values.get(n).map(|name| String::from(*name)).unwrap_or(raw)
@@ -187,43 +200,41 @@ fn affix_rows(out: &mut Vec<Row>, feature: &Feature, before: Option<&Table<Featu
     }
 }
 
-pub fn rows(
-    kind: u16,
-    catalog: &equipment_newtype_core::content::Catalog,
-    features: &Table<Feature>,
-    before: Option<&Table<Feature>>,
-) -> Vec<Row> {
+pub fn rows(catalog: &Catalog, panel: &Panel, before: Option<&Panel>) -> Vec<Row> {
     let mut result = Vec::new();
-    for (id, f) in features {
+    let gun = panel.weapon.as_ref().and_then(|w| w.gun.as_ref());
+    if before.is_none()
+        && let Some(gun) = gun
+    {
+        bowgun::details(gun, &mut result);
+    }
+    let before = before.map(|p| &p.features);
+    for (id, f) in &panel.features {
         let old = before.and_then(|table| table.get(id)).map(|o| &o.data);
-        if old == Some(&f.data) {
+        if old == Some(&f.data)
+            || before.is_none()
+                && matches!(
+                    id.as_str(),
+                    "bowgun:internal" | "bowgun:rapid" | "bowgun:siege"
+                )
+        {
             continue;
         }
         if id == "native:special" {
             affix_rows(&mut result, f, before);
             continue;
         }
-        let rows = view::rows_with(
+        let rows = view::rows(
             &f.data,
             old,
             |path| {
                 if old.is_none() {
                     match (id.as_str(), path) {
                         ("bowgun:ammo", ["ammo", ..]) => return String::new(),
-                        ("bowgun:internal", [_, i])
-                            if f.data["shell"][i.parse::<usize>().unwrap_or(0)] == 74 =>
-                        {
-                            return String::new();
-                        }
                         ("melee:sharpness", ["ends", _]) if f.data["ends"][6] == 0 => {
                             return String::new();
                         }
                         ("melee:sharpness", ["curve"]) if f.data["ends"][6] != 0 => {
-                            return String::new();
-                        }
-                        ("bowgun:rapid" | "bowgun:siege", ["rows", n])
-                            if f.data["rows"][n.parse::<usize>().unwrap_or(0)] == 0 =>
-                        {
                             return String::new();
                         }
                         _ => {}
@@ -237,22 +248,9 @@ pub fn rows(
                 }
                 label(id, path)
             },
-            |p, val| display(kind, id, p, val),
+            |p, val| display(gun.is_some_and(|g| g.heavy), id, p, val),
         );
-        result.extend(rows.into_iter().map(|(_, line)| line));
+        result.extend(rows);
     }
     result
-}
-
-pub fn compare(
-    kind: u16,
-    catalog: &equipment_newtype_core::content::Catalog,
-    old: &Table<Feature>,
-    new: &Table<Feature>,
-) -> Vec<Row> {
-    let mut lines = rows(kind, catalog, new, Some(old));
-    if old.get("bowgun:ammo") != new.get("bowgun:ammo") {
-        lines.extend(bowgun::compare(old, new));
-    }
-    lines
 }

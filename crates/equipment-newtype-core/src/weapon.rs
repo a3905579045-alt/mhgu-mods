@@ -36,6 +36,7 @@ pub struct Weapon {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Gun {
+    pub heavy: bool,
     pub modifications: u8,
     pub deviation: u8,
     pub reload: u8,
@@ -127,6 +128,7 @@ impl Gun {
     fn read(kind: u16, features: &Table<Feature>) -> Result<Self> {
         let f = require(features, "bowgun:ammo")?;
         let mut gun = Gun {
+            heavy: kind == 11,
             reload: number(&f["reload_speed"])?,
             recoil: number(&f["recoil"])?,
             deviation: number(&f["deviation"])?,
@@ -141,14 +143,13 @@ impl Gun {
         if let Some(m) = features.get("bowgun:mods") {
             let barrel = match number::<u8>(&m.data["barrel"])? {
                 0 => 0,
-                1 if kind == 11 => 16,
+                1 if gun.heavy => 16,
                 1 => 2,
                 2 => 4,
                 _ => return Err("无效弩炮改造".into()),
             };
             gun.modifications = barrel | (number::<u8>(&m.data["scope"])? << 3);
         }
-        let mut rapid = 0;
         for (key, row) in f["ammo"].as_object().ok_or("无效弹表")? {
             let id = shell_id(key)?;
             if gun.capacity[id] != 0 {
@@ -156,26 +157,6 @@ impl Gun {
             }
             gun.capacity[id] = number(&row["capacity"])?;
             gun.enabled[id] = number(&row["enabled"])?;
-            let burst = number::<u8>(&row["burst_count"])?;
-            if row["rapid_fire"] == true {
-                if kind != 13 || gun.enabled[id] != 1 {
-                    return Err("该弹种不可速射".into());
-                }
-                // The original shorthand remains valid for the first five GU
-                // rapidshot rows. Explicit rows cover all regular/internal shots.
-                let id = match (id, burst) {
-                    (0, 5) => 1,
-                    (1, 3) => 2,
-                    (1, 4) => 3,
-                    (3, 3) => 4,
-                    (4, 3) => 5,
-                    _ => return Err("请指定速射表行".into()),
-                };
-                *gun.special.get_mut(rapid).ok_or("速射行过多")? = id;
-                rapid += 1;
-            } else if burst != 1 {
-                return Err("非速射弹仅发射一发".into());
-            }
         }
         if !gun.enabled.contains(&1) {
             return Err("没有可用普通弹种".into());
@@ -196,14 +177,11 @@ impl Gun {
                 }
             }
         }
-        if let Some(f) = features.get(if kind == 11 {
+        if let Some(f) = features.get(if gun.heavy {
             "bowgun:siege"
         } else {
             "bowgun:rapid"
         }) {
-            if rapid != 0 {
-                return Err("速射配置重复".into());
-            }
             gun.special = array(&f.data["rows"])?;
         }
         for (i, &id) in gun.special.iter().enumerate() {
@@ -254,7 +232,7 @@ impl Weapon {
                 _ => {
                     let template = templates
                         .get(key)
-                        .ok_or_else(|| format!("missing template {key}"))?;
+                        .ok_or_else(|| format!("缺少特性模板 {key}"))?;
                     if let Some(owner) = template.registered_kind {
                         if !model.registered || owner != model.kind {
                             return Err(format!("武器不支持 {key}"));

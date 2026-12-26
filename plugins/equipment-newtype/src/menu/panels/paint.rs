@@ -160,11 +160,11 @@ fn smithy_skills(
             };
             c.label(Rect(x + w - 70, y, 70, 28), 18, MINT, Right, &value);
             y += 29;
-            if let Some((_, reward)) = d
+            if let Some(reward) = d
                 .catalog
                 .skills
                 .get(id)
-                .and_then(|s| s.levels.range(..=n as u16).next_back())
+                .and_then(|s| s.levels.get(&(n as u16)))
             {
                 for text in Canvas::lines(&reward.description, w, 17) {
                     if y + 23 > bottom {
@@ -257,51 +257,40 @@ fn heading(c: &mut Canvas, x: i32, y: i32, w: i32, label: &str) {
     );
     c.label(Rect(x + 21, y, w - 21, 30), 18, GOLD, Left, label);
 }
-fn key_target(c: &mut Canvas, r: Rect, button: &str) {
-    let key = match button {
-        "A" => A,
-        "B" => B,
-        "X" => X,
-        "Y" => Y,
-        "L" => L,
-        "R" => R,
-        "ZL" => ZL,
-        "ZR" => ZR,
-        "←→" | "↑↓" => {
-            let Rect(x, y, w, h) = r;
-            let (a, b) = if button == "←→" {
-                (LEFT, RIGHT)
-            } else {
-                (UP, DOWN)
-            };
-            c.hits.add(Rect(x, y, w / 2, h), Target::Button(a));
-            c.hits
-                .add(Rect(x + w / 2, y, w - w / 2, h), Target::Button(b));
-            return;
-        }
+const PAGE_KEYS: u32 = LEFT | RIGHT;
+
+fn key_target(c: &mut Canvas, r: Rect, key: u32) {
+    if key == PAGE_KEYS {
+        let Rect(x, y, w, h) = r;
+        c.hits.add(Rect(x, y, w / 2, h), Target::Button(LEFT));
+        c.hits
+            .add(Rect(x + w / 2, y, w - w / 2, h), Target::Button(RIGHT));
+    } else {
+        c.hits.add(r, Target::Button(key));
+    }
+}
+fn keycap(c: &mut Canvas, x: i32, y: i32, key: u32) {
+    draw_key(c, x, y, key, false);
+    key_target(c, Rect(x - 4, y - 5, 40, 37), key);
+}
+fn draw_key(c: &mut Canvas, x: i32, y: i32, key: u32, focused: bool) {
+    let (label, tint) = match key {
+        A => ("A", 0xffcaee88),
+        B => ("B", RED),
+        X => ("X", 0xff9fd9ff),
+        Y => ("Y", 0xffffdc80),
+        L => ("L", PALE),
+        R => ("R", PALE),
+        ZL => ("ZL", PALE),
+        ZR => ("ZR", PALE),
+        PAGE_KEYS => ("←→", PALE),
         _ => return,
     };
-    c.hits.add(r, Target::Button(key));
-}
-fn keycap(c: &mut Canvas, x: i32, y: i32, button: &str, enabled: bool) {
-    let tint = if enabled {
-        match button {
-            "A" => 0xffcaee88,
-            "B" => RED,
-            "X" => 0xff9fd9ff,
-            "Y" => 0xffffdc80,
-            _ => PALE,
-        }
-    } else {
-        DIM
-    };
     let r = Rect(x, y, 32, 27);
-    if enabled {
-        key_target(c, Rect(x - 4, y - 5, 40, 37), button);
-    }
-    c.fill(r, 0xf312100c);
-    c.border(r, tint, 1.2);
-    c.label(r, 17, tint, Center, button);
+    let tint = if focused { LIME } else { tint };
+    c.fill(r, if focused { 0xff42401c } else { 0xf312100c });
+    c.border(r, tint, if focused { 1.4 } else { 1.2 });
+    c.label(r, 17, tint, Center, label);
 }
 fn page(i: usize, len: usize) -> String {
     if len > PAGE {
@@ -323,7 +312,7 @@ pub(in crate::menu) fn warning_frame(title: &str, message: &str) -> Canvas {
     let mut c = Canvas::default();
     divider(&mut c, true);
     Panels::dialog(&mut c, title, message, None);
-    keycap(&mut c, 26, 677, "B", true);
+    keycap(&mut c, 26, 677, B);
     c.label(Rect(66, 673, 76, 34), 18, WHITE, Left, "返回");
     c
 }
@@ -354,7 +343,7 @@ impl Panels {
             },
         );
         if self.can_tab() {
-            keycap(c, 166, 16, "L", true);
+            keycap(c, 166, 16, L);
         }
         if self.origin == host::STATUS {
             let title = if self.equipment_details {
@@ -403,7 +392,7 @@ impl Panels {
             x += w;
         }
         if self.can_tab() {
-            keycap(c, x + 8, 16, "R", true);
+            keycap(c, x + 8, 16, R);
         }
         c.label(
             Rect(1119, 7, 137, 43),
@@ -441,7 +430,7 @@ impl Panels {
             if cost > host::balance() { RED } else { GOLD },
         );
         if let Some(err) = &self.problem {
-            c.label(Rect(x, y + 36, w, 34), 17, RED, Left, error_text(err));
+            c.label(Rect(x, y + 36, w, 34), 17, RED, Left, err);
         } else if let Some(p) = &self.preview
             && !p.returned().is_empty()
         {
@@ -550,7 +539,7 @@ impl Panels {
             c.hits.modal();
         }
         if let Some(s) = &self.notice {
-            Self::dialog(&mut c, "操作未完成", error_text(s), None);
+            Self::dialog(&mut c, "操作未完成", s, None);
         } else if let Some(Question::Wear { item, removes_arts }) =
             self.question.as_ref().map(|q| &q.command)
         {

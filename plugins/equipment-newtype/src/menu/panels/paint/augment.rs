@@ -23,7 +23,7 @@ impl Panels {
         let Some(piece) = d.equipment(id) else { return };
         let Some(row) = self.selected() else { return };
         let offer = row.recipe().and_then(|k| d.catalog.recipes.get(k));
-        let changes = self.changes(d.session, d.catalog);
+        let changes = &self.changes;
         let pages = changes.len().div_ceil(6);
         let lines = changes.iter().skip(self.detail_page * 6).take(6);
         let bars = self.sharpness_change(d, id);
@@ -64,8 +64,8 @@ impl Panels {
         let mut y = 133;
         rule(c, x, y, w);
         if pages > 1 {
-            keycap(c, x, y + 4, "ZL", true);
-            keycap(c, x + w - 40, y + 4, "ZR", true);
+            keycap(c, x, y + 4, ZL);
+            keycap(c, x + w - 40, y + 4, ZR);
             c.label(
                 Rect(x + 48, y, w - 96, 36),
                 17,
@@ -98,7 +98,7 @@ impl Panels {
         }
         if let Some((before, next)) = bars {
             for (label, weapon) in [
-                ("当前", &before),
+                ("当前", before),
                 (
                     if row.current {
                         "撤销后"
@@ -122,7 +122,7 @@ impl Panels {
         }
     }
 
-    fn sharpness_change<'a>(&'a self, d: &Data, id: Id) -> Option<(Weapon, &'a Snapshot)> {
+    fn sharpness_change<'a>(&'a self, d: &'a Data, id: Id) -> Option<(&'a Weapon, &'a Snapshot)> {
         let next = self.display.as_ref()?;
         if next.outfit.equipped.get(&Slot::Weapon) != Some(&id) {
             return None;
@@ -132,8 +132,6 @@ impl Panels {
         if old.features.get(key)? == next.weapon_features.get(key)? {
             return None;
         }
-        let weapon =
-            Weapon::resolve(d.equipment(id)?.model?, &old.features, &d.catalog.templates).ok()?;
-        Some((weapon, next))
+        Some((old.weapon.as_ref()?, next))
     }
 }

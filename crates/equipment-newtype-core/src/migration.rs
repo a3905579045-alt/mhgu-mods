@@ -126,7 +126,6 @@ impl Catalog {
                     };
                     changed.insert(id);
                     change.remap(&mut item.modifiers);
-                    change.remap(&mut item.augment);
                     item.tuning.retain(|_, mods| {
                         change.remap(mods);
                         !mods.is_empty()

@@ -51,10 +51,7 @@ impl Operation {
                 },
             ) => {
                 equipment.matches(&item.equipment, piece, modifiers)
-                    && (!modifiers.is_empty()
-                        || group
-                            .as_ref()
-                            .map_or(!item.augment.is_empty(), |g| item.tuning.contains_key(g)))
+                    && (!modifiers.is_empty() || item.tuning.contains_key(group))
             }
             _ => false,
         }
@@ -415,7 +412,6 @@ pub(super) fn offers(
             group, modifiers, ..
         } = &recipe.product
         {
-            let group = group.as_deref();
             if modifiers.is_empty() {
                 resets.insert(group, key);
             } else {
@@ -434,12 +430,9 @@ pub(super) fn offers(
     // clearing a group. The displayed recipe and the payable one may differ.
     options.sort_by_key(|(group, key, ..)| (*group, *key));
     for (group, key, recipe, modifiers) in options {
-        let current = match group {
-            Some(group) => item.tuning.get(group) == Some(modifiers),
-            None => &item.augment == modifiers,
-        };
+        let current = item.tuning.get(group) == Some(modifiers);
         let action = if current {
-            resets.remove(&group)
+            resets.remove(group)
         } else {
             Some(key)
         };
@@ -475,11 +468,8 @@ pub(super) fn offers(
 
 pub(super) fn traits(session: &mut Session, catalog: &Catalog, id: Id) -> Result<Vec<Entry>> {
     let panel = session.panel(id)?;
-    let kind = weapon_kind(session, catalog, id);
-    let ammo = crate::bowgun::details(&panel.features, true);
-    let features = crate::features::rows(kind, catalog, &panel.features, None);
-    Ok(ammo
-        .chain(features.into_iter().map(|row| row.to_string()))
-        .map(|text| Entry::new(text, Intent::None))
+    Ok(crate::features::rows(catalog, &panel, None)
+        .into_iter()
+        .map(|row| Entry::new(row.to_string(), Intent::None))
         .collect())
 }

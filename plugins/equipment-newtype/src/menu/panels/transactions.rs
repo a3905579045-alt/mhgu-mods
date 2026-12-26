@@ -30,7 +30,7 @@ impl Panels {
                 // The item was already delivered. Refresh ownership even
                 // when GU refuses to activate its model.
                 self.populate(session, catalog, false)?;
-                return Err(format!("已入库，无法穿戴：{}", error_text(&error)));
+                return Err(format!("已入库，无法穿戴，{error}"));
             }
             self.refresh(session, catalog);
             return Err(error);
@@ -64,7 +64,7 @@ impl Panels {
                 }
                 Err(reason) => {
                     self.populate(session, catalog, false)?;
-                    return Err(format!("已入库，无法穿戴：{}", error_text(&reason)));
+                    return Err(format!("已入库，无法穿戴，{reason}"));
                 }
             }
             return Ok(host::OVERLAY);

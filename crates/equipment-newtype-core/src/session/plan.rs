@@ -36,7 +36,7 @@ impl<'a> Draft<'a> {
         self.save
             .instances
             .get(&id)
-            .ok_or_else(|| format!("missing instance {id}"))
+            .ok_or_else(|| format!("找不到装备 #{id:02}"))
     }
 
     pub(super) fn prepare(mut self, command: Command, world: &impl World) -> Result<()> {
@@ -141,7 +141,7 @@ impl<'a> Draft<'a> {
         let mut edited = self.item(id)?.clone();
         let panel = self.panels.get(self.catalog, &edited)?;
         if panel.socket(socket).is_none() {
-            return Err("missing socket".into());
+            return Err("孔位已失效".into());
         }
         let stock = self.request.patch.stock(self.save);
         if let Some(old) = edited.sockets.remove(&socket) {
@@ -149,7 +149,7 @@ impl<'a> Draft<'a> {
         }
         if let Some(new) = jewel {
             if !self.catalog.fits(&edited, &panel, socket, &new)? {
-                return Err("incompatible decoration".into());
+                return Err("珠子与孔位不符".into());
             }
             take(stock, &new)?;
             edited.sockets.insert(socket, new);

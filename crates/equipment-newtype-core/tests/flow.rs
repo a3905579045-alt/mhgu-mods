@@ -574,6 +574,8 @@ fn smithy_fitting_is_transient_even_when_working_on_stored_items() {
     let fitted = s.fitting_snapshot(&order).unwrap();
     assert_eq!(fitted.stats[&Stat::Attack], 180);
     assert_eq!(fitted.outfit.equipped[&Slot::Weapon], 7);
+    assert_eq!(fitted.definitions[&Slot::Weapon], "rathalos_great_sword");
+    assert_ne!(fitted.definitions, before.definitions);
     assert_eq!(order.snapshot(), Some(&before));
     assert!(!s.saved().unwrap().instances.contains_key(&7));
     s.confirm(&order, &mut w).unwrap();
@@ -1501,24 +1503,26 @@ fn content_binary_and_external_schema_binding() {
             .is_ok()
     );
     let mut modded = item.clone();
-    let equipment_newtype_core::content::Product::Augment { modifiers, .. } =
-        &assembled.recipes["normal_up"].product
+    let equipment_newtype_core::content::Product::Augment {
+        group, modifiers, ..
+    } = &assembled.recipes["normal_up"].product
     else {
         panic!()
     };
-    modded.augment = modifiers.clone();
+    modded.tuning.insert(group.clone(), modifiers.clone());
     let ammo = |cat: &Catalog, item: &Instance| {
         cat.panel(item).unwrap().features["bowgun:ammo"].data["ammo"].clone()
     };
     assert_eq!(ammo(&assembled, &modded)["normal_2"]["capacity"], 8);
     assert_eq!(ammo(&assembled, &item)["normal_2"]["capacity"], 6);
-    modded.augment[0].operations = vec![Operation::Multiply(Ratio::new(2, 1).unwrap())];
+    modded.tuning.get_mut(group).unwrap()[0].operations =
+        vec![Operation::Multiply(Ratio::new(2, 1).unwrap())];
     assert!(assembled.panel(&modded).is_err());
-    modded.augment[0].operations = vec![Operation::Add(1)];
-    let Stat::Feature(key) = &mut modded.augment[0].stat else {
+    modded.tuning.get_mut(group).unwrap()[0].operations = vec![Operation::Add(1)];
+    let Stat::Feature(key) = &mut modded.tuning.get_mut(group).unwrap()[0].stat else {
         panic!()
     };
-    key.path[2] = "rapid_fire".into();
+    key.path[2] = "unknown_field".into();
     assert!(assembled.panel(&modded).is_err());
     let mut bumped = assembled.clone();
     bumped
@@ -1529,7 +1533,7 @@ fn content_binary_and_external_schema_binding() {
         .get_mut("bowgun:ammo")
         .unwrap()
         .data["ammo"]["normal_2"]["capacity"] = 5.into();
-    modded.augment = modifiers.clone();
+    modded.tuning.insert(group.clone(), modifiers.clone());
     assert_eq!(ammo(&bumped, &modded)["normal_2"]["capacity"], 7);
 }
 
@@ -1712,6 +1716,46 @@ fn every_native_class_keeps_its_actual_item_under_both_skins() {
 }
 
 #[test]
+fn bowgun_derivation_keeps_supported_tuning_and_never_spends_on_missing_ammo() {
+    let mut s = Session::open(with_weapons(None), 123456, None).unwrap();
+    let mut g = Gu::new();
+    s.set_place(Place::Village);
+    run(&mut s, &mut g, Switch(System::Newtype));
+    let id = make(&mut s, &mut g, "iron_lbg");
+    run(&mut s, &mut g, Equip(id));
+    let forge = |key| smith(key, Some(id));
+    for recipe in ["scope_1", "rapid_2", "gun_enable_1"] {
+        run(&mut s, &mut g, forge(recipe));
+    }
+
+    // The target has no pellet slot. A failed fitting must not discard the paid option.
+    let derive = || forge("derive_iron_lbg_rathalos_lbg");
+    let before = s.saved().unwrap().clone();
+    let wallet = (g.money, g.items[&ORE], g.debits);
+    assert!(s.preview(derive(), &g).is_err());
+    assert_eq!(s.saved(), Some(&before));
+    assert_eq!((g.money, g.items[&ORE], g.debits), wallet);
+
+    run(&mut s, &mut g, forge("gun_enable_remove"));
+    let fitted = s.inspect_node("rathalos_lbg", Some(id)).unwrap();
+    let preview = s.preview(derive(), &g).unwrap();
+    assert_eq!(preview.snapshot(), Some(&fitted));
+    s.confirm(&preview, &mut g).unwrap();
+    let item = &s.saved().unwrap().instances[&id];
+    assert_eq!(item.equipment, "rathalos_lbg");
+    assert_eq!(item.tuning.len(), 2);
+    for (recipe, row) in [("burst", 3), ("rapid_remove", 2)] {
+        run(&mut s, &mut g, forge(recipe));
+        let gun = s.snapshot().unwrap().weapon.gun.as_ref().unwrap();
+        assert_eq!(
+            (gun.special[0], gun.modifications, gun.capacity[1]),
+            (row, 8, 6)
+        );
+    }
+    assert_eq!(s.saved().unwrap().instances[&id].tuning.len(), 1);
+}
+
+#[test]
 fn barrel_scope_and_ammo_are_per_instance_and_independently_reversible() {
     let catalog = with_weapons(None);
     let mut g = Gu::new();
@@ -1724,6 +1768,9 @@ fn barrel_scope_and_ammo_are_per_instance_and_independently_reversible() {
     for recipe in ["normal_up", "scope_1", "light_barrel_2", "burst"] {
         run(&mut s, &mut g, smith(recipe, Some(a)));
     }
+    let tuning = &s.saved().unwrap().instances[&a].tuning;
+    assert_eq!(tuning.len(), 4);
+    assert!(tuning.contains_key("default"));
     let before = g.debits;
     assert!(s.preview(smith("light_barrel_2", Some(a)), &g).is_err());
     assert!(s.preview(smith("heavy_barrel_1", Some(a)), &g).is_err());
@@ -1758,6 +1805,13 @@ fn barrel_scope_and_ammo_are_per_instance_and_independently_reversible() {
         (gun.modifications, gun.capacity[1], gun.special[0]),
         (8, 8, 3)
     );
+    run(&mut s, &mut g, smith("rapid_remove", Some(a)));
+    let gun = s.snapshot().unwrap().weapon.gun.as_ref().unwrap();
+    assert_eq!(
+        (gun.modifications, gun.capacity[1], gun.special[0]),
+        (8, 8, 2)
+    );
+    assert!(s.preview(smith("rapid_remove", Some(a)), &g).is_err());
     run(&mut s, &mut g, Equip(b));
     let gun = s.snapshot().unwrap().weapon.gun.as_ref().unwrap();
     assert_eq!(
@@ -1770,15 +1824,15 @@ fn barrel_scope_and_ammo_are_per_instance_and_independently_reversible() {
 fn an_external_weapon_owns_its_schema_tags_and_appearance_namespace() {
     use serde_json::json;
     let mut pack = json!({"manifest":{"namespace":"test-pack","version":1},"definitions":{
-        "templates":{"example:energy":{"id":"example:energy","version":1,"registered_kind":17,"fields":{
+        "templates":{"example:energy":{"registered_kind":17,"fields":{
             "units":{"type":"int","parameter":"TEST","label":"Energy","default":-7,"min":-10,"max":30,
-            "modifiable":true,"operations":["Add"]}
+            "operations":["Add"]}
         }}},
         "groups":{"example:tools":{"name":"Tools"}},
         "equipment":{"example:tool":{"slot":"weapon","group":"example:tools","model":{"registered":true,"kind":17,"row":1234},
           "name":"External","stats":{"attack":131},"features":{
-            "example:energy":{"version":1,"data":{}},
-            "melee:sharpness":{"version":1,"data":{"level":3}}
+            "example:energy":{},
+            "melee:sharpness":{"level":3}
           }}},
         "recipes":{"make_example:tool":{"cost":{},"product":{"kind":"craft","equipment":"example:tool"}}}
     }});
@@ -1805,7 +1859,10 @@ fn an_external_weapon_owns_its_schema_tags_and_appearance_namespace() {
     assert!(compile(&pack).is_err());
     pack["definitions"]["templates"]["example:energy"]["registered_kind"] = 17.into();
     let fields = &mut pack["definitions"]["templates"]["example:energy"]["fields"];
-    fields["other"] = fields["units"].clone();
+    fields["version"] = fields["units"].clone();
+    assert!(compile(&pack).is_err());
+    let fields = &mut pack["definitions"]["templates"]["example:energy"]["fields"];
+    fields["other"] = fields.as_object_mut().unwrap().remove("version").unwrap();
     assert!(compile(&pack).is_err());
 }
 
@@ -1834,7 +1891,7 @@ fn native_feature_combinations_are_checked_before_spending() {
         ("iron_ig", "insect_glaive:kinsect", "level", json!(0)),
     ] {
         let mut altered = value.clone();
-        altered["definitions"]["equipment"][name]["features"][feature]["data"][field] = bad;
+        altered["definitions"]["equipment"][name]["features"][feature][field] = bad;
         assert!(
             Pack::compile(&serde_json::to_vec(&altered).unwrap()).is_err(),
             "{name}.{feature}.{field}"

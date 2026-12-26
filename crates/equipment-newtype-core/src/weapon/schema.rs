@@ -15,7 +15,6 @@ fn field(kind: FieldKind) -> Field {
         kind,
         required: true,
         default: None,
-        modifiable: false,
         operations: vec![],
     }
 }
@@ -28,7 +27,6 @@ fn default(field: Field, value: impl Into<Value>) -> Field {
 }
 fn int(min: i64, max: i64) -> Field {
     Field {
-        modifiable: true,
         operations: vec!["Add".into(), "Override".into()],
         ..field(FieldKind::Int {
             min: Some(min),
@@ -64,12 +62,7 @@ pub(super) fn template(id: &str) -> Option<FeatureTemplate> {
         ]),
         "bowgun:ammo" => {
             let row = field(FieldKind::Object {
-                fields: fields([
-                    ("capacity", int(1, 99)),
-                    ("enabled", default(int(0, 1), 1)),
-                    ("rapid_fire", default(field(FieldKind::Bool), false)),
-                    ("burst_count", default(int(1, 10), 1)),
-                ]),
+                fields: fields([("capacity", int(1, 99)), ("enabled", default(int(0, 1), 1))]),
             });
             fields([
                 ("reload_speed", int(0, 7)),
@@ -117,7 +110,6 @@ pub(super) fn template(id: &str) -> Option<FeatureTemplate> {
         _ => return None,
     };
     Some(FeatureTemplate {
-        id: id.into(),
         version: 1,
         registered_kind: None,
         fields,

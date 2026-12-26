@@ -42,23 +42,13 @@ impl core::fmt::Display for Row {
     }
 }
 
+/// The callbacks receive the original key segments, including array indices.
 pub fn rows(
-    data: &serde_json::Value,
-    before: Option<&serde_json::Value>,
-    label: impl Fn(&[&str]) -> String,
-) -> Vec<(String, String)> {
-    rows_with(data, before, label, |_, v| v)
-        .into_iter()
-        .map(|(path, row)| (path, row.to_string()))
-        .collect()
-}
-
-pub fn rows_with(
     data: &Value,
     before: Option<&Value>,
     label: impl Fn(&[&str]) -> String,
     display: impl Fn(&[&str], String) -> String,
-) -> Vec<(String, Row)> {
+) -> Vec<Row> {
     let mut ctx = Ctx {
         display: &display,
         diff: before.is_some(),
@@ -75,7 +65,7 @@ struct Ctx<'a, F, D> {
     diff: bool,
     label: &'a F,
     path: Vec<String>,
-    out: Vec<(String, Row)>,
+    out: Vec<Row>,
 }
 
 impl<F: Fn(&[&str]) -> String, D: Fn(&[&str], String) -> String> Ctx<'_, F, D> {
@@ -141,7 +131,7 @@ impl<F: Fn(&[&str]) -> String, D: Fn(&[&str], String) -> String> Ctx<'_, F, D> {
         } else {
             return;
         };
-        self.out.push((pointer(&segs), row));
+        self.out.push(row);
     }
 }
 
@@ -154,21 +144,6 @@ fn scalar(v: Option<&Value>) -> Option<String> {
     }
 }
 
-fn pointer(path: &[&str]) -> String {
-    let mut out = String::new();
-    for seg in path {
-        out.push('/');
-        for ch in seg.chars() {
-            match ch {
-                '~' => out.push_str("~0"),
-                '/' => out.push_str("~1"),
-                _ => out.push(ch),
-            }
-        }
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -176,24 +151,23 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn detail_scalars_escape_and_skip() {
+    fn detail_scalars_keep_keys_and_skip() {
         let data = json!({"b": false, "a": 0, "c": "", "d": null, "skip": 9, "x/y~z": true, "arr": [{"v": "甲"}, {"v": 2}]});
-        let got = rows(&data, None, |p| {
-            if p == ["skip"] {
-                String::new()
-            } else {
-                p.join(".")
-            }
-        });
+        let got = rows(
+            &data,
+            None,
+            |p| {
+                if p == ["skip"] {
+                    String::new()
+                } else {
+                    p.join(".")
+                }
+            },
+            |_, value| value,
+        );
         assert_eq!(
-            got,
-            vec![
-                ("/a".into(), "a 0".into()),
-                ("/arr/0/v".into(), "arr.0.v 甲".into()),
-                ("/arr/1/v".into(), "arr.1.v 2".into()),
-                ("/b".into(), "b 关".into()),
-                ("/x~1y~0z".into(), "x/y~z 开".into()),
-            ]
+            got.iter().map(ToString::to_string).collect::<Vec<_>>(),
+            vec!["a 0", "arr.0.v 甲", "arr.1.v 2", "b 关", "x/y~z 开",]
         );
     }
 
@@ -202,17 +176,17 @@ mod tests {
         let old = json!({"a": 5, "same": 1, "del": true, "m": {"k": 0}, "arr": [1, 2]});
         let new =
             json!({"a": 6, "same": 1, "add": 0, "m": {"k": null, "n": false}, "arr": [1, 3, 4]});
-        let got = rows(&new, Some(&old), |p| p.join("/"));
+        let got = rows(&new, Some(&old), |p| p.join("/"), |_, value| value);
         assert_eq!(
-            got,
+            got.iter().map(ToString::to_string).collect::<Vec<_>>(),
             vec![
-                ("/a".into(), "a 5 → 6".into()),
-                ("/add".into(), "add — → 0".into()),
-                ("/arr/1".into(), "arr/1 2 → 3".into()),
-                ("/arr/2".into(), "arr/2 — → 4".into()),
-                ("/del".into(), "del 开 → —".into()),
-                ("/m/k".into(), "m/k 0 → —".into()),
-                ("/m/n".into(), "m/n — → 关".into()),
+                "a 5 → 6",
+                "add — → 0",
+                "arr/1 2 → 3",
+                "arr/2 — → 4",
+                "del 开 → —",
+                "m/k 0 → —",
+                "m/n — → 关",
             ]
         );
     }

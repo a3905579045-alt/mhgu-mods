@@ -16,8 +16,8 @@ use alloc::{
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Contributor {
-    Item(Id),
-    Decoration(Id, u16),
+    Item(Slot),
+    Decoration(Slot, u16),
     Set(String, u16),
 }
 
@@ -32,6 +32,8 @@ pub struct Level {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Snapshot {
     pub outfit: Outfit,
+    /// The actual definitions selected for this outfit, including uncommitted fittings.
+    pub definitions: BTreeMap<Slot, String>,
     /// Actual GU identities. The appearance maps below may only affect rendering.
     pub equipment_models: BTreeMap<Slot, Model>,
     pub weapon: crate::weapon::Weapon,
@@ -65,7 +67,6 @@ impl Panels {
             && saved.equipment == item.equipment
             && saved.armor_level == item.armor_level
             && saved.modifiers == item.modifiers
-            && saved.augment == item.augment
             && saved.tuning == item.tuning
         {
             return Ok(Arc::clone(panel));
@@ -132,13 +133,14 @@ impl Snapshot {
         let mut rewards: Vec<&Reward> = Vec::new();
         let mut barrel_bonus = 0;
         for (&slot, &id) in &outfit.equipped {
-            let item = lookup(id).ok_or_else(|| format!("missing instance {id}"))?;
+            let item = lookup(id).ok_or_else(|| format!("找不到装备 #{id:02}"))?;
             let def = catalog.definition(item)?;
             if def.slot != slot {
                 return Err(format!("wrong equipment slot {slot:?}"));
             }
             let panel = panels.get(catalog, item)?;
-            result.contribute(&panel.stats, Contributor::Item(id))?;
+            result.definitions.insert(slot, item.equipment.clone());
+            result.contribute(&panel.stats, Contributor::Item(slot))?;
             if slot == Slot::Weapon {
                 result.weapon_stats = panel.stats.clone();
                 barrel_bonus = panel.barrel_bonus;
@@ -146,17 +148,18 @@ impl Snapshot {
                     *raw -= barrel_bonus;
                 }
                 result.weapon_features = panel.features.clone();
+                result.weapon = panel.weapon.clone().unwrap_or_default();
             }
             if let Some(model) = def.model {
                 result.equipment_models.insert(slot, model);
             }
             for (&socket, jewel) in &item.sockets {
                 if !catalog.fits(item, &panel, socket, jewel)? {
-                    return Err(format!("{id}: {jewel} does not fit socket {socket}"));
+                    return Err(format!("组合中的孔位已失效（#{id:02} 第{socket}孔）"));
                 }
                 result.contribute(
                     &catalog.decorations[jewel].stats,
-                    Contributor::Decoration(id, socket),
+                    Contributor::Decoration(slot, socket),
                 )?;
             }
             for (series, set) in &catalog.series {
@@ -174,7 +177,7 @@ impl Snapshot {
                     .equipment
                     .get(name)
                     .filter(|other| def.can_wear_appearance(other))
-                    .ok_or("missing or incompatible appearance")?;
+                    .ok_or("外观缺失或类型不符")?;
                 result.appearances.insert(slot, name.clone());
                 (name, look)
             } else {
@@ -267,24 +270,18 @@ impl Snapshot {
                 all.extend(&binding.effect.modifiers);
             }
         }
-        let mut combined = Panel {
-            barrel_bonus,
-            stats: result.stats,
-            features: result.weapon_features,
-        };
-        combined.apply(catalog, all, true)?;
-        if let Some(&model) = result.equipment_models.get(&Slot::Weapon) {
+        if catalog.apply(&mut result.stats, &mut result.weapon_features, all, true)?
+            && let Some(&model) = result.equipment_models.get(&Slot::Weapon)
+        {
             result.weapon =
-                crate::weapon::Weapon::resolve(model, &combined.features, &catalog.templates)?;
+                crate::weapon::Weapon::resolve(model, &result.weapon_features, &catalog.templates)?;
             let raw = result.weapon_stats.get(&Stat::Attack).copied().unwrap_or(0);
             let delta = result.weapon.barrel_bonus(raw) - barrel_bonus;
             if delta != 0 {
-                let attack = combined.stats.entry(Stat::Attack).or_default();
+                let attack = result.stats.entry(Stat::Attack).or_default();
                 *attack = attack.checked_add(delta).ok_or("攻击力超出范围")?;
             }
         }
-        result.stats = combined.stats;
-        result.weapon_features = combined.features;
         // An invalid draw would otherwise be discovered only after the old loadout had been released.
         settle(
             &result.stats,

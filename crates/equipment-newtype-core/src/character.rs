@@ -56,15 +56,17 @@ pub struct Instance {
     pub armor_level: Option<u16>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub modifiers: Vec<Modifier>,
-    /// Replacing an augmentation never discards independently earned affixes.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub augment: Vec<Modifier>,
+    /// Each customization group holds its effective modifiers, separate from earned affixes.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub tuning: BTreeMap<String, Vec<Modifier>>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub sockets: Sockets,
 }
 impl Instance {
+    pub(crate) fn all_modifiers(&self) -> impl Iterator<Item = &Modifier> + Clone {
+        self.modifiers.iter().chain(self.tuning.values().flatten())
+    }
+
     pub fn new(id: Id, equipment: &str, slot: Slot) -> Self {
         Self {
             id,
@@ -72,7 +74,6 @@ impl Instance {
             weapon_appearance: None,
             armor_level: slot.is_armor().then_some(1),
             modifiers: Vec::new(),
-            augment: Vec::new(),
             tuning: BTreeMap::new(),
             sockets: Sockets::new(),
         }
@@ -156,8 +157,9 @@ pub struct Save {
     /// Free stock only. Socketed jewels belong to their instance, even in storage.
     pub decorations: Counts,
     pub loadouts: Vec<Preset>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub plugin_data: BTreeMap<String, serde_json::Value>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub migrations: BTreeMap<String, u32>,
 }
 
@@ -189,7 +191,7 @@ mod by_id {
                 let mut items = BTreeMap::new();
                 while let Some(item) = seq.next_element::<Instance>()? {
                     if items.len() >= CAPACITY {
-                        return Err(A::Error::custom("box full"));
+                        return Err(A::Error::custom("装备箱已满"));
                     }
                     if items.insert(item.id, item).is_some() {
                         return Err(A::Error::custom("duplicate instance id"));
@@ -271,12 +273,7 @@ impl Save {
             {
                 return Err("invalid tuning group".into());
             }
-            for m in item
-                .modifiers
-                .iter()
-                .chain(&item.augment)
-                .chain(item.tuning.values().flatten())
-            {
+            for m in item.all_modifiers() {
                 m.validate()?;
             }
         }
@@ -320,9 +317,7 @@ pub(crate) fn grant(stock: &mut Counts, jewel: &str) -> Result<()> {
     Ok(())
 }
 pub(crate) fn take(stock: &mut Counts, jewel: &str) -> Result<()> {
-    let n = stock
-        .get_mut(jewel)
-        .ok_or_else(|| format!("not enough {jewel}"))?;
+    let n = stock.get_mut(jewel).ok_or("珠子数量不足")?;
     *n = n.checked_sub(1).ok_or("empty stock")?;
     if *n == 0 {
         stock.remove(jewel);

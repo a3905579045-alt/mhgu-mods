@@ -722,12 +722,12 @@ def showcase(image, replay, capture=None):
         and active() == first
     )
     items = saved()["instances"]
-    assert not items[14].get("augment") and items[15]["augment"]
+    assert not items[14].get("tuning") and items[15]["tuning"]["default"]
     removed = take("bowgun-reset")
     assert "通常弹2 8 → 6" in " ".join(removed) and "撤销" in removed, removed
     assert "撤销客制  通常弹2 +2" in step(g, A)
     step(g, A)
-    assert not saved()["instances"][15].get("augment") and active() == first
+    assert not saved()["instances"][15].get("tuning") and active() == first
     for index, n in (
         (12, 125),
         (13, 720),

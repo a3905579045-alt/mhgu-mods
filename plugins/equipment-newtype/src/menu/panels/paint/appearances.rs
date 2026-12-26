@@ -171,7 +171,7 @@ impl Panels {
         panel(c, right);
         header(c, right, &label, &page(selected, rows.len()));
         if !focused && rows.len() > PAGE {
-            key_target(c, Rect(1162, 81, 78, 40), "←→");
+            key_target(c, Rect(1162, 81, 78, 40), PAGE_KEYS);
         }
         if rows.is_empty() {
             c.label(Rect(920, 133, 316, 63), 18, DIM, Center, "尚未保存组合");

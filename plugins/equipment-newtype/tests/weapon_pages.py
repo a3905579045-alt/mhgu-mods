@@ -264,9 +264,7 @@ def verify_weapon_pages(image, replay, capture):
 
 def full_ammo_pack():
     pack = json.loads((CONTENT / "weapons.json").read_text())
-    ammo = pack["definitions"]["equipment"]["iron_lbg"]["features"]["bowgun:ammo"][
-        "data"
-    ]["ammo"]
+    ammo = pack["definitions"]["equipment"]["iron_lbg"]["features"]["bowgun:ammo"]["ammo"]
     for i in range(33):
         key = {0: "normal_1", 1: "normal_2", 4: "pierce_2"}.get(i, f"shell_{i}")
         ammo[key] = {"capacity": i + 1}

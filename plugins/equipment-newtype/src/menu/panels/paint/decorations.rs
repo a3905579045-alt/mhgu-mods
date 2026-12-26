@@ -62,7 +62,7 @@ impl Panels {
             for (s, n) in &j.stats {
                 if let Stat::Skill(key) = s
                     && let Some(skill) = d.catalog.skills.get(key)
-                    && let Some((_, v)) = skill.levels.range(..=(*n as u16)).next_back()
+                    && let Some(v) = skill.levels.get(&(*n as u16))
                 {
                     for line in Canvas::lines(&v.description, 350, 18).into_iter().take(3) {
                         if y > 607 {
@@ -78,7 +78,7 @@ impl Panels {
             let r = Rect(438, 235, 392, 242);
             panel(c, r);
             header(c, r, "出售装饰品", "");
-            key_target(c, Rect(457, 304, 354, 62), "←→");
+            key_target(c, Rect(457, 304, 354, 62), PAGE_KEYS);
             active(c, Rect(457, 304, 354, 62));
             c.label(
                 Rect(458, 303, 352, 62),
@@ -96,7 +96,7 @@ impl Panels {
                     GOLD,
                 );
             } else if let Some(reason) = &self.problem {
-                c.label(Rect(458, 386, 352, 46), 17, RED, Center, error_text(reason));
+                c.label(Rect(458, 386, 352, 46), 17, RED, Center, reason);
             }
         }
     }

@@ -10,7 +10,7 @@ impl Session {
             .as_ref()
             .is_some_and(|p| Arc::ptr_eq(p, &preview.ticket))
         {
-            return Err("expired preview".into());
+            return Err("预览已过期".into());
         }
         let (id, _) = preview.item().ok_or("missing candidate")?;
         let candidate = preview.patch.edited.get(&id).ok_or("missing candidate")?;
@@ -53,7 +53,7 @@ impl Session {
             return Err("not a tree node".into());
         }
         let mut candidate = if let Some(id) = source {
-            let original = save.instances.get(&id).ok_or("missing instance")?;
+            let original = save.instances.get(&id).ok_or("找不到这件装备")?;
             if !self.catalog.definition(original)?.same_kind(target) {
                 return Err("incompatible derivation".into());
             }

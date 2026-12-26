@@ -1,6 +1,5 @@
 use super::*;
 use details::{sharpness, value};
-use equipment_newtype_core::view::Row;
 
 pub(super) fn help(c: &mut Canvas) {
     let rect = Rect(228, 74, 824, 570);
@@ -128,13 +127,7 @@ impl Panels {
         ly += 99;
         ly = sharpness(c, s, x + 15, ly, w - 30, 39);
         if let Some(message) = &self.problem {
-            c.label(
-                Rect(x + 14, ly + 4, w - 28, 37),
-                17,
-                RED,
-                Left,
-                error_text(message),
-            );
+            c.label(Rect(x + 14, ly + 4, w - 28, 37), 17, RED, Left, message);
         }
     }
 
@@ -167,13 +160,7 @@ impl Panels {
             panel(c, DETAIL);
             header(c, DETAIL, "Newtype", "");
             for (i, part) in SLOTS.iter().enumerate() {
-                let name = s
-                    .outfit
-                    .equipped
-                    .get(part)
-                    .and_then(|id| d.save()?.instances.get(id))
-                    .map(|gear| &gear.equipment)
-                    .or_else(|| d.catalog.starter.get(part));
+                let name = s.definitions.get(part);
                 let y = 141 + i as i32 * 53;
                 if self.shows_source(i) {
                     marker(c, 669, y + 24, MINT);
@@ -191,60 +178,5 @@ impl Panels {
             summary(c, &s.stats, 675, 523, 244, 33);
             self.skills(c, d);
         }
-    }
-
-    pub(in crate::menu::panels) fn changes(
-        &self,
-        session: &Session,
-        catalog: &Catalog,
-    ) -> Vec<Row> {
-        let Some((id, next)) = self.preview.as_ref().and_then(Preview::item) else {
-            return Vec::new();
-        };
-        let old = session
-            .saved()
-            .and_then(|s| s.instances.get(&id))
-            .and_then(|i| catalog.panel(i).ok());
-        let mut rows = if let Some(old) = &old {
-            crate::features::compare(
-                weapon_kind(session, catalog, id),
-                catalog,
-                &old.features,
-                &next.features,
-            )
-        } else {
-            Vec::new()
-        };
-        for (stat, &n) in &next.stats {
-            let previous = old
-                .as_ref()
-                .and_then(|o| o.stats.get(stat))
-                .copied()
-                .unwrap_or_default();
-            if previous != n {
-                let label = match stat {
-                    Stat::Skill(id) => skill_name(catalog, id).into(),
-                    _ => stat_name(stat),
-                };
-                rows.push(if old.is_some() {
-                    Row::change(label, previous, n)
-                } else {
-                    Row::Text(format!("{label}  {n}"))
-                });
-            }
-        }
-        // Removing a modifier can remove its stat entirely (e.g. a skill).
-        if let Some(old) = &old {
-            for (stat, &previous) in &old.stats {
-                if previous != 0 && !next.stats.contains_key(stat) {
-                    let label = match stat {
-                        Stat::Skill(id) => skill_name(catalog, id).into(),
-                        _ => stat_name(stat),
-                    };
-                    rows.push(Row::change(label, previous, 0));
-                }
-            }
-        }
-        rows
     }
 }

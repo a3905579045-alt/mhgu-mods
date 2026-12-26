@@ -1,5 +1,5 @@
 //! Game-thread controller. Only a settled, immutable drawing crosses into Forge.
-use super::{A, B, error_text, jewel_name, material, place, skill_name, stat_name, weapon_kind};
+use super::{A, B, jewel_name, material, place, skill_name, stat_name};
 use crate::game::{Game, SLOTS};
 use alloc::{
     format,
@@ -201,6 +201,7 @@ pub(crate) struct Panels {
     name: String,
     rename: bool,
     detail_page: usize,
+    changes: Vec<equipment_newtype_core::view::Row>,
     saved_revision: u64,
     limited: bool,
     live: Option<host::StatusValues>,

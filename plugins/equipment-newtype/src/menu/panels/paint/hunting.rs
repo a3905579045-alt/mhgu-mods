@@ -163,7 +163,7 @@ impl Panels {
         panel(c, r);
         header(c, r, &title, &page(index, options.len()));
         if !left && options.len() > PAGE {
-            key_target(c, Rect(1162, 81, 78, 40), "←→");
+            key_target(c, Rect(1162, 81, 78, 40), PAGE_KEYS);
         }
         if options.is_empty() {
             c.label(Rect(853, 155, 388, 48), 20, PALE, Center, "没有可用狩技");

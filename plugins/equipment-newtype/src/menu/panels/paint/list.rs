@@ -20,7 +20,7 @@ impl Panels {
         panel(c, r);
         header(c, r, title, &page(index, rows.len()));
         if focused && rows.len() > PAGE {
-            key_target(c, Rect(x + w - 94, y + 7, 78, 40), "←→");
+            key_target(c, Rect(x + w - 94, y + 7, 78, 40), PAGE_KEYS);
         }
         if rows.is_empty() {
             c.label(

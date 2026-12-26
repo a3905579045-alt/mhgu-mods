@@ -124,37 +124,13 @@ impl Panels {
         }
         heading(c, left, 201, w, "攻击状态");
         if let Some(s) = d.snapshot {
-            let weapon = s.outfit.equipped.get(&Slot::Weapon).copied();
-            let key = if matches!(self.view(), Tree(Category::Weapon { .. })) {
-                self.tree
-                    .graph
-                    .nodes
-                    .get(self.current.index)
-                    .map(|n| &n.equipment)
-            } else {
-                weapon
-                    .and_then(|id| {
-                        self.preview
-                            .as_ref()
-                            .and_then(|p| p.edited(id))
-                            .or_else(|| d.save()?.instances.get(&id))
-                    })
-                    .map(|i| &i.equipment)
-                    .or_else(|| d.catalog.starter.get(&Slot::Weapon))
-            };
-            if let Some(k) = key {
-                let label = equipment_name(d.catalog, k);
-                c.label(
-                    Rect(left, 238, w, 44),
-                    20,
-                    WHITE,
-                    Left,
-                    &if let Tree(Category::Weapon { .. }) = self.view() {
-                        label.to_string()
-                    } else {
-                        format!("{label} #{:02}", weapon.unwrap_or(0))
-                    },
-                );
+            if let Some(key) = s.definitions.get(&Slot::Weapon) {
+                let label = equipment_name(d.catalog, key);
+                let title = match self.view() {
+                    Tree(Category::Weapon { .. }) => label.to_string(),
+                    _ => format!("{label} #{:02}", s.outfit.equipped[&Slot::Weapon]),
+                };
+                c.label(Rect(left, 238, w, 44), 20, WHITE, Left, &title);
                 rule(c, left, 282, w);
             }
             let gun = s.weapon.gun.is_some();
