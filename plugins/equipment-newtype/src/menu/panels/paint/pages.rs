@@ -1,5 +1,5 @@
 use super::*;
-use details::{sharpness, value};
+use details::value;
 
 pub(super) fn help(c: &mut Canvas) {
     let rect = Rect(228, 74, 824, 570);
@@ -125,7 +125,7 @@ impl Panels {
         ly += 42;
         summary(c, &s.stats, x + 15, ly, w - 30, 33);
         ly += 99;
-        ly = sharpness(c, s, x + 15, ly, w - 30, 39);
+        ly = sharpness::draw(c, s, Rect(x + 15, ly, w - 30, 39));
         if let Some(message) = &self.problem {
             c.label(Rect(x + 14, ly + 4, w - 28, 37), 17, RED, Left, message);
         }

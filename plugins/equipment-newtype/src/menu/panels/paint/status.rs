@@ -1,5 +1,5 @@
 use super::*;
-use details::{attack, sharpness, value};
+use details::{attack, value};
 
 impl Panels {
     pub(super) fn status(&self, c: &mut Canvas, d: &Data) {
@@ -13,7 +13,7 @@ impl Panels {
         panel(c, DETAIL);
         header(c, DETAIL, "能力与外观", "");
         ly = attack(c, stats, d.offhand.as_ref(), Rect(x, ly, w, 31));
-        ly = sharpness(c, s, x, ly, w, 32);
+        ly = sharpness::draw(c, s, Rect(x, ly, w, 32));
         ly = self.weapon_summary(
             c,
             s,
@@ -133,14 +133,14 @@ impl Panels {
                 c.label(Rect(left, 238, w, 44), 20, WHITE, Left, &title);
                 rule(c, left, 282, w);
             }
-            let gun = s.weapon.gun.is_some();
+            let gun = s.weapon.bowgun().is_some();
             let y = attack(
                 c,
                 stats,
                 d.offhand.as_ref(),
                 Rect(left, 283, w, if gun { 35 } else { 43 }),
             );
-            let y = sharpness(c, s, left, y, w, 46);
+            let y = sharpness::draw(c, s, Rect(left, y, w, 46));
             self.weapon_summary(
                 c,
                 s,

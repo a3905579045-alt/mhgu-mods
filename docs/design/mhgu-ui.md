@@ -126,7 +126,9 @@ Newtype 的 `DecorationSockets` 从[单件装备快照](equipment-newtype.md#装
 
 ### 弹种表视图
 
-工房用[通用字段比较](../../crates/equipment-newtype-core/src/view.rs)按路径定位变化，弹种用稳定 ID 对齐。预览生成一次变化列表，右栏绘制与翻页共用。弩炮的[特性说明](../../plugins/equipment-newtype/src/bowgun.rs)和[能力页](../../plugins/equipment-newtype/src/menu/panels/paint/weapon.rs)共用已结算的弹仓、可用标记和 GU 特殊射击表。
+[内建特性](../../plugins/equipment-newtype/src/features/mod.rs)按功能生成明细、客制差异、摘要和专页。[菜单](../../plugins/equipment-newtype/src/menu/panels/paint/weapon.rs)负责切页和扩展页顺序，内建页与扩展页共用[页头和内容区域](../../plugins/equipment-newtype/src/menu/widgets.rs)。
+
+工房预览生成一次变化列表，右栏绘制与翻页共用。弹表和扩展字段用[通用字段比较](../../crates/equipment-newtype-core/src/view.rs)按路径对齐。[弩炮模块](../../plugins/equipment-newtype/src/features/bowgun.rs)的特性说明和能力页共用已结算的弹仓、可用状态和 GU 特殊射击表。
 
 以[火龙轻弩](equipment-newtype.md#轻弩弹种表)为例，在「装备客制」选择四连发时，按 X 查看候选弹表，按 Y 查看当前武器特性。右栏只列变化的字段。
 

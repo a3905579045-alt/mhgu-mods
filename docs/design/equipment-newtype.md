@@ -251,17 +251,19 @@ Modifier::new(Stat::Attack)
 | 狩猎笛、操虫棍 | `hunting_horn:melody`、`insect_glaive:kinsect` | 音色与旋律组合、猎虫配置 |
 | 穿龙棍、磁斩锤、爆速斧 | `tonfa:ex`、`magnet_spike:magnetism`、`accel_axe:booster` | 插件自己的资源消耗与回复倍率，随实际实例保存 |
 
+[内建特性](../../plugins/equipment-newtype/weapons.md#内建特性模块)按功能组织。[核心](../../crates/equipment-newtype-core/src/weapon/mod.rs)将本体和当前客制结算为 `Weapon`，其中 `WeaponKind` 区分各类专属数据。以瓶种为例，同样的 `type` 值 0 在斩斧上是强击瓶，在盾斧上是榴弹瓶。[插件](../../plugins/equipment-newtype/src/features/phial.rs)直接用结算后的瓶种绘制和比较，写入 GU 时才转换为原生字段。结算结果只用于运行时，角色档仍保存实例和修改记录。
+
 ### 插件接入流程
 
 1. 原版武器直接引用[内建特性](../../plugins/equipment-newtype/weapons.md)。同一件装备可以组合本类可用的多个特性。不同来源的武器类型编号可重叠，`model.registered` 区分注册类型和 GU 类别。
 2. 扩展武器通过自己的 [newtype.json](../../plugins/tonfa/newtype.json) 提供装备节点、分组、派生与生产配方、特性模板及参数名。通过[装备内容 API](../../crates/equipment-newtype-api/README.md) 在 SDK 注册成功后登记包，支持先于或晚于 Newtype 启动。缺少内容时保留存档中的实例与客制。
 3. 结算顺序为节点基础值、实例修改和各组客制、配装与技能。存档中的 `tuning` 以组名保存有效操作，清空一组时不改动其他组。配方省略 `group` 时使用 `default` 组。预览使用同一结算函数，确认后才提交。
 4. `templates` 的键用作特性 ID。装备在 `features` 的同名对象中直接填写字段。模板和特性默认 v1，字段的 `operations` 默认留空，表示只读。模板用 `registered_kind` 限定所属类型。插件为整数字段声明四字节 `parameter` 与显示名 `label`，角色绑定时由插件读取参数并执行自身规则。GU SDK 只传递键值并提供原生入口。战斗中无需反复解释 Schema。
-5. 通用视图按字段路径比较嵌套值。武器面板解释 GU 的弹种、速射和蹲射表行。插件可以[登记专用面板](../../crates/equipment-newtype-api/README.md#武器专用面板)。
+5. 内建面板用当前候选的结算值生成摘要与专页。弹表和扩展模板的嵌套值按字段路径比较。插件可以[登记专用面板](../../crates/equipment-newtype-api/README.md#武器专用面板)。
 
 ### 轻弩弹种表
 
-[火龙轻弩](../../plugins/equipment-newtype/content/weapons.json) 的通常弹 2 初始装填 6 发，贯通弹 2 初始装填 4 发。装填数由 `bowgun:ammo` 定义，速射由 `bowgun:rapid` 引用 GU 原生表行。以下是该武器 `features` 中的两个条目。字段范围和默认值见[内建模板](../../crates/equipment-newtype-core/src/weapon/schema.rs)。
+[火龙轻弩](../../plugins/equipment-newtype/content/weapons.json) 的通常弹 2 初始装填 6 发，贯通弹 2 初始装填 4 发。装填数由 `bowgun:ammo` 定义，速射由 `bowgun:rapid` 引用 GU 原生表行。以下是该武器 `features` 中的两个条目。字段范围和默认值见[弩炮模板](../../crates/equipment-newtype-core/src/weapon/bowgun.rs)。
 
 ```json
 {

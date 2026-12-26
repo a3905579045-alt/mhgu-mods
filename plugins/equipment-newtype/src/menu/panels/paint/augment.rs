@@ -1,6 +1,6 @@
 //! One list for every equipment type. A fitted option previews its reset.
 use super::*;
-use equipment_newtype_core::{view::Row, weapon::Weapon};
+use equipment_newtype_core::view::Row;
 
 impl Panels {
     pub(super) fn augment(&self, c: &mut Canvas, d: &Data, id: Id) {
@@ -26,7 +26,7 @@ impl Panels {
         let changes = &self.changes;
         let pages = changes.len().div_ceil(6);
         let lines = changes.iter().skip(self.detail_page * 6).take(6);
-        let bars = self.sharpness_change(d, id);
+        let bars = sharpness::change(id, d.panel(id), self.display.as_ref());
         let note = self.problem.is_some()
             || self
                 .preview
@@ -40,7 +40,12 @@ impl Panels {
                 33 + materials * 30
             } + if note { 36 } else { 0 };
         let count = lines.len() as i32;
-        let extra = if pages > 1 { 36 } else { 0 } + if bars.is_some() { 78 } else { 0 };
+        let extra = if pages > 1 { 36 } else { 0 }
+            + if bars.is_some() {
+                sharpness::CHANGE_HEIGHT
+            } else {
+                0
+            };
         let line_h = ((564 - 58 - cost_h - extra) / count.max(1)).clamp(25, 43);
         let h = 58 + count * line_h + extra + cost_h;
         let (x, w) = (917, 321);
@@ -96,42 +101,13 @@ impl Panels {
             y += line_h;
             rule(c, x, y, w);
         }
-        if let Some((before, next)) = bars {
-            for (label, weapon) in [
-                ("当前", before),
-                (
-                    if row.current {
-                        "撤销后"
-                    } else {
-                        "客制后"
-                    },
-                    &next.weapon,
-                ),
-            ] {
-                c.label(Rect(x, y, 67, 37), 17, PALE, Left, label);
-                details::sharpness_bar(c, weapon, next, Rect(x + 71, y, w - 75, 37));
-                y += 37;
-            }
-            rule(c, x, y, w);
-            y += 4;
+        if let Some(change) = bars {
+            y = change.draw(c, x, y, w, row.current);
         }
         if let Some(recipe) = offer {
             self.price(c, x, y + 3, w, recipe);
         } else {
             c.label(Rect(x, y, w, 39), 18, PALE, Left, "没有对应的撤销配方");
         }
-    }
-
-    fn sharpness_change<'a>(&'a self, d: &'a Data, id: Id) -> Option<(&'a Weapon, &'a Snapshot)> {
-        let next = self.display.as_ref()?;
-        if next.outfit.equipped.get(&Slot::Weapon) != Some(&id) {
-            return None;
-        }
-        let old = d.panel(id)?;
-        let key = "melee:sharpness";
-        if old.features.get(key)? == next.weapon_features.get(key)? {
-            return None;
-        }
-        Some((old.weapon.as_ref()?, next))
     }
 }

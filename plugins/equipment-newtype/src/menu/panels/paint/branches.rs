@@ -219,7 +219,7 @@ impl Panels {
                 s.weapon.offhand.as_ref(),
                 Rect(x, 133, w, 28),
             );
-            let y = details::sharpness(c, s, x, y, w, 29);
+            let y = sharpness::draw(c, s, Rect(x, y, w, 29));
             let y =
                 self.weapon_summary(c, s, equipment_newtype_api::panel::TREE, Rect(x, y, w, 28));
             let item = self

@@ -6,6 +6,7 @@ use equipment_newtype_core::{
     loadout::Snapshot,
     session::{Session, World},
     stat::{Ailment, Element, Stat, Stats},
+    weapon::offhand::Attribute,
 };
 use mhgu_sdk::{
     equipment_session as host,
@@ -35,7 +36,7 @@ pub const RESISTS: [Element; 5] = [
 ];
 
 // GU uses the same IDs for both hands and stores elements and ailments in one slot.
-static ATTRIBUTES: [(GuElement, Stat); 9] = [
+pub(crate) static ATTRIBUTES: [(GuElement, Stat); 9] = [
     (GuElement::FIRE, Stat::Element(Element::Fire)),
     (GuElement::WATER, Stat::Element(Element::Water)),
     (GuElement::THUNDER, Stat::Element(Element::Thunder)),
@@ -47,11 +48,14 @@ static ATTRIBUTES: [(GuElement, Stat); 9] = [
     (GuElement::BLAST, Stat::Ailment(Ailment::Blast)),
 ];
 
-pub fn status_element(values: &host::StatusValues, index: usize) -> Option<(Stat, i16)> {
+pub fn status_element(values: &host::StatusValues, index: usize) -> Option<Attribute> {
     ATTRIBUTES
         .iter()
         .find(|(id, _)| i16::from(id.id()) == values.elements[index])
-        .map(|(_, key)| (key.clone(), values.amounts[index]))
+        .map(|(_, stat)| Attribute {
+            stat: stat.clone(),
+            amount: values.amounts[index],
+        })
 }
 
 /// GU's settled values already include food, inventory, skills and quest effects.
@@ -65,8 +69,8 @@ pub fn status_stats(values: host::StatusValues) -> Stats {
     for (e, n) in RESISTS.into_iter().zip(values.resistances) {
         stats.insert(Stat::Resistance(e), i32::from(n));
     }
-    if let Some((key, amount)) = status_element(&values, 0) {
-        stats.insert(key, i32::from(amount));
+    if let Some(attr) = status_element(&values, 0) {
+        stats.insert(attr.stat, i32::from(attr.amount));
     }
     stats
 }
@@ -138,16 +142,8 @@ fn view(snapshot: &Snapshot) -> Result<host::Loadout> {
         loadout.elements[0] = i16::from(id.id());
         loadout.amounts[0] = i16::try_from(value).map_err(|_| "属性超出范围")?;
     }
-    let data = &snapshot.weapon;
-    let w = &mut loadout.weapon;
     let raw = |stat| snapshot.weapon_stats.get(&stat).copied().unwrap_or(0);
-    w.named = data.named;
-    w.negative_affinity = data.negative_affinity;
-    w.special = data.special;
-    w.sharpness = data.ends;
-    w.insect = data.insect;
-    w.extra = data.extra;
-    let level = &mut w.level;
+    let level = &mut loadout.weapon.level;
     level.level = 1; // GU expects a one-based index for the single private row.
     level.attack = i16::try_from(raw(Stat::Attack)).map_err(|_| "武器攻击超出范围")?;
     level.affinity = i8::try_from(raw(Stat::Affinity)).map_err(|_| "武器会心超出范围")?;
@@ -158,40 +154,8 @@ fn view(snapshot: &Snapshot) -> Result<host::Loadout> {
         .filter(|k| matches!(k, Stat::SocketLevel(_)))
         .count()
         .min(3) as u8;
-    level.kire_type = data.curve;
-    level.kire_level = data.level;
     level.element_value = loadout.amounts[0];
-    level.element_value2_or_extra = data.value;
-    if let Some((stat, amount)) = &data.offhand {
-        let (id, _) = ATTRIBUTES
-            .iter()
-            .find(|(_, key)| key == stat)
-            .ok_or("无效副手属性")?;
-        w.extra = id.id();
-        level.element_value2_or_extra = *amount;
-        loadout.elements[1] = i16::from(w.extra);
-        loadout.amounts[1] = *amount;
-    }
-    level.arc_shot = data.arc;
-    level.charge_levels = data.charges;
-    level.charge_shots = data.shots;
-    level.coatings = data.coatings;
-    if let Some(g) = &data.gun {
-        w.modifications = g.modifications;
-        level.deviation = g.deviation;
-        level.reload_speed = g.reload;
-        level.recoil = g.recoil;
-        level.special_shots = g.special;
-        level.unique_shell = g.internal;
-        level.unique_have_shell_count = g.carry;
-        level.unique_shell_count = g.magazine;
-        level.load_shell_count = g.capacity;
-        level.load_enable_shell = g.enabled;
-    }
-    for (out, (tag, value)) in w.parameters.iter_mut().zip(&data.parameters) {
-        out.key = u32::from_le_bytes(tag.as_bytes().try_into().map_err(|_| "无效武器参数")?);
-        out.value = *value;
-    }
+    crate::features::project(&snapshot.weapon, &mut loadout)?;
     for (dst, &art) in loadout.arts.iter_mut().zip(&snapshot.outfit.arts) {
         *dst = art;
     }

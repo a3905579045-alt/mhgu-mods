@@ -9,6 +9,7 @@ use equipment_newtype_core::{
     save,
     session::{Command, Place, Session, World},
     stat::{Ailment, Element, Modifier, Operation, Ratio, Stat, Stats, settle},
+    weapon::{WeaponKind, bowgun::Barrel, offhand::Attribute},
 };
 use std::{collections::BTreeMap, sync::Arc};
 
@@ -675,8 +676,9 @@ fn nt03_smithy_crafts_two_pages_of_usable_jewels_and_keeps_sharpness_tuning() {
         run(&mut s, &mut w, smith(recipe, Some(sword)));
     }
     let snap = s.snapshot().unwrap();
-    assert_eq!(snap.weapon.level, 10);
-    assert_eq!(snap.weapon.ends, [40, 80, 145, 205, 275, 355, 450]);
+    let edge = snap.weapon.sharpness.unwrap();
+    assert_eq!(edge.level, 10);
+    assert_eq!(edge.ends, Some([40, 80, 145, 205, 275, 355, 450]));
     assert_eq!(snap.stats[&Stat::Attack], 186);
     assert!(snap.native_skills.contains(&84));
     assert_eq!(s.saved().unwrap().instances[&sword].sockets[&1], "attack_2");
@@ -1662,6 +1664,105 @@ fn armor_pieces_share_series_but_keep_their_own_progress_and_looks() {
 }
 
 #[test]
+fn weapon_features_keep_their_meaning_before_projection() {
+    use equipment_newtype_core::weapon::{
+        phial::PhialType,
+        shelling::{Shelling, ShellingType},
+    };
+    let catalog = with_weapons(None);
+    let kind = |id: &str| {
+        catalog
+            .panel(&Instance::new(1, id, Slot::Weapon))
+            .unwrap()
+            .weapon
+            .unwrap()
+            .kind
+    };
+    assert_eq!(
+        kind("steel_gl"),
+        WeaponKind::Shelling(Shelling {
+            kind: ShellingType::Wide,
+            level: 3
+        })
+    );
+    // Both axes use type zero. The weapon class determines the actual phial.
+    for (id, expected) in [
+        ("iron_sa", PhialType::Power),
+        ("iron_cb", PhialType::Impact),
+    ] {
+        let WeaponKind::Phial(phial) = kind(id) else {
+            panic!("{id}")
+        };
+        assert_eq!(phial.kind, expected);
+    }
+    let WeaponKind::Kinsect(insect) = kind("steel_ig") else {
+        panic!()
+    };
+    assert_eq!(
+        (insect.level, insect.power, insect.stamina, insect.speed),
+        (8, 6, 5, 7)
+    );
+    assert_eq!(insect.elements, [3, 0, 2, 0, 0]);
+    let WeaponKind::Melody(melody) = kind("iron_hh") else {
+        panic!()
+    };
+    assert_eq!(melody.song, 0);
+    let WeaponKind::Bow(bow) = kind("steel_bow") else {
+        panic!()
+    };
+    assert_eq!(
+        (bow.charges, bow.shots, bow.coatings[4]),
+        (4, [6, 7, 8, 9], 2)
+    );
+}
+
+#[test]
+fn bowgun_keeps_locked_slots_and_independent_effects() {
+    use equipment_newtype_core::weapon::{
+        bowgun::{Ammo, InternalAmmo},
+        special::{Skill, Special},
+    };
+    let mut s = Session::open(with_weapons(None), 123456, None).unwrap();
+    let mut g = Gu::new();
+    s.set_place(Place::Village);
+    run(&mut s, &mut g, Switch(System::Newtype));
+    let id = make(&mut s, &mut g, "steel_hbg");
+    run(&mut s, &mut g, Equip(id));
+    let gun = s.snapshot().unwrap().weapon.bowgun().unwrap();
+    assert_eq!(gun.barrel, Barrel::Shield);
+    assert!(gun.scope);
+    assert_eq!(
+        gun.ammo[6],
+        Some(Ammo {
+            capacity: 3,
+            enabled: false
+        })
+    );
+    assert_eq!(gun.ammo[7], None);
+    assert_eq!(
+        gun.internal[0],
+        Some(InternalAmmo {
+            shell: 60,
+            capacity: 4,
+            carry: 20
+        })
+    );
+    assert_eq!(gun.internal[1..], [None; 4]);
+    run(&mut s, &mut g, smith("deviant_1", Some(id)));
+    for (recipe, skill) in [
+        ("special_3", Skill::ChaoticAffinity(20)),
+        ("reload", Skill::EvadeReload),
+        ("special_remove", Skill::None),
+    ] {
+        run(&mut s, &mut g, smith(recipe, Some(id)));
+        assert_eq!(
+            s.snapshot().unwrap().weapon.special,
+            Special { named: true, skill }
+        );
+    }
+}
+
+#[test]
 fn every_native_class_keeps_its_actual_item_under_both_skins() {
     let catalog = with_weapons(None);
     let mut g = Gu::new();
@@ -1788,11 +1889,11 @@ fn deriving_a_bowgun_drops_only_incompatible_tuning_on_confirmation() {
     let wallet = (g.money, g.items[&ORE], g.debits);
     let original = s.snapshot().unwrap().clone();
     let fitted = s.inspect_node("rathalos_lbg", Some(id)).unwrap();
-    let gun = fitted.weapon.gun.as_ref().unwrap();
-    assert_eq!(
-        (gun.enabled[6], gun.modifications, gun.special[0]),
-        (0, 8, 2)
-    );
+    let gun = fitted.weapon.bowgun().unwrap();
+    assert_eq!(gun.ammo[6], None);
+    assert!(gun.scope);
+    assert_eq!(gun.barrel, Barrel::Standard);
+    assert_eq!(gun.special_shots[0], 2);
     let preview = s.preview(derive(), &g).unwrap();
     assert_eq!(preview.snapshot(), Some(&fitted));
     assert_eq!(preview.removed_tuning(), 1);
@@ -1827,11 +1928,11 @@ fn deriving_a_bowgun_drops_only_incompatible_tuning_on_confirmation() {
     );
     for (recipe, row) in [("burst", 3), ("rapid_remove", 2)] {
         run(&mut s, &mut g, forge(recipe));
-        let gun = s.snapshot().unwrap().weapon.gun.as_ref().unwrap();
-        assert_eq!(
-            (gun.special[0], gun.modifications, gun.capacity[1]),
-            (row, 8, 6)
-        );
+        let gun = s.snapshot().unwrap().weapon.bowgun().unwrap();
+        assert!(gun.scope);
+        assert_eq!(gun.barrel, Barrel::Standard);
+        assert_eq!(gun.special_shots[0], row);
+        assert_eq!(gun.ammo[1].unwrap().capacity, 6);
     }
     assert_eq!(s.saved().unwrap().instances[&id].tuning.len(), 1);
 }
@@ -1859,10 +1960,12 @@ fn barrel_scope_and_ammo_are_per_instance_and_independently_reversible() {
     let snapshot = s.snapshot().unwrap();
     assert_eq!(snapshot.stats[&Stat::Attack], 294);
     assert_eq!(snapshot.weapon_stats[&Stat::Attack], 280);
-    let gun = snapshot.weapon.gun.as_ref().unwrap();
+    let gun = snapshot.weapon.bowgun().unwrap();
+    assert_eq!(gun.barrel, Barrel::Long);
+    assert!(gun.scope);
     assert_eq!(
-        (gun.modifications, gun.capacity[1], gun.special[0]),
-        (12, 8, 3)
+        (gun.ammo[1].unwrap().capacity, gun.special_shots[0]),
+        (8, 3)
     );
     assert_eq!(s.panel(b).unwrap().stats[&Stat::Attack], 280);
     let file = save::encode(s.pending_save().unwrap().as_ref().unwrap()).unwrap();
@@ -1870,34 +1973,33 @@ fn barrel_scope_and_ammo_are_per_instance_and_independently_reversible() {
     s.set_place(Place::Village);
     run(&mut s, &mut g, smith("light_barrel_1", Some(a)));
     assert_eq!(s.snapshot().unwrap().stats[&Stat::Attack], 280);
-    assert_eq!(
-        s.snapshot()
-            .unwrap()
-            .weapon
-            .gun
-            .as_ref()
-            .unwrap()
-            .modifications,
-        10
-    );
+    let gun = s.snapshot().unwrap().weapon.bowgun().unwrap();
+    assert_eq!(gun.barrel, Barrel::Silencer);
+    assert!(gun.scope);
     run(&mut s, &mut g, smith("light_barrel_remove", Some(a)));
-    let gun = s.snapshot().unwrap().weapon.gun.as_ref().unwrap();
+    let gun = s.snapshot().unwrap().weapon.bowgun().unwrap();
+    assert_eq!(gun.barrel, Barrel::Standard);
+    assert!(gun.scope);
     assert_eq!(
-        (gun.modifications, gun.capacity[1], gun.special[0]),
-        (8, 8, 3)
+        (gun.ammo[1].unwrap().capacity, gun.special_shots[0]),
+        (8, 3)
     );
     run(&mut s, &mut g, smith("rapid_remove", Some(a)));
-    let gun = s.snapshot().unwrap().weapon.gun.as_ref().unwrap();
+    let gun = s.snapshot().unwrap().weapon.bowgun().unwrap();
+    assert_eq!(gun.barrel, Barrel::Standard);
+    assert!(gun.scope);
     assert_eq!(
-        (gun.modifications, gun.capacity[1], gun.special[0]),
-        (8, 8, 2)
+        (gun.ammo[1].unwrap().capacity, gun.special_shots[0]),
+        (8, 2)
     );
     assert!(s.preview(smith("rapid_remove", Some(a)), &g).is_err());
     run(&mut s, &mut g, Equip(b));
-    let gun = s.snapshot().unwrap().weapon.gun.as_ref().unwrap();
+    let gun = s.snapshot().unwrap().weapon.bowgun().unwrap();
+    assert_eq!(gun.barrel, Barrel::Standard);
+    assert!(!gun.scope);
     assert_eq!(
-        (gun.modifications, gun.capacity[1], gun.special[0]),
-        (0, 6, 2)
+        (gun.ammo[1].unwrap().capacity, gun.special_shots[0]),
+        (6, 2)
     );
 }
 
@@ -1925,7 +2027,10 @@ fn an_external_weapon_owns_its_schema_tags_and_appearance_namespace() {
     run(&mut s, &mut g, Switch(System::Newtype));
     let id = make(&mut s, &mut g, "example:tool");
     run(&mut s, &mut g, Equip(id));
-    assert_eq!(s.snapshot().unwrap().weapon.parameters["TEST"], -7);
+    let weapon = &s.snapshot().unwrap().weapon;
+    assert_eq!(weapon.parameters["TEST"], -7);
+    assert_eq!(weapon.kind, WeaponKind::Normal);
+    assert_eq!(weapon.sharpness.unwrap().level, 3);
     assert!(
         s.preview(
             Appearance {
@@ -1955,8 +2060,22 @@ fn offhand_tuning_follows_the_attribute_across_dual_blade_nodes() {
     let poison = Stat::Ailment(Ailment::Poison);
     let catalog = with_weapons(None);
     for (target, expected, removed) in [
-        (Some(json!({"poison": 18})), Some((poison.clone(), 26)), 0),
-        (Some(json!({"ice": 7})), Some((ice.clone(), 7)), 1),
+        (
+            Some(json!({"poison": 18})),
+            Some(Attribute {
+                stat: poison.clone(),
+                amount: 26,
+            }),
+            0,
+        ),
+        (
+            Some(json!({"ice": 7})),
+            Some(Attribute {
+                stat: ice.clone(),
+                amount: 7,
+            }),
+            1,
+        ),
         (None, None, 1),
     ] {
         let mut cat = (*catalog).clone();
@@ -1978,7 +2097,13 @@ fn offhand_tuning_follows_the_attribute_across_dual_blade_nodes() {
         let source = s.snapshot().unwrap();
         assert_eq!(source.stats[&ice], 12);
         assert!(!source.stats.contains_key(&poison));
-        assert_eq!(source.weapon.offhand, Some((poison.clone(), 18)));
+        assert_eq!(
+            source.weapon.offhand,
+            Some(Attribute {
+                stat: poison.clone(),
+                amount: 18
+            })
+        );
 
         let fit = s.inspect_node("steel_db", Some(id)).unwrap();
         assert_eq!(fit.stats[&ice], 20);
@@ -1992,7 +2117,10 @@ fn offhand_tuning_follows_the_attribute_across_dual_blade_nodes() {
             run(&mut s, &mut g, forge("offhand_remove"));
             assert_eq!(
                 s.snapshot().unwrap().weapon.offhand,
-                Some((poison.clone(), 18))
+                Some(Attribute {
+                    stat: poison.clone(),
+                    amount: 18
+                })
             );
         } else {
             assert!(s.preview(forge("offhand_poison"), &g).is_err());

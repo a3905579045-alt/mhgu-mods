@@ -364,7 +364,7 @@ impl Panels {
                 .snapshot
                 .filter(|s| s.outfit.equipped.get(&Slot::Weapon) == Some(&id))
             {
-                ly = sharpness(c, s, x, ly, w, 31);
+                ly = sharpness::draw(c, s, Rect(x, ly, w, 31));
                 ly = self.weapon_summary(
                     c,
                     s,
@@ -511,7 +511,7 @@ pub(super) fn value(stats: &Stats, key: Stat) -> String {
 pub(super) fn attack(
     c: &mut Canvas,
     stats: &Stats,
-    offhand: Option<&(Stat, i16)>,
+    offhand: Option<&Attribute>,
     Rect(x, y, w, h): Rect,
 ) -> i32 {
     field(
@@ -529,7 +529,7 @@ pub(super) fn attack(
         WHITE,
     );
     let mut ly = y + 2 * h;
-    let offhand = offhand.map(|(key, n)| (key, i32::from(*n)));
+    let offhand = offhand.map(|a| (&a.stat, i32::from(a.amount)));
     for (key, n) in stats.iter().map(|(key, &n)| (key, n)).chain(offhand) {
         if n == 0 {
             continue;
@@ -555,50 +555,4 @@ pub(super) fn attack(
         ly += h;
     }
     ly
-}
-
-pub(super) fn sharpness(c: &mut Canvas, s: &Snapshot, x: i32, y: i32, w: i32, h: i32) -> i32 {
-    if !s.weapon_features.contains_key("melee:sharpness") {
-        return y;
-    }
-    if !sharpness_bar(c, &s.weapon, s, Rect(x + 91, y, w - 91, h)) {
-        return y;
-    }
-    c.label(Rect(x, y, 84, h), 19, PALE, Left, "锋利度");
-    y + h
-}
-
-pub(super) fn sharpness_bar(
-    c: &mut Canvas,
-    weapon: &equipment_newtype_core::weapon::Weapon,
-    s: &Snapshot,
-    Rect(x, y, width, h): Rect,
-) -> bool {
-    let ends = if weapon.ends[6] != 0 {
-        weapon.ends
-    } else if let Some(curve) = host::sharpness(weapon.curve) {
-        curve
-    } else {
-        return false;
-    };
-    let extra = if s.native_skills.contains(&83) {
-        2
-    } else if s.native_skills.contains(&84) {
-        1
-    } else {
-        0
-    };
-    let limit = 150 + 25 * u32::from(weapon.level.saturating_add(extra).min(12));
-    let colors = [
-        0xffc44339, 0xffe88d34, 0xffe7cf39, 0xff77b33a, 0xff3068dc, 0xfff7f5e6, 0xffac69c4,
-    ];
-    let top = y + (h - 13) / 2;
-    c.fill(Rect(x - 2, top - 2, width + 4, 17), 0xf10a0906);
-    let mut prev = 0;
-    for (i, end) in ends.into_iter().enumerate() {
-        let next = width * u32::from(end).min(limit) as i32 / 450;
-        c.fill(Rect(x + prev, top, next - prev, 13), colors[i]);
-        prev = next;
-    }
-    true
 }

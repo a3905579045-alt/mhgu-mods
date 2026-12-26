@@ -176,7 +176,7 @@ fn symbol(c: &mut Canvas, x: i32, y: i32, size: i32) -> Glyph<'_> {
     }
 }
 
-pub(super) fn element(c: &mut Canvas, element: Element, x: i32, y: i32, size: i32) {
+pub(crate) fn element(c: &mut Canvas, element: Element, x: i32, y: i32, size: i32) {
     use Element::*;
     let (color, path): (Color, Shape) = match element {
         Fire => (
@@ -365,7 +365,7 @@ pub(super) fn ailment(c: &mut Canvas, status: Ailment, x: i32, y: i32, size: i32
     }
 }
 
-pub(super) fn rounds(c: &mut Canvas, x: i32, y: i32, w: i32, before: usize, after: usize) {
+pub(crate) fn rounds(c: &mut Canvas, x: i32, y: i32, w: i32, before: usize, after: usize) {
     let n = before.max(after);
     // Keep the numbers for large magazines without squeezing dozens of icons.
     if n == 0 || n > 18 {

@@ -131,7 +131,7 @@ impl Snapshot {
             ..Self::default()
         };
         let mut rewards: Vec<&Reward> = Vec::new();
-        let mut barrel_bonus = 0;
+        let mut attack_bonus = 0;
         for (&slot, &id) in &outfit.equipped {
             let item = lookup(id).ok_or_else(|| format!("找不到装备 #{id:02}"))?;
             let def = catalog.definition(item)?;
@@ -143,9 +143,9 @@ impl Snapshot {
             result.contribute(&panel.stats, Contributor::Item(slot))?;
             if slot == Slot::Weapon {
                 result.weapon_stats = panel.stats.clone();
-                barrel_bonus = panel.barrel_bonus;
+                attack_bonus = panel.attack_bonus;
                 if let Some(raw) = result.weapon_stats.get_mut(&Stat::Attack) {
-                    *raw -= barrel_bonus;
+                    *raw -= attack_bonus;
                 }
                 result.weapon_features = panel.features.clone();
                 result.weapon = panel.weapon.clone().unwrap_or_default();
@@ -276,7 +276,7 @@ impl Snapshot {
             result.weapon =
                 crate::weapon::Weapon::resolve(model, &result.weapon_features, &catalog.templates)?;
             let raw = result.weapon_stats.get(&Stat::Attack).copied().unwrap_or(0);
-            let delta = result.weapon.barrel_bonus(raw) - barrel_bonus;
+            let delta = result.weapon.attack_bonus(raw) - attack_bonus;
             if delta != 0 {
                 let attack = result.stats.entry(Stat::Attack).or_default();
                 *attack = attack.checked_add(delta).ok_or("攻击力超出范围")?;

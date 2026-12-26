@@ -1,6 +1,6 @@
 # Newtype 武器配置
 
-[操作与构建](README.md) · [内建字段](../../crates/equipment-newtype-core/src/weapon/schema.rs) · [字段结算](../../crates/equipment-newtype-core/src/weapon.rs) · [完整样例](content/weapons.json) · [扩展插件接入](../../crates/equipment-newtype-api/README.md)
+[操作与构建](README.md) · [内建特性模块](#内建特性模块) · [字段结算](../../crates/equipment-newtype-core/src/weapon/mod.rs) · [完整样例](content/weapons.json) · [扩展插件接入](../../crates/equipment-newtype-api/README.md)
 
 每件装备可以在 `definitions.equipment` 的型号定义中设置 `rarity`，取值为 1 到 11 的整数。省略时，原版使用本体模型所在表行的稀有度，扩展武器读取武器插件登记的稀有度，无模型的装备默认使用第 1 档。该字段只影响图标颜色，不写入实例或战斗属性。
 
@@ -75,9 +75,25 @@
 | 试作型爆速斧Ⅲ | 霸玉･冰牙爆速斧Ⅰ | 100 z、回复药 ×1 |
 | 豪火爆速斧Ⅱ 或迅雷爆速斧Ⅱ | 分别对应霸玉･极炎爆速斧Ⅰ 或霸玉･天翔爆速斧Ⅰ | 100 z、回复药 ×1 |
 
+## 内建特性模块
+
+清单在 `features` 中使用下表的 ID。[核心入口](../../crates/equipment-newtype-core/src/weapon/schema.rs)检查武器类别并绑定 v1 字段模板。一个功能可以共用多项特性的结算结果。例如弩炮的弹种表同时读取普通弹、内藏弹和速射或蹲射数据。
+
+| 功能 | 特性 ID | 字段与结算 | 显示与 GU 写入 |
+| --- | --- | --- | --- |
+| 固有效果 | `native:special` | [核心](../../crates/equipment-newtype-core/src/weapon/special.rs) | [插件](src/features/special.rs) |
+| 锋利度 | `melee:sharpness` | [核心](../../crates/equipment-newtype-core/src/weapon/sharpness.rs) | [插件](src/features/sharpness.rs) |
+| 双剑副手 | `dual_blades:offhand` | [核心](../../crates/equipment-newtype-core/src/weapon/offhand.rs) | [插件](src/features/offhand.rs) |
+| 铳枪炮击 | `gunlance:shelling` | [核心](../../crates/equipment-newtype-core/src/weapon/shelling.rs) | [插件](src/features/shelling.rs) |
+| 斩斧与盾斧的瓶 | `switch_axe:phial`、`charge_blade:phial` | [核心](../../crates/equipment-newtype-core/src/weapon/phial.rs) | [插件](src/features/phial.rs) |
+| 狩猎笛旋律 | `hunting_horn:melody` | [核心](../../crates/equipment-newtype-core/src/weapon/melody.rs) | [插件](src/features/melody.rs) |
+| 猎虫 | `insect_glaive:kinsect` | [核心](../../crates/equipment-newtype-core/src/weapon/kinsect.rs) | [插件](src/features/kinsect.rs) |
+| 弓 | `bow:charge`、`bow:coating` | [核心](../../crates/equipment-newtype-core/src/weapon/bow.rs) | [插件](src/features/bow.rs) |
+| 弩炮 | `bowgun:ammo`、`bowgun:internal`、`bowgun:mods`、`bowgun:rapid`、`bowgun:siege` | [核心](../../crates/equipment-newtype-core/src/weapon/bowgun.rs) | [插件](src/features/bowgun.rs) |
+
 ## 武器面板
 
-[内建武器面板](src/menu/panels/paint/weapon.rs)使用本体及当前候选的特性。斧瓶显示瓶种和非零瓶值。弩的普通弹按 GU 弹种编号排列，每页最多 16 行，内藏弹按配置槽位另起一页。速射与蹲射按特殊射击表行解析后对应到弹种。弓的箭种与瓶表使用同一份客制结果。没有对应数据时收起该页。
+[内建武器面板](src/features/mod.rs)使用本体及当前候选的特性。斧瓶显示瓶种和非零瓶值。弩的普通弹按 GU 弹种编号排列，每页最多 16 行，内藏弹按配置槽位另起一页。速射与蹲射按特殊射击表行解析后对应到弹种。弓的箭种与瓶表使用同一份客制结果。没有对应数据时收起该页。
 
 装备详情、人物状态、武器树和 X 打开的完整能力值共用以下摘要。按左右方向键翻到专页。
 
@@ -87,7 +103,7 @@
 | 狩猎笛 | 按本体三个音色槽的顺序显示彩色文字 | 「旋律表」按 GU 谱号排列，每页最多 8 条。按箭头从左到右吹奏，重复音也要吹。相同效果的不同吹法分别列出 |
 | 操虫棍 | 当前猎虫名称与等级 | 「猎虫信息」列出当前猎虫、初始种、等级、力量、耐力、速度和五项属性等级。三条刻度各为 20 级 |
 
-炮击等级和猎虫的等级、力量、耐力、速度从结算后的 GU 行号加一还原。猎虫属性按火、水、雷、龙、冰排列，保留零值。旋律效果和猎虫名称取自 [GU 原生表](../../crates/mhgu-sdk/docs/equipment.md#狩猎笛与猎虫)，名称缺失时显示编号。音色表未就绪时显示旋律组编号。
+面板直接显示结算后的炮击等级和猎虫的等级、力量、耐力、速度。只有写入 GU 时才将这五项数值各减一。猎虫属性按火、水、雷、龙、冰排列，保留零值。旋律效果和猎虫名称取自 [GU 原生表](../../crates/mhgu-sdk/docs/equipment.md#狩猎笛与猎虫)，名称缺失时显示编号。音色表未就绪时显示旋律组编号。
 
 [weapon-pages 用例](tests/weapon_pages.py)从本地 `$MHGU_ROMFS/nativeNX` 加载 `table/fueMusicData.fmt`、`table/fueMusicScData.fms`、`table/fueMusicInfData.fmi`、`table/insectData.isd` 和 `chS/table/` 下的 `fueMusicInfData_chS.gmd`、`insectData_chS.gmd`。用例对照原生函数筛出的谱号和每行吹奏顺序，并核对更换外观、客制炮击、换虫与速度客制后的显示。
 
@@ -125,7 +141,7 @@ GU 的 `0xDB984`、`0xDBA5C` 分别从私有装备行读取两手的种类和值
 
 | 特性 | 字段与单位 |
 | --- | --- |
-| `bowgun:ammo` | `deviation` 0–6，`reload_speed` 0–7，`recoil` 0–8，均按 GU 原始字段配置。`ammo` 使用[稳定弹种名](../../crates/equipment-newtype-core/src/weapon.rs)或 `shell_0` 至 `shell_32`，不能用不同名称重复同一栏。每项有 `capacity` 1–99、`enabled` 0 或 1，默认 1。可以预留有弹仓、未解锁的弹种供技能或客制启用 |
+| `bowgun:ammo` | `deviation` 0–6，`reload_speed` 0–7，`recoil` 0–8，均按 GU 原始字段配置。`ammo` 使用[稳定弹种名](../../crates/equipment-newtype-core/src/weapon/bowgun.rs)或 `shell_0` 至 `shell_32`，不能用不同名称重复同一栏。每项有 `capacity` 1–99、`enabled` 0 或 1，默认 1。可以预留有弹仓、未解锁的弹种供技能或客制启用 |
 | `bowgun:internal` | 五格内藏弹，`shell`、`carry`、`capacity` 均为五项数组。弹种 33–73，携带数 1–255，弹仓 1–99 且不超过携带数。空格使用 74 并将两个数量设为 0 |
 | `bowgun:rapid` | 轻弩 `rows` 为五个 `rapidshotData` 行号，1–54 有效，0 留空。GU 据行号取得弹种、连发次数、威力、反动 |
 | `bowgun:siege` | 重弩 `rows` 为五个 `squatshotData` 行号，1–73 有效，0 留空。GU 据行号取得弹种和蹲射装填数 |

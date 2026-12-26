@@ -1,7 +1,8 @@
 //! 1280 × 720 design space. All panes for one candidate read the same snapshot.
 use super::{rows::*, *};
-use crate::game::RESISTS;
+use crate::{features::sharpness, game::RESISTS, menu::widgets::*};
 use alloc::{collections::BTreeMap, sync::Arc};
+use equipment_newtype_core::weapon::offhand::Attribute;
 use equipment_newtype_core::{
     content::{Equipment as Definition, Panel, Recipe},
     stat::Stats,
@@ -25,14 +26,6 @@ mod status;
 mod weapon;
 mod workshop_page;
 
-const WHITE: Color = 0xfffaf6ea;
-const GOLD: Color = 0xffeccb8d;
-const PALE: Color = 0xffd6cdb9;
-const DIM: Color = 0xff928c7c;
-const LIME: Color = 0xfff5ffa0;
-const MINT: Color = 0xff91f1d8;
-const RED: Color = 0xffffaf93;
-const HAIR: Color = 0x80ae965a;
 const LEFT_BOX: Rect = Rect(24, 74, 318, 570);
 const DETAIL: Rect = Rect(658, 74, 281, 570);
 const SKILLS: Rect = Rect(952, 74, 304, 570);
@@ -51,7 +44,7 @@ struct Data<'a> {
     panels: BTreeMap<Id, Arc<Panel>>,
     snapshot: Option<&'a Snapshot>,
     live: Option<Stats>,
-    offhand: Option<(Stat, i16)>,
+    offhand: Option<Attribute>,
 }
 impl Data<'_> {
     fn save(&self) -> Option<&Save> {
@@ -91,22 +84,6 @@ fn craft<'a>(row: &Entry, catalog: &'a Catalog) -> Option<(&'a Recipe, &'a str, 
         return None;
     };
     Some((offer, equipment, catalog.equipment.get(equipment)?))
-}
-
-fn marker(c: &mut Canvas, x: i32, y: i32, color: Color) {
-    let (x, y) = (x as f32, y as f32);
-    c.path(
-        &[[x - 7., y], [x, y - 7.], [x + 7., y], [x, y + 7.]],
-        0xff080704,
-        0.,
-        true,
-    );
-    c.path(
-        &[[x - 5., y], [x, y - 5.], [x + 5., y], [x, y + 5.]],
-        color,
-        0.,
-        true,
-    );
 }
 
 fn ownership_legend(c: &mut Canvas, Rect(x, y, w, _): Rect) {
@@ -206,22 +183,6 @@ fn panel(c: &mut Canvas, r: Rect) {
         c.path(&[[a, b], [a + d, b], [a, b + d]], 0xffac955d, 1., true);
     }
 }
-fn rule(c: &mut Canvas, x: i32, y: i32, w: i32) {
-    c.fill(Rect(x, y, w, 1), HAIR);
-}
-fn header(c: &mut Canvas, r: Rect, title: &str, right: &str) {
-    let Rect(x, y, w, _) = r;
-    let reserved = if right.is_empty() { 0 } else { 80 };
-    c.label(
-        Rect(x + 22, y + 8, w - 34 - reserved, 36),
-        22,
-        GOLD,
-        Left,
-        title,
-    );
-    c.label(Rect(x + w - 94, y + 8, 77, 36), 17, PALE, Right, right);
-    rule(c, x + 15, y + 51, w - 30);
-}
 fn active(c: &mut Canvas, Rect(x, y, w, h): Rect) {
     c.gradient(Rect(x, y, w, h), 0xee696b29, 0xdd39391b);
     c.fill(Rect(x, y, w, 2), 0xcae5db78);
@@ -236,28 +197,7 @@ fn active(c: &mut Canvas, Rect(x, y, w, h): Rect) {
         );
     }
 }
-fn field(c: &mut Canvas, r: Rect, key: &str, value: &str, color: Color) {
-    let Rect(x, y, w, h) = r;
-    c.label(Rect(x, y, w * 55 / 100, h), 19, PALE, Left, key);
-    c.label(
-        Rect(x + w * 55 / 100, y, w * 45 / 100, h),
-        19,
-        color,
-        Right,
-        value,
-    );
-    rule(c, x, y + h, w);
-}
-fn heading(c: &mut Canvas, x: i32, y: i32, w: i32, label: &str) {
-    let (cx, cy) = ((x + 7) as f32, (y + 15) as f32);
-    c.path(
-        &[[cx, cy - 7.], [cx + 7., cy], [cx, cy + 7.], [cx - 7., cy]],
-        GOLD,
-        1.4,
-        true,
-    );
-    c.label(Rect(x + 21, y, w - 21, 30), 18, GOLD, Left, label);
-}
+
 const PAGE_KEYS: u32 = LEFT | RIGHT;
 
 fn key_target(c: &mut Canvas, r: Rect, key: u32) {

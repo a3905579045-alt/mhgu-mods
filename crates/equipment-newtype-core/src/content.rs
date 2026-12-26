@@ -28,6 +28,12 @@ pub struct Model {
     pub registered: bool,
 }
 
+impl Model {
+    pub(crate) fn native_kind(self) -> Option<u16> {
+        (!self.registered).then_some(self.kind)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EquipmentGroup {
@@ -270,7 +276,7 @@ pub struct Panel {
     /// Resolved once per item revision, shared by fitting and the weapon pages.
     pub weapon: Option<crate::weapon::Weapon>,
     /// Already included in the displayed attack. GU applies it to raw attack itself.
-    pub(crate) barrel_bonus: i32,
+    pub(crate) attack_bonus: i32,
     pub stats: Stats,
     pub features: Table<Feature>,
 }
@@ -419,7 +425,7 @@ impl Catalog {
         }
         let mut panel = Panel {
             weapon: None,
-            barrel_bonus: 0,
+            attack_bonus: 0,
             stats: definition.stats.clone(),
             features: definition.features.clone(),
         };
@@ -445,10 +451,10 @@ impl Catalog {
         {
             let weapon = crate::weapon::Weapon::resolve(model, &panel.features, &self.templates)?;
             let raw = panel.stats.get(&Stat::Attack).copied().unwrap_or(0);
-            panel.barrel_bonus = weapon.barrel_bonus(raw);
+            panel.attack_bonus = weapon.attack_bonus(raw);
             panel.weapon = Some(weapon);
             let attack = raw
-                .checked_add(panel.barrel_bonus)
+                .checked_add(panel.attack_bonus)
                 .ok_or("攻击力超出范围")?;
             if !(0..=32767).contains(&attack)
                 || !(-128..=127).contains(panel.stats.get(&Stat::Affinity).unwrap_or(&0))
@@ -456,7 +462,7 @@ impl Catalog {
             {
                 return Err("武器属性超出范围".into());
             }
-            if panel.barrel_bonus != 0 {
+            if panel.attack_bonus != 0 {
                 panel.stats.insert(Stat::Attack, attack);
             }
         }

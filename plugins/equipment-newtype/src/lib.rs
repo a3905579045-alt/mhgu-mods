@@ -2,8 +2,6 @@
 extern crate alloc;
 
 #[cfg(all(target_arch = "arm", target_endian = "little"))]
-mod bowgun;
-#[cfg(all(target_arch = "arm", target_endian = "little"))]
 mod combat;
 #[cfg(all(target_arch = "arm", target_endian = "little"))]
 mod features;

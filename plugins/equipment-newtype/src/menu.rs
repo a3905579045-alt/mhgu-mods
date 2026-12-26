@@ -10,6 +10,7 @@ use equipment_newtype_core::{
 use mhgu_sdk::equipment_session as host;
 
 pub(crate) mod panels;
+pub(crate) mod widgets;
 
 pub(super) const SWITCH_LABEL: &str = "切换装备系统";
 
@@ -128,21 +129,24 @@ fn material(id: u16) -> String {
     mhgu_sdk::item::name(id).unwrap_or_else(|| format!("素材 #{id}"))
 }
 
-pub(crate) fn stat_name(stat: &Stat) -> String {
-    let element = |e: &Element| match e {
+pub(crate) fn element_name(e: Element) -> &'static str {
+    match e {
         Element::Fire => "火",
         Element::Water => "水",
         Element::Thunder => "雷",
         Element::Dragon => "龙",
         Element::Ice => "冰",
-    };
+    }
+}
+
+pub(crate) fn stat_name(stat: &Stat) -> String {
     match stat {
         Stat::Attack => "攻击力".into(),
         Stat::Defense => "防御力".into(),
         Stat::Affinity => "会心率".into(),
         Stat::Skill(name) => name.clone(),
-        Stat::Element(e) => element(e).into(),
-        Stat::Resistance(e) => format!("{}耐性", element(e)),
+        Stat::Element(e) => element_name(*e).into(),
+        Stat::Resistance(e) => format!("{}耐性", element_name(*e)),
         Stat::Ailment(a) => match a {
             Ailment::Poison => "毒",
             Ailment::Paralysis => "麻痹",

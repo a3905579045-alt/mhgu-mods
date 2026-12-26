@@ -100,6 +100,12 @@
 | [穿龙棍](../tonfa/newtype.json) | 4353、4354 | EX、连携积蓄 |
 | [爆速斧](../accel-axe/newtype.json) | 4609–4611、4865–4867 | 燃料消耗、自然回油 |
 
+## 内建特性的代码位置
+
+15 个内建特性按功能分为 9 个模块。[核心库](../../crates/equipment-newtype-core/src/weapon/mod.rs)负责字段、校验和结算，[插件](src/features/mod.rs)的同名模块负责特性明细、客制对比、摘要、专页以及写入 GU。比如改炮击等级范围看[炮击规则](../../crates/equipment-newtype-core/src/weapon/shelling.rs)，改炮击显示或表行换算看[炮击面板与写入](src/features/shelling.rs)。
+
+[菜单](src/menu/panels/paint/weapon.rs)统一处理翻页和扩展面板顺序。内建功能直接使用 Rust 模块，扩展插件沿用 [v1 面板接口](../../crates/equipment-newtype-api/README.md#武器专用面板)。[武器配置](weapons.md#内建特性模块)列出各模块对应的特性 ID。
+
 ## 构建与安装
 
 在仓库根目录运行。使用项目 Python 环境与现有 ARM Forge 工具链。只改内容或插件时可以复用同版 SDK。

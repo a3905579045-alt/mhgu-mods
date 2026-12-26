@@ -160,8 +160,8 @@ impl Combat {
                 return true;
             }
             // GU replaces both amounts even when a stance only changes attack.
-            if let Some((_, amount)) = &snapshot.weapon.offhand {
-                reply.amounts[1] = *amount;
+            if let Some(offhand) = &snapshot.weapon.offhand {
+                reply.amounts[1] = offhand.amount;
             }
             for (stat, &n) in self.battle.stats() {
                 let dest = match stat {

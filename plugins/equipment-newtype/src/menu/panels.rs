@@ -28,7 +28,7 @@ mod feedback;
 mod focus;
 use focus::list_step;
 mod gear;
-mod icons;
+pub(crate) mod icons;
 pub(crate) mod overlay;
 mod paint;
 pub(super) mod pointer;
