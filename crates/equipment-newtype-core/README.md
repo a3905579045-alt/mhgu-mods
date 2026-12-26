@@ -1,0 +1,89 @@
+# equipment-newtype-core
+
+[装备设计](../../docs/design/equipment-newtype.md) · [插件与回放](../../plugins/equipment-newtype/README.md) · [示例清单](../../plugins/equipment-newtype/content/base.json)
+
+独立的 `no_std + alloc` 计算库。宿主工具与 ARM 插件使用同一套定义和结算代码，无需连接游戏进程。
+
+- [内容](src/content.rs)和[特性](src/feature.rs)定义装备、孔位、珠子、技能、系列、配方和特性 Schema。普通装备可只提供基础面板。强化数组的第一个元素是 Lv.2 相对基础值的累计变化。
+- [原版武器特性](src/weapon.rs)由[内建模板](src/weapon/schema.rs)提供。只按本体结算，外观另存。武器插件通过自己的模板登记整数字段、显示名和参数键。示例、各类取值和客制组见[武器配置](../../plugins/equipment-newtype/weapons.md)。
+- [数值](src/stat.rs)按阶段分组。先加算，合并有理数倍率后向零取整，再加算。显式覆盖和删除互斥，技能和孔位只允许合法操作。具体顺序与改版示例见[流程测试](tests/flow.rs)。
+- [配装](src/loadout.rs)只计算穿戴实例及请求查看的面板。每个会话缓存至多 128 个单件面板，按实例 ID、定义、等级、实际词条、单一客制与各独立客制组区分。`tuning` 的键是组名，值是已生效的操作列表。撤销时移除对应键。镶嵌和幻化独立处理。[战斗](src/battle.rs)预先计算持刀与收刀属性，按事件索引派发。
+- [角色会话](src/session.rs)的预览只保存本次修改。确认时核对会话令牌、场景、进度和库存。由 `World` 负责 GU 模型、狩技、扣料和失败恢复。取消、切换角色或场景变更会使旧令牌失效。
+- [角色档](src/character.rs)按 ID 保存实例、解放的孔位及配装引用。[压缩](src/save.rs)使用一个带校验和的标准 Zstd 帧，限制文件和窗口各 2 MiB，JSON 上限为 8 MiB。格式版本与[按命名空间记录的迁移进度](src/migration.rs)分开保存。
+- [NTC v1](src/pack.rs)的 24 字节文件头依次为 `NTC\x01`、包信息长度、定义偏移、定义长度和 XXH64。三个 32 位整数及校验值使用小端序。校验范围从头部结束到文件结束。两个区段为带字段名的 CBOR，定义区按四字节对齐。单包上限为 4 MiB。编译时省略重复的内建模板，加载时根据特性 ID 和版本绑定。扩展模板留在各自 NTC 中。模板版本不符时拒绝计算相关实例，保留其存档记录。
+
+## 交易边界
+
+[命令预览](src/session/plan.rs)读取当前库存，仅生成修改清单。工房在[配方处理](src/session/plan/smithy.rs)中校验等级、素材与客制组，并将不适配的珠子计入同一次返还。[试穿](src/session/fitting.rs)和[配装组合查询](src/session/presets.rs)不提交修改。只有 `Session::confirm` 持有可修改的 `World`，负责重新核对、应用和失败回滚。文件格式和内容包版本保持不变。
+
+## 角色外观与组合
+
+在村庄或离线集会所调用 `Session::preview(command, world)`。用 `Preview::snapshot()` 显示候选配装，`Preview::edited(id)` 读取本次编辑的实例。确认时提交同一个 `Preview`，取消调用 `Session::cancel()`。每次新预览都会使旧令牌失效。
+
+工房可以用 `Session::fitting_snapshot(&preview)` 临时穿上候选装备，查看尚未生产或放在库存里的实例。试穿沿用其余已穿戴部件与角色防具幻化。确认生产或客制时只提交原来的修改，试穿不会触发额外换装，令牌失效后不能再次读取候选。
+
+防具生产表按配方的可选行名 `forge_series` 和装备部位排列，和系列效果判定独立。`Session::inspect_armor(recipe)` 可在缺料时试穿单件，只在预览中移除对应部位的幻化。它不会创建或替换交易令牌。生产仍须预览并确认 `Command::Forge`。
+
+| 操作 | 保存与读取 |
+| --- | --- |
+| `Command::ArmorAppearances(looks)` | 一次替换 `Save.armor_appearances`。键限头、身、腕、腰、脚，值为同部位装备定义 ID。省略部位显示本体，空表全部还原。换装、强化或暂时空出部位时保留选择 |
+| `Command::WeaponAppearance { item, definition }` | 按实例 ID 写入 `Instance.weapon_appearance`。仅接受同类外观，`None` 还原本体。可单独设置备用武器 |
+| `Command::Appearance { slot, definition }` | 单部位入口。防具修改角色对应部位，武器修改当前穿戴的实例。护石不接受外观 |
+| `Command::Style { style, arts, sp }` | `Outfit.style` 保留完整的 16 位风格编号。原版武器换同类时保留扩展风格，换类别时回到公会。独立武器固定使用专用风格。由 `World::weapon_slots` 校验当前类型和槽数 |
+| `Command::Remember(name)` | 追加当前实际穿戴、风格、狩技、SP 和镶嵌方案。同名组合可并存，按列表索引区分。组合只引用实例，既不保存外观也不占有珠子 |
+| `Command::Apply(index)` | 按目标实例的当前面板检查孔位。只允许调用空闲库存和这些目标实例上可卸下的珠子。缺珠或孔位失效时保持原状 |
+
+`Session::preset_snapshot(index)` 可查看缺珠方案，`Session::missing_decorations(index)` 返回各缺货 ID 和数量。两者只读，不产生或替换确认令牌。预览和套用均读取当前角色防具幻化和目标武器自己的最新外观。用 `Snapshot::appearance(slot)` 查询已穿戴部位的外观 ID，返回 `None` 表示显示本体。实际型号取自 `equipment_models`，显示型号取自 `models`。
+
+每件防具只提供一个固定的 `model`。同部位的装备各有独立 ID、名称、配方、成长和客制。α、β 仅是样例名称的一部分。战斗系列由 `series.members` 指定。
+
+`Save.armor_presets` 是角色自己保存的幻化组合。未保存过组合的旧档按空列表读取。每条 `ArmorPreset` 只记录名称和选定的防具外观 ID。缺省部位跟随本体。读取时保留缺少内容包的组合，选用时检查部件，不会静默删去缺失部位。
+
+- `Command::SaveArmorPreset { index, preset }` 保存当前搭配的副本。`None` 追加新组合，`Some(i)` 按索引改名或覆盖。保存时校验名称、持有情况和部位。
+- `Command::DeleteArmorPreset(i)` 删除指定记录。保存、覆盖和删除均不影响已应用的外观。
+- 选用组合只更新界面草稿。确认应用时提交 `Command::ArmorAppearances`。装备组合、武器外观和幻化组合分别保存。
+
+[武器树](src/view/tree.rs)从已绑定的 `craft`、`upgrade` 和 `upgrade.into` 配方生成按型号和等级去重的节点。构图保留每条配方键，按最长前置路径排列列，同型号连续强化共用一行。界面按本体类型筛选并在选择时绑定来源实例。构图发现环时返回错误。
+
+`Session::inspect_weapon(equipment, level, source)` 只为未满足前置或费用的节点计算试穿快照，无确认令牌。实际生产、强化和派生统一走 `Command::Forge`，派生时原实例改为目标 Lv.1。配方格式见[武器树与派生配方](../../plugins/equipment-newtype/weapons.md#武器树与派生配方)。
+
+## 装饰品与共用金钱
+
+`Decoration.color` 是可选的 RGB 三元组，三个分量取 0–255。散珠和镶入孔位后的珠体共用同一配色，未填写时按珠子等级取默认色。
+
+`Save.decorations` 只保存数量为正的空闲珠子。已镶嵌的珠子只存在于 `Instance.sockets`，换下装备不会返还。选珠时对库存调用 `Catalog::fits(item, panel, socket, jewel)`，按孔级和类别过滤。取下使用 `Command::Socket` 的 `jewel: None`。
+
+1. 库存页读取 `Decoration.name` 和单价 `sell_price`，单价为零或未配置时不能出售。用 `Command::SellDecoration { jewel, quantity }` 预览，确认框显示 `Preview::proceeds()`。金额为 `u32`，数量必须大于零且不得超过空闲库存，总价乘法溢出时拒绝。
+2. 预览和确认均调用 `World::check_credit(money)`，只检查当前猎人的共用钱包能否足额入账。确认时核心还会复核库存、单价与预览合计。
+3. `World::credit(money)` 须在写入前复核余额和 GU 上限，成功时一次足额入账，失败时保持原金额。两个方法默认拒绝出售。核心收到成功结果后原位扣珠，售完删除库存行。出售不调用 `debit` 或刷新模型。失败后旧令牌作废。
+
+## 技能与系列说明
+
+技能显示名读取 `Skill.name`，当前说明读取 `skill.levels[&level.active].description`。有效等级和贡献来源取自当前或候选 `Snapshot.skills`。系列按 `Series.name`、`Snapshot.counts` 和 `Series.bonuses` 的件数门槛显示 `Bonus.name` 与 `Bonus.description`。未凑齐时也可读取说明。
+
+火龙大剑提供 `skill.draw_element` 1 级，拔属珠每颗提供 1 级，合计上限 3 级。「拔刀术【属性】」按最终等级绑定一次。拔刀后 5 秒内，属性伤害分别提高 10%、20%、30%，提前收刀立即结束。物理伤害、异常积蓄和面板保持原值。光纹跟随外观。
+
+`Battle::advance` 按 GU 的 60 Hz 时间单位累计 `while.after_draw.seconds`，5 秒对应 300 单位。重复拔刀通知与模型重绑不重置时间。`element_damage_bonus` 以整数百分比提供给命中结算，定时条件不能修改缓存面板。外观不能提供战斗加成。
+
+匠珠与匠珠Ⅱ使用 GU 技能 84、83，由原版 `0xE1EEC` 在基础锋利度等级上加 1、2，最高 12 级。七色累计终点仍由武器客制提供。
+
+## 离线验收
+
+从仓库根目录运行全部核心测试，或用 `nt03` 等编号筛选[流程用例](tests/flow.rs)。
+
+```sh
+cargo test --offline --manifest-path crates/equipment-newtype-core/Cargo.toml
+cargo test --offline --manifest-path crates/equipment-newtype-core/Cargo.toml --test flow nt03
+cargo run --manifest-path crates/equipment-newtype-core/Cargo.toml --example compile -- plugins/equipment-newtype/content/base.json dist/base.ntc
+```
+
+| 编号 | 场景 |
+| --- | --- |
+| NT01、NT02 | 两把同款武器、多套组合、五部位混搭、α 与 β 独立强化和镶嵌、跨武器切换、取消、模型失败、空部位、读档及非法外观 |
+| NT03 | 工房生产火龙大剑、铠裂腿甲和 10 种珠子。按每页 7 项可验证两页数据。大剑 1、2、3 号孔为 4、2、1 级，腿甲 1 号孔为 3 级。验证每种珠子的实际技能、匠与七色锋利度客制共存 |
+| NT04、NT05 | 在用和备用武器的珠子隔离、缺珠组合预览与补齐、批量出售、售完、钱包变化、入账失败、金额溢出和重复提交 |
+| NT06、NT07 | 拔刀术【属性】移除、改由护石提供、多来源合并与封顶、计时边界、重绑与收刀重置。试珠说明更新，火龙两件和铠裂三件失效时清除奖励 |
+
+工房珠子配方为 `make_<ID>`。一级为 `attack`、`eye`，二级为 `guard`、`tenderizer`、`draw_element`，三级为 `handicraft`，四级为 `attack_2`、`eye_2`、`guard_2`、`handicraft_2`。生产上述两件装备和每种珠子各一颗共需 2,050 z 和 25 个铁矿石。
+
+编译器要求输出目录已存在。正式打包和安装使用[插件打包脚本](../../plugins/equipment-newtype/package.py)。

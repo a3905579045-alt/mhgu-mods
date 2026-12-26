@@ -1,0 +1,647 @@
+//! Declarative inputs. Classic tables and inventory are never scanned by this loader.
+use crate::{
+    Result,
+    battle::{Effect, Source},
+    character::{Instance, Slot},
+    feature::{Feature, FeatureTemplate},
+    stat::{Modifier, Stat, Stats, settle},
+};
+use alloc::{
+    collections::{BTreeMap, BTreeSet},
+    format,
+    string::{String, ToString},
+    vec::Vec,
+};
+use serde::{Deserialize, Serialize};
+
+pub type Table<T> = BTreeMap<String, T>;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Model {
+    pub kind: u16,
+    pub row: u16,
+    /// SDK weapon type and equipment ID, in a namespace separate from GU categories.
+    #[serde(default)]
+    pub registered: bool,
+    #[serde(default)]
+    pub level: u8,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Equipment {
+    pub slot: Slot,
+    pub name: String,
+    /// One-based GU icon rarity. By default the base model supplies it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rarity: Option<u8>,
+    #[serde(default)]
+    pub model: Option<Model>,
+    #[serde(default)]
+    pub stats: Stats,
+    /// Entry zero is the cumulative upgrade for Lv.2.
+    #[serde(default)]
+    pub growth: Vec<Vec<Modifier>>,
+    #[serde(default)]
+    pub socket_rules: BTreeMap<u16, SocketRule>,
+    #[serde(default)]
+    pub features: Table<Feature>,
+    #[serde(default)]
+    pub effects: Vec<Effect>,
+}
+
+impl Equipment {
+    fn bound(&self, templates: &Table<FeatureTemplate>) -> bool {
+        self.features
+            .iter()
+            .all(|(id, f)| templates.get(id).is_some_and(|t| t.version == f.version))
+    }
+
+    pub fn can_wear_appearance(&self, other: &Self) -> bool {
+        self.slot != Slot::Charm && self.same_kind(other)
+    }
+
+    pub(crate) fn same_kind(&self, other: &Self) -> bool {
+        self.slot == other.slot
+            && (self.slot != Slot::Weapon
+                || self.model.map(|m| (m.registered, m.kind))
+                    == other.model.map(|m| (m.registered, m.kind)))
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SocketRule {
+    pub min: u16,
+    pub max: u16,
+    #[serde(default)]
+    pub categories: BTreeSet<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Decoration {
+    /// Optional RGB tint for the gem, both loose and fitted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<[u8; 3]>,
+    #[serde(default)]
+    pub name: String,
+    /// GU zenny per loose jewel. Zero means that sales are disabled.
+    #[serde(default)]
+    pub sell_price: u32,
+    pub level: u16,
+    pub category: String,
+    pub stats: Stats,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Stack {
+    #[default]
+    Sum,
+    Highest,
+    Once,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Reward {
+    pub description: String,
+    pub modifiers: Vec<Modifier>,
+    pub effects: Vec<Effect>,
+    pub native_skills: Vec<u16>,
+    pub hit_affinity: Option<HitAffinity>,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HitAffinity {
+    pub min_zone: u8,
+    pub bonus: i16,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Skill {
+    #[serde(default)]
+    pub name: String,
+    pub cap: u16,
+    #[serde(default)]
+    pub stack: Stack,
+    #[serde(default)]
+    pub levels: BTreeMap<u16, Reward>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Bonus {
+    pub name: String,
+    pub description: String,
+    pub skills: Table<u16>,
+    pub caps: Table<u16>,
+    pub reward: Reward,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Series {
+    #[serde(default)]
+    pub name: String,
+    pub members: BTreeSet<String>,
+    pub bonuses: BTreeMap<u16, Bonus>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Cost {
+    pub money: u32,
+    pub materials: BTreeMap<u16, u32>,
+}
+
+/// A tuning recipe can be shared by every item declaring the given feature.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(untagged, deny_unknown_fields)]
+pub enum Target {
+    Item(String),
+    With {
+        feature: String,
+        #[serde(default)]
+        kind: Option<u16>,
+    },
+}
+
+impl Target {
+    pub fn matches(&self, name: &str, def: &Equipment, modifiers: &[Modifier]) -> bool {
+        match self {
+            Self::Item(id) => name == id,
+            Self::With { feature, kind } => {
+                def.features.contains_key(feature)
+                    && modifiers.iter().all(|m| match &m.stat {
+                        Stat::Feature(path) => def
+                            .features
+                            .get(&path.feature)
+                            .is_some_and(|f| field_at(&f.data, &path.path).is_some()),
+                        _ => true,
+                    })
+                    && kind.is_none_or(|k| def.model.is_some_and(|model| model.kind == k))
+            }
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, tag = "kind", rename_all = "snake_case")]
+pub enum Product {
+    Craft {
+        equipment: String,
+    },
+    Decorate {
+        jewel: String,
+    },
+    Upgrade {
+        equipment: String,
+        level: u16,
+        #[serde(default)]
+        into: Option<String>,
+    },
+    Augment {
+        equipment: Target,
+        modifiers: Vec<Modifier>,
+        /// Only replace the selected customization. No group denotes the original augmentation.
+        #[serde(default)]
+        group: Option<String>,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Recipe {
+    /// Optional armor smithy row label. Has no bearing on set bonuses.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub forge_series: Option<String>,
+    #[serde(default)]
+    pub name: Option<String>,
+    pub cost: Cost,
+    #[serde(default)]
+    pub rank: u16,
+    pub product: Product,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Catalog {
+    pub starter: BTreeMap<Slot, String>,
+    pub equipment: Table<Equipment>,
+    pub decorations: Table<Decoration>,
+    pub skills: Table<Skill>,
+    pub series: Table<Series>,
+    pub recipes: Table<Recipe>,
+    pub templates: Table<FeatureTemplate>,
+    pub migrations: Table<Vec<crate::migration::Migration>>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Panel {
+    /// Already included in the displayed attack. GU applies it to raw attack itself.
+    pub(crate) barrel_bonus: i32,
+    pub stats: Stats,
+    pub features: Table<Feature>,
+}
+
+impl Panel {
+    pub fn socket(&self, id: u16) -> Option<u16> {
+        self.stats
+            .get(&Stat::SocketLevel(id))
+            .and_then(|&n| u16::try_from(n).ok())
+    }
+
+    /// Only fields which really exist on this instance are eligible for modification.
+    pub(crate) fn apply<'a>(
+        &mut self,
+        catalog: &Catalog,
+        modifiers: impl IntoIterator<Item = &'a Modifier>,
+        optional: bool,
+    ) -> Result<()> {
+        let mut applied = Vec::new();
+        for m in modifiers {
+            if let Stat::Feature(key) = &m.stat {
+                let Some(feature) = self.features.get(&key.feature) else {
+                    if optional {
+                        continue;
+                    }
+                    return Err(format!("missing feature {}", key.feature));
+                };
+                let template = catalog.template(&key.feature)?;
+                let field = template.field(&key.path)?;
+                if !m.operations.iter().all(|op| field.allows(op.name())) {
+                    return Err(format!("read-only operation {:?}", key.path));
+                }
+                let Some(value) = field_at(&feature.data, &key.path) else {
+                    if optional {
+                        continue;
+                    }
+                    return Err(format!("missing field {:?}", key.path));
+                };
+                let n = value
+                    .as_i64()
+                    .and_then(|v| i32::try_from(v).ok())
+                    .ok_or("expected integer field")?;
+                self.stats.insert(m.stat.clone(), n);
+            }
+            applied.push(m);
+        }
+        if applied.is_empty() {
+            return Ok(());
+        }
+        self.stats = settle(&self.stats, applied)?;
+        for (stat, &value) in &self.stats {
+            if let Stat::Feature(key) = stat {
+                let feature = self
+                    .features
+                    .get_mut(&key.feature)
+                    .ok_or("missing feature")?;
+                let mut node = &mut feature.data;
+                for name in &key.path {
+                    node = if node.is_array() {
+                        node.get_mut(name.parse::<usize>().map_err(|_| "expected array index")?)
+                    } else {
+                        node.get_mut(name)
+                    }
+                    .ok_or("missing field")?;
+                }
+                *node = value.into();
+            }
+        }
+        for (name, feature) in &mut self.features {
+            if self
+                .stats
+                .keys()
+                .any(|s| matches!(s,Stat::Feature(k) if k.feature==*name))
+            {
+                catalog.template(name)?.validate(feature)?;
+            }
+        }
+        self.stats.retain(|k, _| !matches!(k, Stat::Feature(_)));
+        Ok(())
+    }
+}
+
+fn field_at<'a>(
+    mut value: &'a serde_json::Value,
+    path: &[String],
+) -> Option<&'a serde_json::Value> {
+    for name in path {
+        value = if value.is_array() {
+            value.get(name.parse::<usize>().ok()?)?
+        } else {
+            value.get(name)?
+        };
+    }
+    Some(value)
+}
+
+impl Catalog {
+    pub fn from_json(bytes: &[u8]) -> Result<Self> {
+        let mut catalog: Self = crate::pack::parse_json(bytes)?;
+        crate::weapon::bind_templates(&mut catalog)?;
+        catalog.validate()?;
+        Ok(catalog)
+    }
+    pub fn definition(&self, item: &Instance) -> Result<&Equipment> {
+        self.equipment
+            .get(&item.equipment)
+            .ok_or_else(|| format!("missing definition {}", item.equipment))
+    }
+    fn template(&self, id: &str) -> Result<&FeatureTemplate> {
+        self.templates
+            .get(id)
+            .ok_or_else(|| format!("missing template {id}"))
+    }
+    pub fn panel(&self, item: &Instance) -> Result<Panel> {
+        let definition = self.definition(item)?;
+        for (name, feature) in &definition.features {
+            if self.template(name)?.version != feature.version {
+                return Err(format!("incompatible feature {name}"));
+            }
+        }
+        let mut panel = Panel {
+            barrel_bonus: 0,
+            stats: definition.stats.clone(),
+            features: definition.features.clone(),
+        };
+        if item.level == 0 {
+            return Err("invalid upgrade level".into());
+        }
+        if item.level > 1 {
+            let mods = definition
+                .growth
+                .get(usize::from(item.level) - 2)
+                .ok_or("invalid upgrade level")?;
+            panel.apply(self, mods, false)?;
+        }
+        let all = item
+            .modifiers
+            .iter()
+            .chain(&item.augment)
+            .chain(item.tuning.values().flatten());
+        for m in all.clone() {
+            if let Stat::SocketLevel(id) = m.stat
+                && !definition.stats.contains_key(&m.stat)
+                && !definition.socket_rules.contains_key(&id)
+            {
+                return Err(format!("unknown socket {id}"));
+            }
+        }
+        panel.apply(self, all, false)?;
+        for (stat, &n) in &panel.stats {
+            match stat {
+                Stat::SocketLevel(id) => {
+                    let level = u16::try_from(n).map_err(|_| "socket level out of range")?;
+                    if *id == 0
+                        || level == 0
+                        || definition
+                            .socket_rules
+                            .get(id)
+                            .is_some_and(|rule| !(rule.min..=rule.max).contains(&level))
+                    {
+                        return Err(format!("invalid socket {id} level {n}"));
+                    }
+                }
+                Stat::Skill(id) if n < 0 || !self.skills.contains_key(id) => {
+                    return Err(format!("invalid skill {id}"));
+                }
+                _ => {}
+            }
+        }
+        if definition.slot == Slot::Weapon
+            && let Some(model) = definition.model
+        {
+            let weapon = crate::weapon::Weapon::resolve(model, &panel.features, &self.templates)?;
+            let raw = panel.stats.get(&Stat::Attack).copied().unwrap_or(0);
+            panel.barrel_bonus = weapon.barrel_bonus(raw);
+            let attack = raw
+                .checked_add(panel.barrel_bonus)
+                .ok_or("攻击力超出范围")?;
+            if !(0..=32767).contains(&attack)
+                || item.level > 32
+                || !(-128..=127).contains(panel.stats.get(&Stat::Affinity).unwrap_or(&0))
+                || !(0..=255).contains(panel.stats.get(&Stat::Defense).unwrap_or(&0))
+            {
+                return Err("武器属性超出范围".into());
+            }
+            if panel.barrel_bonus != 0 {
+                panel.stats.insert(Stat::Attack, attack);
+            }
+        }
+        Ok(panel)
+    }
+
+    /// Use this same level and category check to filter the inlay picker.
+    pub fn fits(&self, item: &Instance, panel: &Panel, id: u16, jewel: &str) -> Result<bool> {
+        let jewel = self
+            .decorations
+            .get(jewel)
+            .ok_or_else(|| format!("missing decoration {jewel}"))?;
+        let rule = self.definition(item)?.socket_rules.get(&id);
+        Ok(panel.socket(id).is_some_and(|level| level >= jewel.level)
+            && rule
+                .is_none_or(|r| r.categories.is_empty() || r.categories.contains(&jewel.category)))
+    }
+
+    pub fn validate(&mut self) -> Result<()> {
+        self.validate_migrations()?;
+        for (name, template) in &self.templates {
+            if !name.contains(':') || template.id != *name || template.version == 0 {
+                return Err(format!("invalid feature template {name}"));
+            }
+            for (key, field) in &template.fields {
+                if let Some(tag) = &field.parameter
+                    && (template.registered_kind.is_none()
+                        || tag.len() != 4
+                        || !tag.bytes().all(|b| b.is_ascii_graphic())
+                        || !matches!(field.kind, crate::feature::FieldKind::Int { .. }))
+                {
+                    return Err(format!("{name}.{key}: invalid registered weapon parameter"));
+                }
+            }
+        }
+        for (slot, id) in &self.starter {
+            if self.equipment.get(id).map(|e| e.slot) != Some(*slot) {
+                return Err(format!("invalid starter {id}"));
+            }
+        }
+        for (id, def) in &mut self.equipment {
+            if id.is_empty() || def.name.is_empty() {
+                return Err("empty equipment id or name".into());
+            }
+            if def.rarity.is_some_and(|n| !(1..=11).contains(&n)) {
+                return Err(format!("{id}: equipment rarity must be 1..=11"));
+            }
+            if def
+                .model
+                .is_some_and(|m| m.registered && def.slot != Slot::Weapon)
+            {
+                return Err(format!("{id}: invalid model slot"));
+            }
+            for (name, feature) in &mut def.features {
+                if let Some(template) = self
+                    .templates
+                    .get(name)
+                    .filter(|t| t.version == feature.version)
+                {
+                    if template.registered_kind.is_some_and(|kind| {
+                        def.slot != Slot::Weapon
+                            || !def
+                                .model
+                                .is_some_and(|model| model.registered && model.kind == kind)
+                    }) {
+                        return Err(format!("{id}: wrong weapon type for {name}"));
+                    }
+                    template
+                        .validate(feature)
+                        .map_err(|e| format!("{id}.{name}: {e}"))?;
+                }
+            }
+            for (&socket, rule) in &def.socket_rules {
+                if socket == 0 || rule.min == 0 || rule.max < rule.min {
+                    return Err(format!("invalid socket rule {id}"));
+                }
+            }
+            for effect in &def.effects {
+                effect.validate(&[Source::Equipment, Source::Appearance])?;
+            }
+            for mods in &def.growth {
+                for m in mods {
+                    m.validate()?;
+                    if let Stat::SocketLevel(key) = m.stat
+                        && !def.stats.contains_key(&m.stat)
+                        && !def.socket_rules.contains_key(&key)
+                    {
+                        return Err(format!("unknown growth socket {key}"));
+                    }
+                }
+            }
+        }
+        for (id, def) in &self.equipment {
+            if def.bound(&self.templates) {
+                let mut item = Instance::new(1, id);
+                for index in 0..=def.growth.len() {
+                    item.level = u16::try_from(index + 1).map_err(|_| "too many levels")?;
+                    self.panel(&item).map_err(|e| format!("{id}: {e}"))?;
+                }
+            }
+        }
+        for (id, j) in &self.decorations {
+            if j.level == 0
+                || j.stats.iter().any(|(key, n)| match key {
+                    Stat::SocketLevel(_) | Stat::Feature(_) => true,
+                    Stat::Skill(skill) => !self.skills.contains_key(skill) || *n <= 0,
+                    _ => false,
+                })
+            {
+                return Err(format!("invalid jewel {id}"));
+            }
+        }
+        for (id, skill) in &self.skills {
+            if skill.cap == 0 || skill.levels.contains_key(&0) {
+                return Err(format!("invalid skill {id}"));
+            }
+            for reward in skill.levels.values() {
+                reward.validate(Source::Skill)?;
+            }
+        }
+        for (id, set) in &self.series {
+            for (&pieces, bonus) in &set.bonuses {
+                if pieces == 0
+                    || pieces > 7
+                    || bonus
+                        .skills
+                        .keys()
+                        .chain(bonus.caps.keys())
+                        .any(|s| !self.skills.contains_key(s))
+                {
+                    return Err(format!("invalid set bonus {id}"));
+                }
+                bonus.reward.validate(Source::SetBonus)?;
+            }
+        }
+        for (id, recipe) in &self.recipes {
+            let invalid = || format!("invalid recipe {id}");
+            if recipe
+                .cost
+                .materials
+                .iter()
+                .any(|(&i, &q)| i == 0 || q == 0)
+            {
+                return Err(invalid());
+            }
+            match &recipe.product {
+                Product::Craft { equipment } => {
+                    self.equipment.get(equipment).ok_or_else(invalid)?;
+                }
+                Product::Decorate { jewel } => {
+                    self.decorations.get(jewel).ok_or_else(invalid)?;
+                }
+                Product::Upgrade {
+                    equipment,
+                    level,
+                    into,
+                } => {
+                    let def = self.equipment.get(equipment).ok_or_else(invalid)?;
+                    if *level == 0
+                        || usize::from(*level) > def.growth.len() + usize::from(into.is_some())
+                        || into.as_ref().is_some_and(|to| {
+                            self.equipment.get(to).is_none_or(|target| {
+                                !def.same_kind(target)
+                                    || (def.slot == Slot::Weapon && to == equipment)
+                            })
+                        })
+                    {
+                        return Err(invalid());
+                    }
+                }
+                Product::Augment {
+                    equipment,
+                    modifiers,
+                    group,
+                } => {
+                    if group.as_ref().is_some_and(|key| key.trim().is_empty()) {
+                        return Err(invalid());
+                    }
+                    let mut matched = false;
+                    for (name, def) in &self.equipment {
+                        if !equipment.matches(name, def, modifiers) {
+                            continue;
+                        }
+                        matched = true;
+                        if def.bound(&self.templates) {
+                            let mut item = Instance::new(1, name);
+                            item.augment = modifiers.clone();
+                            self.panel(&item).map_err(|e| format!("{id}.{name}: {e}"))?;
+                        }
+                    }
+                    if !matched {
+                        return Err(invalid());
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+impl Reward {
+    fn validate(&self, source: Source) -> Result<()> {
+        if self.native_skills.contains(&0) || self.hit_affinity.is_some_and(|a| a.min_zone == 0) {
+            return Err("invalid native skill or hitzone".into());
+        }
+        for m in &self.modifiers {
+            m.validate()?;
+            if matches!(m.stat, Stat::SocketLevel(_) | Stat::Skill(_)) {
+                return Err("reward changes skill or socket".to_string());
+            }
+        }
+        for effect in &self.effects {
+            effect.validate(&[source])?;
+        }
+        Ok(())
+    }
+}

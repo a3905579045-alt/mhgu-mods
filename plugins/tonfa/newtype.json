@@ -1,0 +1,151 @@
+{
+  "manifest": {"namespace": "tonfa", "version": 1},
+  "definitions": {
+    "templates": {
+      "tonfa:ex": {
+        "id": "tonfa:ex",
+        "version": 1,
+        "registered_kind": 17,
+        "fields": {
+          "gain_pct": {
+            "type": "int",
+            "label": "EX 积蓄 %",
+            "parameter": "TFEX",
+            "default": 100,
+            "min": 1,
+            "max": 500,
+            "modifiable": true,
+            "operations": ["Add", "Override"]
+          },
+          "combo_pct": {
+            "type": "int",
+            "label": "连携积蓄 %",
+            "parameter": "TFCB",
+            "default": 100,
+            "min": 1,
+            "max": 500,
+            "modifiable": true,
+            "operations": ["Add", "Override"]
+          }
+        }
+      }
+    },
+    "equipment": {
+      "tonfa_4353": {
+        "slot": "weapon",
+        "name": "试作型穿龙棍",
+        "model": {"registered": true, "kind": 17, "row": 4353},
+        "stats": {"attack": 100},
+        "features": {
+          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
+          "melee:sharpness": {"version": 1, "data": {"curve": 12, "level": 0}},
+          "tonfa:ex": {"version": 1, "data": {}}
+        },
+        "growth": [
+          [
+            {"stat": "attack", "operations": [{"op": "Add", "value": 10}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["level"]}, "operations": [{"op": "Override", "value": 5}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["curve"]}, "operations": [{"op": "Override", "value": 17}]}
+          ],
+          [
+            {"stat": "attack", "operations": [{"op": "Add", "value": 40}]},
+            {"stat": "socket.1", "operations": [{"op": "Override", "value": 1}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["level"]}, "operations": [{"op": "Override", "value": 7}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["curve"]}, "operations": [{"op": "Override", "value": 13}]}
+          ],
+          [
+            {"stat": "attack", "operations": [{"op": "Add", "value": 70}]},
+            {"stat": "socket.1", "operations": [{"op": "Override", "value": 1}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["level"]}, "operations": [{"op": "Override", "value": 9}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["curve"]}, "operations": [{"op": "Override", "value": 16}]}
+          ],
+          [
+            {"stat": "attack", "operations": [{"op": "Add", "value": 110}]},
+            {"stat": "socket.1", "operations": [{"op": "Override", "value": 1}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["level"]}, "operations": [{"op": "Override", "value": 9}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["curve"]}, "operations": [{"op": "Override", "value": 18}]}
+          ],
+          [
+            {"stat": "attack", "operations": [{"op": "Add", "value": 140}]},
+            {"stat": "socket.1", "operations": [{"op": "Override", "value": 1}]},
+            {"stat": "socket.2", "operations": [{"op": "Override", "value": 1}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["level"]}, "operations": [{"op": "Override", "value": 9}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["curve"]}, "operations": [{"op": "Override", "value": 68}]}
+          ],
+          [
+            {"stat": "attack", "operations": [{"op": "Add", "value": 190}]},
+            {"stat": "socket.1", "operations": [{"op": "Override", "value": 1}]},
+            {"stat": "socket.2", "operations": [{"op": "Override", "value": 1}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["level"]}, "operations": [{"op": "Override", "value": 10}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["curve"]}, "operations": [{"op": "Override", "value": 14}]}
+          ],
+          [
+            {"stat": "attack", "operations": [{"op": "Add", "value": 220}]},
+            {"stat": "socket.1", "operations": [{"op": "Override", "value": 1}]},
+            {"stat": "socket.2", "operations": [{"op": "Override", "value": 1}]},
+            {"stat": "socket.3", "operations": [{"op": "Override", "value": 1}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["level"]}, "operations": [{"op": "Override", "value": 10}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["curve"]}, "operations": [{"op": "Override", "value": 129}]}
+          ]
+        ],
+        "socket_rules": {"1": {"min": 1, "max": 4}, "2": {"min": 1, "max": 4}, "3": {"min": 1, "max": 4}}
+      },
+      "tonfa_4354": {
+        "slot": "weapon",
+        "name": "死兆･加利",
+        "model": {"registered": true, "kind": 17, "row": 4354},
+        "stats": {"attack": 280, "affinity": -15, "socket.1": 1, "socket.2": 1, "socket.3": 1},
+        "features": {
+          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
+          "melee:sharpness": {"version": 1, "data": {"curve": 131, "level": 10}},
+          "tonfa:ex": {"version": 1, "data": {}}
+        },
+        "growth": [
+          [{"stat": "attack", "operations": [{"op": "Add", "value": 20}]}],
+          [{"stat": "attack", "operations": [{"op": "Add", "value": 40}]}],
+          [
+            {"stat": "attack", "operations": [{"op": "Add", "value": 60}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["level"]}, "operations": [{"op": "Override", "value": 12}]}
+          ]
+        ]
+      }
+    },
+    "recipes": {
+      "derive_tonfa_4353_tonfa_4354": {"cost": {"money": 748450, "materials": {"1380": 3, "1385": 2, "1377": 4}}, "product": {"kind": "upgrade", "equipment": "tonfa_4353", "level": 5, "into": "tonfa_4354"}},
+      "upgrade_tonfa_4353_1": {"cost": {"money": 200, "materials": {"9": 1}}, "product": {"kind": "upgrade", "equipment": "tonfa_4353", "level": 1}},
+      "upgrade_tonfa_4353_2": {"cost": {"money": 300, "materials": {"9": 1}}, "product": {"kind": "upgrade", "equipment": "tonfa_4353", "level": 2}},
+      "upgrade_tonfa_4353_3": {"cost": {"money": 400, "materials": {"9": 1}}, "product": {"kind": "upgrade", "equipment": "tonfa_4353", "level": 3}},
+      "upgrade_tonfa_4353_4": {"cost": {"money": 500, "materials": {"9": 1}}, "product": {"kind": "upgrade", "equipment": "tonfa_4353", "level": 4}},
+      "upgrade_tonfa_4353_5": {"cost": {"money": 600, "materials": {"9": 1}}, "product": {"kind": "upgrade", "equipment": "tonfa_4353", "level": 5}},
+      "upgrade_tonfa_4353_6": {"cost": {"money": 700, "materials": {"9": 1}}, "product": {"kind": "upgrade", "equipment": "tonfa_4353", "level": 6}},
+      "upgrade_tonfa_4353_7": {"cost": {"money": 800, "materials": {"9": 1}}, "product": {"kind": "upgrade", "equipment": "tonfa_4353", "level": 7}},
+      "make_tonfa_4353": {"cost": {"money": 150, "materials": {"9": 1}}, "product": {"kind": "craft", "equipment": "tonfa_4353"}},
+      "upgrade_tonfa_4354_1": {"cost": {"money": 1000000, "materials": {"1385": 3, "1388": 2, "1377": 4}}, "product": {"kind": "upgrade", "equipment": "tonfa_4354", "level": 1}},
+      "upgrade_tonfa_4354_2": {"cost": {"money": 1500000, "materials": {"1388": 4, "1380": 4, "1390": 1}}, "product": {"kind": "upgrade", "equipment": "tonfa_4354", "level": 2}},
+      "upgrade_tonfa_4354_3": {"cost": {"money": 2000000, "materials": {"1391": 1, "1385": 5, "1388": 3, "1390": 2}}, "product": {"kind": "upgrade", "equipment": "tonfa_4354", "level": 3}},
+      "make_tonfa_4354": {"cost": {"money": 750000, "materials": {"1380": 3, "1385": 2, "1377": 4}}, "product": {"kind": "craft", "equipment": "tonfa_4354"}},
+      "tonfa_ex_150": {
+        "name": "EX 积蓄 150%",
+        "cost": {"money": 110},
+        "product": {
+          "kind": "augment",
+          "equipment": {"feature": "tonfa:ex"},
+          "group": "tonfa_ex",
+          "modifiers": [{"stat": {"feature": "tonfa:ex", "path": ["gain_pct"]}, "operations": [{"op": "Override", "value": 150}]}]
+        }
+      },
+      "tonfa_ex_remove": {"name": "撤销EX 积蓄", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "tonfa:ex"}, "group": "tonfa_ex", "modifiers": []}},
+      "tonfa_combo_125": {
+        "name": "连携积蓄 125%",
+        "cost": {"money": 110},
+        "product": {
+          "kind": "augment",
+          "equipment": {"feature": "tonfa:ex"},
+          "group": "tonfa_combo",
+          "modifiers": [{"stat": {"feature": "tonfa:ex", "path": ["combo_pct"]}, "operations": [{"op": "Override", "value": 125}]}]
+        }
+      },
+      "tonfa_combo_remove": {"name": "撤销连携积蓄", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "tonfa:ex"}, "group": "tonfa_combo", "modifiers": []}}
+    }
+  }
+}

@@ -1,0 +1,249 @@
+{
+  "manifest": {"namespace": "accel-axe", "version": 1},
+  "definitions": {
+    "templates": {
+      "accel_axe:booster": {
+        "id": "accel_axe:booster",
+        "version": 1,
+        "registered_kind": 18,
+        "fields": {
+          "cost_pct": {
+            "type": "int",
+            "label": "燃料消耗 %",
+            "parameter": "AXCT",
+            "default": 100,
+            "min": 1,
+            "max": 500,
+            "modifiable": true,
+            "operations": ["Add", "Override"]
+          },
+          "regen_pct": {
+            "type": "int",
+            "label": "自然回油 %",
+            "parameter": "AXRG",
+            "default": 100,
+            "min": 1,
+            "max": 500,
+            "modifiable": true,
+            "operations": ["Add", "Override"]
+          }
+        }
+      }
+    },
+    "equipment": {
+      "accel_axe_4609": {
+        "slot": "weapon",
+        "name": "试作型爆速斧",
+        "model": {"registered": true, "kind": 18, "row": 4609},
+        "stats": {"attack": 110, "socket.1": 1},
+        "features": {
+          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
+          "melee:sharpness": {"version": 1, "data": {"curve": 12, "level": 0}},
+          "accel_axe:booster": {"version": 1, "data": {}}
+        },
+        "growth": [
+          [
+            {"stat": "attack", "operations": [{"op": "Add", "value": 30}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["level"]}, "operations": [{"op": "Override", "value": 5}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["curve"]}, "operations": [{"op": "Override", "value": 17}]}
+          ],
+          [
+            {"stat": "attack", "operations": [{"op": "Add", "value": 70}]},
+            {"stat": "socket.2", "operations": [{"op": "Override", "value": 1}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["level"]}, "operations": [{"op": "Override", "value": 7}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["curve"]}, "operations": [{"op": "Override", "value": 13}]}
+          ],
+          [
+            {"stat": "attack", "operations": [{"op": "Add", "value": 110}]},
+            {"stat": "socket.2", "operations": [{"op": "Override", "value": 1}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["level"]}, "operations": [{"op": "Override", "value": 9}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["curve"]}, "operations": [{"op": "Override", "value": 16}]}
+          ],
+          [
+            {"stat": "attack", "operations": [{"op": "Add", "value": 150}]},
+            {"stat": "socket.2", "operations": [{"op": "Override", "value": 1}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["level"]}, "operations": [{"op": "Override", "value": 9}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["curve"]}, "operations": [{"op": "Override", "value": 18}]}
+          ],
+          [
+            {"stat": "attack", "operations": [{"op": "Add", "value": 190}]},
+            {"stat": "socket.2", "operations": [{"op": "Override", "value": 1}]},
+            {"stat": "socket.3", "operations": [{"op": "Override", "value": 1}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["level"]}, "operations": [{"op": "Override", "value": 10}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["curve"]}, "operations": [{"op": "Override", "value": 14}]}
+          ],
+          [
+            {"stat": "attack", "operations": [{"op": "Add", "value": 220}]},
+            {"stat": "socket.2", "operations": [{"op": "Override", "value": 1}]},
+            {"stat": "socket.3", "operations": [{"op": "Override", "value": 1}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["level"]}, "operations": [{"op": "Override", "value": 10}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["curve"]}, "operations": [{"op": "Override", "value": 129}]}
+          ]
+        ],
+        "socket_rules": {"2": {"min": 1, "max": 4}, "3": {"min": 1, "max": 4}}
+      },
+      "accel_axe_4610": {
+        "slot": "weapon",
+        "name": "豪火爆速斧",
+        "model": {"registered": true, "kind": 18, "row": 4610},
+        "stats": {"attack": 170, "element.fire": 24, "socket.1": 1},
+        "features": {
+          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
+          "melee:sharpness": {"version": 1, "data": {"curve": 13, "level": 7}},
+          "accel_axe:booster": {"version": 1, "data": {}}
+        },
+        "growth": [
+          [
+            {"stat": "attack", "operations": [{"op": "Add", "value": 60}]},
+            {"stat": "element.fire", "operations": [{"op": "Add", "value": 8}]},
+            {"stat": "socket.2", "operations": [{"op": "Override", "value": 1}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["level"]}, "operations": [{"op": "Override", "value": 9}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["curve"]}, "operations": [{"op": "Override", "value": 18}]}
+          ],
+          [
+            {"stat": "attack", "operations": [{"op": "Add", "value": 140}]},
+            {"stat": "element.fire", "operations": [{"op": "Add", "value": 18}]},
+            {"stat": "socket.2", "operations": [{"op": "Override", "value": 1}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["level"]}, "operations": [{"op": "Override", "value": 10}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["curve"]}, "operations": [{"op": "Override", "value": 129}]}
+          ]
+        ],
+        "socket_rules": {"2": {"min": 1, "max": 4}}
+      },
+      "accel_axe_4611": {
+        "slot": "weapon",
+        "name": "迅雷爆速斧",
+        "model": {"registered": true, "kind": 18, "row": 4611},
+        "stats": {"attack": 200, "affinity": 10, "element.thunder": 28, "socket.1": 1, "socket.2": 1},
+        "features": {
+          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
+          "melee:sharpness": {"version": 1, "data": {"curve": 16, "level": 9}},
+          "accel_axe:booster": {"version": 1, "data": {}}
+        },
+        "growth": [
+          [
+            {"stat": "affinity", "operations": [{"op": "Add", "value": 5}]},
+            {"stat": "attack", "operations": [{"op": "Add", "value": 70}]},
+            {"stat": "element.thunder", "operations": [{"op": "Add", "value": 8}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["level"]}, "operations": [{"op": "Override", "value": 10}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["curve"]}, "operations": [{"op": "Override", "value": 14}]}
+          ],
+          [
+            {"stat": "affinity", "operations": [{"op": "Add", "value": 5}]},
+            {"stat": "attack", "operations": [{"op": "Add", "value": 120}]},
+            {"stat": "element.thunder", "operations": [{"op": "Add", "value": 17}]},
+            {"stat": "socket.3", "operations": [{"op": "Override", "value": 1}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["level"]}, "operations": [{"op": "Override", "value": 10}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["curve"]}, "operations": [{"op": "Override", "value": 129}]}
+          ]
+        ],
+        "socket_rules": {"3": {"min": 1, "max": 4}}
+      },
+      "accel_axe_4865": {
+        "slot": "weapon",
+        "name": "霸玉･冰牙爆速斧",
+        "model": {"registered": true, "kind": 18, "row": 4865},
+        "stats": {"attack": 220, "affinity": 20, "element.ice": 30, "socket.1": 1, "socket.2": 1},
+        "features": {
+          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
+          "melee:sharpness": {"version": 1, "data": {"curve": 18, "level": 9}},
+          "accel_axe:booster": {"version": 1, "data": {}}
+        },
+        "growth": [
+          [
+            {"stat": "affinity", "operations": [{"op": "Add", "value": 5}]},
+            {"stat": "attack", "operations": [{"op": "Add", "value": 90}]},
+            {"stat": "element.ice", "operations": [{"op": "Add", "value": 12}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["level"]}, "operations": [{"op": "Override", "value": 10}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["curve"]}, "operations": [{"op": "Override", "value": 131}]}
+          ]
+        ]
+      },
+      "accel_axe_4866": {
+        "slot": "weapon",
+        "name": "霸玉･极炎爆速斧",
+        "model": {"registered": true, "kind": 18, "row": 4866},
+        "stats": {"attack": 300, "affinity": 10, "element.fire": 40, "socket.1": 1, "socket.2": 1, "socket.3": 1},
+        "features": {
+          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
+          "melee:sharpness": {"version": 1, "data": {"curve": 131, "level": 10}},
+          "accel_axe:booster": {"version": 1, "data": {}}
+        },
+        "growth": [
+          [
+            {"stat": "affinity", "operations": [{"op": "Add", "value": 5}]},
+            {"stat": "attack", "operations": [{"op": "Add", "value": 40}]},
+            {"stat": "element.fire", "operations": [{"op": "Add", "value": 8}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["level"]}, "operations": [{"op": "Override", "value": 12}]}
+          ]
+        ]
+      },
+      "accel_axe_4867": {
+        "slot": "weapon",
+        "name": "霸玉･天翔爆速斧",
+        "model": {"registered": true, "kind": 18, "row": 4867},
+        "stats": {"attack": 320, "affinity": 20, "socket.1": 1, "socket.2": 1, "socket.3": 1},
+        "features": {
+          "native:special": {"version": 1, "data": {"skill": 0, "named": 0}},
+          "melee:sharpness": {"version": 1, "data": {"curve": 131, "level": 10}},
+          "accel_axe:booster": {"version": 1, "data": {}}
+        },
+        "growth": [
+          [
+            {"stat": "affinity", "operations": [{"op": "Add", "value": 5}]},
+            {"stat": "attack", "operations": [{"op": "Add", "value": 30}]},
+            {"stat": {"feature": "melee:sharpness", "path": ["level"]}, "operations": [{"op": "Override", "value": 12}]}
+          ]
+        ]
+      }
+    },
+    "recipes": {
+      "derive_accel_axe_4609_accel_axe_4610": {"cost": {"money": 100, "materials": {"9": 1}}, "product": {"kind": "upgrade", "equipment": "accel_axe_4609", "level": 2, "into": "accel_axe_4610"}},
+      "derive_accel_axe_4609_accel_axe_4611": {"cost": {"money": 100, "materials": {"9": 1}}, "product": {"kind": "upgrade", "equipment": "accel_axe_4609", "level": 2, "into": "accel_axe_4611"}},
+      "derive_accel_axe_4609_accel_axe_4865": {"cost": {"money": 100, "materials": {"9": 1}}, "product": {"kind": "upgrade", "equipment": "accel_axe_4609", "level": 3, "into": "accel_axe_4865"}},
+      "derive_accel_axe_4610_accel_axe_4866": {"cost": {"money": 100, "materials": {"9": 1}}, "product": {"kind": "upgrade", "equipment": "accel_axe_4610", "level": 2, "into": "accel_axe_4866"}},
+      "derive_accel_axe_4611_accel_axe_4867": {"cost": {"money": 100, "materials": {"9": 1}}, "product": {"kind": "upgrade", "equipment": "accel_axe_4611", "level": 2, "into": "accel_axe_4867"}},
+      "upgrade_accel_axe_4609_1": {"cost": {"money": 200, "materials": {"9": 1}}, "product": {"kind": "upgrade", "equipment": "accel_axe_4609", "level": 1}},
+      "upgrade_accel_axe_4609_2": {"cost": {"money": 300, "materials": {"9": 1}}, "product": {"kind": "upgrade", "equipment": "accel_axe_4609", "level": 2}},
+      "upgrade_accel_axe_4609_3": {"cost": {"money": 400, "materials": {"9": 1}}, "product": {"kind": "upgrade", "equipment": "accel_axe_4609", "level": 3}},
+      "upgrade_accel_axe_4609_4": {"cost": {"money": 500, "materials": {"9": 1}}, "product": {"kind": "upgrade", "equipment": "accel_axe_4609", "level": 4}},
+      "upgrade_accel_axe_4609_5": {"cost": {"money": 600, "materials": {"9": 1}}, "product": {"kind": "upgrade", "equipment": "accel_axe_4609", "level": 5}},
+      "upgrade_accel_axe_4609_6": {"cost": {"money": 700, "materials": {"9": 1}}, "product": {"kind": "upgrade", "equipment": "accel_axe_4609", "level": 6}},
+      "make_accel_axe_4609": {"cost": {"money": 150, "materials": {"9": 1}}, "product": {"kind": "craft", "equipment": "accel_axe_4609"}},
+      "upgrade_accel_axe_4610_1": {"cost": {"money": 200, "materials": {"9": 1}}, "product": {"kind": "upgrade", "equipment": "accel_axe_4610", "level": 1}},
+      "upgrade_accel_axe_4610_2": {"cost": {"money": 300, "materials": {"9": 1}}, "product": {"kind": "upgrade", "equipment": "accel_axe_4610", "level": 2}},
+      "make_accel_axe_4610": {"cost": {"money": 150, "materials": {"9": 1}}, "product": {"kind": "craft", "equipment": "accel_axe_4610"}},
+      "upgrade_accel_axe_4611_1": {"cost": {"money": 200, "materials": {"9": 1}}, "product": {"kind": "upgrade", "equipment": "accel_axe_4611", "level": 1}},
+      "upgrade_accel_axe_4611_2": {"cost": {"money": 300, "materials": {"9": 1}}, "product": {"kind": "upgrade", "equipment": "accel_axe_4611", "level": 2}},
+      "make_accel_axe_4611": {"cost": {"money": 150, "materials": {"9": 1}}, "product": {"kind": "craft", "equipment": "accel_axe_4611"}},
+      "upgrade_accel_axe_4865_1": {"cost": {"money": 200, "materials": {"9": 1}}, "product": {"kind": "upgrade", "equipment": "accel_axe_4865", "level": 1}},
+      "make_accel_axe_4865": {"cost": {"money": 150, "materials": {"9": 1}}, "product": {"kind": "craft", "equipment": "accel_axe_4865"}},
+      "upgrade_accel_axe_4866_1": {"cost": {"money": 200, "materials": {"9": 1}}, "product": {"kind": "upgrade", "equipment": "accel_axe_4866", "level": 1}},
+      "make_accel_axe_4866": {"cost": {"money": 150, "materials": {"9": 1}}, "product": {"kind": "craft", "equipment": "accel_axe_4866"}},
+      "upgrade_accel_axe_4867_1": {"cost": {"money": 200, "materials": {"9": 1}}, "product": {"kind": "upgrade", "equipment": "accel_axe_4867", "level": 1}},
+      "make_accel_axe_4867": {"cost": {"money": 150, "materials": {"9": 1}}, "product": {"kind": "craft", "equipment": "accel_axe_4867"}},
+      "axe_cost_80": {
+        "name": "燃料消耗 80%",
+        "cost": {"money": 110},
+        "product": {
+          "kind": "augment",
+          "equipment": {"feature": "accel_axe:booster"},
+          "group": "axe_cost",
+          "modifiers": [{"stat": {"feature": "accel_axe:booster", "path": ["cost_pct"]}, "operations": [{"op": "Override", "value": 80}]}]
+        }
+      },
+      "axe_cost_remove": {"name": "撤销燃料消耗", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "accel_axe:booster"}, "group": "axe_cost", "modifiers": []}},
+      "axe_regen_150": {
+        "name": "自然回油 150%",
+        "cost": {"money": 110},
+        "product": {
+          "kind": "augment",
+          "equipment": {"feature": "accel_axe:booster"},
+          "group": "axe_regen",
+          "modifiers": [{"stat": {"feature": "accel_axe:booster", "path": ["regen_pct"]}, "operations": [{"op": "Override", "value": 150}]}]
+        }
+      },
+      "axe_regen_remove": {"name": "撤销自然回油", "cost": {"money": 0}, "product": {"kind": "augment", "equipment": {"feature": "accel_axe:booster"}, "group": "axe_regen", "modifiers": []}}
+    }
+  }
+}
