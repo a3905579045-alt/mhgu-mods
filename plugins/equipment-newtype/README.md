@@ -196,7 +196,7 @@ swift plugins/equipment-newtype/tests/render_panels.swift
 ## 已知边界
 
 - 鼠标坐标按 MHGURecomp 的默认 `UIAnchor = Center` 换算。超宽屏改用其他 HUD 锚点时可能有水平偏差。
-- [Classic 与 Newtype 混队](../../docs/design/equipment-newtype-network.md)仍在设计中。可选的[装备资料观察脚本](tests/inspect_room_profile.py)在原版、仅 SDK 和加载 Newtype 的 Classic 接收端对照同一组消息。见[离线结果与限制](../../docs/design/equipment-newtype-network.md#离线观察)。
+- [Classic 与 Newtype 混队](../../docs/design/equipment-newtype-network.md)尚未实装。当前 GU 联机资料仍可能发送原来的 Classic 配装。设计上先复用 GU 装备同步，队友只读详情单独验证。见[装备资料观察脚本](tests/inspect_room_profile.py)和[离线结果与限制](../../docs/design/equipment-newtype-network.md#离线观察)。
 - 选人画面仍由游戏原有逻辑控制。原版 14 类可选六种 GU 风格，以及当前武器在 SDK 登记的额外风格。独立远程扩展类型和猎猫装备尚未接入。菜单提供清单列出的客制方案，新增组合可编辑定义后重建。
 - [视听模板](src/combat.rs)支持外部登记。测试包没有附带拔刀术的特效、材质和音效资源。回放检查回调次数和句柄清理，不能据此确认实际声画。现有适配覆盖拔收刀、限时属性伤害、成功格挡和有效近战命中。
 - 回放运行 GU 原版菜单分发、动态控件登记、行定位、调色板、光标移动、装备复制、最终属性、弹表、会心、伤害、格挡和锋利度函数。系统键盘的输入与取消、Forge 字体与画布的主机回调、控件底层绘制、角色分配、部分装备基础表、怪物输入、音画回调与文件系统使用替身。实际字体裁剪、模型刷新、选人和完整任务往返、联机同步、Switch 存档空间与异常断电仍待验证。

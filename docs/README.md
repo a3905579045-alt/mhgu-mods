@@ -17,7 +17,7 @@
 
 | 主题 | 实现与格式 | 调用与例子 |
 | --- | --- | --- |
-| Newtype 离线装备 | [操作与回放](../plugins/equipment-newtype/README.md) · [独立核心](../crates/equipment-newtype-core/README.md) · [内容接口](../crates/equipment-newtype-api/README.md) | [装备设计](design/equipment-newtype.md) · [通用 UI](../crates/mhgu-ui/README.md) · [交互稿](design/newtype-ui/README.md) · [混队研究](design/equipment-newtype-network.md) |
+| Newtype 离线装备 | [操作与回放](../plugins/equipment-newtype/README.md) · [独立核心](../crates/equipment-newtype-core/README.md) · [内容接口](../crates/equipment-newtype-api/README.md) | [装备设计](design/equipment-newtype.md) · [通用 UI](../crates/mhgu-ui/README.md) · [交互稿](design/newtype-ui/README.md) · [混队与装备同步设计](design/equipment-newtype-network.md) |
 | GU 公共入口 | [Rust SDK](../crates/mhgu-sdk/README.md) · [Forge 运行时](../plugins/mhgu-sdk-runtime/README.md) | [扩展清单与回调示例](../plugins/mhgu-sdk-runtime/examples/README.md) |
 | 边境动作、判定、表现 | [边境共用库](../crates/mhfz-sdk/README.md) · [资源库](../tools/mhfz-resource/README.md) · [武器转换器](../tools/mhfz-weapon-port/README.md) | [武器时钟、命令与表现](reference/weapon-runtime.md) |
 | 私有音效 | [GU 请求、音区和声部上限](reference/sound-requests.md) | [边境武器与怪物](reference/sound-requests.md#边境) · [探险爆速斧](reference/sound-requests.md#探险) · [成品验证](reference/sound-requests.md#验证) |
