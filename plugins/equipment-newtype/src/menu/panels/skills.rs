@@ -181,6 +181,7 @@ fn jewel_levels(catalog: &Catalog, jewel: &Decoration) -> Vec<SkillRow> {
         {
             for (&level, reward) in &skill.levels {
                 rows.push(SkillRow {
+                    key: key.clone(),
                     title: skill_name(catalog, key).into(),
                     value: format!("Lv.{level}"),
                     description: reward.description.clone(),

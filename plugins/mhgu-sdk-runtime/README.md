@@ -11,7 +11,7 @@ Forge 插件由 `mhgu-sdk-runtime` 构建，发布为 `mhgu-sdk.nro`。它提供
 | [战斗与格挡](docs/combat.md) | [猎人攻击结算链](docs/combat.md#猎人攻击结算链)、斩打权重、部位优先级、受制和命中反馈 |
 | [猎人伤害事件](../../crates/mhgu-sdk/docs/combat.md#猎人伤害事件) | 逐击读取命中位置、会心、归属和伤害，`mhgu::HunterDamageV2` 同时提供物理肉质、属性/特殊会心标志与显式上报入口，见[实用插件](../mhgu-utilities/README.md) |
 | [联机与资源](docs/network.md) | 猎人与大型怪动作包、物种状态快照、装备身份、预读、绘制回调 |
-| [私有装备会话](docs/equipment.md#私有装备会话) | 共享原生表查询、菜单、扣料、[队友装备、风格与狩技](docs/network.md#私有配装与队友详情)、任务绑定与退出清理 |
+| [私有装备会话](docs/equipment.md#私有装备会话) | 共享原生表查询、菜单、扣料、[队友装备、风格与狩技](docs/network.md#私有配装与队友详情)、[配装参数](docs/equipment.md#私有配装的原生结算)、任务绑定与退出清理 |
 | [装备与角色存档](docs/equipment.md) | [素材注册与战斗道具栏](docs/equipment.md#物品登记与配方)、换装、工房、资料和持久化 |
 | [装备故障排查](docs/equipment-troubleshooting.md) | 按装备箱、存档、预览、交易症状定位 |
 | [物种、任务与地图](docs/monsters.md) | [怪物统一注册](../../crates/mhgu-sdk/docs/monsters.md#统一注册)、独立物种、地形校正、EMC、世界攻击、[可选的受击、承载与演出](docs/monsters.md#可选的受击承载与演出)、任务清单与地图 |
@@ -60,6 +60,8 @@ V1 角色存档会在首次成功保存时自动备份并升级。旧存档中�
 在 Forge 中只加载一份 `mhgu-sdk.nro`。内容可以先于运行时加载，通过 `when_ready` 在服务就绪后注册。模型、任务和装备清单示例见 [examples](examples/README.md)。
 
 ## 离线验证
+
+[发行构建](Cargo.toml)使用 `opt-level = "z"` 控制 NRO 体积。[风格回放](../great-sword-extreme/tests/verify_style.py)等用例把 SDK 和内容插件分别映射到 `0x09000000` 和 `0x09200000`。两处相隔 2 MiB，检查映射冲突时要计入 BSS。这一间距只适用于这些离线用例。
 
 - [四槽猎人回放](tests/verify_hunter_party.py)用独立 Rust 插件检查创建、输入、换人、命令表、[场内搬运](../../crates/mhgu-sdk/docs/scene.md#场内搬运)和发包隔离，覆盖 14 类原生武器和 9 个武器插件。未登记远端搬运识别时，SDK 不安装 `2FFD60` 挂钩。
 - [猎人交互回放](tests/verify_hunter_interaction.py)读取含蛇王龙和炎角龙的整合目录。核对六种启动顺序、线程限制、两个入口分别启用、重复登记、多提供者顺序和原生回退。可用 `--mods` 指定安装目录。

@@ -1,4 +1,6 @@
 //! Resolve only the equipped instances. The cache belongs to one session and one immutable catalog.
+mod weapon;
+
 use crate::{
     Result,
     battle::{Binding, Origin, Source},
@@ -88,6 +90,11 @@ impl Panels {
 }
 
 impl Snapshot {
+    /// Effective level after stacking all sources and applying the skill cap.
+    pub fn level(&self, id: &str) -> u16 {
+        self.skills.get(id).map_or(0, |level| level.active)
+    }
+
     /// None means the part displays its own model.
     pub fn appearance(&self, slot: Slot) -> Option<&str> {
         self.appearances.get(&slot).map(String::as_str)
@@ -282,6 +289,7 @@ impl Snapshot {
                 *attack = attack.checked_add(delta).ok_or("攻击力超出范围")?;
             }
         }
+        result.apply_weapon_skills()?;
         // An invalid draw would otherwise be discovered only after the old loadout had been released.
         settle(
             &result.stats,

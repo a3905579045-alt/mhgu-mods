@@ -38,7 +38,7 @@ YAML 清单与 NTC v1 使用相同的[属性结构](equipment-newtype.md#统一�
 
 ### 独立内容包
 
-主插件读取 `romfs/nativeNX/equipment-newtype/base.ntc` 和 `weapons.ntc`。[编译器](../../crates/equipment-newtype-core/src/pack/compiler.rs)将入口与同名目录的定义合并，跨文件引用在包内统一校验。基础包只含初始配装。武器包提供[按特性匹配的配方](../../plugins/equipment-newtype/weapons.md#按实例客制)，即使没有对应武器也能独立编译。原版特性的字段规则由编译器和运行时共用，写包时省去内建模板。
+主插件读取 `romfs/nativeNX/equipment-newtype/` 下的 `base.ntc`、`skills.ntc` 和 `weapons.ntc`。[编译器](../../crates/equipment-newtype-core/src/pack/compiler.rs)将入口与同名目录的定义合并，跨文件引用在包内统一校验。装备和珠子的技能可以在另一个包中定义，[登记完成后](../../crates/equipment-newtype-core/src/pack.rs)统一核对。基础包只含初始配装。[技能包](newtype-world/README.md)提供技能、珠子和制珠配方。武器包提供[按特性匹配的配方](../../plugins/equipment-newtype/weapons.md#按实例客制)，即使没有对应武器也能独立编译。原版特性的字段规则由编译器和运行时共用，写包时省去内建模板。
 
 扩展内容可以在角色绑定前通过[内容接口](../../crates/equipment-newtype-api/README.md)登记。当前穿龙棍、磁斩锤和爆速斧 NRO 不嵌入 Newtype 内容。回放使用的[测试清单](../../plugins/equipment-newtype/tests/fixtures/)由测试程序单独编译和登记。下表中独立字符串表等属于后续格式目标。
 

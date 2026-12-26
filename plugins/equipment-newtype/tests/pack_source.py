@@ -70,3 +70,27 @@ def tuning(*keys):
     source = {**definitions("weapons")["recipes"], **definitions("extended")["recipes"]}
     products = [source[k]["product"] for k in keys]
     return {p["group"]: p["modifiers"] for p in products}
+
+
+def test_equipment(namespace, equipment, groups=None):
+    """Install synthetic equipment through the content API before character selection."""
+    from verify_newtype import find_service
+
+    if groups is None:
+        groups = {piece["group"]: {"name": piece["group"]} for piece in equipment.values()}
+    pack = {
+        "manifest": {"namespace": namespace, "version": 1},
+        "definitions": {"groups": groups, "equipment": equipment},
+    }
+    with tempfile.TemporaryDirectory() as directory:
+        source = Path(directory) / "equipment.yaml"
+        source.write_text(yaml.safe_dump(pack, allow_unicode=True))
+        data = compile_pack(source)
+
+    def register(g):
+        service = find_service(g, b"equipment-newtype::RegistryV1", b"NTE1")
+        ptr = g.alloc(len(data))
+        g.cpu.mem_write(ptr, data)
+        assert g.run(g.get(service + 4), ptr, len(data), count=60000000), g.logs
+
+    return register

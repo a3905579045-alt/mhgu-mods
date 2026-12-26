@@ -1,0 +1,134 @@
+use mhgu_sdk::equipment::modifiers::condition::*;
+
+const SECOND: f32 = 60.;
+
+#[derive(Default)]
+pub(super) struct Timers {
+    combat: f32,
+    damage: u32,
+    latent: f32,
+    full: f32,
+    grace: f32,
+    guard_age: Option<f32>,
+    offensive: f32,
+    ailments: (u64, u32),
+    recovery: f32,
+}
+
+impl Timers {
+    pub(super) fn advance(&mut self, params: &Params, s: &Sample) -> Adjustment {
+        let [
+            agitator,
+            peak,
+            resentment,
+            heroics,
+            latent,
+            might,
+            guard,
+            recovery,
+        ] = params.data;
+        let mut out = Adjustment::default();
+        if agitator > 0 && s.enraged {
+            out.active |= ENRAGED;
+            out.attack += 4 * i16::from(agitator);
+            out.affinity += [0, 5, 5, 7, 7, 10][agitator as usize];
+        }
+        if params.watch & FULL_HEALTH != 0
+            && s.health == s.max_health
+            && (peak != 0 || s.native_full_health)
+        {
+            out.active |= FULL_HEALTH;
+            out.attack += [0, 5, 10, 20][peak as usize];
+        }
+        if params.watch & RED_HEALTH != 0 && s.health < s.red_health {
+            out.active |= RED_HEALTH;
+            out.attack += 5 * i16::from(resentment);
+        }
+        if heroics > 0 && i32::from(s.health) * 100 <= i32::from(s.max_health) * 35 {
+            out.active |= LOW_HEALTH;
+            out.attack_bp = [0, 0, 500, 500, 1000, 1500][heroics as usize];
+            out.defense = if heroics < 3 { 50 } else { 100 };
+        }
+        if params.watch & FAINTED != 0 && s.faints != 0 {
+            out.active |= FAINTED; // GU 189 applies the two capped multipliers.
+        }
+        if latent > 0 && self.latent(s) {
+            out.active |= COMBAT_BONUS;
+            out.affinity += 10 * i16::from(latent);
+            out.stamina_reduction = if latent < 3 { 30 } else { 50 };
+        }
+        if might > 0 && self.might(s, might) {
+            out.active |= FULL_STAMINA;
+            out.affinity += 10 * i16::from(might);
+        }
+        if guard > 0 && self.guard(s) {
+            out.active |= TIMED_GUARD;
+            // Multiply both factors against the same unmodified base, rounding once.
+            let percent = 5 * u16::from(guard);
+            out.attack_bp += percent * (100 + out.attack_bp / 100);
+        }
+        if recovery > 0 && self.recovered(s) {
+            out.active |= RECOVERED;
+            out.attack += 9 + 3 * i16::from(recovery);
+            out.element = 3 * i16::from(recovery);
+            out.status_percent = 5 * u16::from(recovery);
+        }
+        out
+    }
+
+    fn latent(&mut self, s: &Sample) -> bool {
+        if self.latent > 0. {
+            self.latent = (self.latent - s.elapsed).max(0.);
+        } else {
+            if s.engaged {
+                self.combat += s.elapsed;
+            }
+            self.damage = self.damage.saturating_add(s.damage);
+            if self.combat >= 300. * SECOND || self.damage >= 180 {
+                self.latent = 120. * SECOND;
+                self.combat = 0.;
+                self.damage = 0;
+            }
+        }
+        self.latent > 0.
+    }
+
+    fn might(&mut self, s: &Sample, level: u8) -> bool {
+        self.grace = (self.grace - s.elapsed).max(0.);
+        if s.max_stamina > 0. && s.stamina >= s.max_stamina {
+            self.full += s.elapsed;
+            if self.full >= 5. * SECOND {
+                self.grace = if level == 1 { 2. * SECOND } else { 3. * SECOND };
+            }
+        } else {
+            self.full = 0.;
+        }
+        self.grace > 0.
+    }
+
+    fn guard(&mut self, s: &Sample) -> bool {
+        self.offensive = (self.offensive - s.elapsed).max(0.);
+        // Settlement may already have switched to recoil and cleared the stance.
+        if s.guarding {
+            self.guard_age = Some(self.guard_age.unwrap_or(0.) + s.elapsed);
+        }
+        if s.guarded && self.guard_age.is_some_and(|age| age <= SECOND / 2.) {
+            self.offensive = 12. * SECOND;
+        }
+        if !s.guarding {
+            self.guard_age = None;
+        }
+        self.offensive > 0.
+    }
+
+    fn recovered(&mut self, s: &Sample) -> bool {
+        // Clearing one family counts even if another remains active.
+        if self.ailments.0 & !s.ailments != 0 || self.ailments.1 & !s.blights != 0 {
+            self.recovery = 90. * SECOND;
+        } else {
+            self.recovery = (self.recovery - s.elapsed).max(0.);
+        }
+        self.ailments = (s.ailments, s.blights);
+        self.recovery > 0.
+    }
+}

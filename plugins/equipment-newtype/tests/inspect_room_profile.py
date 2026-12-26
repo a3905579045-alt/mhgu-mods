@@ -85,9 +85,9 @@ def fields(g, eq):
 
 
 class Endpoint:
-    def __init__(self, image, modules=(), *, fixtures=True):
+    def __init__(self, image, modules=(), *, fixtures=True, before_select=None):
         if modules:
-            g = ProfileReplay(image, modules, fixtures=fixtures)
+            g = ProfileReplay(image, modules, fixtures=fixtures, before_select=before_select)
             assert {0x202894, 0x274400} <= g.trampolines.keys()
             if "plugin" in modules:
                 assert DETAIL_HOOKS <= g.trampolines.keys()
@@ -402,6 +402,13 @@ def departure(rx):
     g.put(g.scene + 28, 5)
 
 
+def check_sharpness(g, expected):
+    rects = [r for r in g.ui.commands if r[0] == "rect"]
+    edge = next(r for r in rects if r[1] == 0xF106090A)
+    width = sum(r[4] for r in rects if r[3] == edge[3] + 2 and r[5] == 13)
+    assert width == (edge[4] - 4) * expected // 450, width
+
+
 def verify_roster(rx, results, classic, request):
     g = rx.g
     before = g.snapshot(), g.files.copy()
@@ -415,10 +422,7 @@ def verify_roster(rx, results, classic, request):
         page
     )
     # The gauge includes Handicraft once (Lv.4 + 1), even with a Classic viewer.
-    rects = [r for r in g.ui.commands if r[0] == "rect"]
-    edge = next(r for r in rects if r[1] == 0xF106090A)
-    width = sum(r[4] for r in rects if r[3] == edge[3] + 2 and r[5] == 13)
-    assert width == (edge[4] - 4) * 275 // 450, width
+    check_sharpness(g, 275)
     assert "攻击珠" in frame(DOWN)
     assert "62" in frame(DOWN)
     assert not frame(B)

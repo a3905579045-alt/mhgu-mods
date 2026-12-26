@@ -12,6 +12,8 @@ mod game;
 #[cfg(all(target_arch = "arm", target_endian = "little"))]
 mod menu;
 #[cfg(all(target_arch = "arm", target_endian = "little"))]
+mod skills;
+#[cfg(all(target_arch = "arm", target_endian = "little"))]
 mod storage;
 
 #[cfg(all(target_arch = "arm", target_endian = "little"))]
@@ -65,11 +67,15 @@ mod entry {
             .ok_or("missing base.ntc")?;
         let mut registry = Registry::default();
         registry.register(Pack::read(&bytes)?)?;
-        let path = c"equipment-newtype/weapons.ntc";
-        if let Some(bytes) = host::read_resource(path, LIMIT as u32)?
-            && let Err(reason) = Pack::read(&bytes).and_then(|pack| registry.register(pack))
-        {
-            error!("equipment-newtype: {path:?}: {reason}");
+        for path in [
+            c"equipment-newtype/skills.ntc",
+            c"equipment-newtype/weapons.ntc",
+        ] {
+            if let Some(bytes) = host::read_resource(path, LIMIT as u32)?
+                && let Err(reason) = Pack::read(&bytes).and_then(|pack| registry.register(pack))
+            {
+                error!("equipment-newtype: {path:?}: {reason}");
+            }
         }
         let runtime = Runtime {
             registry,
@@ -92,6 +98,7 @@ mod entry {
             tag: profile::TAG,
             snapshot: publish_outfit,
             inspect,
+            support: Some(crate::skills::support),
         };
         if !host::register_online(listener, profile, c"equipment-newtype", c"json.zst") {
             return Err("equipment provider already registered".into());
@@ -164,7 +171,13 @@ mod entry {
                 let runtime = s.as_mut()?;
                 runtime
                     .combat
-                    .dispatch(event, actor, reply, runtime.session.as_ref()?.snapshot()?)
+                    .dispatch(
+                        event,
+                        actor,
+                        reply,
+                        runtime.session.as_ref()?.snapshot()?,
+                        runtime.definitions.as_deref()?,
+                    )
                     .then_some(())
             })
             .flatten()
@@ -210,9 +223,7 @@ mod entry {
     unsafe extern "C" fn publish_outfit(ctx: *mut (), sink: host::Sink) {
         let bytes = STATE.try_with(|s| {
             let session = s.as_mut()?.session.as_mut()?;
-            let mut outfit = EquipmentSnapshot::capture(session)?;
-            crate::features::sharpness::publish(session.snapshot()?, &mut outfit);
-            outfit.encode()
+            EquipmentSnapshot::capture(session)?.encode()
         });
         if let Some(Some(bytes)) = bytes {
             unsafe { sink(ctx, bytes.as_ptr(), bytes.len() as u32) };

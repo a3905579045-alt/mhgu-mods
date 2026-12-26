@@ -176,6 +176,9 @@ fn view(snapshot: &Snapshot) -> Result<host::Loadout> {
             .ok_or("affinity overflow")?;
     }
     use equipment_newtype_core::battle::Trigger;
+    if crate::skills::notices::enabled(snapshot) {
+        loadout.events |= host::ENTER | host::LEAVE | host::TICK;
+    }
     for binding in &snapshot.effects {
         if matches!(
             binding.effect.action,
@@ -239,13 +242,17 @@ fn transact(cost: &Cost, apply: bool) -> Result<()> {
 }
 
 pub fn activate(snapshot: Option<&Snapshot>) -> Result<()> {
-    let target = snapshot.map(view).transpose()?;
-    let applied = match (snapshot, target.as_ref()) {
-        (Some(s), Some(data)) if s.outfit.style >= 10 => {
+    let applied = if let Some(s) = snapshot {
+        let data = view(s)?;
+        let extra = if s.outfit.style >= 10 {
             style_limit(data.parts[0].kind, s.outfit.style)?;
-            host::project_style(data, s.outfit.style)
-        }
-        _ => host::project(target.as_ref()),
+            s.outfit.style
+        } else {
+            0
+        };
+        host::project_with(&data, extra, &crate::skills::project(s))
+    } else {
+        host::project(None)
     };
     applied
         .then_some(())

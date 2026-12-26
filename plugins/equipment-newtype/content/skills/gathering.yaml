@@ -1,0 +1,83 @@
+skills:
+  botanist:
+    name: 植生学
+    cap: 4
+    levels:
+      1: {description: 野外采集草时收获数量 +1。}
+      2: {description: 野外采集草、果实和种子时收获数量 +1。}
+      3: {description: 野外采集草、果实、种子和虫时收获数量 +1。}
+      4: {description: 野外采集草、果实、种子、虫和菇时收获数量 +1。}
+
+  geologist:
+    name: 地质学
+    cap: 3
+    levels:
+      1: {description: 骨冢的可采集次数 +1。}
+      2: {description: 骨冢和特产点的可采集次数 +1。}
+      3: {description: 骨冢、特产点和矿脉的可采集次数 +1。}
+
+  entomologist:
+    name: 昆虫标本达人
+    cap: 3
+    levels:
+      1: {description: 可剥取的小型甲虫至少有 1/3 的概率留下尸体。}
+      2: {description: 可剥取的小型甲虫至少有 2/3 的概率留下尸体。}
+      3: {description: 可剥取的小型甲虫至少有 100% 的概率留下尸体。}
+
+  stealth:
+    name: 潜伏
+    cap: 3
+    levels:
+      1: {description: 离开大型怪物视野后的追踪时间 −10%。}
+      2: {description: 离开大型怪物视野后的追踪时间 −20%。}
+      3: {description: 离开大型怪物视野后的追踪时间 −30%。}
+
+  scenthound:
+    name: 追踪达人
+    cap: 1
+    levels:
+      1: {description: 投出的染色球标记时间延长至 1.5 倍。}
+
+  intimidator:
+    name: 威吓
+    cap: 3
+    levels:
+      1: {description: 小型怪物主动攻击的倾向 −30%。}
+      2: {description: 小型怪物主动攻击的倾向 −60%。}
+      3: {description: 小型怪物不会主动开战，受到攻击仍会反击。}
+
+  master_fisher:
+    name: 钓鱼名人
+    cap: 1
+    levels:
+      1: {description: 延长钓鱼收竿的有效时机，使大鱼不易脱钩。}
+
+  bbq_master:
+    name: 烤肉名人
+    cap: 1
+    levels:
+      1: {description: 更容易烤出烤熟的肉。}
+
+  pro_transporter:
+    name: 搬运达人
+    cap: 1
+    levels:
+      1: {description: 提高搬运速度，减轻抱物落地硬直。, native_skills: [207]}
+
+  master_gatherer:
+    name: 采集达人
+    cap: 1
+    levels:
+      1: {description: 采集速度 +25%，采集时更不易被打断。}
+
+  honey_hunter:
+    name: 蜂蜜猎人
+    cap: 1
+    levels:
+      1: {description: 每次采蜜多获得 1 份蜂蜜。, native_skills: [244]}
+
+  carving_pro:
+    name: 剥取铁人
+    cap: 1
+    levels:
+      1: {description: 剥取时不易因轻微攻击而中断。, native_skills: [257]}

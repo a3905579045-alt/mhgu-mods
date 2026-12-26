@@ -1,0 +1,125 @@
+//! The game thread samples the actual effects. Render only a detached frame,
+//! never a combat object, and never acquire focus from the equipment menus.
+use crate::menu::widgets::{GOLD, MINT, PALE, WHITE, marker};
+use alloc::{collections::VecDeque, format, string::String, sync::Arc};
+use equipment_newtype_core::{content::Catalog, loadout::Snapshot};
+use mhgu_sdk::{equipment::modifiers::condition::*, equipment_session as host, sync::Shared};
+use mhgu_ui::canvas::{Align::Left, Canvas, Rect};
+
+const POLISH: u32 = 1 << 16;
+const ADRENALINE: u32 = 1 << 17;
+const AFFLICTED: u32 = 1 << 18;
+const EFFECTS: [(u32, &str); 12] = [
+    (ENRAGED, "agitator"),
+    (FULL_HEALTH, "peak_performance"),
+    (RED_HEALTH, "resentment"),
+    (LOW_HEALTH, "heroics"),
+    (FAINTED, "fortify"),
+    (COMBAT_BONUS, "latent_power"),
+    (FULL_STAMINA, "maximum_might"),
+    (TIMED_GUARD, "offensive_guard"),
+    (RECOVERED, "coalescence"),
+    (POLISH, "protective_polish"),
+    (ADRENALINE, "adrenaline"),
+    (AFFLICTED, "resuscitate"),
+];
+
+pub(crate) fn enabled(s: &Snapshot) -> bool {
+    EFFECTS.iter().any(|(_, id)| s.level(id) != 0)
+}
+
+static FRAME: Shared<Option<Arc<Canvas>>> = Shared::new(None);
+
+pub(crate) fn frame() -> Option<Arc<Canvas>> {
+    FRAME.with(|f| f.clone())
+}
+
+struct Notice {
+    bit: u32,
+    text: String,
+    started: bool,
+    remaining: f32,
+}
+
+#[derive(Default)]
+pub(crate) struct Notices {
+    pub enabled: bool,
+    active: u32,
+    lines: VecDeque<Notice>,
+}
+
+impl Notices {
+    pub fn clear(&mut self) {
+        self.lines.clear();
+        self.active = 0;
+        self.enabled = false;
+        drop(FRAME.with(Option::take));
+    }
+
+    pub fn tick(&mut self, actor: u32, elapsed: f32, catalog: &Catalog) {
+        if !self.enabled {
+            return;
+        }
+        let state = host::active_effects(actor);
+        let mut active = state.conditions;
+        if state.sharpness_lock {
+            active |= POLISH;
+        }
+        if state.stamina_recovery {
+            active |= ADRENALINE;
+        }
+        if state.ailment_mitigation {
+            active |= AFFLICTED;
+        }
+        let changed = self.active ^ active;
+        self.active = active;
+        for line in &mut self.lines {
+            line.remaining -= elapsed;
+        }
+        let expired = self.lines.front().is_some_and(|n| n.remaining <= 0.);
+        if !expired && changed == 0 {
+            return;
+        }
+        // A quick heal can reactivate a skill while its end notice is still visible.
+        self.lines
+            .retain(|n| n.remaining > 0. && changed & n.bit == 0);
+        for (bit, id) in EFFECTS {
+            if changed & bit == 0 {
+                continue;
+            }
+            let Some(skill) = catalog.skills.get(id) else {
+                continue;
+            };
+            let started = active & bit != 0;
+            let verb = if started { "发动" } else { "效果结束" };
+            self.lines.push_back(Notice {
+                bit,
+                text: format!("「{}」{}", skill.name, verb),
+                started,
+                remaining: 180.,
+            });
+        }
+        while self.lines.len() > 4 {
+            self.lines.pop_front();
+        }
+        let frame = (!self.lines.is_empty()).then(|| {
+            let mut c = Canvas::default();
+            for (index, line) in self.lines.iter().rev().enumerate() {
+                let y = 467 - index as i32 * 41;
+                let color = if line.started { MINT } else { GOLD };
+                c.gradient(Rect(957, y, 300, 37), 0xe617150e, 0xab100e0a);
+                c.fill(Rect(957, y, 3, 37), color);
+                marker(&mut c, 977, y + 18, color);
+                c.label(
+                    Rect(990, y, 258, 37),
+                    19,
+                    if line.started { WHITE } else { PALE },
+                    Left,
+                    &line.text,
+                );
+            }
+            Arc::new(c)
+        });
+        FRAME.with(|f| *f = frame);
+    }
+}

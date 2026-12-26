@@ -1,0 +1,332 @@
+decorations:
+  free_meal_constitution:
+    name: 节食·体术珠
+    level: 4
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 480
+    stats: {skills: {free_meal: 1, constitution: 1}}
+
+  free_meal_evade_window:
+    name: 节食·回避珠
+    level: 4
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 480
+    stats: {skills: {free_meal: 1, evade_window: 1}}
+
+  free_meal_attack_boost:
+    name: 节食·攻击珠
+    level: 4
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 960
+    stats: {skills: {free_meal: 1, attack_boost: 1}}
+
+  free_meal_critical_eye:
+    name: 节食·达人珠
+    level: 4
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 960
+    stats: {skills: {free_meal: 1, critical_eye: 1}}
+
+  free_meal_ammo_up:
+    name: 节食·解放珠
+    level: 4
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 960
+    stats: {skills: {free_meal: 1, ammo_up: 1}}
+
+  free_meal_handicraft:
+    name: 节食·匠珠
+    level: 4
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 960
+    stats: {skills: {free_meal: 1, handicraft: 1}}
+
+  speed_eating_constitution:
+    name: 快吃·体术珠
+    level: 4
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 480
+    stats: {skills: {speed_eating: 1, constitution: 1}}
+
+  speed_eating_evade_window:
+    name: 快吃·回避珠
+    level: 4
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 480
+    stats: {skills: {speed_eating: 1, evade_window: 1}}
+
+  speed_eating_attack_boost:
+    name: 快吃·攻击珠
+    level: 4
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 960
+    stats: {skills: {speed_eating: 1, attack_boost: 1}}
+
+  speed_eating_critical_eye:
+    name: 快吃·达人珠
+    level: 4
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 960
+    stats: {skills: {speed_eating: 1, critical_eye: 1}}
+
+  speed_eating_ammo_up:
+    name: 快吃·解放珠
+    level: 4
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 960
+    stats: {skills: {speed_eating: 1, ammo_up: 1}}
+
+  speed_eating_handicraft:
+    name: 快吃·匠珠
+    level: 4
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 960
+    stats: {skills: {speed_eating: 1, handicraft: 1}}
+
+  bombardier_constitution:
+    name: 爆师·体术珠
+    level: 4
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 480
+    stats: {skills: {bombardier: 1, constitution: 1}}
+
+  bombardier_evade_window:
+    name: 爆师·回避珠
+    level: 4
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 480
+    stats: {skills: {bombardier: 1, evade_window: 1}}
+
+  bombardier_attack_boost:
+    name: 爆师·攻击珠
+    level: 4
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 960
+    stats: {skills: {bombardier: 1, attack_boost: 1}}
+
+  bombardier_critical_eye:
+    name: 爆师·达人珠
+    level: 4
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 960
+    stats: {skills: {bombardier: 1, critical_eye: 1}}
+
+  bombardier_ammo_up:
+    name: 爆师·解放珠
+    level: 4
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 960
+    stats: {skills: {bombardier: 1, ammo_up: 1}}
+
+  bombardier_handicraft:
+    name: 爆师·匠珠
+    level: 4
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 960
+    stats: {skills: {bombardier: 1, handicraft: 1}}
+
+  mushroomancer_constitution:
+    name: 茸好·体术珠
+    level: 4
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 480
+    stats: {skills: {mushroomancer: 1, constitution: 1}}
+
+  mushroomancer_evade_window:
+    name: 茸好·回避珠
+    level: 4
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 480
+    stats: {skills: {mushroomancer: 1, evade_window: 1}}
+
+  mushroomancer_attack_boost:
+    name: 茸好·攻击珠
+    level: 4
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 960
+    stats: {skills: {mushroomancer: 1, attack_boost: 1}}
+
+  mushroomancer_critical_eye:
+    name: 茸好·达人珠
+    level: 4
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 960
+    stats: {skills: {mushroomancer: 1, critical_eye: 1}}
+
+  mushroomancer_ammo_up:
+    name: 茸好·解放珠
+    level: 4
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 960
+    stats: {skills: {mushroomancer: 1, ammo_up: 1}}
+
+  mushroomancer_handicraft:
+    name: 茸好·匠珠
+    level: 4
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 960
+    stats: {skills: {mushroomancer: 1, handicraft: 1}}
+
+  wide_range_constitution:
+    name: 友爱·体术珠
+    level: 4
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 480
+    stats: {skills: {wide_range: 1, constitution: 1}}
+
+  wide_range_evade_window:
+    name: 友爱·回避珠
+    level: 4
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 480
+    stats: {skills: {wide_range: 1, evade_window: 1}}
+
+  wide_range_attack_boost:
+    name: 友爱·攻击珠
+    level: 4
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 960
+    stats: {skills: {wide_range: 1, attack_boost: 1}}
+
+  wide_range_critical_eye:
+    name: 友爱·达人珠
+    level: 4
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 960
+    stats: {skills: {wide_range: 1, critical_eye: 1}}
+
+  wide_range_ammo_up:
+    name: 友爱·解放珠
+    level: 4
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 960
+    stats: {skills: {wide_range: 1, ammo_up: 1}}
+
+  wide_range_handicraft:
+    name: 友爱·匠珠
+    level: 4
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 960
+    stats: {skills: {wide_range: 1, handicraft: 1}}
+
+recipes:
+  make_free_meal_constitution:
+    cost: {money: 2400, materials: {343: 1, 809: 1, 664: 2}}
+    product: {kind: decorate, jewel: free_meal_constitution}
+  make_free_meal_evade_window:
+    cost: {money: 2400, materials: {343: 1, 809: 1, 1122: 2}}
+    product: {kind: decorate, jewel: free_meal_evade_window}
+  make_free_meal_attack_boost:
+    cost: {money: 4800, materials: {344: 1, 809: 1, 1233: 2}}
+    product: {kind: decorate, jewel: free_meal_attack_boost}
+  make_free_meal_critical_eye:
+    cost: {money: 4800, materials: {344: 1, 809: 1, 1129: 1}}
+    product: {kind: decorate, jewel: free_meal_critical_eye}
+  make_free_meal_ammo_up:
+    cost: {money: 4800, materials: {344: 1, 809: 1, 1513: 1}}
+    product: {kind: decorate, jewel: free_meal_ammo_up}
+  make_free_meal_handicraft:
+    cost: {money: 4800, materials: {344: 1, 809: 1, 1353: 2}}
+    product: {kind: decorate, jewel: free_meal_handicraft}
+  make_speed_eating_constitution:
+    cost: {money: 2400, materials: {343: 1, 860: 2, 664: 2}}
+    product: {kind: decorate, jewel: speed_eating_constitution}
+  make_speed_eating_evade_window:
+    cost: {money: 2400, materials: {343: 1, 860: 2, 1122: 2}}
+    product: {kind: decorate, jewel: speed_eating_evade_window}
+  make_speed_eating_attack_boost:
+    cost: {money: 4800, materials: {344: 1, 860: 2, 1233: 2}}
+    product: {kind: decorate, jewel: speed_eating_attack_boost}
+  make_speed_eating_critical_eye:
+    cost: {money: 4800, materials: {344: 1, 860: 2, 1129: 1}}
+    product: {kind: decorate, jewel: speed_eating_critical_eye}
+  make_speed_eating_ammo_up:
+    cost: {money: 4800, materials: {344: 1, 860: 2, 1513: 1}}
+    product: {kind: decorate, jewel: speed_eating_ammo_up}
+  make_speed_eating_handicraft:
+    cost: {money: 4800, materials: {344: 1, 860: 2, 1353: 2}}
+    product: {kind: decorate, jewel: speed_eating_handicraft}
+  make_bombardier_constitution:
+    cost: {money: 2400, materials: {343: 1, 1056: 1, 664: 2}}
+    product: {kind: decorate, jewel: bombardier_constitution}
+  make_bombardier_evade_window:
+    cost: {money: 2400, materials: {343: 1, 1056: 1, 1122: 2}}
+    product: {kind: decorate, jewel: bombardier_evade_window}
+  make_bombardier_attack_boost:
+    cost: {money: 4800, materials: {344: 1, 1056: 1, 1233: 2}}
+    product: {kind: decorate, jewel: bombardier_attack_boost}
+  make_bombardier_critical_eye:
+    cost: {money: 4800, materials: {344: 1, 1056: 1, 1129: 1}}
+    product: {kind: decorate, jewel: bombardier_critical_eye}
+  make_bombardier_ammo_up:
+    cost: {money: 4800, materials: {344: 1, 1056: 1, 1513: 1}}
+    product: {kind: decorate, jewel: bombardier_ammo_up}
+  make_bombardier_handicraft:
+    cost: {money: 4800, materials: {344: 1, 1056: 1, 1353: 2}}
+    product: {kind: decorate, jewel: bombardier_handicraft}
+  make_mushroomancer_constitution:
+    cost: {money: 2400, materials: {343: 1, 426: 2, 664: 2}}
+    product: {kind: decorate, jewel: mushroomancer_constitution}
+  make_mushroomancer_evade_window:
+    cost: {money: 2400, materials: {343: 1, 426: 2, 1122: 2}}
+    product: {kind: decorate, jewel: mushroomancer_evade_window}
+  make_mushroomancer_attack_boost:
+    cost: {money: 4800, materials: {344: 1, 426: 2, 1233: 2}}
+    product: {kind: decorate, jewel: mushroomancer_attack_boost}
+  make_mushroomancer_critical_eye:
+    cost: {money: 4800, materials: {344: 1, 426: 2, 1129: 1}}
+    product: {kind: decorate, jewel: mushroomancer_critical_eye}
+  make_mushroomancer_ammo_up:
+    cost: {money: 4800, materials: {344: 1, 426: 2, 1513: 1}}
+    product: {kind: decorate, jewel: mushroomancer_ammo_up}
+  make_mushroomancer_handicraft:
+    cost: {money: 4800, materials: {344: 1, 426: 2, 1353: 2}}
+    product: {kind: decorate, jewel: mushroomancer_handicraft}
+  make_wide_range_constitution:
+    cost: {money: 2400, materials: {343: 1, 694: 2, 664: 2}}
+    product: {kind: decorate, jewel: wide_range_constitution}
+  make_wide_range_evade_window:
+    cost: {money: 2400, materials: {343: 1, 694: 2, 1122: 2}}
+    product: {kind: decorate, jewel: wide_range_evade_window}
+  make_wide_range_attack_boost:
+    cost: {money: 4800, materials: {344: 1, 694: 2, 1233: 2}}
+    product: {kind: decorate, jewel: wide_range_attack_boost}
+  make_wide_range_critical_eye:
+    cost: {money: 4800, materials: {344: 1, 694: 2, 1129: 1}}
+    product: {kind: decorate, jewel: wide_range_critical_eye}
+  make_wide_range_ammo_up:
+    cost: {money: 4800, materials: {344: 1, 694: 2, 1513: 1}}
+    product: {kind: decorate, jewel: wide_range_ammo_up}
+  make_wide_range_handicraft:
+    cost: {money: 4800, materials: {344: 1, 694: 2, 1353: 2}}
+    product: {kind: decorate, jewel: wide_range_handicraft}

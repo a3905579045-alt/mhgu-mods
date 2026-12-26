@@ -350,3 +350,21 @@ V1 没有给原生装备保存独立指纹。第一次迁移只能按当时的�
 | `0x176AD0` → `0x1772A0` | 首次提交含 `ELEMENT_DAMAGE` 的配装时安装[属性伤害处理](../src/weapon/projection/element.rs)。普通与属性会心路径在此汇合，R5 为攻击者。只按当前绑定猎人的额外百分比缩放 S20 内的五种元素伤害，重放两条原指令后从 `0x1772A8` 继续技能 148 的异常判断 |
 
 注册和回退的验证方法见[共用入口验收](../../../docs/validation.md#共用入口验收)。[装备箱回放](../tests/verify_equipment_box.py)和[词条回放](../tests/verify_equipment_traits.py)覆盖既有行为。
+
+### 私有配装的原生结算
+
+[配装服务](../../../crates/mhgu-sdk/docs/equipment.md#私有配装参数)复制提供方提交的参数，和风格一起随私有 `cEquip` 绑定、刷新和释放。[分派入口](../src/weapon/projection/modifiers/mod.rs)按参数启用所需模块。零参数不会安装额外的结算挂钩。安装后仍逐次核对所属装备或任务猎人，未命中时使用 GU 的原值。入场时只为需要观察条件、累计命中回复或计算低体力减耗时间的模块启用逐帧更新。离场时清理采样、连击与计时。战斗状态不参与预览、角色保存或队友资料交换。
+
+| 模块 | GU 1.4 入口与范围 |
+| --- | --- |
+| [体力与锋利度](../src/weapon/projection/modifiers/gauges.rs) | `0xE1BBC` 在食事后计算体力，`0x2A490C` 区分临时与永久上限，`0x64571C` 只在绘制时调整三段量表。锋利度在 `0x29B7D4` 的原有初始化后扩展，保留颜色曲线与消耗机制 |
+| [战斗条件](../src/weapon/projection/modifiers/condition.rs) | 采样体力、耐力、交战、异常、力尽和格挡。按提供方回复在 [GU 结算期间](../src/weapon/projection/modifiers/condition/stats.rs)临时修正输入，避免刷新时反复累加 |
+| [命中](../src/weapon/projection/modifiers/impact.rs)与[弹和瓶](../src/weapon/projection/modifiers/projectiles.rs) | 分别处理物理、属性、异常、破坏与炮击。弓箭在 `0x11B87B8` 区分继承的武器属性和瓶覆盖值，弩在 `0x470E70` 读取本次弹体 |
+| [受击与回复](../src/weapon/projection/modifiers/defense.rs) | `0x2F4A5C` 防御冲击、`0x2F1918` 吼叫、`0x2F2874` 风压、`0x2F331C` 属性异常计时和 `0x2A4850` 受术者回复。命中回复复用已结算伤害事件 |
+| [机动与耐力](../src/weapon/projection/modifiers/movement.rs) | `0x2A3E50` 持续扣耐与回复，`0x2A6080` 单次扣耐，`0x29C03C` 指定动作的水平位移。保留免耗、食事和动作本身的特殊判定 |
+| [武器](../src/weapon/projection/modifiers/weapon.rs) | 分别调整蓄力时间、武器槽、强化时长、弹仓和瓶容量。磨刀成功走 `0x2D6870`，演奏期间由 `0x12AD80` 读取旋律副本，不改全局表 |
+| [道具与场地](../src/weapon/projection/modifiers/utility.rs) | 道具使用、同区支援、采集点和怪物目标判定。按使用者、采集者或本机管理的怪物匹配，保留原有归属和同步 |
+
+[部位破坏](../src/weapon/projection/modifiers/impact/parts.rs)按怪物生成记录、伤害批次、部位和伤害类型区分本机与原生技能 177 的贡献。`0x97DDC` 结算时只调整可破坏部位的倍率，沿用原有阈值。测试中两人各命中 100 点，本机增加 10% 或 20%，另一人有 177 时累计 240 或 250。交换命中顺序结果相同，总体力伤害均为 200。
+
+[正式内容回放](../../equipment-newtype/tests/verify_world.py)覆盖模块启用、SDK 单独加载、其他猎人隔离和解绑回退。离线模拟不验证跨设备的效果传播。

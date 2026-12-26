@@ -17,16 +17,14 @@ pub(super) fn armor_badge(item: &Instance) -> String {
         .unwrap_or_default()
 }
 
-pub(super) fn jewel_skill(catalog: &Catalog, jewel: &Decoration) -> String {
-    jewel
-        .stats
-        .iter()
-        .map(|(stat, n)| match stat {
-            Stat::Skill(id) => format!("{} +{n}", skill_name(catalog, id)),
-            _ => format!("{} {n:+}", stat_name(stat)),
-        })
-        .collect::<Vec<_>>()
-        .join(" · ")
+pub(super) fn jewel_stats(
+    catalog: &Catalog,
+    jewel: &Decoration,
+) -> impl ExactSizeIterator<Item = String> {
+    jewel.stats.iter().map(|(stat, n)| match stat {
+        Stat::Skill(id) => format!("{} +{n}", skill_name(catalog, id)),
+        _ => format!("{} {n:+}", stat_name(stat)),
+    })
 }
 pub(super) fn sockets(panel: &Panel) -> impl Iterator<Item = (u16, u16)> + '_ {
     panel.stats.iter().filter_map(|(s, &n)| match s {
@@ -184,7 +182,7 @@ impl Panels {
                         jewel: Some(key.clone()),
                     },
                 );
-                row.badge = jewel_skill(catalog, jewel);
+                row.badge = jewel_stats(catalog, jewel).collect::<Vec<_>>().join(" · ");
                 row.jewel = Some(key.clone());
                 row.current = current;
                 options.push(row);
@@ -220,6 +218,7 @@ impl Panels {
             Some(Intent::Go(Craft(category) | Tree(category))) => {
                 workshop::products(catalog, *category).collect()
             }
+            Some(Intent::Go(MakeJewels(index))) => workshop::jewels(catalog, *index),
             Some(Intent::Go(view @ Workshop(..))) => session
                 .saved()
                 .map(|save| self.equipment_rows(save, catalog, *view).collect())
@@ -424,7 +423,7 @@ impl Panels {
                         ));
                     }
                 }
-                rows.push(Entry::go("生产装饰品", MakeJewels));
+                rows.push(Entry::go("生产装饰品", workshop::jewel_menu(catalog)));
                 if self.origin == host::SHOP {
                     rows.push(Entry::go("出售装饰品", Stock));
                 }
@@ -441,7 +440,7 @@ impl Panels {
                     .build(catalog, save.ok_or("装备不可用")?, first);
             }
             Craft(category) => rows = workshop::products(catalog, category).collect(),
-            MakeJewels => rows = workshop::jewels(catalog),
+            MakeJewels(index) => rows = workshop::jewels(catalog, index),
             Modify(id, operation) => rows = workshop::offers(session, catalog, id, operation)?,
             Traits(id) => rows = workshop::traits(session, catalog, id)?,
             Style => {

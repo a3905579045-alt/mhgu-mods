@@ -39,7 +39,7 @@ impl Panels {
                 self.weapon_summary(c, s, position, Rect(x, top, w, h));
             }
         });
-        self.draw_vitals(c, area);
+        self.draw_vitals(c, area, d);
         let Rect(x, y, w, _) = body;
         let label = Rect(x + 100, y, w / 2 - 114, 30);
         let Some(s) = d.snapshot else {
@@ -68,11 +68,19 @@ impl Panels {
         }
     }
 
-    fn draw_vitals(&self, c: &mut Canvas, Rect(x, y, w, _): Rect) {
+    fn draw_vitals(&self, c: &mut Canvas, Rect(x, y, w, _): Rect, d: &Data) {
         let width = (w - 260) / 2;
-        for (i, key, n, color) in [
-            (0, "体力", self.vitals.map(|pair| pair.0), MINT),
-            (1, "耐力", self.vitals.map(|pair| pair.1), GOLD),
+        let bonus = d.snapshot.map_or(0, crate::skills::health);
+        let health = self.vitals.map(|(value, _)| {
+            if self.native.is_some() {
+                return value;
+            }
+            let active = d.session.snapshot().map_or(0, crate::skills::health);
+            value.saturating_sub(active) + bonus
+        });
+        for (i, key, n, max, color) in [
+            (0, "体力", health, 150 + bonus, MINT),
+            (1, "耐力", self.vitals.map(|pair| pair.1), 150, GOLD),
         ] {
             let x = x + 138 + i * (width + 16);
             c.label(Rect(x, y + 8, 38, 36), 17, WHITE, Left, key);
@@ -80,7 +88,12 @@ impl Panels {
             c.fill(Rect(x + 44, y + 21, bar, 10), 0xff0b0905);
             if let Some(n) = n {
                 c.fill(
-                    Rect(x + 45, y + 22, (bar - 2) * i32::from(n.min(150)) / 150, 8),
+                    Rect(
+                        x + 45,
+                        y + 22,
+                        (bar - 2) * i32::from(n.min(max)) / i32::from(max),
+                        8,
+                    ),
                     color,
                 );
             }

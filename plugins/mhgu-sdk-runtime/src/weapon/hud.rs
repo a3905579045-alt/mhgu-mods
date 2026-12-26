@@ -583,7 +583,7 @@ extern "C" fn bind_meter(id: u32, sample: SampleMeter) -> bool {
 // advances its animation tree. Update our child groups in that same pass.
 #[forge::hook(offset = 0x64571c)]
 unsafe fn update_status(widget: u32) -> u32 {
-    let out = original!(widget);
+    let out = unsafe { crate::weapon::projection::modifiers::health_bar(widget, || original!(widget)) };
     unsafe {
         let layout = read::<u32>(widget, 36);
         if layout == 0 {

@@ -64,7 +64,7 @@ impl Pack {
                 }
             }
         }
-        self.definitions.validate()
+        self.definitions.validate_definitions(false)
     }
     pub fn encode(&self) -> Result<Vec<u8>> {
         let meta = serde_cbor::to_vec(&self.manifest).map_err(|e| e.to_string())?;

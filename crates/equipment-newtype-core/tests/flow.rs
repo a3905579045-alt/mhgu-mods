@@ -19,6 +19,7 @@ use std::{collections::BTreeMap, sync::Arc};
 const BASE: &str = "../../plugins/equipment-newtype/tests/fixtures/base.yaml";
 const WEAPONS: &str = "../../plugins/equipment-newtype/tests/fixtures/weapons.yaml";
 const STARTER: &str = "../../plugins/equipment-newtype/content/base.yaml";
+const SKILLS: &str = "../../plugins/equipment-newtype/content/skills.yaml";
 const CUSTOMIZATIONS: &str = "../../plugins/equipment-newtype/content/weapons.yaml";
 const RUBY: u16 = 1214;
 const ORE: u16 = 318;
@@ -47,7 +48,7 @@ fn shipped_packs_only_grant_the_starter_and_offer_no_tuning_for_it() {
         pack::Registry,
     };
     let mut registry = Registry::default();
-    for file in [STARTER, CUSTOMIZATIONS] {
+    for file in [STARTER, SKILLS, CUSTOMIZATIONS] {
         let pack = Pack::compile_file(file).unwrap();
         assert_eq!(pack.manifest.version, 1);
         let bytes = pack.encode().unwrap();
@@ -56,13 +57,22 @@ fn shipped_packs_only_grant_the_starter_and_offer_no_tuning_for_it() {
     }
     let c = Arc::new(registry.bind().unwrap());
     assert_eq!(c.equipment.len(), 6);
-    assert!(c.skills.is_empty() && c.series.is_empty() && c.decorations.is_empty());
+    assert!(c.series.is_empty());
+    assert_eq!((c.skills.len(), c.decorations.len()), (118, 360));
+    assert!(c.equipment.values().all(|e| {
+        e.stats
+            .keys()
+            .all(|stat| !matches!(stat, Stat::SocketLevel(_) | Stat::Skill(_)))
+    }));
     assert!(c.templates.keys().all(|id| matches!(
         id.as_str(),
         "melee:sharpness" | "bowgun:mods" | "insect_glaive:kinsect"
     )));
-    assert!(!c.recipes.is_empty());
+    assert_eq!(c.recipes.len(), 360 + 11);
     for recipe in c.recipes.values() {
+        if matches!(recipe.product, Product::Decorate { .. }) {
+            continue;
+        }
         let Product::Augment {
             equipment,
             modifiers,
@@ -2428,3 +2438,6 @@ fn room_profile_only_contains_committed_equipment() {
     run(&mut s, &mut w, Switch(System::Newtype));
     assert_eq!(publish(&mut s), six);
 }
+
+#[path = "flow/skills.rs"]
+mod skills;

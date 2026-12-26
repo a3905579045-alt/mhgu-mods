@@ -1,7 +1,9 @@
 //! Ordinary ammunition uses stable slot IDs. Empty internal slots have no shell.
 use super::*;
 use mhgu_sdk::weapon::native::SpecialShot;
-use weapon::bowgun::{AMMO, Barrel, Bowgun, INTERNAL, MODS, RAPID, SHELL_KEYS, SIEGE, shell_id};
+use weapon::bowgun::{
+    AMMO, Barrel, Bowgun, INTERNAL, MODS, RAPID, SHELL_KEYS, SIEGE, internal_item_id, shell_id,
+};
 
 const PER_COLUMN: usize = 8;
 const PER_PAGE: usize = 2 * PER_COLUMN;
@@ -109,14 +111,13 @@ fn name(key: &str) -> &str {
 }
 
 fn shell_name(id: usize) -> String {
-    match id {
-        0..=32 => NAMES[id].into(),
-        // GU 18E8E8: internal ammunition items 164..204.
-        33..=73 => {
-            mhgu_sdk::item::name(164 + id as u16 - 33).unwrap_or_else(|| format!("内藏弹 #{id}"))
-        }
-        _ => "—".into(),
+    if let Some(&name) = NAMES.get(id) {
+        return name.into();
     }
+    let Some(item) = internal_item_id(id) else {
+        return "—".into();
+    };
+    mhgu_sdk::item::name(item).unwrap_or_else(|| format!("内藏弹 #{id}"))
 }
 
 fn shot(heavy: bool, row: u8) -> Option<SpecialShot> {

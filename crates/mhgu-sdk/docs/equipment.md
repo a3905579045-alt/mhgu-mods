@@ -186,7 +186,7 @@ SDK 实例的工房列表预留一行同名强化，另有七个派生目标。�
 | `balance`、`stock`、`credit` | 查询钱包与素材，预检或实际发放一笔款项。超过钱包上限时拒绝整笔入账 |
 | `progress`、`cost` | 查询角色进度，按 GU 钱包和至多四种普通素材分别预检或扣除。不允许以原生装饰品充当共用素材 |
 | `art_limit`、`hunter_arts`、`allows_art` | 按 GU 风格取得狩技栏和 SP 上限，按原生装备类别查询当前猎人已解锁且可用的狩技 |
-| `extra_styles(kind)`、`project_style(loadout, id)` | 可选的 `mhgu::EquipmentStylesV1`（`EYS1`）按原生装备类别列出已注册的额外风格、说明、狩技槽和 SP 上限。用 `u16` 单独提交风格编号，`Loadout.style` 保持公会索引 0。缺服务、类别不符或独立武器均不会绑定额外风格 |
+| `extra_styles(kind)`、`project_with(loadout, extra_style, modifiers)` | 可选的 [配装服务](#私有配装参数)按原生装备类别列出已注册风格、说明、狩技槽和 SP 上限。额外风格通过 `u16` 单独提交，`Loadout.style` 保持公会索引 0。缺服务、类别不符或独立武器均不会绑定额外风格 |
 | `art_name(id)` | 从 GU 消息表读取狩技名，不检查本机解锁进度。缺少文本时显示编号 |
 | `art_description(id)` | 从同一可选服务复制 GU 狩技的本地化简短说明。无服务或无法读取时返回 `None` |
 | `project`、`projected` | 提交已计算的 `Loadout` 或传入 `None` 恢复原装备。检查模型表行、风格、狩技和弹种，匹配时仅改猎人的私有副本。固定斗技配装、猎猫及其他猎人不应用个人副本。联机使用须通过 `register_online` 启用 |
@@ -196,10 +196,12 @@ SDK 实例的工房列表预留一行同名强化，另有七个派生目标。�
 
 `Loadout.parts` 保存七个实际部位，`appearances` 只存同类外观 ID，零表示沿用本体。武器的 `WeaponData.level` 是独立的 [NativeWeaponLevel](../src/weapon/native.rs)。传入枪管改造前的武器攻击，配装总攻击已经计入枪管。可选 `sharpness` 填七色累计终点，末项 450，全零使用等级行的 `kire_type`。改造旗标、猎虫、二名与特殊能力也由实际武器提交。
 
+`Loadout.skills` 对应 GU 装备表的 20 个原生技能编号位，0 表示空位。提供方自行结算的属性和通过 `Modifiers` 提交的参数不占这些位置。
+
 `Loadout.events` 可按需启用以下能力。
 
-- `TICK` 允许提供方在拔收刀或计时回调中用 `BattleReply.ticking` 请求下一次更新。计时回调的 `elapsed` 为当前猎人本次经过的 GU 时间单位，每秒 60 单位，允许小数。返回 `false` 的 `ticking` 停止后续更新。
-- `ELEMENT_DAMAGE` 允许提供方在拔收刀或计时回调中返回当前 `element_damage_bonus`，以额外百分比表示。0 恢复原倍率。只影响当前绑定猎人命中的正元素伤害，保留 GU 的物理与异常结算。
+- `TICK` 允许提供方在入场、拔收刀或计时回调中用 `BattleReply.ticking` 请求下一次更新。计时回调的 `elapsed` 为当前猎人本次经过的 GU 时间单位，每秒 60 单位，允许小数。返回 `false` 的 `ticking` 停止后续更新。
+- `ELEMENT_DAMAGE` 允许提供方在入场、拔收刀或计时回调中返回当前 `element_damage_bonus`，以额外百分比表示。0 恢复原倍率。只影响当前绑定猎人命中的正元素伤害，保留 GU 的物理与异常结算。
 
 `EquipmentSessionV3` 扩展了 `BattleReply`，提供方和查询私有武器参数的插件须与运行时配套构建。
 
@@ -208,3 +210,21 @@ SDK 实例的工房列表预留一行同名强化，另有七个派生目标。�
 游戏线程可以使用 [`keyboard::edit`](../src/keyboard.rs) 打开 GU 的全键盘。传入标题、初始值和长度上限，确认时返回新文本，取消返回 `Ok(None)`。调用前释放插件状态锁。[`item::name`](../src/item.rs) 通过当前语言的 `itemData` 消息表查询素材名称，包含已注册的扩展道具。
 
 具体原生调用和回退见[运行时装备会话](../../../plugins/mhgu-sdk-runtime/docs/equipment.md#私有装备会话)。
+
+### 私有配装参数
+
+[`mhgu::EquipmentProjectionV1`](../src/equipment_session.rs)（`EPR1`）把风格查询和私有配装提交放在同一张服务表中。`EquipmentSessionV3` 的 `Loadout`、事件和回复布局保持不变。调用均在游戏线程进行。
+
+- 装备提供方用 `project_with(&loadout, extra_style, &modifiers)` 一次提交部位、风格和[调整量](../src/equipment/modifiers/mod.rs)。原版风格和独立武器传 `extra_style = 0`。没有额外参数时可直接用 `project(Some(&loadout))`。用 `project(None)` 撤销。
+- 使用 `register_online` 的提供方可选填 `Profile.support`。SDK 在 GU 复制出发配装时传入该队友的详情字节，由提供方返回 [Support](../src/equipment/modifiers/mod.rs) 中的道具共享与旋律调整量。返回默认值即可保留 GU 原处理。接收端不执行对方的计时回调。
+- 运行时复制参数。若提供[条件回调](../src/equipment/modifiers/condition.rs)，函数必须在整段绑定期间可调用。由提供方根据采样决定触发条件、数值和计时，收到重置信号时清除旧状态。用 `active_effects(actor)` 读取已生效的状态，查询本身不推进计时。
+- 使用原生蓄力、槽或强化计时的武器和风格沿用 GU 的结算。自己管理这些机制时，可直接读取 [`weapon_modifiers(actor)`](../src/equipment/modifiers/weapon.rs)。没有该服务、没有绑定或查询其他猎人时，调整量为零。无需登记武器适配表。
+
+例如自管蓄力的控制器可按下式计算目标时间。若已调用原生蓄力计算，跳过这一步，避免重复应用。
+
+```rust
+let params = mhgu_sdk::equipment_session::weapon_modifiers(actor);
+let charge_time = base_time * (1.0 - f32::from(params.charge_time_reduction_pct) / 100.0);
+```
+
+`gauge_gain_pct` 只作用于正的武器槽增量，`power_duration_pct` 只作用于武器强化持续时间。狩技槽和狩技时长单独结算。`extra_shells` 与 `extra_phials` 只增加容量，不补装。

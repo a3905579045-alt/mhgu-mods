@@ -45,6 +45,7 @@ impl Panels {
             Style | PickStyle | Arts(_) => {
                 return Some(("配置", "候选", self.view() != Style));
             }
+            Categories(Section::Jewels) => ("分类", "装饰品"),
             Categories(_) => ("分类", "装备"),
             Status | Equipment => ("装备", "技能"),
             Replace => ("候选", "技能"),

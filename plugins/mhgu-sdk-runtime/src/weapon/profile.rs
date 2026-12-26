@@ -8,7 +8,7 @@ use super::{
     records::{self, DisplayEquipment},
     style::{Entry, active_equipment, controller, registered_entry},
 };
-use mhgu_sdk::sync::Shared;
+use mhgu_sdk::{equipment::modifiers::Support, sync::Shared};
 
 const MANAGER: u32 = 0x1885b58;
 const NETWORK: u32 = 0x18843f0;
@@ -99,6 +99,7 @@ struct EquipmentProfile {
     manager: u32,
     identity: Option<WeaponIdentity>,
     details: Option<public::Received>,
+    support: Option<Support>,
 }
 
 impl EquipmentProfile {
@@ -125,7 +126,7 @@ impl RoomSlot {
 }
 
 static ROOM: Shared<[RoomSlot; PLAYERS]> = Shared::new([const { RoomSlot {
-    profile: EquipmentProfile { manager: 0, identity: None, details: None },
+    profile: EquipmentProfile { manager: 0, identity: None, details: None, support: None },
     departure: None,
     actor: 0,
     pending: None,
@@ -218,17 +219,20 @@ pub(super) unsafe fn copy_departure(dest: u32, source: u32) {
         return;
     }
     let from_room = source == manager + 7004 + offset;
-    let display = ROOM.with(|room| {
-        let slot = &mut room[(offset / 1376) as usize];
-        let frozen = if from_room && slot.profile.manager == manager {
-            slot.profile.clone()
+    let index = (offset / 1376) as usize;
+    let mut frozen = ROOM.with(|room| {
+        let profile = &room[index].profile;
+        if from_room && profile.manager == manager {
+            profile.clone()
         } else {
             EquipmentProfile::default()
-        };
-        let display = frozen.identity.and_then(|p| p.display);
-        slot.departure = Some(frozen);
-        display
+        }
     });
+    // Decode once per departure, outside the room lock. Later lobby changes
+    // do not affect a running quest or grant a replacement slot its old effects.
+    frozen.support = frozen.details.as_ref().and_then(public::resolve_support);
+    let display = frozen.identity.and_then(|p| p.display);
+    ROOM.with(|room| room[index].departure = Some(frozen));
     if from_room {
         records::remember(dest, display);
     }
@@ -458,6 +462,7 @@ unsafe fn replace_equipment(manager: u32, slot: u32, equipment: u32) -> u32 {
         manager,
         identity: packet.identity,
         details: public::incoming(&packet),
+        support: None,
     });
     let previous = ROOM.with(|room| core::mem::take(&mut room[slot as usize].profile));
     let room = manager + 7004 + 1376 * slot;

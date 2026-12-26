@@ -1,0 +1,178 @@
+decorations:
+  botanist:
+    name: 植学珠
+    level: 1
+    category: 采集与探索
+    color: [210, 159, 231]
+    sell_price: 20
+    stats: {skills: {botanist: 1}}
+
+  geologist:
+    name: 地学珠
+    level: 1
+    category: 采集与探索
+    color: [210, 159, 231]
+    sell_price: 20
+    stats: {skills: {geologist: 1}}
+
+  entomologist:
+    name: 标本珠
+    level: 1
+    category: 采集与探索
+    color: [210, 159, 231]
+    sell_price: 20
+    stats: {skills: {entomologist: 1}}
+
+  stealth:
+    name: 潜伏珠
+    level: 1
+    category: 采集与探索
+    color: [210, 159, 231]
+    sell_price: 20
+    stats: {skills: {stealth: 1}}
+
+  scenthound:
+    name: 嗅觉珠
+    level: 1
+    category: 采集与探索
+    color: [210, 159, 231]
+    sell_price: 20
+    stats: {skills: {scenthound: 1}}
+
+  intimidator:
+    name: 威吓珠
+    level: 1
+    category: 采集与探索
+    color: [210, 159, 231]
+    sell_price: 20
+    stats: {skills: {intimidator: 1}}
+
+  botanist_2:
+    name: 植学珠Ⅱ
+    level: 4
+    category: 采集与探索
+    color: [210, 159, 231]
+    sell_price: 480
+    stats: {skills: {botanist: 2}}
+
+  botanist_4:
+    name: 植学珠Ⅳ
+    level: 4
+    category: 采集与探索
+    color: [210, 159, 231]
+    sell_price: 960
+    stats: {skills: {botanist: 4}}
+
+  geologist_2:
+    name: 地学珠Ⅱ
+    level: 4
+    category: 采集与探索
+    color: [210, 159, 231]
+    sell_price: 480
+    stats: {skills: {geologist: 2}}
+
+  geologist_3:
+    name: 地学珠Ⅲ
+    level: 4
+    category: 采集与探索
+    color: [210, 159, 231]
+    sell_price: 960
+    stats: {skills: {geologist: 3}}
+
+  entomologist_2:
+    name: 标本珠Ⅱ
+    level: 4
+    category: 采集与探索
+    color: [210, 159, 231]
+    sell_price: 480
+    stats: {skills: {entomologist: 2}}
+
+  entomologist_3:
+    name: 标本珠Ⅲ
+    level: 4
+    category: 采集与探索
+    color: [210, 159, 231]
+    sell_price: 960
+    stats: {skills: {entomologist: 3}}
+
+  stealth_2:
+    name: 潜伏珠Ⅱ
+    level: 4
+    category: 采集与探索
+    color: [210, 159, 231]
+    sell_price: 480
+    stats: {skills: {stealth: 2}}
+
+  stealth_3:
+    name: 潜伏珠Ⅲ
+    level: 4
+    category: 采集与探索
+    color: [210, 159, 231]
+    sell_price: 960
+    stats: {skills: {stealth: 3}}
+
+  intimidator_2:
+    name: 威吓珠Ⅱ
+    level: 4
+    category: 采集与探索
+    color: [210, 159, 231]
+    sell_price: 480
+    stats: {skills: {intimidator: 2}}
+
+  intimidator_3:
+    name: 威吓珠Ⅲ
+    level: 4
+    category: 采集与探索
+    color: [210, 159, 231]
+    sell_price: 960
+    stats: {skills: {intimidator: 3}}
+
+recipes:
+  make_botanist:
+    cost: {money: 100, materials: {339: 1, 272: 3, 271: 2}}
+    product: {kind: decorate, jewel: botanist}
+  make_geologist:
+    cost: {money: 100, materials: {339: 1, 319: 2, 58: 1}}
+    product: {kind: decorate, jewel: geologist}
+  make_entomologist:
+    cost: {money: 100, materials: {339: 1, 540: 2, 76: 1}}
+    product: {kind: decorate, jewel: entomologist}
+  make_stealth:
+    cost: {money: 100, materials: {339: 1, 523: 2}}
+    product: {kind: decorate, jewel: stealth}
+  make_scenthound:
+    cost: {money: 100, materials: {339: 1, 718: 1, 70: 3}}
+    product: {kind: decorate, jewel: scenthound}
+  make_intimidator:
+    cost: {money: 100, materials: {339: 1, 596: 1, 450: 2}}
+    product: {kind: decorate, jewel: intimidator}
+  make_botanist_2:
+    cost: {money: 2400, materials: {343: 1, 641: 2, 271: 3}}
+    product: {kind: decorate, jewel: botanist_2}
+  make_botanist_4:
+    cost: {money: 4800, materials: {344: 1, 647: 2, 402: 1, 298: 3}}
+    product: {kind: decorate, jewel: botanist_4}
+  make_geologist_2:
+    cost: {money: 2400, materials: {343: 1, 338: 2, 59: 1}}
+    product: {kind: decorate, jewel: geologist_2}
+  make_geologist_3:
+    cost: {money: 4800, materials: {344: 1, 333: 1, 338: 3, 417: 2}}
+    product: {kind: decorate, jewel: geologist_3}
+  make_entomologist_2:
+    cost: {money: 2400, materials: {343: 1, 543: 2, 539: 1}}
+    product: {kind: decorate, jewel: entomologist_2}
+  make_entomologist_3:
+    cost: {money: 4800, materials: {344: 1, 1026: 1, 557: 2, 539: 2}}
+    product: {kind: decorate, jewel: entomologist_3}
+  make_stealth_2:
+    cost: {money: 2400, materials: {343: 1, 525: 2, 75: 2}}
+    product: {kind: decorate, jewel: stealth_2}
+  make_stealth_3:
+    cost: {money: 4800, materials: {344: 1, 525: 2, 1556: 2, 75: 3}}
+    product: {kind: decorate, jewel: stealth_3}
+  make_intimidator_2:
+    cost: {money: 2400, materials: {343: 1, 578: 2, 72: 2}}
+    product: {kind: decorate, jewel: intimidator_2}
+  make_intimidator_3:
+    cost: {money: 4800, materials: {344: 1, 1380: 2, 954: 1, 72: 3}}
+    product: {kind: decorate, jewel: intimidator_3}

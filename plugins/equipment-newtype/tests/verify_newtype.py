@@ -106,6 +106,9 @@ class Replay(StrictGame):
         self.romfs["app:/nativeNX/" + sheet] = (self.rom_root / sheet).read_bytes()
         path = "equipment-newtype/weapons.ntc"
         self.romfs["app:/nativeNX/" + path] = (NX / path).read_bytes()
+        if not fixtures:
+            path = "equipment-newtype/skills.ntc"
+            self.romfs["app:/nativeNX/" + path] = (NX / path).read_bytes()
         install_fake_heap(self)
         self.owner, self.panel, sub = self.alloc(4096), self.alloc(512), self.alloc(512)
         self.put(self.panel + 84, self.owner + 300)
@@ -225,7 +228,8 @@ class Replay(StrictGame):
         for addr in (0xDBE74, 0xDBF78, 0x28813C, 0x500818):
             self.stub(addr, lambda *_: 0)
         self.stub(0x26E50C, lambda *_: 0)
-        # Fixtures use the real content API. The release packs are never replaced.
+        # The small fixture pack defines its own skills and production menu.
+        # Release replays use skills.ntc verbatim instead.
         if fixtures and "plugin" in order:
             service = find_service(self, b"equipment-newtype::RegistryV1", b"NTE1")
             for data in fixture_packs(order, weapons):

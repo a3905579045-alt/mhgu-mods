@@ -1,9 +1,10 @@
 //! Battle effects belong to the active quest actor, never to menu previews.
-use super::{api, bound, element, extension, inventory, private_weapon};
+use super::{api, element, extension, inventory, modifiers, private_weapon};
 use crate::gu::{gu, read, set};
 use core::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 
 static HUNTER: AtomicU32 = AtomicU32::new(0);
+static EVENTS: AtomicU32 = AtomicU32::new(0);
 static TICKING: AtomicBool = AtomicBool::new(false);
 
 pub(super) fn install(base: u32) {
@@ -19,11 +20,18 @@ pub(crate) fn in_battle(actor: u32) -> bool {
 }
 
 pub(in crate::weapon) fn enter(actor: u32, dest: u32) {
-    if !bound(dest) || unsafe { inventory::actor_equipment(actor) } != dest {
+    let Some((events, timers)) =
+        private_weapon::get(dest, |p| (p.view.events, modifiers::timers(&p.modifiers)))
+    else {
+        return;
+    };
+    if unsafe { inventory::actor_equipment(actor) } != dest {
         return;
     }
     clear_effects();
+    EVENTS.store(events, Relaxed);
     HUNTER.store(actor, Relaxed);
+    modifiers::enter(actor, timers);
     event(actor, api::ENTER);
     if unsafe { mhgu_sdk::weapon::style::action::weapon_drawn(actor) } {
         event(actor, api::DRAW);
@@ -34,23 +42,32 @@ pub(in crate::weapon) fn leave(actor: u32) {
         return;
     }
     event(actor, api::LEAVE);
+    modifiers::leave(actor);
     clear_effects();
     HUNTER.store(0, Relaxed);
 }
 
 fn clear_effects() {
+    EVENTS.store(0, Relaxed);
     TICKING.store(false, Relaxed);
     element::set_bonus(0);
 }
 
 /// GU ticks the hunter's timers once, before dispatching one or more actions.
 pub(crate) fn tick(actor: u32) {
-    if TICKING.load(Relaxed) && in_battle(actor) {
+    if !in_battle(actor) {
+        return;
+    }
+    modifiers::tick(actor);
+    if TICKING.load(Relaxed) {
         event(actor, api::TICK);
     }
 }
 pub(crate) fn guarded(actor: u32) {
-    event(actor, api::GUARD);
+    if in_battle(actor) {
+        modifiers::guarded(actor);
+        event(actor, api::GUARD);
+    }
 }
 pub(crate) fn melee(actor: u32) {
     if in_battle(actor) {
@@ -75,11 +92,21 @@ unsafe fn stance(actor: u32, drawn: u32) -> u32 {
 }
 
 fn event(actor: u32, kind: u32) {
-    let equipment = unsafe { inventory::actor_equipment(actor) };
-    let events = private_weapon::get(equipment, |p| p.view.events).unwrap_or(0);
+    // The original cEquip may already be detached when GU retires a hunter.
+    // Keep its subscription through LEAVE but never apply a stale callback.
+    let events = EVENTS.load(Relaxed);
     if events & kind == 0 {
         return;
     }
+    let equipment = if kind == api::LEAVE {
+        0
+    } else {
+        let eq = unsafe { inventory::actor_equipment(actor) };
+        if !super::bound(eq) {
+            return;
+        }
+        eq
+    };
     let Some(listener) = extension::listener() else {
         return;
     };
@@ -93,7 +120,7 @@ fn event(actor: u32, kind: u32) {
     if !unsafe { (listener.battle)(kind, actor, &mut reply) } {
         return;
     }
-    if matches!(kind, api::DRAW | api::SHEATHE | api::TICK) {
+    if matches!(kind, api::ENTER | api::DRAW | api::SHEATHE | api::TICK) {
         TICKING.store(reply.ticking && events & api::TICK != 0, Relaxed);
         if events & api::ELEMENT_DAMAGE != 0 {
             element::set_bonus(reply.element_damage_bonus);

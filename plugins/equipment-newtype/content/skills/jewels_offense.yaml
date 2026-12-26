@@ -1,0 +1,486 @@
+decorations:
+  attack_boost:
+    name: 攻击珠
+    level: 1
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 20
+    stats: {skills: {attack_boost: 1}}
+
+  critical_eye:
+    name: 达人珠
+    level: 1
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 20
+    stats: {skills: {critical_eye: 1}}
+
+  critical_boost:
+    name: 超心珠
+    level: 2
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 240
+    stats: {skills: {critical_boost: 1}}
+
+  weakness_exploit:
+    name: 痛击珠
+    level: 2
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 120
+    stats: {skills: {weakness_exploit: 1}}
+
+  critical_draw:
+    name: 拔刀珠
+    level: 2
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 240
+    stats: {skills: {critical_draw: 1}}
+
+  agitator:
+    name: 挑战珠
+    level: 2
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 120
+    stats: {skills: {agitator: 1}}
+
+  peak_performance:
+    name: 无伤珠
+    level: 2
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 120
+    stats: {skills: {peak_performance: 1}}
+
+  resentment:
+    name: 逆上珠
+    level: 2
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 120
+    stats: {skills: {resentment: 1}}
+
+  heroics:
+    name: 底力珠
+    level: 2
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 120
+    stats: {skills: {heroics: 1}}
+
+  fortify:
+    name: 逆境珠
+    level: 1
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 120
+    stats: {skills: {fortify: 1}}
+
+  latent_power:
+    name: 全开珠
+    level: 2
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 120
+    stats: {skills: {latent_power: 1}}
+
+  maximum_might:
+    name: 浑身珠
+    level: 2
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 120
+    stats: {skills: {maximum_might: 1}}
+
+  offensive_guard:
+    name: 守势珠
+    level: 2
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 120
+    stats: {skills: {offensive_guard: 1}}
+
+  coalescence:
+    name: 转福珠
+    level: 3
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 240
+    stats: {skills: {coalescence: 1}}
+
+  non_elemental_boost:
+    name: 无击珠
+    level: 2
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 240
+    stats: {skills: {non_elemental_boost: 1}}
+
+  fire_attack:
+    name: 火炎珠
+    level: 1
+    category: 输出与控制
+    color: [236, 104, 99]
+    sell_price: 60
+    stats: {skills: {fire_attack: 1}}
+
+  water_attack:
+    name: 流水珠
+    level: 1
+    category: 输出与控制
+    color: [109, 187, 243]
+    sell_price: 60
+    stats: {skills: {water_attack: 1}}
+
+  thunder_attack:
+    name: 雷光珠
+    level: 1
+    category: 输出与控制
+    color: [246, 217, 102]
+    sell_price: 60
+    stats: {skills: {thunder_attack: 1}}
+
+  ice_attack:
+    name: 冰结珠
+    level: 1
+    category: 输出与控制
+    color: [167, 228, 250]
+    sell_price: 60
+    stats: {skills: {ice_attack: 1}}
+
+  dragon_attack:
+    name: 破龙珠
+    level: 1
+    category: 输出与控制
+    color: [203, 120, 216]
+    sell_price: 60
+    stats: {skills: {dragon_attack: 1}}
+
+  poison_attack:
+    name: 毒珠
+    level: 1
+    category: 输出与控制
+    color: [194, 134, 241]
+    sell_price: 60
+    stats: {skills: {poison_attack: 1}}
+
+  paralysis_attack:
+    name: 麻痹珠
+    level: 1
+    category: 输出与控制
+    color: [252, 220, 130]
+    sell_price: 60
+    stats: {skills: {paralysis_attack: 1}}
+
+  sleep_attack:
+    name: 睡眠珠
+    level: 1
+    category: 输出与控制
+    color: [126, 223, 214]
+    sell_price: 60
+    stats: {skills: {sleep_attack: 1}}
+
+  blast_attack:
+    name: 爆破珠
+    level: 1
+    category: 输出与控制
+    color: [248, 148, 100]
+    sell_price: 120
+    stats: {skills: {blast_attack: 1}}
+
+  partbreaker:
+    name: 重击珠
+    level: 2
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 60
+    stats: {skills: {partbreaker: 1}}
+
+  slugger:
+    name: 击晕珠
+    level: 2
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 60
+    stats: {skills: {slugger: 1}}
+
+  stamina_thief:
+    name: 夺气珠
+    level: 1
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 60
+    stats: {skills: {stamina_thief: 1}}
+
+  airborne:
+    name: 飞燕珠
+    level: 2
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 120
+    stats: {skills: {airborne: 1}}
+
+  diversion:
+    name: 佯动珠
+    level: 3
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 120
+    stats: {skills: {diversion: 1}}
+
+  attack_boost_2:
+    name: 攻击珠Ⅱ
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {attack_boost: 2}}
+
+  critical_eye_2:
+    name: 达人珠Ⅱ
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {critical_eye: 2}}
+
+  agitator_2:
+    name: 挑战珠Ⅱ
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {agitator: 2}}
+
+  resentment_2:
+    name: 逆上珠Ⅱ
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {resentment: 2}}
+
+  heroics_2:
+    name: 底力珠Ⅱ
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {heroics: 2}}
+
+  latent_power_2:
+    name: 全开珠Ⅱ
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {latent_power: 2}}
+
+  fire_attack_2:
+    name: 火炎珠Ⅱ
+    level: 4
+    category: 输出与控制
+    color: [236, 104, 99]
+    sell_price: 480
+    stats: {skills: {fire_attack: 2}}
+
+  water_attack_2:
+    name: 流水珠Ⅱ
+    level: 4
+    category: 输出与控制
+    color: [109, 187, 243]
+    sell_price: 480
+    stats: {skills: {water_attack: 2}}
+
+  thunder_attack_2:
+    name: 雷光珠Ⅱ
+    level: 4
+    category: 输出与控制
+    color: [246, 217, 102]
+    sell_price: 480
+    stats: {skills: {thunder_attack: 2}}
+
+  ice_attack_2:
+    name: 冰结珠Ⅱ
+    level: 4
+    category: 输出与控制
+    color: [167, 228, 250]
+    sell_price: 480
+    stats: {skills: {ice_attack: 2}}
+
+  dragon_attack_2:
+    name: 破龙珠Ⅱ
+    level: 4
+    category: 输出与控制
+    color: [203, 120, 216]
+    sell_price: 480
+    stats: {skills: {dragon_attack: 2}}
+
+  poison_attack_2:
+    name: 毒珠Ⅱ
+    level: 4
+    category: 输出与控制
+    color: [194, 134, 241]
+    sell_price: 480
+    stats: {skills: {poison_attack: 2}}
+
+  paralysis_attack_2:
+    name: 麻痹珠Ⅱ
+    level: 4
+    category: 输出与控制
+    color: [252, 220, 130]
+    sell_price: 480
+    stats: {skills: {paralysis_attack: 2}}
+
+  sleep_attack_2:
+    name: 睡眠珠Ⅱ
+    level: 4
+    category: 输出与控制
+    color: [126, 223, 214]
+    sell_price: 480
+    stats: {skills: {sleep_attack: 2}}
+
+  blast_attack_2:
+    name: 爆破珠Ⅱ
+    level: 4
+    category: 输出与控制
+    color: [248, 148, 100]
+    sell_price: 480
+    stats: {skills: {blast_attack: 2}}
+
+recipes:
+  make_attack_boost:
+    cost: {money: 100, materials: {339: 1, 586: 2, 303: 1}}
+    product: {kind: decorate, jewel: attack_boost}
+  make_critical_eye:
+    cost: {money: 100, materials: {339: 1, 436: 2, 318: 1}}
+    product: {kind: decorate, jewel: critical_eye}
+  make_critical_boost:
+    cost: {money: 1200, materials: {342: 1, 1489: 2, 1128: 1, 94: 1}}
+    product: {kind: decorate, jewel: critical_boost}
+  make_weakness_exploit:
+    cost: {money: 600, materials: {341: 1, 1203: 2}}
+    product: {kind: decorate, jewel: weakness_exploit}
+  make_critical_draw:
+    cost: {money: 1200, materials: {342: 1, 1410: 1, 1128: 1}}
+    product: {kind: decorate, jewel: critical_draw}
+  make_agitator:
+    cost: {money: 600, materials: {341: 1, 1077: 1, 1384: 1}}
+    product: {kind: decorate, jewel: agitator}
+  make_peak_performance:
+    cost: {money: 600, materials: {341: 1, 1483: 1, 1469: 2}}
+    product: {kind: decorate, jewel: peak_performance}
+  make_resentment:
+    cost: {money: 600, materials: {341: 1, 1506: 2, 17: 1}}
+    product: {kind: decorate, jewel: resentment}
+  make_heroics:
+    cost: {money: 600, materials: {341: 1, 943: 3, 661: 1}}
+    product: {kind: decorate, jewel: heroics}
+  make_fortify:
+    cost: {money: 600, materials: {341: 1, 945: 1, 734: 1}}
+    product: {kind: decorate, jewel: fortify}
+  make_latent_power:
+    cost: {money: 600, materials: {341: 1, 1245: 1}}
+    product: {kind: decorate, jewel: latent_power}
+  make_maximum_might:
+    cost: {money: 600, materials: {341: 1, 1242: 2, 16: 1}}
+    product: {kind: decorate, jewel: maximum_might}
+  make_offensive_guard:
+    cost: {money: 600, materials: {341: 1, 981: 1, 1384: 2}}
+    product: {kind: decorate, jewel: offensive_guard}
+  make_coalescence:
+    cost: {money: 1200, materials: {342: 1, 1446: 1, 305: 3, 443: 1}}
+    product: {kind: decorate, jewel: coalescence}
+  make_non_elemental_boost:
+    cost: {money: 1200, materials: {342: 1, 1426: 2, 425: 2}}
+    product: {kind: decorate, jewel: non_elemental_boost}
+  make_fire_attack:
+    cost: {money: 300, materials: {340: 1, 1172: 2}}
+    product: {kind: decorate, jewel: fire_attack}
+  make_water_attack:
+    cost: {money: 300, materials: {340: 1, 839: 2}}
+    product: {kind: decorate, jewel: water_attack}
+  make_thunder_attack:
+    cost: {money: 300, materials: {340: 1, 1109: 2}}
+    product: {kind: decorate, jewel: thunder_attack}
+  make_ice_attack:
+    cost: {money: 300, materials: {340: 1, 657: 2}}
+    product: {kind: decorate, jewel: ice_attack}
+  make_dragon_attack:
+    cost: {money: 300, materials: {340: 1, 1462: 1}}
+    product: {kind: decorate, jewel: dragon_attack}
+  make_poison_attack:
+    cost: {money: 300, materials: {340: 1, 451: 1, 295: 3}}
+    product: {kind: decorate, jewel: poison_attack}
+  make_paralysis_attack:
+    cost: {money: 300, materials: {340: 1, 454: 1, 294: 3}}
+    product: {kind: decorate, jewel: paralysis_attack}
+  make_sleep_attack:
+    cost: {money: 300, materials: {340: 1, 457: 1, 276: 3}}
+    product: {kind: decorate, jewel: sleep_attack}
+  make_blast_attack:
+    cost: {money: 600, materials: {341: 1, 1080: 1, 293: 3}}
+    product: {kind: decorate, jewel: blast_attack}
+  make_partbreaker:
+    cost: {money: 300, materials: {340: 1, 328: 1, 1300: 2}}
+    product: {kind: decorate, jewel: partbreaker}
+  make_slugger:
+    cost: {money: 300, materials: {340: 1, 409: 2, 534: 2}}
+    product: {kind: decorate, jewel: slugger}
+  make_stamina_thief:
+    cost: {money: 300, materials: {340: 1, 760: 1, 408: 1}}
+    product: {kind: decorate, jewel: stamina_thief}
+  make_airborne:
+    cost: {money: 600, materials: {341: 1, 666: 1, 789: 2}}
+    product: {kind: decorate, jewel: airborne}
+  make_diversion:
+    cost: {money: 600, materials: {341: 1, 1379: 2, 265: 1}}
+    product: {kind: decorate, jewel: diversion}
+  make_attack_boost_2:
+    cost: {money: 4800, materials: {344: 1, 1233: 2, 1085: 1, 18: 2}}
+    product: {kind: decorate, jewel: attack_boost_2}
+  make_critical_eye_2:
+    cost: {money: 4800, materials: {344: 1, 1129: 2, 715: 1, 333: 1}}
+    product: {kind: decorate, jewel: critical_eye_2}
+  make_agitator_2:
+    cost: {money: 4800, materials: {344: 1, 1085: 2, 1385: 2, 1078: 1}}
+    product: {kind: decorate, jewel: agitator_2}
+  make_resentment_2:
+    cost: {money: 4800, materials: {344: 1, 1507: 2, 1451: 1, 18: 2}}
+    product: {kind: decorate, jewel: resentment_2}
+  make_heroics_2:
+    cost: {money: 4800, materials: {344: 1, 1427: 2, 1492: 1, 1388: 1}}
+    product: {kind: decorate, jewel: heroics_2}
+  make_latent_power_2:
+    cost: {money: 4800, materials: {344: 1, 1246: 1, 1460: 1, 1243: 2}}
+    product: {kind: decorate, jewel: latent_power_2}
+  make_fire_attack_2:
+    cost: {money: 2400, materials: {343: 1, 462: 2, 1210: 1}}
+    product: {kind: decorate, jewel: fire_attack_2}
+  make_water_attack_2:
+    cost: {money: 2400, materials: {343: 1, 470: 2, 1325: 1}}
+    product: {kind: decorate, jewel: water_attack_2}
+  make_thunder_attack_2:
+    cost: {money: 2400, materials: {343: 1, 465: 2, 1274: 1}}
+    product: {kind: decorate, jewel: thunder_attack_2}
+  make_ice_attack_2:
+    cost: {money: 2400, materials: {343: 1, 467: 2, 1149: 1}}
+    product: {kind: decorate, jewel: ice_attack_2}
+  make_dragon_attack_2:
+    cost: {money: 2400, materials: {343: 1, 428: 1, 1447: 1}}
+    product: {kind: decorate, jewel: dragon_attack_2}
+  make_poison_attack_2:
+    cost: {money: 2400, materials: {343: 1, 453: 2, 729: 1}}
+    product: {kind: decorate, jewel: poison_attack_2}
+  make_paralysis_attack_2:
+    cost: {money: 2400, materials: {343: 1, 456: 2, 676: 1}}
+    product: {kind: decorate, jewel: paralysis_attack_2}
+  make_sleep_attack_2:
+    cost: {money: 2400, materials: {343: 1, 459: 2, 709: 1}}
+    product: {kind: decorate, jewel: sleep_attack_2}
+  make_blast_attack_2:
+    cost: {money: 2400, materials: {343: 1, 1075: 1, 1081: 2}}
+    product: {kind: decorate, jewel: blast_attack_2}

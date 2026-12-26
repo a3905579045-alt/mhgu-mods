@@ -1,5 +1,6 @@
 //! Optional equipment management page, character file and private cEquip projection.
 //! Register on the game thread via scene::when_ready. All borrowed buffers are call-scoped.
+use crate::equipment::modifiers::{Active, Modifiers, Support, weapon};
 use crate::service;
 use crate::weapon::{native::NativeWeaponLevel, trade::Recipe};
 use alloc::{string::String, vec::Vec};
@@ -228,7 +229,7 @@ impl PeerEquipment {
 }
 
 /// Optional public details for the GU roster. The format belongs to the provider.
-/// Both callbacks run on the game thread. The snapshot sink must be used synchronously
+/// All callbacks run on the game thread. The snapshot sink must be used synchronously
 /// at most once. Both inspector pointers are valid for the call, or null on close.
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -241,6 +242,9 @@ pub struct Profile {
         data: *const u8,
         len: u32,
     ) -> bool,
+    /// Decode a remote source's support effects on departure. The bytes are
+    /// borrowed for this call only. Invalid profiles return the zero value.
+    pub support: Option<unsafe extern "C" fn(data: *const u8, len: u32) -> Support>,
 }
 
 /// Size-delimited tail of the existing registration. No change to the V3 function table.
@@ -493,21 +497,23 @@ pub struct StyleRecord {
 
 #[doc(hidden)]
 #[repr(C)]
-pub struct StyleService {
+pub struct ProjectionService {
     pub get: unsafe extern "C" fn(u16, u32, *mut StyleRecord) -> bool,
     pub art_description: extern "C" fn(u16) -> *const c_char,
-    pub project: unsafe extern "C" fn(*const Loadout, u16) -> bool,
+    pub project: unsafe extern "C" fn(*const Loadout, u16, *const Modifiers) -> bool,
+    pub weapon_modifiers: extern "C" fn(u32) -> weapon::Params,
+    pub active: extern "C" fn(u32) -> Active,
 }
 
-const STYLES: service::Endpoint<StyleService> =
-    service::Endpoint::new(c"mhgu::EquipmentStylesV1", *b"EYS1");
+const PROJECTION: service::Endpoint<ProjectionService> =
+    service::Endpoint::new(c"mhgu::EquipmentProjectionV1", *b"EPR1");
 
 /// # Safety
 /// Publish a process-lifetime table. Successful reads must initialize the
 /// complete record and both of its process-lifetime strings.
 #[doc(hidden)]
-pub unsafe fn publish_styles(api: &'static StyleService) -> bool {
-    unsafe { STYLES.publish(api) }
+pub unsafe fn publish_projection(api: &'static ProjectionService) -> bool {
+    unsafe { PROJECTION.publish(api) }
 }
 
 pub struct ExtraStyle {
@@ -520,7 +526,7 @@ pub struct ExtraStyle {
 /// Enumerate extra styles by GU equipment kind. Independent weapons have
 /// their own dedicated style and are never returned here.
 pub fn extra_styles(kind: u16) -> impl Iterator<Item = ExtraStyle> {
-    let api = unsafe { STYLES.find_on_game_thread() };
+    let api = unsafe { PROJECTION.find_on_game_thread() };
     (0..).map_while(move |index| {
         let mut out = core::mem::MaybeUninit::uninit();
         unsafe {
@@ -584,7 +590,7 @@ pub fn art_name(id: u16) -> String {
 
 /// Copy the short localized description for a Hunter Art.
 pub fn art_description(id: u16) -> Option<String> {
-    let api = unsafe { STYLES.find_on_game_thread() }?;
+    let api = unsafe { PROJECTION.find_on_game_thread() }?;
     let text = (api.art_description)(id);
     (!text.is_null()).then(|| {
         unsafe { CStr::from_ptr(text) }
@@ -593,14 +599,29 @@ pub fn art_description(id: u16) -> Option<String> {
     })
 }
 
-/// Bind a registered style to this private loadout. The native style byte
-/// stays Guild. Ordinary GU projections and clearing still use `project`.
-pub fn project_style(loadout: &Loadout, id: u16) -> bool {
+/// Bind an outfit with its optional extra style and private GU adjustments in
+/// one transaction. `extra_style` is zero for native and dedicated styles.
+pub fn project_with(loadout: &Loadout, extra_style: u16, modifiers: &Modifiers) -> bool {
     unsafe {
-        STYLES
+        PROJECTION
             .find_on_game_thread()
-            .is_some_and(|s| (s.project)(loadout, id))
+            .is_some_and(|s| (s.project)(loadout, extra_style, modifiers))
     }
+}
+
+/// For custom controllers implementing their own gauges and timers. Read at
+/// the point of use. GU's native calculations already include these adjustments.
+pub fn weapon_modifiers(actor: u32) -> weapon::Params {
+    unsafe { PROJECTION.find_on_game_thread() }
+        .map(|s| (s.weapon_modifiers)(actor))
+        .unwrap_or_default()
+}
+
+/// Read the resolved effects on the current quest hunter without advancing time.
+pub fn active_effects(actor: u32) -> Active {
+    unsafe { PROJECTION.find_on_game_thread() }
+        .map(|s| (s.active)(actor))
+        .unwrap_or_default()
 }
 
 /// Check the character's GU unlocks against a native equipment category (7..=21).

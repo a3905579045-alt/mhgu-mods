@@ -2,9 +2,8 @@ use super::*;
 use equipment_newtype_core::{
     character::{Id, Slot},
     loadout::Snapshot,
-    profile::EquipmentSnapshot,
 };
-use weapon::sharpness::{ID, Sharpness};
+use weapon::sharpness::Sharpness;
 
 pub(super) fn project(edge: Sharpness, w: &mut host::WeaponData) {
     w.level.kire_type = edge.curve;
@@ -67,7 +66,8 @@ impl Change<'_> {
             c.label(Rect(x, y, 67, CHANGE_ROW), 17, PALE, Left, label);
             bar(
                 c,
-                effective(edge, self.snapshot),
+                edge,
+                edge.limit(self.snapshot.sharpness_bonus()),
                 Rect(x + 71, y, w - 75, CHANGE_ROW),
             );
             y += CHANGE_ROW;
@@ -78,45 +78,41 @@ impl Change<'_> {
 }
 
 pub(crate) fn draw(c: &mut Canvas, s: &Snapshot, r: Rect) -> i32 {
-    draw_edge(c, s.weapon.sharpness.map(|edge| effective(edge, s)), r)
+    draw_edge(
+        c,
+        s.weapon.sharpness,
+        s.weapon
+            .sharpness
+            .map(|edge| edge.limit(s.sharpness_bonus())),
+        r,
+    )
 }
 
-// Only the owner knows the active GU skills. Freeze their effect on the
-// displayed gauge without changing the base level GU uses for combat.
-pub(crate) fn publish(s: &Snapshot, outfit: &mut EquipmentSnapshot) {
-    if let Some(edge) = s.weapon.sharpness
-        && let Some(item) = outfit.equipment.get_mut(&Slot::Weapon)
-        && let Some(feature) = item.features.get_mut(ID)
-    {
-        feature.data["level"] = effective(edge, s).level.into();
-    }
-}
-
-pub(crate) fn draw_edge(c: &mut Canvas, edge: Option<Sharpness>, Rect(x, y, w, h): Rect) -> i32 {
-    if !edge.is_some_and(|e| bar(c, e, Rect(x + 91, y, w - 91, h))) {
+pub(crate) fn draw_edge(
+    c: &mut Canvas,
+    edge: Option<Sharpness>,
+    limit: Option<u16>,
+    Rect(x, y, w, h): Rect,
+) -> i32 {
+    if !edge.is_some_and(|e| {
+        bar(
+            c,
+            e,
+            limit.unwrap_or_else(|| e.limit(0)),
+            Rect(x + 91, y, w - 91, h),
+        )
+    }) {
         return y;
     }
     c.label(Rect(x, y, 84, h), 19, PALE, Left, "锋利度");
     y + h
 }
 
-fn effective(mut edge: Sharpness, s: &Snapshot) -> Sharpness {
-    let extra = if s.native_skills.contains(&83) {
-        2
-    } else if s.native_skills.contains(&84) {
-        1
-    } else {
-        0
-    };
-    edge.level = edge.level.saturating_add(extra).min(12);
-    edge
-}
-
-fn bar(c: &mut Canvas, edge: Sharpness, Rect(x, y, width, h): Rect) -> bool {
+fn bar(c: &mut Canvas, edge: Sharpness, limit: u16, Rect(x, y, width, h): Rect) -> bool {
     let Some(ends) = edge.ends.or_else(|| host::sharpness(edge.curve)) else {
         return false;
     };
-    let limit = 150 + 25 * u32::from(edge.level);
+    let limit = u32::from(limit);
     let colors = [
         0xffc44339, 0xffe88d34, 0xffe7cf39, 0xff77b33a, 0xff3068dc, 0xfff7f5e6, 0xffac69c4,
     ];

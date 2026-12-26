@@ -196,7 +196,7 @@ def package(
         # Each extended weapon carries its own content inside its NRO.
         native = Path(NEWTYPE) / "romfs/nativeNX"
         for relative in ("plugins/equipment_newtype.nro", "equipment-newtype/base.ntc",
-                         "equipment-newtype/weapons.ntc"):
+                         "equipment-newtype/weapons.ntc", "equipment-newtype/skills.ntc"):
             src = PLUGINS / NEWTYPE / "dist" / native / relative
             if not src.is_file():
                 raise ValueError(f"Build {NEWTYPE} before assembling the release (missing {relative})")
@@ -398,7 +398,7 @@ if __name__ == "__main__":
     parser.add_argument("--include-utilities", action="store_true",
                         help="include the optional MHGU utilities plugin with damage numbers")
     parser.add_argument("--include-newtype", action="store_true",
-                        help="include the offline Newtype equipment system and both compiled content packs")
+                        help="include the Newtype equipment system and its compiled content packs")
     parser.add_argument("--include-howling-zinogre", action="store_true",
                         help="include Howling Zinogre and its three Hub quests "
                              "(add --include-frontier-maps to bundle the map)")

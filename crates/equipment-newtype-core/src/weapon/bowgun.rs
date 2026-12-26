@@ -35,6 +35,39 @@ pub struct InternalAmmo {
     pub capacity: u8,
 }
 
+impl Bowgun {
+    pub(crate) fn has_elemental_ammo(&self) -> bool {
+        self.ammo[15..=19].iter().flatten().any(|a| a.enabled)
+            || self
+                .internal
+                .iter()
+                .flatten()
+                .any(|a| matches!(a.shell, 43..=55)) // Lv2 elements and piercing elements
+    }
+}
+
+/// GU 1.4 279410 looks up shell slots in 16280A4. Internal items 164..204
+/// are not in slot order (notably Stone S and the four buff rounds).
+pub fn internal_item_id(shell: usize) -> Option<u16> {
+    const ITEMS: [u16; 41] = [
+        165, 166, 167, 168, 169, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186,
+        187, 188, 189, 190, 191, 192, 193, 194, 195, 164, 196, 197, 198, 199, 170, 171, 172, 173,
+        200, 201, 202, 203, 204,
+    ];
+    ITEMS.get(shell.checked_sub(SHELL_KEYS.len())?).copied()
+}
+
+// GU has five three-level families, five elemental Lv1 shots and five
+// two-level families. Unnumbered support shots require full expansion.
+pub(crate) fn ammo_level(id: usize) -> u16 {
+    match id {
+        0..=14 => (id % 3 + 1) as u16,
+        15..=19 => 1,
+        20..=29 => (id % 2 + 1) as u16,
+        _ => 3,
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Barrel {
     Standard,

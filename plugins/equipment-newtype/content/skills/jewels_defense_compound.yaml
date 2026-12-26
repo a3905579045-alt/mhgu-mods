@@ -1,0 +1,354 @@
+decorations:
+  guard_constitution:
+    name: 铁壁·体术珠
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 480
+    stats: {skills: {guard: 1, constitution: 1}}
+
+  guard_evade_window:
+    name: 铁壁·回避珠
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 480
+    stats: {skills: {guard: 1, evade_window: 1}}
+
+  guard_attack_boost:
+    name: 铁壁·攻击珠
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 960
+    stats: {skills: {guard: 1, attack_boost: 1}}
+
+  guard_critical_eye:
+    name: 铁壁·达人珠
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 960
+    stats: {skills: {guard: 1, critical_eye: 1}}
+
+  guard_ammo_up:
+    name: 铁壁·解放珠
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 960
+    stats: {skills: {guard: 1, ammo_up: 1}}
+
+  guard_handicraft:
+    name: 铁壁·匠珠
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 960
+    stats: {skills: {guard: 1, handicraft: 1}}
+
+  flinch_free_divine_blessing:
+    name: 耐冲·加护珠
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 480
+    stats: {skills: {flinch_free: 1, divine_blessing: 1}}
+
+  flinch_free_recovery_up:
+    name: 耐冲·治愈珠
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 480
+    stats: {skills: {flinch_free: 1, recovery_up: 1}}
+
+  flinch_free_health_boost:
+    name: 耐冲·体力珠
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 480
+    stats: {skills: {flinch_free: 1, health_boost: 1}}
+
+  flinch_free_constitution:
+    name: 耐冲·体术珠
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 480
+    stats: {skills: {flinch_free: 1, constitution: 1}}
+
+  flinch_free_evade_window:
+    name: 耐冲·回避珠
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 480
+    stats: {skills: {flinch_free: 1, evade_window: 1}}
+
+  earplugs_divine_blessing:
+    name: 防音·加护珠
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 960
+    stats: {skills: {earplugs: 1, divine_blessing: 1}}
+
+  earplugs_recovery_up:
+    name: 防音·治愈珠
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 960
+    stats: {skills: {earplugs: 1, recovery_up: 1}}
+
+  earplugs_health_boost:
+    name: 防音·体力珠
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 960
+    stats: {skills: {earplugs: 1, health_boost: 1}}
+
+  earplugs_constitution:
+    name: 防音·体术珠
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 960
+    stats: {skills: {earplugs: 1, constitution: 1}}
+
+  earplugs_evade_window:
+    name: 防音·回避珠
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 960
+    stats: {skills: {earplugs: 1, evade_window: 1}}
+
+  windproof_divine_blessing:
+    name: 防风·加护珠
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 960
+    stats: {skills: {windproof: 1, divine_blessing: 1}}
+
+  windproof_recovery_up:
+    name: 防风·治愈珠
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 960
+    stats: {skills: {windproof: 1, recovery_up: 1}}
+
+  windproof_health_boost:
+    name: 防风·体力珠
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 960
+    stats: {skills: {windproof: 1, health_boost: 1}}
+
+  windproof_constitution:
+    name: 防风·体术珠
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 960
+    stats: {skills: {windproof: 1, constitution: 1}}
+
+  windproof_evade_window:
+    name: 防风·回避珠
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 960
+    stats: {skills: {windproof: 1, evade_window: 1}}
+
+  tremor_resistance_divine_blessing:
+    name: 耐震·加护珠
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 480
+    stats: {skills: {tremor_resistance: 1, divine_blessing: 1}}
+
+  tremor_resistance_recovery_up:
+    name: 耐震·治愈珠
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 480
+    stats: {skills: {tremor_resistance: 1, recovery_up: 1}}
+
+  tremor_resistance_health_boost:
+    name: 耐震·体力珠
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 480
+    stats: {skills: {tremor_resistance: 1, health_boost: 1}}
+
+  tremor_resistance_constitution:
+    name: 耐震·体术珠
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 480
+    stats: {skills: {tremor_resistance: 1, constitution: 1}}
+
+  tremor_resistance_evade_window:
+    name: 耐震·回避珠
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 480
+    stats: {skills: {tremor_resistance: 1, evade_window: 1}}
+
+  blight_resistance_constitution:
+    name: 耐属·体术珠
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 480
+    stats: {skills: {blight_resistance: 1, constitution: 1}}
+
+  blight_resistance_evade_window:
+    name: 耐属·回避珠
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 480
+    stats: {skills: {blight_resistance: 1, evade_window: 1}}
+
+  blight_resistance_attack_boost:
+    name: 耐属·攻击珠
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 960
+    stats: {skills: {blight_resistance: 1, attack_boost: 1}}
+
+  blight_resistance_critical_eye:
+    name: 耐属·达人珠
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 960
+    stats: {skills: {blight_resistance: 1, critical_eye: 1}}
+
+  blight_resistance_ammo_up:
+    name: 耐属·解放珠
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 960
+    stats: {skills: {blight_resistance: 1, ammo_up: 1}}
+
+  blight_resistance_handicraft:
+    name: 耐属·匠珠
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 960
+    stats: {skills: {blight_resistance: 1, handicraft: 1}}
+
+recipes:
+  make_guard_constitution:
+    cost: {money: 2400, materials: {343: 1, 979: 2, 664: 2}}
+    product: {kind: decorate, jewel: guard_constitution}
+  make_guard_evade_window:
+    cost: {money: 2400, materials: {343: 1, 979: 2, 1122: 2}}
+    product: {kind: decorate, jewel: guard_evade_window}
+  make_guard_attack_boost:
+    cost: {money: 4800, materials: {344: 1, 979: 2, 1233: 2}}
+    product: {kind: decorate, jewel: guard_attack_boost}
+  make_guard_critical_eye:
+    cost: {money: 4800, materials: {344: 1, 979: 2, 1129: 1}}
+    product: {kind: decorate, jewel: guard_critical_eye}
+  make_guard_ammo_up:
+    cost: {money: 4800, materials: {344: 1, 979: 2, 1513: 1}}
+    product: {kind: decorate, jewel: guard_ammo_up}
+  make_guard_handicraft:
+    cost: {money: 4800, materials: {344: 1, 979: 2, 1353: 2}}
+    product: {kind: decorate, jewel: guard_handicraft}
+  make_flinch_free_divine_blessing:
+    cost: {money: 2400, materials: {343: 1, 1302: 2, 1177: 2}}
+    product: {kind: decorate, jewel: flinch_free_divine_blessing}
+  make_flinch_free_recovery_up:
+    cost: {money: 2400, materials: {343: 1, 1302: 2, 1111: 1}}
+    product: {kind: decorate, jewel: flinch_free_recovery_up}
+  make_flinch_free_health_boost:
+    cost: {money: 2400, materials: {343: 1, 1302: 2, 561: 2}}
+    product: {kind: decorate, jewel: flinch_free_health_boost}
+  make_flinch_free_constitution:
+    cost: {money: 2400, materials: {343: 1, 1302: 2, 664: 2}}
+    product: {kind: decorate, jewel: flinch_free_constitution}
+  make_flinch_free_evade_window:
+    cost: {money: 2400, materials: {343: 1, 1302: 2, 1122: 2}}
+    product: {kind: decorate, jewel: flinch_free_evade_window}
+  make_earplugs_divine_blessing:
+    cost: {money: 4800, materials: {344: 1, 1380: 2, 1177: 2}}
+    product: {kind: decorate, jewel: earplugs_divine_blessing}
+  make_earplugs_recovery_up:
+    cost: {money: 4800, materials: {344: 1, 1380: 2, 1111: 1}}
+    product: {kind: decorate, jewel: earplugs_recovery_up}
+  make_earplugs_health_boost:
+    cost: {money: 4800, materials: {344: 1, 1380: 2, 561: 2}}
+    product: {kind: decorate, jewel: earplugs_health_boost}
+  make_earplugs_constitution:
+    cost: {money: 4800, materials: {344: 1, 1380: 2, 782: 1}}
+    product: {kind: decorate, jewel: earplugs_constitution}
+  make_earplugs_evade_window:
+    cost: {money: 4800, materials: {344: 1, 1380: 2, 1325: 2}}
+    product: {kind: decorate, jewel: earplugs_evade_window}
+  make_windproof_divine_blessing:
+    cost: {money: 4800, materials: {344: 1, 1543: 1, 1177: 2}}
+    product: {kind: decorate, jewel: windproof_divine_blessing}
+  make_windproof_recovery_up:
+    cost: {money: 4800, materials: {344: 1, 1543: 1, 1111: 1}}
+    product: {kind: decorate, jewel: windproof_recovery_up}
+  make_windproof_health_boost:
+    cost: {money: 4800, materials: {344: 1, 1543: 1, 561: 2}}
+    product: {kind: decorate, jewel: windproof_health_boost}
+  make_windproof_constitution:
+    cost: {money: 4800, materials: {344: 1, 1543: 1, 782: 1}}
+    product: {kind: decorate, jewel: windproof_constitution}
+  make_windproof_evade_window:
+    cost: {money: 4800, materials: {344: 1, 1543: 1, 1325: 2}}
+    product: {kind: decorate, jewel: windproof_evade_window}
+  make_tremor_resistance_divine_blessing:
+    cost: {money: 2400, materials: {343: 1, 927: 1, 1177: 2}}
+    product: {kind: decorate, jewel: tremor_resistance_divine_blessing}
+  make_tremor_resistance_recovery_up:
+    cost: {money: 2400, materials: {343: 1, 927: 1, 1111: 1}}
+    product: {kind: decorate, jewel: tremor_resistance_recovery_up}
+  make_tremor_resistance_health_boost:
+    cost: {money: 2400, materials: {343: 1, 927: 1, 561: 2}}
+    product: {kind: decorate, jewel: tremor_resistance_health_boost}
+  make_tremor_resistance_constitution:
+    cost: {money: 2400, materials: {343: 1, 927: 1, 664: 2}}
+    product: {kind: decorate, jewel: tremor_resistance_constitution}
+  make_tremor_resistance_evade_window:
+    cost: {money: 2400, materials: {343: 1, 927: 1, 1122: 2}}
+    product: {kind: decorate, jewel: tremor_resistance_evade_window}
+  make_blight_resistance_constitution:
+    cost: {money: 2400, materials: {343: 1, 1529: 1, 664: 2}}
+    product: {kind: decorate, jewel: blight_resistance_constitution}
+  make_blight_resistance_evade_window:
+    cost: {money: 2400, materials: {343: 1, 1529: 1, 1122: 2}}
+    product: {kind: decorate, jewel: blight_resistance_evade_window}
+  make_blight_resistance_attack_boost:
+    cost: {money: 4800, materials: {344: 1, 1529: 1, 1233: 2}}
+    product: {kind: decorate, jewel: blight_resistance_attack_boost}
+  make_blight_resistance_critical_eye:
+    cost: {money: 4800, materials: {344: 1, 1529: 1, 1129: 1}}
+    product: {kind: decorate, jewel: blight_resistance_critical_eye}
+  make_blight_resistance_ammo_up:
+    cost: {money: 4800, materials: {344: 1, 1529: 1, 1513: 1}}
+    product: {kind: decorate, jewel: blight_resistance_ammo_up}
+  make_blight_resistance_handicraft:
+    cost: {money: 4800, materials: {344: 1, 1529: 1, 1353: 2}}
+    product: {kind: decorate, jewel: blight_resistance_handicraft}

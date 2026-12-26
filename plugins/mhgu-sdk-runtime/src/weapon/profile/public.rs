@@ -7,7 +7,9 @@ use crate::{
 };
 use alloc::sync::Arc;
 use mhgu_sdk::{
+    equipment::modifiers::Support,
     equipment_session::{PeerEquipment, Profile},
+    hunter::party::Role,
     sync::Shared,
 };
 
@@ -210,6 +212,41 @@ pub(super) fn incoming(update: &Incoming) -> Option<Received> {
         sp: unsafe { read(eq, 582) },
     };
     Some((peer, bytes))
+}
+
+pub(super) fn resolve_support((_, bytes): &Received) -> Option<Support> {
+    let resolve = PROVIDER.with(|p| p.as_ref()?.support)?;
+    let effects = unsafe { resolve(bytes.as_ptr(), bytes.len() as u32) };
+    if effects == Support::default() {
+        return None;
+    }
+    projection::modifiers::enable_support(&effects);
+    Some(effects)
+}
+
+/// Only a remote actor bound to the matching, frozen GU quest record can
+/// originate a shared effect. A lobby profile alone grants no gameplay state.
+pub(in crate::weapon) fn support(actor: u32) -> Option<Support> {
+    use crate::weapon::{inventory, party, quest_equipment};
+    if !mhgu_sdk::service::on_game_thread() {
+        return None;
+    }
+    let member = party::find(actor)?;
+    if member.role != Role::Remote || projection::fixed_outfit() {
+        return None;
+    }
+    let manager = unsafe { read::<u32>(forge::mem::text_addr(), super::MANAGER) };
+    let eq = unsafe { inventory::actor_equipment(actor) };
+    if eq == 0
+        || unsafe { read::<u32>(eq, 1292) } != actor
+        || quest_equipment::source(eq) != manager + 1500 + 1376 * u32::from(member.slot)
+    {
+        return None;
+    }
+    ROOM.with(|room| {
+        let frozen = room[member.index()].departure.as_ref()?;
+        frozen.support.filter(|_| frozen.manager == manager)
+    })
 }
 
 pub(in crate::weapon) fn inspect(slot: u32, quest: bool, keys: u32) -> bool {

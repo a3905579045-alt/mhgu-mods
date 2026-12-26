@@ -9,11 +9,12 @@
 | 入口 | 入口中的定义 | 同名目录 |
 | --- | --- | --- |
 | [base.yaml](content/base.yaml) | 初始配装 | [初始大剑](content/base/great_sword.yaml)和[五件防具](content/base/armor.yaml) |
+| [skills.yaml](content/skills.yaml) | 技能和装饰品 | [技能等级、单技能珠、复合珠及对应生产配方](content/skills/) |
 | [weapons.yaml](content/weapons.yaml) | 两类弩共用的瞄准镜改装 | [轻弩部件](content/weapons/light_bowgun.yaml)、[重弩部件](content/weapons/heavy_bowgun.yaml)、[操虫棍换虫](content/weapons/insect_glaive.yaml) |
 
 新增装备时，可在 [weapons/](content/weapons/) 增加同类武器的定义和配方。文件名只用于组织源码。类型由 `model` 决定，分组由 `group` 决定。同一个包的同一张表内，ID 必须唯一。合并后统一校验引用和派生关系，再生成一份 NTC v1。
 
-随包清单不提供其他装备、技能、装饰品和自定义特性模板。下文中的护石、双剑、火龙轻弩和其他数值改造取自[测试清单](tests/fixtures/)，只用于演示格式和回归验证。
+随包清单不提供初始套装以外的装备或自定义特性模板。独立装备包可以直接写 `stats: {skills: {attack_boost: 2}}`，统一引用技能包中的定义。技能 ID 在登记的内容合并后校验，不需要重复定义技能。下文中的护石、双剑、火龙轻弩和其他数值改造取自[测试清单](tests/fixtures/)，只用于演示格式和回归验证。
 
 用缩进组织装备和配方，短映射和数组可写在一行。孔位、技能等级和素材编号用数字键，例如 `sockets: {1: 4, 2: 2}`。`path` 中的每一项都是字符串，例如 `[rows, "0"]`。特性 ID 含冒号时可加引号，例如 `"bowgun:ammo"`。用 `#` 写注释。
 

@@ -162,10 +162,10 @@ impl Panels {
     }
 }
 
-fn weapon_summary(c: &mut Canvas, weapon: Option<&Weapon>, r: Rect) {
+fn weapon_summary(c: &mut Canvas, s: &EquipmentSnapshot, weapon: Option<&Weapon>, r: Rect) {
     let Some(weapon) = weapon else { return };
     let Rect(x, _, w, h) = r;
-    let top = sharpness::draw_edge(c, weapon.sharpness, r);
+    let top = sharpness::draw_edge(c, weapon.sharpness, s.sharpness_limit, r);
     features::summary(
         c,
         weapon,
@@ -187,7 +187,7 @@ fn overview(
         counter,
         &s.stats,
         weapon.and_then(|w| w.offhand.as_ref()),
-        |c, r| weapon_summary(c, weapon, r),
+        |c, r| weapon_summary(c, s, weapon, r),
     );
     hunting::summary(
         c,
@@ -233,9 +233,9 @@ fn piece(
     let col = w / 2 - 14;
     let right = x + w - col;
     if slot == Slot::Weapon {
-        let offhand = weapon.and_then(|w| w.offhand.as_ref());
-        let y = details::attack(c, &item.stats, offhand, Rect(x, top, col, 35));
-        weapon_summary(c, weapon, Rect(x, y, col, 35));
+        let offhand = weapon.and_then(|w| s.piece_offhand(w));
+        let y = details::attack(c, &item.stats, offhand.as_ref(), Rect(x, top, col, 35));
+        weapon_summary(c, s, weapon, Rect(x, y, col, 35));
     } else if slot.is_armor() {
         Panels::defense(c, &item.stats, x, top, col);
     }

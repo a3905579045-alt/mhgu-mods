@@ -64,7 +64,7 @@ enum View {
     Craft(Category),
     ForgeArmor,
     Tree(Category),
-    MakeJewels,
+    MakeJewels(usize),
     Workshop(Category, Operation),
     Modify(Id, Operation),
     Traits(Id),

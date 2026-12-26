@@ -7,7 +7,7 @@ use crate::{
     frame,
     session::Session,
     stat::Stats,
-    weapon::Weapon,
+    weapon::{Weapon, offhand::Attribute},
 };
 use alloc::{collections::BTreeMap, string::String, vec::Vec};
 use serde::{Deserialize, Serialize};
@@ -22,6 +22,12 @@ pub struct EquipmentSnapshot {
     pub equipment: BTreeMap<Slot, EquippedItem>,
     #[serde(with = "base_stats")]
     pub stats: Stats,
+    /// Usable length after equipment effects, frozen by the sender.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sharpness_limit: Option<u16>,
+    /// Only sent when the weapon panel differs from the outfit's offhand.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_offhand: Option<i16>,
     #[serde(default, skip_serializing_if = "Table::is_empty")]
     pub skills: Table<u16>,
     #[serde(default, skip_serializing_if = "Table::is_empty")]
@@ -46,12 +52,18 @@ pub struct EquippedItem {
 impl EquipmentSnapshot {
     pub fn capture(session: &mut Session) -> Option<Self> {
         let mut equipment = BTreeMap::new();
+        let mut base_offhand = None;
         for (slot, id) in session.snapshot()?.outfit.equipped.clone() {
             let panel = session.panel(id).ok()?;
             let active = session.snapshot()?;
             let item = session.saved()?.instances.get(&id)?;
             // Set bonuses and skills may have changed the weapon after panel settlement.
             let features = if slot == Slot::Weapon {
+                if let Some(off) = panel.weapon.as_ref().and_then(|w| w.offhand.as_ref())
+                    && Some(off) != active.weapon.offhand.as_ref()
+                {
+                    base_offhand = Some(off.amount);
+                }
                 &active.weapon_features
             } else {
                 &panel.features
@@ -72,6 +84,11 @@ impl EquipmentSnapshot {
         Some(Self {
             equipment,
             stats: active.stats.clone(),
+            base_offhand,
+            sharpness_limit: active
+                .weapon
+                .sharpness
+                .map(|edge| edge.limit(active.sharpness_bonus())),
             skills: active
                 .skills
                 .iter()
@@ -99,6 +116,16 @@ impl EquipmentSnapshot {
             return None;
         }
         Some(result)
+    }
+
+    /// Pair the single-piece main hand in EquippedItem.stats with the
+    /// corresponding offhand. The overview keeps both outfit values.
+    pub fn piece_offhand(&self, weapon: &Weapon) -> Option<Attribute> {
+        let mut off = weapon.offhand.clone()?;
+        if let Some(amount) = self.base_offhand {
+            off.amount = amount;
+        }
+        Some(off)
     }
 
     /// Use local templates to interpret the transmitted result. Never apply local

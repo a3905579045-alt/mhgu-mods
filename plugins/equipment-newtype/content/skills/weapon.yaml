@@ -1,0 +1,152 @@
+skills:
+  focus:
+    name: 集中
+    cap: 3
+    levels:
+      1: {description: 蓄力时间 −5%，武器槽积累 +5%。}
+      2: {description: 蓄力时间 −10%，武器槽积累 +10%。}
+      3: {description: 蓄力时间 −15%，武器槽积累 +20%。}
+
+  power_prolonger:
+    name: 强化持续
+    cap: 3
+    levels:
+      1: {description: 武器强化状态的持续时间 +10%。}
+      2: {description: 武器强化状态的持续时间 +20%。}
+      3: {description: 武器强化状态的持续时间 +40%。}
+
+  handicraft:
+    name: 匠
+    cap: 5
+    levels:
+      1: {description: 锋利度上限 +10，不超过武器的锋利度曲线。}
+      2: {description: 锋利度上限 +20，不超过武器的锋利度曲线。}
+      3: {description: 锋利度上限 +30，不超过武器的锋利度曲线。}
+      4: {description: 锋利度上限 +40，不超过武器的锋利度曲线。}
+      5: {description: 锋利度上限 +50，不超过武器的锋利度曲线。}
+
+  speed_sharpening:
+    name: 砥石使用高速化
+    cap: 3
+    levels:
+      1: {description: 使用砥石时减少 1 次研磨动作。}
+      2: {description: 使用砥石时减少 2 次研磨动作。}
+      3: {description: 使用砥石时减少 3 次研磨动作。, native_skills: [81]}
+
+  protective_polish:
+    name: 刚刃研磨
+    cap: 1
+    levels:
+      1: {description: 磨刀成功后 60 秒内不消耗锋利度。}
+
+  minds_eye:
+    name: 心眼／弹道强化
+    cap: 1
+    levels:
+      1: {description: 近战攻击不会弹刀。弓与弩的有效射程扩大。, native_skills: [87, 136]}
+
+  horn_maestro:
+    name: 吹笛名人
+    cap: 2
+    levels:
+      1: {description: 演奏的旋律持续时间和回复量 +10%。}
+      2: {description: 演奏的旋律持续时间和回复量 +20%。}
+
+  capacity_boost:
+    name: 炮弹装填数提升
+    cap: 1
+    levels:
+      1: {description: 铳枪弹仓或盾斧普通瓶上限 +1，不改变突破限制的瓶数。}
+
+  artillery:
+    name: 炮术
+    cap: 3
+    levels:
+      1: {description: 炮击、龙击炮、榴弹瓶与穿甲榴弹爆炸伤害 +10%，龙击炮冷却 −15%。}
+      2: {description: 炮击、龙击炮、榴弹瓶与穿甲榴弹爆炸伤害 +20%，龙击炮冷却 −30%。}
+      3: {description: 炮击、龙击炮、榴弹瓶与穿甲榴弹爆炸伤害 +30%，龙击炮冷却 −50%。}
+
+  ammo_up:
+    name: 属性解放／装填扩充
+    cap: 3
+    levels:
+      1: {description: 弩已启用的 1 级普通弹仓装填数 +1，内藏弹除外。}
+      2: {description: 弩已启用的 1–2 级普通弹仓装填数 +1，内藏弹除外。}
+      3: {description: 已启用的 1–3 级弩弹和无等级辅助弹装填数 +1，内藏弹除外。}
+
+  normal_shots:
+    name: 通常弹与通常箭强化
+    cap: 2
+    levels:
+      1: {description: 通常弹、连射箭的物理伤害 +10%。, native_skills: [112]}
+      2: {description: 通常弹、连射箭的物理伤害 +20%。}
+
+  piercing_shots:
+    name: 贯通弹与龙之箭强化
+    cap: 2
+    levels:
+      1: {description: 贯穿弹、贯穿箭的物理伤害 +10%。, native_skills: [113]}
+      2: {description: 贯穿弹、贯穿箭的物理伤害 +20%。}
+
+  spread_shots:
+    name: 散弹·刚射强化
+    cap: 2
+    levels:
+      1: {description: 散弹、扩散箭与刚射的物理伤害 +10%，同一击只生效一次。}
+      2: {description: 散弹、扩散箭与刚射的物理伤害 +15%，同一击只生效一次。}
+
+  special_ammo_boost:
+    name: 特殊射击强化
+    cap: 2
+    levels:
+      1: {description: 弩的内藏弹与弓的曲射伤害 +10%。}
+      2: {description: 弩的内藏弹与弓的曲射伤害 +20%。}
+
+  bow_charge_plus:
+    name: 解放弓的蓄力阶段
+    cap: 1
+    levels:
+      1: {description: 解锁弓已有箭种的下一蓄力段，最高第 4 段。}
+
+  poison_coating:
+    name: 毒瓶追加
+    cap: 1
+    levels:
+      1: {description: 弓可以装填毒瓶。}
+
+  paralysis_coating:
+    name: 麻痹瓶追加
+    cap: 1
+    levels:
+      1: {description: 弓可以装填麻痹瓶。}
+
+  sleep_coating:
+    name: 睡眠瓶追加
+    cap: 1
+    levels:
+      1: {description: 弓可以装填睡眠瓶。}
+
+  blast_coating:
+    name: 爆破瓶追加
+    cap: 1
+    levels:
+      1: {description: 弓可以装填爆破瓶。}
+
+  heavy_artillery:
+    name: 炮击手
+    cap: 2
+    levels:
+      1: {description: 场地大炮与固定弩炮伤害 +50%。}
+      2: {description: 场地大炮与固定弩炮伤害 +100%。}
+
+  razor_sharp:
+    name: 利刃／弹丸节约
+    cap: 1
+    levels:
+      1: {description: 减少锋利度消耗，射击时有几率不消耗弹药或瓶。, native_skills: [85, 139]}
+
+  bludgeoner:
+    name: 钝器能手
+    cap: 1
+    levels:
+      1: {description: 锋利度较低时，依照当前刃色提高攻击力。, native_skills: [90]}

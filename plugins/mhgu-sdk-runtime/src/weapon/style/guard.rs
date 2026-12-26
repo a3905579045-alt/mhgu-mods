@@ -405,6 +405,9 @@ unsafe fn reaction(actor: u32, recoil: u32, impact: u32, damage: *mut i32) -> u3
 
 #[forge::hook(offset = 0x2ad288)]
 unsafe fn sharpness(actor: u32, amount: i32, fixed: u32) -> u32 {
+    if amount < 0 && crate::weapon::projection::modifiers::sharpness_protected(actor) {
+        return 0;
+    }
     unsafe {
         if amount < 0
             && SHARPNESS_ENABLED.load(Acquire)

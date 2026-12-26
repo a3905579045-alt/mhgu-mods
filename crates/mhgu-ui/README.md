@@ -8,7 +8,7 @@
 2. `handle_action` 只处理当前层。弹窗独占输入，确认发出一次提交事件，调用方通过 `resolve_command` 反馈结果。数据版本变化后旧预览不能提交。
 3. 使用 `visible_range` 取得可见行。表格通过 `TableComparison` 按行键和字段比较，支持缺项提示和按变化排序。关闭菜单后由宿主接管输入。
 
-[Canvas](src/canvas.rs) 将纯色或渐变矩形、路径、文字记录为绘制指令，支持文字限宽、截断和中文分行。上层指定坐标、颜色和字体大小，调用方负责渲染和输入。宿主端测试不依赖 Forge。
+[Canvas](src/canvas.rs) 将纯色或渐变矩形、路径、文字记录为绘制指令，支持文字限宽、截断和中文分行。换行时优先保留完整的正负数、百分比与小数倍率。上层指定坐标、颜色和字体大小，调用方负责渲染和输入。宿主端测试不依赖 Forge。
 
 [首个使用方](../../plugins/equipment-newtype/src/menu/panels/overlay.rs)按输入或数值变化生成画面，在渲染回调中按比例居中绘制。Newtype 用同一套画布处理装备管理、个人状态、工房和商店。绘制不可用时，[应急入口](../../plugins/equipment-newtype/src/menu.rs)只允许从装备管理切回 Classic。
 

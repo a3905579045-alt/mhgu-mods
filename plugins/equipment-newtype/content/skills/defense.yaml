@@ -1,0 +1,321 @@
+skills:
+  defense_boost:
+    name: 防御
+    cap: 7
+    levels:
+      1:
+        description: 防御力 +5。
+        modifiers:
+          - {stat: defense, operations: [{op: AddAfterMul, value: 5}]}
+      2:
+        description: 防御力 +10。
+        modifiers:
+          - {stat: defense, operations: [{op: AddAfterMul, value: 10}]}
+      3:
+        description: 防御力 ×1.05 后 +10。
+        modifiers:
+          - {stat: defense, operations: [{op: Multiply, value: 1.05}, {op: AddAfterMul, value: 10}]}
+      4:
+        description: 防御力 ×1.05 后 +20，全耐性 +3。
+        modifiers:
+          - {stat: defense, operations: [{op: Multiply, value: 1.05}, {op: AddAfterMul, value: 20}]}
+          - {stat: {resistance: fire}, operations: [{op: Add, value: 3}]}
+          - {stat: {resistance: water}, operations: [{op: Add, value: 3}]}
+          - {stat: {resistance: thunder}, operations: [{op: Add, value: 3}]}
+          - {stat: {resistance: ice}, operations: [{op: Add, value: 3}]}
+          - {stat: {resistance: dragon}, operations: [{op: Add, value: 3}]}
+      5:
+        description: 防御力 ×1.08 后 +20，全耐性 +3。
+        modifiers:
+          - {stat: defense, operations: [{op: Multiply, value: 1.08}, {op: AddAfterMul, value: 20}]}
+          - {stat: {resistance: fire}, operations: [{op: Add, value: 3}]}
+          - {stat: {resistance: water}, operations: [{op: Add, value: 3}]}
+          - {stat: {resistance: thunder}, operations: [{op: Add, value: 3}]}
+          - {stat: {resistance: ice}, operations: [{op: Add, value: 3}]}
+          - {stat: {resistance: dragon}, operations: [{op: Add, value: 3}]}
+      6:
+        description: 防御力 ×1.08 后 +35，全耐性 +5。
+        modifiers:
+          - {stat: defense, operations: [{op: Multiply, value: 1.08}, {op: AddAfterMul, value: 35}]}
+          - {stat: {resistance: fire}, operations: [{op: Add, value: 5}]}
+          - {stat: {resistance: water}, operations: [{op: Add, value: 5}]}
+          - {stat: {resistance: thunder}, operations: [{op: Add, value: 5}]}
+          - {stat: {resistance: ice}, operations: [{op: Add, value: 5}]}
+          - {stat: {resistance: dragon}, operations: [{op: Add, value: 5}]}
+      7:
+        description: 防御力 ×1.10 后 +35，全耐性 +5。
+        modifiers:
+          - {stat: defense, operations: [{op: Multiply, value: 1.10}, {op: AddAfterMul, value: 35}]}
+          - {stat: {resistance: fire}, operations: [{op: Add, value: 5}]}
+          - {stat: {resistance: water}, operations: [{op: Add, value: 5}]}
+          - {stat: {resistance: thunder}, operations: [{op: Add, value: 5}]}
+          - {stat: {resistance: ice}, operations: [{op: Add, value: 5}]}
+          - {stat: {resistance: dragon}, operations: [{op: Add, value: 5}]}
+
+  health_boost:
+    name: 体力增强
+    cap: 3
+    levels:
+      1: {description: 体力上限 +15，可与食事和道具叠加。}
+      2: {description: 体力上限 +30，可与食事和道具叠加。}
+      3: {description: 体力上限 +50，可与食事和道具叠加。}
+
+  recovery_speed:
+    name: 回复速度
+    cap: 3
+    levels:
+      1: {description: 红色体力的自然回复速度变为 2 倍。, native_skills: [214]}
+      2: {description: 红色体力的自然回复速度变为 3 倍。}
+      3: {description: 红色体力的自然回复速度变为 4 倍。, native_skills: [213]}
+
+  recovery_up:
+    name: 体力回复量上升
+    cap: 3
+    levels:
+      1: {description: 受到的治疗与道具回复量 +10%。}
+      2: {description: 受到的治疗与道具回复量 +20%。}
+      3: {description: 受到的治疗与道具回复量 +30%。}
+
+  divine_blessing:
+    name: 精灵加护
+    cap: 3
+    levels:
+      1: {description: 受到伤害时有 25% 概率减伤 15%。}
+      2: {description: 受到伤害时有 25% 概率减伤 30%。, native_skills: [208]}
+      3: {description: 受到伤害时有 25% 概率减伤 50%。}
+
+  guard:
+    name: 防御性能
+    cap: 5
+    levels:
+      1: {description: 小幅减轻防御时的冲击。, native_skills: [169]}
+      2: {description: 小幅减轻防御时的冲击，耗耐 −15%。, native_skills: [169]}
+      3: {description: 大幅减轻防御时的冲击，耗耐 −15%。, native_skills: [168]}
+      4: {description: 大幅减轻防御时的冲击，耗耐 −30%。, native_skills: [168]}
+      5: {description: 最大限度减轻防御时的冲击，耗耐 −50%。, native_skills: [168]}
+
+  guard_up:
+    name: 防御强化
+    cap: 1
+    levels:
+      1: {description: 可以防御一部分通常无法防御的攻击。, native_skills: [171]}
+
+  flinch_free:
+    name: 减轻胆怯
+    cap: 3
+    levels:
+      1: {description: 免疫后仰。}
+      2: {description: 免疫后仰，将坐倒减轻为后仰。}
+      3: {description: 免疫后仰与坐倒。}
+
+  earplugs:
+    name: 耳塞
+    cap: 5
+    levels:
+      1: {description: 略微减轻小咆哮的影响。}
+      2: {description: 大幅减轻小咆哮的影响。}
+      3: {description: 免疫小咆哮。, native_skills: [11]}
+      4: {description: 免疫小咆哮，减轻大咆哮的影响。, native_skills: [11]}
+      5: {description: 免疫大小咆哮。, native_skills: [10]}
+
+  windproof:
+    name: 风压耐性
+    cap: 5
+    levels:
+      1: {description: 略微减轻小风压的影响。}
+      2: {description: 大幅减轻小风压的影响。}
+      3: {description: 免疫小风压。, native_skills: [13]}
+      4: {description: 免疫小风压，减轻大风压的影响。, native_skills: [13]}
+      5: {description: 免疫大小风压。, native_skills: [13]}
+
+  tremor_resistance:
+    name: 耐震
+    cap: 3
+    levels:
+      1: {description: 免疫小震动。}
+      2: {description: 免疫小震动，减轻大震动的影响。}
+      3: {description: 免疫大小震动。, native_skills: [14]}
+
+  fire_resistance:
+    name: 火耐性
+    cap: 3
+    levels:
+      1:
+        description: 火耐性 +6。
+        modifiers:
+          - {stat: {resistance: fire}, operations: [{op: Add, value: 6}]}
+      2:
+        description: 火耐性 +12。
+        modifiers:
+          - {stat: {resistance: fire}, operations: [{op: Add, value: 12}]}
+      3:
+        description: 火耐性 +20，防御力 +10。
+        modifiers:
+          - {stat: {resistance: fire}, operations: [{op: Add, value: 20}]}
+          - {stat: defense, operations: [{op: AddAfterMul, value: 10}]}
+
+  water_resistance:
+    name: 水耐性
+    cap: 3
+    levels:
+      1:
+        description: 水耐性 +6。
+        modifiers:
+          - {stat: {resistance: water}, operations: [{op: Add, value: 6}]}
+      2:
+        description: 水耐性 +12。
+        modifiers:
+          - {stat: {resistance: water}, operations: [{op: Add, value: 12}]}
+      3:
+        description: 水耐性 +20，防御力 +10。
+        modifiers:
+          - {stat: {resistance: water}, operations: [{op: Add, value: 20}]}
+          - {stat: defense, operations: [{op: AddAfterMul, value: 10}]}
+
+  thunder_resistance:
+    name: 雷耐性
+    cap: 3
+    levels:
+      1:
+        description: 雷耐性 +6。
+        modifiers:
+          - {stat: {resistance: thunder}, operations: [{op: Add, value: 6}]}
+      2:
+        description: 雷耐性 +12。
+        modifiers:
+          - {stat: {resistance: thunder}, operations: [{op: Add, value: 12}]}
+      3:
+        description: 雷耐性 +20，防御力 +10。
+        modifiers:
+          - {stat: {resistance: thunder}, operations: [{op: Add, value: 20}]}
+          - {stat: defense, operations: [{op: AddAfterMul, value: 10}]}
+
+  ice_resistance:
+    name: 冰耐性
+    cap: 3
+    levels:
+      1:
+        description: 冰耐性 +6。
+        modifiers:
+          - {stat: {resistance: ice}, operations: [{op: Add, value: 6}]}
+      2:
+        description: 冰耐性 +12。
+        modifiers:
+          - {stat: {resistance: ice}, operations: [{op: Add, value: 12}]}
+      3:
+        description: 冰耐性 +20，防御力 +10。
+        modifiers:
+          - {stat: {resistance: ice}, operations: [{op: Add, value: 20}]}
+          - {stat: defense, operations: [{op: AddAfterMul, value: 10}]}
+
+  dragon_resistance:
+    name: 龙耐性
+    cap: 3
+    levels:
+      1:
+        description: 龙耐性 +6。
+        modifiers:
+          - {stat: {resistance: dragon}, operations: [{op: Add, value: 6}]}
+      2:
+        description: 龙耐性 +12。
+        modifiers:
+          - {stat: {resistance: dragon}, operations: [{op: Add, value: 12}]}
+      3:
+        description: 龙耐性 +20，防御力 +10。
+        modifiers:
+          - {stat: {resistance: dragon}, operations: [{op: Add, value: 20}]}
+          - {stat: defense, operations: [{op: AddAfterMul, value: 10}]}
+
+  blight_resistance:
+    name: 属性异常状态的耐性
+    cap: 3
+    levels:
+      1: {description: 属性异常持续时间 −50%。}
+      2: {description: 属性异常持续时间 −75%。}
+      3: {description: 免疫属性异常。, native_skills: [60]}
+
+  poison_resistance:
+    name: 毒耐性
+    cap: 3
+    levels:
+      1: {description: 中毒伤害次数减少 1/3。}
+      2: {description: 中毒伤害次数减少 2/3。}
+      3: {description: 免疫毒耐性可防的中毒状态。, native_skills: [1]}
+
+  paralysis_resistance:
+    name: 麻痹耐性
+    cap: 3
+    levels:
+      1: {description: 麻痹持续时间 −30%。}
+      2: {description: 麻痹持续时间 −60%。}
+      3: {description: 免疫麻痹。, native_skills: [3]}
+
+  sleep_resistance:
+    name: 睡眠耐性
+    cap: 3
+    levels:
+      1: {description: 睡眠持续时间 −30%。}
+      2: {description: 睡眠持续时间 −60%。}
+      3: {description: 免疫睡眠。, native_skills: [5]}
+
+  stun_resistance:
+    name: 昏厥耐性
+    cap: 3
+    levels:
+      1: {description: 昏厥持续时间 −60%。}
+      2: {description: 昏厥持续时间 −90%。}
+      3: {description: 免疫昏厥。, native_skills: [7]}
+
+  blast_resistance:
+    name: 爆破异常状态的耐性
+    cap: 3
+    levels:
+      1: {description: 爆破异常引爆延后 25%，爆炸伤害 −25%。}
+      2: {description: 爆破异常引爆延后 50%，爆炸伤害 −50%。}
+      3: {description: 免疫爆破异常。}
+
+  bleeding_resistance:
+    name: 裂伤耐性
+    cap: 3
+    levels:
+      1: {description: 裂伤的追加伤害 −25%。}
+      2: {description: 裂伤的追加伤害 −50%。}
+      3: {description: 免疫裂伤。, native_skills: [27]}
+
+  defense_lock:
+    name: 防御力下降耐性
+    cap: 3
+    levels:
+      1: {description: 防御力下降持续时间 −50%。}
+      2: {description: 防御力下降持续时间 −75%。}
+      3: {description: 免疫防御力下降。, native_skills: [23]}
+
+  heat_guard:
+    name: 热伤害无效
+    cap: 1
+    levels:
+      1: {description: 抵消酷暑和炽热地面造成的持续伤害。, native_skills: [16]}
+
+  coldproof:
+    name: 寒冷耐性
+    cap: 1
+    levels:
+      1: {description: 寒冷不会加快耐力上限的下降。, native_skills: [18]}
+
+  guts:
+    name: 毅力
+    cap: 1
+    levels:
+      1: {description: 体力达到一定值时，承受一次致命伤害后保留 1 点体力。, native_skills: [192]}
+
+  hasten_recovery:
+    name: 加速再生
+    cap: 1
+    levels:
+      1: {description: 原版武器连续对大型怪物造成伤害时回复体力。计数间隔 0.2–5 秒，所需次数因武器而异。}
+
+  muck_resistance:
+    name: 泥耐性
+    cap: 1
+    levels:
+      1: {description: 防止陷入泥人状态。}

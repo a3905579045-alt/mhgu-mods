@@ -9,6 +9,7 @@ use equipment_newtype_core::{
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Section {
     Weapons,
+    Jewels,
     Owned(Operation),
 }
 
@@ -16,6 +17,7 @@ impl Section {
     pub(super) fn title(self) -> &'static str {
         match self {
             Self::Weapons => "生产武器",
+            Self::Jewels => "生产装饰品",
             Self::Owned(operation) => operation.title(),
         }
     }
@@ -203,6 +205,16 @@ pub(super) fn categories(
     section: Section,
     shop: bool,
 ) -> Result<Vec<Entry>> {
+    if section == Section::Jewels {
+        return Ok(jewel_groups(catalog)
+            .into_iter()
+            .enumerate()
+            .map(|(index, (name, keys))| Entry {
+                badge: format!("×{}", keys.len()),
+                ..Entry::go(name, MakeJewels(index))
+            })
+            .collect());
+    }
     let mut counts = BTreeMap::<Category, usize>::new();
     if let Section::Owned(operation) = section {
         for (_, item, piece) in owned(session.saved().ok_or("装备不可用")?, catalog) {
@@ -372,19 +384,46 @@ impl ArmorGrid {
     }
 }
 
-pub(super) fn jewels(catalog: &Catalog) -> Vec<Entry> {
-    catalog
-        .recipes
-        .iter()
-        .filter_map(|(key, recipe)| {
-            let Product::Decorate { jewel } = &recipe.product else {
-                return None;
-            };
-            let mut row = offer(jewel_name(catalog, jewel), key, recipe, None);
-            row.jewel = Some(jewel.clone());
-            Some(row)
-        })
-        .collect()
+// Categories belong to the content. Keep the actual recipe key on each
+// row, including when several recipes offer the same decoration.
+fn jewel_groups(catalog: &Catalog) -> BTreeMap<&str, Vec<&str>> {
+    let mut groups = BTreeMap::<&str, Vec<&str>>::new();
+    for (key, recipe) in &catalog.recipes {
+        if let Product::Decorate { jewel } = &recipe.product {
+            groups
+                .entry(&catalog.decorations[jewel].category)
+                .or_default()
+                .push(key);
+        }
+    }
+    groups
+}
+
+pub(super) fn jewel_menu(catalog: &Catalog) -> View {
+    if jewel_groups(catalog).len() > 1 {
+        Categories(Section::Jewels)
+    } else {
+        MakeJewels(0)
+    }
+}
+
+pub(super) fn jewels(catalog: &Catalog, index: usize) -> Vec<Entry> {
+    let Some(keys) = jewel_groups(catalog).into_values().nth(index) else {
+        return Vec::new();
+    };
+    let mut rows = Vec::with_capacity(keys.len());
+    for key in keys {
+        let recipe = &catalog.recipes[key];
+        let Product::Decorate { jewel } = &recipe.product else {
+            continue;
+        };
+        let gem = &catalog.decorations[jewel];
+        let mut row = offer(jewel_name(catalog, jewel), key, recipe, None);
+        row.jewel = Some(jewel.clone());
+        rows.push(((gem.level, gem.stats.len()), row));
+    }
+    rows.sort_by_key(|(order, _)| *order);
+    rows.into_iter().map(|(_, row)| row).collect()
 }
 
 pub(super) fn offers(

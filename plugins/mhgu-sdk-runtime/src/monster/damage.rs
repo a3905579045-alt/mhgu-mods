@@ -1,6 +1,7 @@
 //! Correlate a hunter contact with GU's accepted damage inside one hit-check call.
 use super::MonsterContext;
 use crate::gu::{gu, read};
+use crate::weapon::projection::modifiers::impact;
 use alloc::vec::Vec;
 use core::sync::atomic::{AtomicBool, Ordering};
 use mhgu_sdk::{
@@ -26,6 +27,7 @@ struct Contact {
     status_crit: bool,
     hitzone: u8,
     roll: Option<Roll>,
+    part_break: Option<impact::BreakContact>,
     private_melee: Option<u32>,
     receipt: Option<crate::weapon::style::attack::Recipient>,
     event: Option<HunterDamage>,
@@ -138,6 +140,7 @@ unsafe fn dispatch(
             status_crit: false,
             hitzone: 0,
             roll: None,
+            part_break: None,
             private_melee: None,
             receipt: None,
             event: None,
@@ -148,10 +151,15 @@ unsafe fn dispatch(
     if let Some(contact) = completed
         && let Some(event) = contact.event
     {
+        if let Some(pending) = contact.part_break {
+            pending.finish(&event);
+        }
         if let Some(recipient) = contact.receipt {
             recipient.applied(&event);
         }
-        if event.amount > 0 && let Some(actor) = contact.private_melee {
+        if event.amount > 0
+            && let Some(actor) = contact.private_melee
+        {
             crate::weapon::projection::melee(actor);
         }
         notify(&event);
@@ -279,19 +287,38 @@ pub(crate) unsafe fn observed_zone(actor: u32, hit: u32, target: u32, part: u32)
     Some(unsafe { physical_zone(actor, hit, target, part) })
 }
 
-// Capture the final multiplier after any registered affinity changes.
+// Apply a projected positive critical floor to GU's roll before either
+// observers or GU's physical calculation consume it. Never roll again.
 pub(crate) unsafe fn resolved(
     actor: u32,
     hit: u32,
     target: u32,
     part: u32,
-    affinity: *const f32,
+    affinity: *mut f32,
     zone: u8,
 ) {
     if affinity.is_null() {
         return;
     }
-    let local = unsafe { hunter::local() } == Some(actor);
+    let player = unsafe { hunter::local() };
+    let local = player == Some(actor);
+    let projected = player.and_then(|id| impact::params(id).map(|p| (id, p)));
+    if local && let Some((_, p)) = projected {
+        unsafe {
+            let rate = affinity.read();
+            let minimum = f32::from(p.positive_critical) / 100.;
+            if rate > 1. && rate < minimum && read::<u8>(hit, 84) == 2 {
+                affinity.write(minimum);
+            }
+        }
+    }
+    // GU pools native 177 and ordinary contacts, regardless of hit order.
+    // Snapshot before either queue is written, but only publish accepted hits.
+    let part_break = projected
+        .filter(|(_, p)| p.part_break != 0)
+        .and_then(|(id, p)| {
+            impact::BreakContact::begin(actor, hit, target, part, id, p.part_break)
+        });
     let receipt = unsafe { crate::weapon::style::attack::receipt(actor, hit, target) };
     CURRENT.with(|slot| {
         let Some(c) = slot else { return };
@@ -300,6 +327,7 @@ pub(crate) unsafe fn resolved(
         }
         c.hitzone = zone;
         c.receipt = receipt;
+        c.part_break = part_break;
         // Sample the owner and contact flags before callbacks can reuse the
         // hit buffer. Publish only after this exact contact commits damage.
         c.private_melee = (local

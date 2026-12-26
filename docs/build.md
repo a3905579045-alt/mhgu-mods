@@ -66,7 +66,7 @@ python3 plugins/em090-dalamadur/package.py "$MHGU_ROMFS" --dat "$MH4U_DAT"
 
 按[Newtype 构建说明](../plugins/equipment-newtype/README.md#构建与安装)运行 `python3 plugins/equipment-newtype/package.py`，同时更新运行时。安装已有整合包时直接更新 `0-mhgu-sdk` 内的 NRO，另装 `equipment-newtype` 目录。不要重复安装 SDK。
 
-给合包器和验收脚本同时加 `--include-newtype`，即可收录独立的 NRO、初始装备 `base.ntc` 和弩炮、猎虫配方 `weapons.ntc`。不传该参数时不带 Newtype。穿龙棍、磁斩锤和爆速斧按各自的开关选用，保留 Classic 内容。仅修改 Newtype 清单时重建主插件即可。
+给合包器和验收脚本同时加 `--include-newtype`，即可收录独立的 NRO、初始装备 `base.ntc`、[技能与制珠配方](design/newtype-world/README.md) `skills.ntc` 和弩炮、猎虫配方 `weapons.ntc`。不传该参数时不带 Newtype。穿龙棍、磁斩锤和爆速斧按各自的开关选用，保留 Classic 内容。仅修改 Newtype 清单时重建主插件即可。
 
 ## 整合包与归档
 

@@ -274,7 +274,7 @@ impl Panels {
                     self.populate(session, catalog, false)?;
                 }
                 (
-                    Workshop(_, Operation::UpgradeArmor) | Modify(..) | Craft(_) | MakeJewels,
+                    Workshop(_, Operation::UpgradeArmor) | Modify(..) | Craft(_) | MakeJewels(_),
                     ZL | ZR,
                 ) => {
                     let n = self.changes.len().max(1).div_ceil(6);

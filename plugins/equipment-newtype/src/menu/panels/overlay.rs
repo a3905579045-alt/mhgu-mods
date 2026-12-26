@@ -66,13 +66,16 @@ pub fn draw() {
     READY.store(true, Relaxed);
     // A forced scene teardown can skip the menu's normal close callback.
     // Never let a stale frame cover the next map or a loading screen.
-    if IDLE.load(Relaxed) >= 16 {
-        return;
-    }
-    let Some(frame) = FRAME.with(|frame| frame.clone()) else {
+    let frame = if IDLE.load(Relaxed) < 16
+        && let Some(menu) = FRAME.with(|frame| frame.clone())
+    {
+        IDLE.fetch_add(1, Relaxed);
+        menu
+    } else if let Some(notices) = crate::skills::notices::frame() {
+        notices
+    } else {
         return;
     };
-    IDLE.fetch_add(1, Relaxed);
     let viewport = Viewport::fit(size.x, size.y);
     VIEWPORT.with(|v| *v = viewport);
     let scale = viewport.scale;

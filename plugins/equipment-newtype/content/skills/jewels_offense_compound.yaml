@@ -1,0 +1,926 @@
+decorations:
+  critical_boost_divine_blessing:
+    name: 超心·加护珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {critical_boost: 1, divine_blessing: 1}}
+
+  critical_boost_recovery_up:
+    name: 超心·治愈珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {critical_boost: 1, recovery_up: 1}}
+
+  critical_boost_health_boost:
+    name: 超心·体力珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {critical_boost: 1, health_boost: 1}}
+
+  critical_boost_constitution:
+    name: 超心·体术珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {critical_boost: 1, constitution: 1}}
+
+  critical_boost_evade_window:
+    name: 超心·回避珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {critical_boost: 1, evade_window: 1}}
+
+  weakness_exploit_divine_blessing:
+    name: 痛击·加护珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {weakness_exploit: 1, divine_blessing: 1}}
+
+  weakness_exploit_recovery_up:
+    name: 痛击·治愈珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {weakness_exploit: 1, recovery_up: 1}}
+
+  weakness_exploit_health_boost:
+    name: 痛击·体力珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {weakness_exploit: 1, health_boost: 1}}
+
+  weakness_exploit_constitution:
+    name: 痛击·体术珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {weakness_exploit: 1, constitution: 1}}
+
+  weakness_exploit_evade_window:
+    name: 痛击·回避珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {weakness_exploit: 1, evade_window: 1}}
+
+  critical_draw_divine_blessing:
+    name: 拔刀·加护珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {critical_draw: 1, divine_blessing: 1}}
+
+  critical_draw_recovery_up:
+    name: 拔刀·治愈珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {critical_draw: 1, recovery_up: 1}}
+
+  critical_draw_health_boost:
+    name: 拔刀·体力珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {critical_draw: 1, health_boost: 1}}
+
+  critical_draw_constitution:
+    name: 拔刀·体术珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {critical_draw: 1, constitution: 1}}
+
+  critical_draw_evade_window:
+    name: 拔刀·回避珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {critical_draw: 1, evade_window: 1}}
+
+  agitator_divine_blessing:
+    name: 挑战·加护珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {agitator: 1, divine_blessing: 1}}
+
+  agitator_recovery_up:
+    name: 挑战·治愈珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {agitator: 1, recovery_up: 1}}
+
+  agitator_health_boost:
+    name: 挑战·体力珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {agitator: 1, health_boost: 1}}
+
+  agitator_constitution:
+    name: 挑战·体术珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {agitator: 1, constitution: 1}}
+
+  agitator_evade_window:
+    name: 挑战·回避珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {agitator: 1, evade_window: 1}}
+
+  peak_performance_divine_blessing:
+    name: 无伤·加护珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {peak_performance: 1, divine_blessing: 1}}
+
+  peak_performance_recovery_up:
+    name: 无伤·治愈珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {peak_performance: 1, recovery_up: 1}}
+
+  peak_performance_health_boost:
+    name: 无伤·体力珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {peak_performance: 1, health_boost: 1}}
+
+  peak_performance_constitution:
+    name: 无伤·体术珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {peak_performance: 1, constitution: 1}}
+
+  peak_performance_evade_window:
+    name: 无伤·回避珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {peak_performance: 1, evade_window: 1}}
+
+  resentment_divine_blessing:
+    name: 逆上·加护珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {resentment: 1, divine_blessing: 1}}
+
+  resentment_recovery_up:
+    name: 逆上·治愈珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {resentment: 1, recovery_up: 1}}
+
+  resentment_health_boost:
+    name: 逆上·体力珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {resentment: 1, health_boost: 1}}
+
+  resentment_constitution:
+    name: 逆上·体术珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {resentment: 1, constitution: 1}}
+
+  resentment_evade_window:
+    name: 逆上·回避珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {resentment: 1, evade_window: 1}}
+
+  heroics_divine_blessing:
+    name: 底力·加护珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 480
+    stats: {skills: {heroics: 1, divine_blessing: 1}}
+
+  heroics_recovery_up:
+    name: 底力·治愈珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 480
+    stats: {skills: {heroics: 1, recovery_up: 1}}
+
+  heroics_health_boost:
+    name: 底力·体力珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 480
+    stats: {skills: {heroics: 1, health_boost: 1}}
+
+  heroics_constitution:
+    name: 底力·体术珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 480
+    stats: {skills: {heroics: 1, constitution: 1}}
+
+  heroics_evade_window:
+    name: 底力·回避珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 480
+    stats: {skills: {heroics: 1, evade_window: 1}}
+
+  fortify_constitution:
+    name: 逆境·体术珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 480
+    stats: {skills: {fortify: 1, constitution: 1}}
+
+  fortify_evade_window:
+    name: 逆境·回避珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 480
+    stats: {skills: {fortify: 1, evade_window: 1}}
+
+  fortify_attack_boost:
+    name: 逆境·攻击珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {fortify: 1, attack_boost: 1}}
+
+  fortify_critical_eye:
+    name: 逆境·达人珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {fortify: 1, critical_eye: 1}}
+
+  fortify_ammo_up:
+    name: 逆境·解放珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {fortify: 1, ammo_up: 1}}
+
+  fortify_handicraft:
+    name: 逆境·匠珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {fortify: 1, handicraft: 1}}
+
+  latent_power_divine_blessing:
+    name: 全开·加护珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {latent_power: 1, divine_blessing: 1}}
+
+  latent_power_recovery_up:
+    name: 全开·治愈珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {latent_power: 1, recovery_up: 1}}
+
+  latent_power_health_boost:
+    name: 全开·体力珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {latent_power: 1, health_boost: 1}}
+
+  latent_power_constitution:
+    name: 全开·体术珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {latent_power: 1, constitution: 1}}
+
+  latent_power_evade_window:
+    name: 全开·回避珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {latent_power: 1, evade_window: 1}}
+
+  maximum_might_divine_blessing:
+    name: 浑身·加护珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {maximum_might: 1, divine_blessing: 1}}
+
+  maximum_might_recovery_up:
+    name: 浑身·治愈珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {maximum_might: 1, recovery_up: 1}}
+
+  maximum_might_health_boost:
+    name: 浑身·体力珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {maximum_might: 1, health_boost: 1}}
+
+  maximum_might_constitution:
+    name: 浑身·体术珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {maximum_might: 1, constitution: 1}}
+
+  maximum_might_evade_window:
+    name: 浑身·回避珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {maximum_might: 1, evade_window: 1}}
+
+  offensive_guard_constitution:
+    name: 守势·体术珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {offensive_guard: 1, constitution: 1}}
+
+  offensive_guard_evade_window:
+    name: 守势·回避珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {offensive_guard: 1, evade_window: 1}}
+
+  offensive_guard_attack_boost:
+    name: 守势·攻击珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {offensive_guard: 1, attack_boost: 1}}
+
+  offensive_guard_critical_eye:
+    name: 守势·达人珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {offensive_guard: 1, critical_eye: 1}}
+
+  offensive_guard_ammo_up:
+    name: 守势·解放珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {offensive_guard: 1, ammo_up: 1}}
+
+  offensive_guard_handicraft:
+    name: 守势·匠珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {offensive_guard: 1, handicraft: 1}}
+
+  coalescence_divine_blessing:
+    name: 转福·加护珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {coalescence: 1, divine_blessing: 1}}
+
+  coalescence_recovery_up:
+    name: 转福·治愈珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {coalescence: 1, recovery_up: 1}}
+
+  coalescence_health_boost:
+    name: 转福·体力珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {coalescence: 1, health_boost: 1}}
+
+  coalescence_constitution:
+    name: 转福·体术珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {coalescence: 1, constitution: 1}}
+
+  coalescence_evade_window:
+    name: 转福·回避珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {coalescence: 1, evade_window: 1}}
+
+  partbreaker_divine_blessing:
+    name: 重击·加护珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 480
+    stats: {skills: {partbreaker: 1, divine_blessing: 1}}
+
+  partbreaker_recovery_up:
+    name: 重击·治愈珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 480
+    stats: {skills: {partbreaker: 1, recovery_up: 1}}
+
+  partbreaker_health_boost:
+    name: 重击·体力珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 480
+    stats: {skills: {partbreaker: 1, health_boost: 1}}
+
+  partbreaker_constitution:
+    name: 重击·体术珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 480
+    stats: {skills: {partbreaker: 1, constitution: 1}}
+
+  partbreaker_evade_window:
+    name: 重击·回避珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 480
+    stats: {skills: {partbreaker: 1, evade_window: 1}}
+
+  slugger_divine_blessing:
+    name: 击晕·加护珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 480
+    stats: {skills: {slugger: 1, divine_blessing: 1}}
+
+  slugger_recovery_up:
+    name: 击晕·治愈珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 480
+    stats: {skills: {slugger: 1, recovery_up: 1}}
+
+  slugger_health_boost:
+    name: 击晕·体力珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 480
+    stats: {skills: {slugger: 1, health_boost: 1}}
+
+  slugger_constitution:
+    name: 击晕·体术珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 480
+    stats: {skills: {slugger: 1, constitution: 1}}
+
+  slugger_evade_window:
+    name: 击晕·回避珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 480
+    stats: {skills: {slugger: 1, evade_window: 1}}
+
+  stamina_thief_constitution:
+    name: 夺气·体术珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 480
+    stats: {skills: {stamina_thief: 1, constitution: 1}}
+
+  stamina_thief_evade_window:
+    name: 夺气·回避珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 480
+    stats: {skills: {stamina_thief: 1, evade_window: 1}}
+
+  stamina_thief_attack_boost:
+    name: 夺气·攻击珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {stamina_thief: 1, attack_boost: 1}}
+
+  stamina_thief_critical_eye:
+    name: 夺气·达人珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {stamina_thief: 1, critical_eye: 1}}
+
+  stamina_thief_ammo_up:
+    name: 夺气·解放珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {stamina_thief: 1, ammo_up: 1}}
+
+  stamina_thief_handicraft:
+    name: 夺气·匠珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {stamina_thief: 1, handicraft: 1}}
+
+  airborne_constitution:
+    name: 飞燕·体术珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 480
+    stats: {skills: {airborne: 1, constitution: 1}}
+
+  airborne_evade_window:
+    name: 飞燕·回避珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 480
+    stats: {skills: {airborne: 1, evade_window: 1}}
+
+  airborne_attack_boost:
+    name: 飞燕·攻击珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {airborne: 1, attack_boost: 1}}
+
+  airborne_critical_eye:
+    name: 飞燕·达人珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {airborne: 1, critical_eye: 1}}
+
+  airborne_ammo_up:
+    name: 飞燕·解放珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {airborne: 1, ammo_up: 1}}
+
+  airborne_handicraft:
+    name: 飞燕·匠珠
+    level: 4
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 960
+    stats: {skills: {airborne: 1, handicraft: 1}}
+
+recipes:
+  make_critical_boost_divine_blessing:
+    cost: {money: 4800, materials: {344: 1, 1490: 1, 1177: 2}}
+    product: {kind: decorate, jewel: critical_boost_divine_blessing}
+  make_critical_boost_recovery_up:
+    cost: {money: 4800, materials: {344: 1, 1490: 1, 1111: 1}}
+    product: {kind: decorate, jewel: critical_boost_recovery_up}
+  make_critical_boost_health_boost:
+    cost: {money: 4800, materials: {344: 1, 1490: 1, 561: 2}}
+    product: {kind: decorate, jewel: critical_boost_health_boost}
+  make_critical_boost_constitution:
+    cost: {money: 4800, materials: {344: 1, 1490: 1, 782: 1}}
+    product: {kind: decorate, jewel: critical_boost_constitution}
+  make_critical_boost_evade_window:
+    cost: {money: 4800, materials: {344: 1, 1490: 1, 1325: 2}}
+    product: {kind: decorate, jewel: critical_boost_evade_window}
+  make_weakness_exploit_divine_blessing:
+    cost: {money: 4800, materials: {344: 1, 1204: 2, 1177: 2}}
+    product: {kind: decorate, jewel: weakness_exploit_divine_blessing}
+  make_weakness_exploit_recovery_up:
+    cost: {money: 4800, materials: {344: 1, 1204: 2, 1111: 1}}
+    product: {kind: decorate, jewel: weakness_exploit_recovery_up}
+  make_weakness_exploit_health_boost:
+    cost: {money: 4800, materials: {344: 1, 1204: 2, 561: 2}}
+    product: {kind: decorate, jewel: weakness_exploit_health_boost}
+  make_weakness_exploit_constitution:
+    cost: {money: 4800, materials: {344: 1, 1204: 2, 782: 1}}
+    product: {kind: decorate, jewel: weakness_exploit_constitution}
+  make_weakness_exploit_evade_window:
+    cost: {money: 4800, materials: {344: 1, 1204: 2, 1325: 2}}
+    product: {kind: decorate, jewel: weakness_exploit_evade_window}
+  make_critical_draw_divine_blessing:
+    cost: {money: 4800, materials: {344: 1, 1411: 1, 1177: 2}}
+    product: {kind: decorate, jewel: critical_draw_divine_blessing}
+  make_critical_draw_recovery_up:
+    cost: {money: 4800, materials: {344: 1, 1411: 1, 1111: 1}}
+    product: {kind: decorate, jewel: critical_draw_recovery_up}
+  make_critical_draw_health_boost:
+    cost: {money: 4800, materials: {344: 1, 1411: 1, 561: 2}}
+    product: {kind: decorate, jewel: critical_draw_health_boost}
+  make_critical_draw_constitution:
+    cost: {money: 4800, materials: {344: 1, 1411: 1, 782: 1}}
+    product: {kind: decorate, jewel: critical_draw_constitution}
+  make_critical_draw_evade_window:
+    cost: {money: 4800, materials: {344: 1, 1411: 1, 1325: 2}}
+    product: {kind: decorate, jewel: critical_draw_evade_window}
+  make_agitator_divine_blessing:
+    cost: {money: 4800, materials: {344: 1, 1085: 1, 1177: 2}}
+    product: {kind: decorate, jewel: agitator_divine_blessing}
+  make_agitator_recovery_up:
+    cost: {money: 4800, materials: {344: 1, 1085: 1, 1111: 1}}
+    product: {kind: decorate, jewel: agitator_recovery_up}
+  make_agitator_health_boost:
+    cost: {money: 4800, materials: {344: 1, 1085: 1, 561: 2}}
+    product: {kind: decorate, jewel: agitator_health_boost}
+  make_agitator_constitution:
+    cost: {money: 4800, materials: {344: 1, 1085: 1, 782: 1}}
+    product: {kind: decorate, jewel: agitator_constitution}
+  make_agitator_evade_window:
+    cost: {money: 4800, materials: {344: 1, 1085: 1, 1325: 2}}
+    product: {kind: decorate, jewel: agitator_evade_window}
+  make_peak_performance_divine_blessing:
+    cost: {money: 4800, materials: {344: 1, 1477: 1, 1177: 2}}
+    product: {kind: decorate, jewel: peak_performance_divine_blessing}
+  make_peak_performance_recovery_up:
+    cost: {money: 4800, materials: {344: 1, 1477: 1, 1111: 1}}
+    product: {kind: decorate, jewel: peak_performance_recovery_up}
+  make_peak_performance_health_boost:
+    cost: {money: 4800, materials: {344: 1, 1477: 1, 561: 2}}
+    product: {kind: decorate, jewel: peak_performance_health_boost}
+  make_peak_performance_constitution:
+    cost: {money: 4800, materials: {344: 1, 1477: 1, 782: 1}}
+    product: {kind: decorate, jewel: peak_performance_constitution}
+  make_peak_performance_evade_window:
+    cost: {money: 4800, materials: {344: 1, 1477: 1, 1325: 2}}
+    product: {kind: decorate, jewel: peak_performance_evade_window}
+  make_resentment_divine_blessing:
+    cost: {money: 4800, materials: {344: 1, 1507: 2, 1177: 2}}
+    product: {kind: decorate, jewel: resentment_divine_blessing}
+  make_resentment_recovery_up:
+    cost: {money: 4800, materials: {344: 1, 1507: 2, 1111: 1}}
+    product: {kind: decorate, jewel: resentment_recovery_up}
+  make_resentment_health_boost:
+    cost: {money: 4800, materials: {344: 1, 1507: 2, 561: 2}}
+    product: {kind: decorate, jewel: resentment_health_boost}
+  make_resentment_constitution:
+    cost: {money: 4800, materials: {344: 1, 1507: 2, 782: 1}}
+    product: {kind: decorate, jewel: resentment_constitution}
+  make_resentment_evade_window:
+    cost: {money: 4800, materials: {344: 1, 1507: 2, 1325: 2}}
+    product: {kind: decorate, jewel: resentment_evade_window}
+  make_heroics_divine_blessing:
+    cost: {money: 2400, materials: {343: 1, 1427: 1, 1177: 2}}
+    product: {kind: decorate, jewel: heroics_divine_blessing}
+  make_heroics_recovery_up:
+    cost: {money: 2400, materials: {343: 1, 1427: 1, 1111: 1}}
+    product: {kind: decorate, jewel: heroics_recovery_up}
+  make_heroics_health_boost:
+    cost: {money: 2400, materials: {343: 1, 1427: 1, 561: 2}}
+    product: {kind: decorate, jewel: heroics_health_boost}
+  make_heroics_constitution:
+    cost: {money: 2400, materials: {343: 1, 1427: 1, 664: 2}}
+    product: {kind: decorate, jewel: heroics_constitution}
+  make_heroics_evade_window:
+    cost: {money: 2400, materials: {343: 1, 1427: 1, 1122: 2}}
+    product: {kind: decorate, jewel: heroics_evade_window}
+  make_fortify_constitution:
+    cost: {money: 2400, materials: {343: 1, 946: 1, 664: 2}}
+    product: {kind: decorate, jewel: fortify_constitution}
+  make_fortify_evade_window:
+    cost: {money: 2400, materials: {343: 1, 946: 1, 1122: 2}}
+    product: {kind: decorate, jewel: fortify_evade_window}
+  make_fortify_attack_boost:
+    cost: {money: 4800, materials: {344: 1, 946: 1, 1233: 2}}
+    product: {kind: decorate, jewel: fortify_attack_boost}
+  make_fortify_critical_eye:
+    cost: {money: 4800, materials: {344: 1, 946: 1, 1129: 1}}
+    product: {kind: decorate, jewel: fortify_critical_eye}
+  make_fortify_ammo_up:
+    cost: {money: 4800, materials: {344: 1, 946: 1, 1513: 1}}
+    product: {kind: decorate, jewel: fortify_ammo_up}
+  make_fortify_handicraft:
+    cost: {money: 4800, materials: {344: 1, 946: 1, 1353: 2}}
+    product: {kind: decorate, jewel: fortify_handicraft}
+  make_latent_power_divine_blessing:
+    cost: {money: 4800, materials: {344: 1, 1246: 1, 1177: 2}}
+    product: {kind: decorate, jewel: latent_power_divine_blessing}
+  make_latent_power_recovery_up:
+    cost: {money: 4800, materials: {344: 1, 1246: 1, 1111: 1}}
+    product: {kind: decorate, jewel: latent_power_recovery_up}
+  make_latent_power_health_boost:
+    cost: {money: 4800, materials: {344: 1, 1246: 1, 561: 2}}
+    product: {kind: decorate, jewel: latent_power_health_boost}
+  make_latent_power_constitution:
+    cost: {money: 4800, materials: {344: 1, 1246: 1, 782: 1}}
+    product: {kind: decorate, jewel: latent_power_constitution}
+  make_latent_power_evade_window:
+    cost: {money: 4800, materials: {344: 1, 1246: 1, 1325: 2}}
+    product: {kind: decorate, jewel: latent_power_evade_window}
+  make_maximum_might_divine_blessing:
+    cost: {money: 4800, materials: {344: 1, 1243: 2, 1177: 2}}
+    product: {kind: decorate, jewel: maximum_might_divine_blessing}
+  make_maximum_might_recovery_up:
+    cost: {money: 4800, materials: {344: 1, 1243: 2, 1111: 1}}
+    product: {kind: decorate, jewel: maximum_might_recovery_up}
+  make_maximum_might_health_boost:
+    cost: {money: 4800, materials: {344: 1, 1243: 2, 561: 2}}
+    product: {kind: decorate, jewel: maximum_might_health_boost}
+  make_maximum_might_constitution:
+    cost: {money: 4800, materials: {344: 1, 1243: 2, 782: 1}}
+    product: {kind: decorate, jewel: maximum_might_constitution}
+  make_maximum_might_evade_window:
+    cost: {money: 4800, materials: {344: 1, 1243: 2, 1325: 2}}
+    product: {kind: decorate, jewel: maximum_might_evade_window}
+  make_offensive_guard_constitution:
+    cost: {money: 4800, materials: {344: 1, 982: 1, 782: 1}}
+    product: {kind: decorate, jewel: offensive_guard_constitution}
+  make_offensive_guard_evade_window:
+    cost: {money: 4800, materials: {344: 1, 982: 1, 1325: 2}}
+    product: {kind: decorate, jewel: offensive_guard_evade_window}
+  make_offensive_guard_attack_boost:
+    cost: {money: 4800, materials: {344: 1, 982: 1, 1233: 2}}
+    product: {kind: decorate, jewel: offensive_guard_attack_boost}
+  make_offensive_guard_critical_eye:
+    cost: {money: 4800, materials: {344: 1, 982: 1, 1129: 1}}
+    product: {kind: decorate, jewel: offensive_guard_critical_eye}
+  make_offensive_guard_ammo_up:
+    cost: {money: 4800, materials: {344: 1, 982: 1, 1513: 1}}
+    product: {kind: decorate, jewel: offensive_guard_ammo_up}
+  make_offensive_guard_handicraft:
+    cost: {money: 4800, materials: {344: 1, 982: 1, 1353: 2}}
+    product: {kind: decorate, jewel: offensive_guard_handicraft}
+  make_coalescence_divine_blessing:
+    cost: {money: 4800, materials: {344: 1, 1447: 1, 1177: 2}}
+    product: {kind: decorate, jewel: coalescence_divine_blessing}
+  make_coalescence_recovery_up:
+    cost: {money: 4800, materials: {344: 1, 1447: 1, 1111: 1}}
+    product: {kind: decorate, jewel: coalescence_recovery_up}
+  make_coalescence_health_boost:
+    cost: {money: 4800, materials: {344: 1, 1447: 1, 561: 2}}
+    product: {kind: decorate, jewel: coalescence_health_boost}
+  make_coalescence_constitution:
+    cost: {money: 4800, materials: {344: 1, 1447: 1, 782: 1}}
+    product: {kind: decorate, jewel: coalescence_constitution}
+  make_coalescence_evade_window:
+    cost: {money: 4800, materials: {344: 1, 1447: 1, 1325: 2}}
+    product: {kind: decorate, jewel: coalescence_evade_window}
+  make_partbreaker_divine_blessing:
+    cost: {money: 2400, materials: {343: 1, 1104: 1, 1177: 2}}
+    product: {kind: decorate, jewel: partbreaker_divine_blessing}
+  make_partbreaker_recovery_up:
+    cost: {money: 2400, materials: {343: 1, 1104: 1, 1111: 1}}
+    product: {kind: decorate, jewel: partbreaker_recovery_up}
+  make_partbreaker_health_boost:
+    cost: {money: 2400, materials: {343: 1, 1104: 1, 561: 2}}
+    product: {kind: decorate, jewel: partbreaker_health_boost}
+  make_partbreaker_constitution:
+    cost: {money: 2400, materials: {343: 1, 1104: 1, 664: 2}}
+    product: {kind: decorate, jewel: partbreaker_constitution}
+  make_partbreaker_evade_window:
+    cost: {money: 2400, materials: {343: 1, 1104: 1, 1122: 2}}
+    product: {kind: decorate, jewel: partbreaker_evade_window}
+  make_slugger_divine_blessing:
+    cost: {money: 2400, materials: {343: 1, 1054: 1, 1177: 2}}
+    product: {kind: decorate, jewel: slugger_divine_blessing}
+  make_slugger_recovery_up:
+    cost: {money: 2400, materials: {343: 1, 1054: 1, 1111: 1}}
+    product: {kind: decorate, jewel: slugger_recovery_up}
+  make_slugger_health_boost:
+    cost: {money: 2400, materials: {343: 1, 1054: 1, 561: 2}}
+    product: {kind: decorate, jewel: slugger_health_boost}
+  make_slugger_constitution:
+    cost: {money: 2400, materials: {343: 1, 1054: 1, 664: 2}}
+    product: {kind: decorate, jewel: slugger_constitution}
+  make_slugger_evade_window:
+    cost: {money: 2400, materials: {343: 1, 1054: 1, 1122: 2}}
+    product: {kind: decorate, jewel: slugger_evade_window}
+  make_stamina_thief_constitution:
+    cost: {money: 2400, materials: {343: 1, 762: 1, 664: 2}}
+    product: {kind: decorate, jewel: stamina_thief_constitution}
+  make_stamina_thief_evade_window:
+    cost: {money: 2400, materials: {343: 1, 762: 1, 1122: 2}}
+    product: {kind: decorate, jewel: stamina_thief_evade_window}
+  make_stamina_thief_attack_boost:
+    cost: {money: 4800, materials: {344: 1, 762: 1, 1233: 2}}
+    product: {kind: decorate, jewel: stamina_thief_attack_boost}
+  make_stamina_thief_critical_eye:
+    cost: {money: 4800, materials: {344: 1, 762: 1, 1129: 1}}
+    product: {kind: decorate, jewel: stamina_thief_critical_eye}
+  make_stamina_thief_ammo_up:
+    cost: {money: 4800, materials: {344: 1, 762: 1, 1513: 1}}
+    product: {kind: decorate, jewel: stamina_thief_ammo_up}
+  make_stamina_thief_handicraft:
+    cost: {money: 4800, materials: {344: 1, 762: 1, 1353: 2}}
+    product: {kind: decorate, jewel: stamina_thief_handicraft}
+  make_airborne_constitution:
+    cost: {money: 2400, materials: {343: 1, 794: 1, 664: 2}}
+    product: {kind: decorate, jewel: airborne_constitution}
+  make_airborne_evade_window:
+    cost: {money: 2400, materials: {343: 1, 794: 1, 1122: 2}}
+    product: {kind: decorate, jewel: airborne_evade_window}
+  make_airborne_attack_boost:
+    cost: {money: 4800, materials: {344: 1, 794: 1, 1233: 2}}
+    product: {kind: decorate, jewel: airborne_attack_boost}
+  make_airborne_critical_eye:
+    cost: {money: 4800, materials: {344: 1, 794: 1, 1129: 1}}
+    product: {kind: decorate, jewel: airborne_critical_eye}
+  make_airborne_ammo_up:
+    cost: {money: 4800, materials: {344: 1, 794: 1, 1513: 1}}
+    product: {kind: decorate, jewel: airborne_ammo_up}
+  make_airborne_handicraft:
+    cost: {money: 4800, materials: {344: 1, 794: 1, 1353: 2}}
+    product: {kind: decorate, jewel: airborne_handicraft}

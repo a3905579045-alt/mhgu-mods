@@ -145,14 +145,19 @@ impl Canvas {
                     let advance = units(c) as i32 * size;
                     if i > 0 && used + advance > width * 10 {
                         cut = if clause != 0 { clause } else { i };
-                        if clause == 0 && matches!(c, '%' | '。' | '，' | '、' | '！' | '？') {
-                            // A unit and closing punctuation stay with the value.
-                            let prefix = line[..cut]
-                                .trim_end_matches(|v: char| v.is_ascii_digit() || v == '%');
+                        let closing = matches!(c, '%' | '。' | '，' | '、' | '！' | '？' | '）');
+                        if clause == 0 && (closing || c.is_ascii_digit() || c == '.') {
+                            // Keep a signed amount or multiplier together. A value
+                            // wider than an entire line still wraps at the width.
+                            let prefix = line[..cut].trim_end_matches(|v: char| {
+                                v.is_ascii_digit()
+                                    || matches!(v, '.' | '%' | '+' | '-' | '−' | '×' | '–' | '（')
+                            });
                             if !prefix.is_empty() && prefix.len() < cut {
                                 cut = prefix.len();
-                            } else if let Some((last, _)) =
-                                prefix.char_indices().next_back().filter(|(n, _)| *n > 0)
+                            } else if closing
+                                && let Some((last, _)) =
+                                    prefix.char_indices().next_back().filter(|(n, _)| *n > 0)
                             {
                                 cut = last;
                             }
@@ -201,5 +206,17 @@ mod tests {
             Canvas::lines("攻击力提高 12 点，会心率提高 5%。", 258, 17),
             ["攻击力提高 12 点，", "会心率提高 5%。"]
         );
+    }
+    #[test]
+    fn wrap_numeric_values() {
+        for (text, tail) in [
+            ("翻滚等一次性动作的耐力消耗 −10%。", "−10%。"),
+            ("受到的治疗与道具回复量 +10%。", "+10%。"),
+            ("正会心的物理伤害倍率变为 1.30。", "1.30。"),
+            ("普通回避的无敌时间延长 1 帧（60 帧制）。", "（60 帧制）。"),
+        ] {
+            assert_eq!(Canvas::lines(text, 258, 17).last(), Some(&tail));
+        }
+        assert_eq!(Canvas::lines("12345", 12, 10), ["12", "34", "5"]);
     }
 }

@@ -1,0 +1,102 @@
+skills:
+  marathon_runner:
+    name: 跑者
+    cap: 3
+    levels:
+      1: {description: 冲刺等持续动作的耐力消耗 −15%。}
+      2: {description: 冲刺等持续动作的耐力消耗 −30%。}
+      3: {description: 冲刺等持续动作的耐力消耗 −50%。, native_skills: [154]}
+
+  constitution:
+    name: 体术
+    cap: 5
+    levels:
+      1: {description: 翻滚等一次性动作的耐力消耗 −10%。}
+      2: {description: 翻滚等一次性动作的耐力消耗 −20%。}
+      3: {description: 翻滚等一次性动作的耐力消耗 −30%。}
+      4: {description: 翻滚等一次性动作的耐力消耗 −40%。}
+      5: {description: 翻滚等一次性动作的耐力消耗 −50%。, native_skills: [156]}
+
+  stamina_surge:
+    name: 耐力急速回复
+    cap: 3
+    levels:
+      1: {description: 耐力自然回复速度 +10%。}
+      2: {description: 耐力自然回复速度 +20%。}
+      3: {description: 耐力自然回复速度 +30%。}
+
+  hunger_resistance:
+    name: 饥饿耐性
+    cap: 3
+    levels:
+      1: {description: 耐力上限自然下降的间隔延长至 1.5 倍。}
+      2: {description: 耐力上限自然下降的间隔延长至 2 倍。, native_skills: [222]}
+      3: {description: 耐力上限不再随时间自然下降。, native_skills: [221]}
+
+  resuscitate:
+    name: 死里逃生
+    cap: 1
+    levels:
+      1: {description: 处于异常状态时获得回避性能 Lv3 和体术 Lv3 的效果，取较强值。}
+
+  evade_window:
+    name: 回避性能
+    cap: 5
+    levels:
+      1: {description: 普通回避的无敌时间延长 1 帧（60 帧制）。}
+      2: {description: 普通回避的无敌时间延长 2 帧（60 帧制）。}
+      3: {description: 普通回避的无敌时间延长 3 帧（60 帧制）。}
+      4: {description: 普通回避的无敌时间延长 4 帧（60 帧制）。}
+      5: {description: 普通回避的无敌时间延长 5 帧（60 帧制）。}
+
+  evade_extender:
+    name: 回避距离提升
+    cap: 3
+    levels:
+      1: {description: 普通翻滚与垫步的移动距离 +10%。}
+      2: {description: 普通翻滚与垫步的移动距离 +20%。}
+      3: {description: 普通翻滚与垫步的移动距离 +30%。}
+
+  quick_sheath:
+    name: 纳刀术
+    cap: 3
+    levels:
+      1: {description: 普通纳刀所需时间 −10%。}
+      2: {description: 普通纳刀所需时间 −20%。}
+      3: {description: 普通纳刀所需时间 −30%。}
+
+  acrobat:
+    name: 受身术
+    cap: 1
+    levels:
+      1: {description: 拔刀时受到可受身的击飞攻击，落地恢复时间减半。}
+
+  adrenaline:
+    name: 振奋
+    cap: 1
+    levels:
+      1: {description: 体力降至上限的 40% 或更低时，90 秒内耐力消耗减半。}
+
+  leap_of_faith:
+    name: 飞身跃入
+    cap: 1
+    levels:
+      1: {description: 可以朝大型怪物紧急回避，飞扑距离 +30%。}
+
+  speed_crawler:
+    name: 蹲下移动速度提升
+    cap: 1
+    levels:
+      1: {description: 蹲下移动速度 +50%。}
+
+  jump_master:
+    name: 跳跃铁人
+    cap: 1
+    levels:
+      1: {description: 跳跃时不会因轻微攻击而后仰。}
+
+  cliffhanger:
+    name: 攀岩者
+    cap: 1
+    levels:
+      1: {description: 攀爬时的壁上回避耗耐减半。}

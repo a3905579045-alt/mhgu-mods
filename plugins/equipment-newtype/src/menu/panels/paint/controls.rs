@@ -151,7 +151,7 @@ impl Panels {
                     | Traits(_)
                     | Craft(_)
                     | Workshop(..)
-                    | MakeJewels
+                    | MakeJewels(_)
                     | Fitting
                     | ArmorPresets
                     | PickStyle
@@ -211,7 +211,7 @@ impl Panels {
                         | ForgeArmor
                         | Tree(_)
                         | Workshop(..)
-                        | MakeJewels
+                        | MakeJewels(_)
                         | Modify(..)
                         | Traits(_)
                         | Style

@@ -352,7 +352,7 @@ impl Catalog {
             .ok_or_else(|| format!("缺少特性模板 {id}"))
     }
 
-    fn validate_stats(&self, def: &Equipment, stats: &Stats) -> Result<()> {
+    fn validate_stats(&self, def: &Equipment, stats: &Stats, linked: bool) -> Result<()> {
         let ordinary = SocketRule::default();
         let mut has_attribute = false;
         for (stat, &n) in stats {
@@ -369,7 +369,9 @@ impl Catalog {
                     }
                     has_attribute = true;
                 }
-                Stat::Skill(id) if n < 0 || !self.skills.contains_key(id) => {
+                Stat::Skill(id)
+                    if n < 0 || id.is_empty() || (linked && !self.skills.contains_key(id)) =>
+                {
                     return Err(format!("invalid skill {id}"));
                 }
                 _ => {}
@@ -379,6 +381,10 @@ impl Catalog {
     }
 
     pub fn panel(&self, item: &Instance) -> Result<Panel> {
+        self.resolve_panel(item, true)
+    }
+
+    fn resolve_panel(&self, item: &Instance, linked: bool) -> Result<Panel> {
         let definition = self.definition(item)?;
         for (name, feature) in &definition.features {
             if self.template(name)?.version != feature.version {
@@ -407,7 +413,7 @@ impl Catalog {
             }
         }
         self.apply(&mut panel.stats, &mut panel.features, all, false)?;
-        self.validate_stats(definition, &panel.stats)?;
+        self.validate_stats(definition, &panel.stats, linked)?;
         if definition.slot == Slot::Weapon
             && let Some(model) = definition.model
         {
@@ -507,6 +513,12 @@ impl Catalog {
     }
 
     pub fn validate(&mut self) -> Result<()> {
+        self.validate_definitions(true)
+    }
+
+    /// Equipment and jewels can refer to skills declared by another pack.
+    /// Resolve those references only after registration order no longer matters.
+    pub(crate) fn validate_definitions(&mut self, linked: bool) -> Result<()> {
         self.validate_migrations()?;
         for (name, template) in &self.templates {
             if !name.contains(':')
@@ -592,7 +604,7 @@ impl Catalog {
         }
         for (id, def) in &self.equipment {
             if !def.bound(&self.templates) {
-                self.validate_stats(def, &def.stats)
+                self.validate_stats(def, &def.stats, linked)
                     .map_err(|e| format!("{id}: {e}"))?;
                 continue;
             }
@@ -602,14 +614,17 @@ impl Catalog {
                     item.armor_level =
                         Some(u16::try_from(index + 1).map_err(|_| "too many armor levels")?);
                 }
-                self.panel(&item).map_err(|e| format!("{id}: {e}"))?;
+                self.resolve_panel(&item, linked)
+                    .map_err(|e| format!("{id}: {e}"))?;
             }
         }
         for (id, j) in &self.decorations {
             if j.level == 0
                 || j.stats.iter().any(|(key, n)| match key {
                     Stat::SocketLevel(_) | Stat::Feature(_) => true,
-                    Stat::Skill(skill) => !self.skills.contains_key(skill) || *n <= 0,
+                    Stat::Skill(skill) => {
+                        skill.is_empty() || (linked && !self.skills.contains_key(skill)) || *n <= 0
+                    }
                     _ => false,
                 })
             {
@@ -632,7 +647,7 @@ impl Catalog {
                         .skills
                         .keys()
                         .chain(bonus.caps.keys())
-                        .any(|s| !self.skills.contains_key(s))
+                        .any(|s| s.is_empty() || (linked && !self.skills.contains_key(s)))
                 {
                     return Err(format!("invalid set bonus {id}"));
                 }
@@ -689,7 +704,8 @@ impl Catalog {
                         if !modifiers.is_empty() && def.bound(&self.templates) {
                             let mut item = Instance::new(1, name, def.slot);
                             item.tuning.insert(group.clone(), modifiers.clone());
-                            self.panel(&item).map_err(|e| format!("{id}.{name}: {e}"))?;
+                            self.resolve_panel(&item, linked)
+                                .map_err(|e| format!("{id}.{name}: {e}"))?;
                         }
                     }
                     if !matched {

@@ -60,8 +60,8 @@ impl Panels {
     ) {
         let Rect(x, y, w, h) = SKILLS;
         panel(c, SKILLS);
-        header(c, SKILLS, "发动技能", "");
         if rows.is_empty() {
+            header(c, SKILLS, "发动技能", "");
             c.label(
                 Rect(x + 16, y + 77, w - 32, 38),
                 18,
@@ -90,25 +90,26 @@ impl Panels {
                     0
                 }
         };
+        let mut y0 = y + 59;
+        let bottom = y + h - 9;
+        let available = bottom - y0;
+        let counter = if (0..rows.len()).map(block).sum::<i32>() > available {
+            format!("{}/{}", focus + 1, rows.len())
+        } else {
+            String::new()
+        };
+        header(c, SKILLS, "发动技能", &counter);
         let mut start = 0;
         let mut used = 0;
         for i in 0..=focus {
             used += block(i);
-            while used > h - 75 && start < i {
+            while used > available && start < i {
                 used -= block(start);
                 start += 1;
             }
         }
-        let mut y0 = y + 59;
         for (i, row) in rows.iter().enumerate().skip(start) {
-            if y0 + block(i) > y + h - 9 {
-                c.label(
-                    Rect(x + 15, y + h - 33, w - 30, 29),
-                    15,
-                    GOLD,
-                    Right,
-                    &format!("{}/{}", focus + 1, rows.len()),
-                );
+            if y0 + block(i) > bottom {
                 break;
             }
             if block(i) > heights[i] {

@@ -1,5 +1,26 @@
 use super::*;
 
+pub(super) fn effects(
+    c: &mut Canvas,
+    rect: Rect,
+    catalog: &Catalog,
+    jewel: &Decoration,
+    levels: &[skills::SkillRow],
+) {
+    let Rect(x, y, w, h) = rect;
+    let stats = jewel_stats(catalog, jewel);
+    let line = h / stats.len().max(1) as i32;
+    for (i, (stat, label)) in jewel.stats.keys().zip(stats).enumerate() {
+        let r = Rect(x, y + i as i32 * line, w, line);
+        if let Stat::Skill(key) = stat
+            && let Some(index) = levels.iter().position(|s| s.key == *key && s.active)
+        {
+            c.hits.add(r, Target::Secondary(index));
+        }
+        c.label(r, 20, LIME, Left, &label);
+    }
+}
+
 impl Panels {
     pub(super) fn bag(&self, c: &mut Canvas, d: &Data) {
         let selling = self.view() == Sale;
@@ -24,7 +45,7 @@ impl Panels {
         let Some(j) = d.jewel(id) else { return };
         let right = Rect(849, 74, 407, 570);
         panel(c, right);
-        header(c, right, "装饰品详情", "");
+        header(c, right, "装饰品详情", &format!("{} 级孔", j.level));
         icons::jewel(c, 908, 179, 96, None, Some(j));
         c.label(
             Rect(975, 146, 256, 68),
@@ -48,13 +69,7 @@ impl Panels {
             GOLD,
         );
         heading(c, 873, 353, 359, "装备技能");
-        c.label(
-            Rect(873, 392, 359, 36),
-            21,
-            LIME,
-            Left,
-            &jewel_skill(d.catalog, j),
-        );
+        effects(c, Rect(873, 383, 359, 54), d.catalog, j, &self.skill_rows);
         if !self.skill_rows.is_empty() && !selling {
             self.jewel_levels(c);
         } else {
@@ -105,8 +120,15 @@ impl Panels {
         let selected = self.current.right_index;
         let rows = &self.skill_rows;
         let row = &rows[selected];
-        let start = selected.saturating_sub(2).min(rows.len().saturating_sub(5));
-        for (i, level) in rows.iter().enumerate().skip(start).take(5) {
+        // The input cursor traverses all rewards in skill-key order. Keep
+        // the visible strip within one skill when a jewel provides several.
+        let first = rows.partition_point(|r| r.key < row.key);
+        let end = rows.partition_point(|r| r.key <= row.key);
+        let start = selected
+            .saturating_sub(2)
+            .min(end.saturating_sub(5))
+            .max(first);
+        for (i, level) in rows[..end].iter().enumerate().skip(start).take(5) {
             let r = Rect(873 + 73 * (i - start) as i32, 445, 67, 39);
             c.hits.add(r, Target::Secondary(i));
             let focused = self.current.on_right && selected == i;
@@ -128,7 +150,7 @@ impl Panels {
             c.label(r, 17, tint, Center, &level.value);
         }
         let mut y = 497;
-        if rows.iter().any(|item| item.title != row.title) {
+        if first != 0 || end != rows.len() {
             c.label(Rect(873, y, 350, 28), 18, GOLD, Left, &row.title);
             y += 29;
         }

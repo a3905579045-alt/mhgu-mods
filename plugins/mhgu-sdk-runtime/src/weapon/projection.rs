@@ -4,6 +4,7 @@ use crate::equipment::private_weapon;
 use crate::save::extension;
 use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use mhgu_sdk::{
+    equipment::modifiers::Modifiers,
     equipment_session::{self as api, Loadout},
     sync::Shared,
 };
@@ -13,6 +14,7 @@ pub(crate) use battle::{before_affinity, guarded, in_battle, melee, tick};
 pub(super) use battle::{enter, leave};
 mod box_menu;
 mod element;
+pub(crate) mod modifiers;
 mod preview;
 mod scene_menu;
 pub(super) mod smithy_menu;
@@ -27,12 +29,15 @@ pub(crate) use scene_menu::{native_back, publish_menus};
 #[derive(Clone, Copy)]
 pub(crate) struct Projected {
     pub view: Loadout,
+    modifiers: Modifiers,
     extra: Option<&'static style::Entry>,
 }
 
 impl PartialEq for Projected {
     fn eq(&self, other: &Self) -> bool {
-        self.view == other.view && self.extra.map(|e| e.style.id) == other.extra.map(|e| e.style.id)
+        self.view == other.view
+            && self.modifiers == other.modifiers
+            && self.extra.map(|e| e.style.id) == other.extra.map(|e| e.style.id)
     }
 }
 
@@ -240,10 +245,12 @@ pub(super) fn extra_limit(entry: &style::Entry) -> api::ArtLimit {
     limit
 }
 
-pub(super) static STYLES: api::StyleService = api::StyleService {
+pub(super) static PROJECTION: api::ProjectionService = api::ProjectionService {
     get: style_record,
     art_description,
-    project: project_style,
+    project: project_with,
+    weapon_modifiers: modifiers::weapon_modifiers,
+    active: modifiers::active,
 };
 
 unsafe extern "C" fn style_record(kind: u16, index: u32, out: *mut api::StyleRecord) -> bool {
@@ -342,22 +349,38 @@ fn valid(projected: &Projected) -> bool {
 }
 
 pub(crate) unsafe extern "C" fn project(data: *const Loadout) -> bool {
-    apply(unsafe { data.as_ref() }.map(|&view| Projected { view, extra: None }))
+    apply(unsafe { data.as_ref() }.map(|&view| Projected {
+        view,
+        extra: None,
+        modifiers: Modifiers::default(),
+    }))
 }
 
-unsafe extern "C" fn project_style(data: *const Loadout, id: u16) -> bool {
-    let Some(&view) = (unsafe { data.as_ref() }) else {
+unsafe extern "C" fn project_with(
+    data: *const Loadout,
+    id: u16,
+    modifiers: *const Modifiers,
+) -> bool {
+    let (Some(&view), Some(&modifiers)) = (unsafe { data.as_ref() }, unsafe { modifiers.as_ref() })
+    else {
         return false;
     };
-    if view.style != 0 || view.weapon.registered_kind != 0 {
-        return false;
-    }
-    let Some(entry) = extra_styles(view.parts[0].kind).find(|e| e.style.id == u32::from(id)) else {
-        return false;
+    let extra = if id == 0 {
+        None
+    } else {
+        if view.style != 0 || view.weapon.registered_kind != 0 {
+            return false;
+        }
+        let Some(entry) = extra_styles(view.parts[0].kind).find(|e| e.style.id == u32::from(id))
+        else {
+            return false;
+        };
+        Some(entry)
     };
     apply(Some(Projected {
         view,
-        extra: Some(entry),
+        extra,
+        modifiers,
     }))
 }
 
@@ -401,7 +424,7 @@ pub(super) fn unavailable() {
     public::commit(None, online());
 }
 
-fn fixed_outfit() -> bool {
+pub(super) fn fixed_outfit() -> bool {
     matches!(
         mhgu_sdk::scene::Scene::quest_rank(),
         Some(mhgu_sdk::monster::QuestRank::Arena)
@@ -466,6 +489,9 @@ pub(super) unsafe fn fill(dest: u32, projected: &Projected) -> bool {
     if !private_weapon::bind(dest, projected) {
         return false;
     }
+    // Install only after the source and the private row have both been
+    // accepted, before GU recalculates this new copy for the first time.
+    modifiers::enable(&projected.modifiers);
     super::records::remember(dest, display);
     unsafe {
         for (i, part) in view.parts.iter().enumerate() {

@@ -118,7 +118,7 @@ pub(crate) fn publish_menus() {
     };
     unsafe {
         api::publish_menus(&SERVICE);
-        api::publish_styles(&super::STYLES);
+        api::publish_projection(&super::PROJECTION);
     }
 }
 

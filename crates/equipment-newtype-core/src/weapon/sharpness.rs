@@ -10,6 +10,14 @@ pub struct Sharpness {
     pub ends: Option<[u16; 7]>,
 }
 
+impl Sharpness {
+    pub fn limit(self, extra: u16) -> u16 {
+        (150 + 25 * u16::from(self.level))
+            .saturating_add(extra)
+            .min(450)
+    }
+}
+
 pub(super) fn schema() -> Fields {
     fields([
         ("curve", default(int(0, 163), 0)),

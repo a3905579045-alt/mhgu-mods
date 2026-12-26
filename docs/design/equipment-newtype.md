@@ -2,11 +2,11 @@
 
 [开发文档](../README.md) · [混队与装备同步](equipment-newtype-network.md) · [游戏内 UI 框架](mhgu-ui.md) · [AOT 与运行时缓存](aot-and-cache.md) · [现有装备与角色存档](../../plugins/mhgu-sdk-runtime/docs/equipment.md) · [SDK 职责边界](../development.md#sdk-职责边界)
 
-[装备交互稿](newtype-ui/index.html) · [操作说明](newtype-ui/README.md) · [孔位对照](newtype-ui/sockets.html) · [系列效果](newtype-ui/series.html) · [《世界》《冰原》通用技能与装饰品草案](newtype-world/README.md)
+[装备交互稿](newtype-ui/index.html) · [操作说明](newtype-ui/README.md) · [孔位对照](newtype-ui/sockets.html) · [系列效果](newtype-ui/series.html) · [《世界》《冰原》通用技能与装饰品](newtype-world/README.md)
 
 **游戏内已接入装备管理、人物状态、装备详情、铁匠工房和装备商店。** 同一名猎人保留一份任务进度和素材库存，分别拥有 Classic（经典）和 Newtype 两套装备。选择「道具箱 → 装备管理 → 切换装备系统」进入[切换菜单](#在装备箱切换系统)。Classic 下保留 X 快捷键。随包内容、构建、按键和回放见[插件说明](../../plugins/equipment-newtype/README.md)。
 
-本文描述完整目标。当前随包内容为初始大剑、五件防具，以及轻重弩部件、瞄准镜和操虫棍换虫配方。14 类原版武器的内建特性仍然可用。穿龙棍、磁斩锤和爆速斧只登记 Classic 内容。下文的技能、套装、装饰品、派生和扩展参数示例来自[测试清单](../../plugins/equipment-newtype/tests/fixtures/)，不随游戏安装。
+随包内容包括初始大剑、五件防具、[通用技能和装饰品](newtype-world/README.md)，以及轻重弩改装与操虫棍换虫配方。初始装备无孔，不附赠珠子。14 类原版武器的内建特性仍然可用。穿龙棍、磁斩锤和爆速斧只登记 Classic 内容。下文中的派生、套装与扩展参数示例可在[测试清单](../../plugins/equipment-newtype/tests/fixtures/)中查看。
 
 工房里的武器与护石共用[派生树](mhgu-ui.md#武器树与护石树)。直接生产新建实例，派生保留原编号并切换到目标定义。只有防具保留强化等级。[生产防具](mhgu-ui.md#防具生产)按分组和部位排列。客制配方单列在「装备客制」。
 
@@ -67,7 +67,7 @@
 | 技能等级 | `skills: {guard: 1, attack_boost: 2}` | `{skill: guard}` |
 | [装备孔位](#装饰品孔位) | `sockets: {1: 2, 2: 1}` | `{socket: 2}` |
 
-例如[攻击珠](../../plugins/equipment-newtype/tests/fixtures/base/decorations.yaml)用 `stats: {skills: {attack_boost: 1}}` 提供 1 级攻击。装饰品的 `level` 表示镶嵌要求，装饰品自身不能提供孔位。轻弩的弹种表等专属数据放在 `features` 中，单个装填数可以用特性 ID 和字段路径指定。
+例如[攻击珠](../../plugins/equipment-newtype/content/skills/jewels_offense.yaml)用 `stats: {skills: {attack_boost: 1}}` 提供 1 级攻击。装饰品的 `level` 表示镶嵌要求，装饰品自身不能提供孔位。轻弩的弹种表等专属数据放在 `features` 中，单个装填数可以用特性 ID 和字段路径指定。
 
 | 类型 | 负责表达什么 | 示例 |
 | --- | --- | --- |
@@ -289,7 +289,7 @@ operations: [{op: Add, value: 2}]
 
 ## 装备效果与视听表现
 
-**`Effect` 是 Newtype 声明装备效果的统一入口。** 同一个效果可以同时改变属性、执行战斗操作、播放特效和音效，也可以只提供外观。各部分共用一次触发判定，战斗结算与视听播放分开执行。关闭特效、静音或缺少表现资源都不改变战斗结果。
+**`Effect` 负责按事件触发的装备效果。** 常驻技能可以直接提供属性修正或 GU 技能。需要按实战状态判定的技能由[功能模块](../../plugins/equipment-newtype/src/skills/)向 [SDK](../../crates/mhgu-sdk/docs/equipment.md#私有配装参数)提交参数。 同一个效果可以同时改变属性、执行战斗操作、播放特效和音效，也可以只提供外观。各部分共用一次触发判定，战斗结算与视听播放分开执行。关闭特效、静音或缺少表现资源都不改变战斗结果。
 
 | 类别 | 类型 | 用途 |
 | --- | --- | --- |
@@ -403,7 +403,7 @@ Newtype 的[装饰品列表](mhgu-ui.md#装饰品库存)只显示空闲库存，
 
 1. 读取实际穿戴的武器、五件防具和护石各自的当前面板。按实际孔位校验珠子，再按技能 ID 汇总装备和珠子的贡献。技能页可追溯到基础、强化、实例属性和镶嵌各自的贡献。幻化不参与计算。
 2. 只统计系列明确接纳的装备。同一件装备对同一系列最多计一次。达到门槛后可授予技能、解放等级上限或解锁特殊效果。奖励本身不再增加系列件数。
-3. 按技能定义累加等级、只取最高等级或仅生效一次。等级上限由各技能设定，先应用上限解放再计算有效等级。例如挑战者累积 7 级，通常生效 5 级，发动极意后生效 7 级。换下相关部件后重新计算。
+3. 按技能定义累加等级、只取最高等级或仅生效一次。随包技能只用普通上限，例如挑战者累积 7 级时生效 5 级。更换装备或珠子后重新计算。
 4. 确定技能等级后，每项技能按最终等级应用一次效果。例如攻击 Lv.4 可提交攻击力 +12、会心率 +5 个百分点两条 `Modifier`。这一阶段禁止再写入 `Stat::Skill`，避免技能给自身或彼此追加等级。
 5. 面板展示常驻属性，技能页列出来源、溢出等级、未满足的条件和换装前后差异。命中、格挡、回避等事件只触发当前配装允许的效果。预览不消耗珠子，也不改变任务中的触发状态。
 

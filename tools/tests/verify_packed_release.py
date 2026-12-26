@@ -382,7 +382,7 @@ def verify_payloads(
         source = PLUGINS / NEWTYPE / "dist" / NEWTYPE / native
         target = release / NEWTYPE / native
         files = {"plugins/equipment_newtype.nro", "equipment-newtype/base.ntc",
-                 "equipment-newtype/weapons.ntc"}
+                 "equipment-newtype/weapons.ntc", "equipment-newtype/skills.ntc"}
         for relative in files:
             data = (target / relative).read_bytes()
             assert data and data == (source / relative).read_bytes(), relative

@@ -17,7 +17,7 @@ impl Panels {
             Modify(_, operation) => operation.title(),
             Traits(_) => "武器特性",
             Craft(category) => &category.product_title(),
-            MakeJewels => "生产装饰品",
+            MakeJewels(_) => "生产装饰品",
             _ => "装备",
         };
         let l = Rect(24, 74, 430, 570);
@@ -75,7 +75,6 @@ impl Panels {
                 ),
         };
         panel(c, right);
-        header(c, right, &name, "");
         let x = 864;
         let w = 373;
         let mut y = 137;
@@ -83,16 +82,12 @@ impl Panels {
         if let Product::Decorate { jewel } = &offer.product
             && let Some(gem) = d.jewel(jewel)
         {
+            header(c, right, &name, &format!("{} 级孔", gem.level));
             icons::jewel(c, x + 36, y + 32, 81, None, Some(gem));
-            c.label(
-                Rect(x + 91, y, w - 98, 64),
-                21,
-                LIME,
-                Left,
-                &jewel_skill(d.catalog, gem),
-            );
+            decorations::effects(c, Rect(x + 91, y, w - 98, 64), d.catalog, gem, &[]);
             y += 77;
         } else {
+            header(c, right, &name, "");
             let title = match &offer.product {
                 Product::UpgradeArmor { level, .. } => &format!("强化  Lv.{level} → {}", level + 1),
                 _ => "装备详情",

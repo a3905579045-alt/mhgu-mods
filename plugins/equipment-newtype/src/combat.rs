@@ -4,6 +4,7 @@ use core::ffi::CStr;
 use equipment_newtype_api as api;
 use equipment_newtype_core::{
     battle::{Action, Battle, Cue, Event, Feedback, Kind},
+    content::Catalog,
     loadout::Snapshot,
     stat::Stat,
 };
@@ -54,6 +55,7 @@ impl Feedback for Output {
 pub struct Combat {
     battle: Battle,
     output: Output,
+    notices: crate::skills::notices::Notices,
 }
 
 impl Combat {
@@ -124,8 +126,12 @@ impl Combat {
         actor: u32,
         reply: &mut host::BattleReply,
         snapshot: &Snapshot,
+        catalog: &Catalog,
     ) -> bool {
         if kind == host::ENTER {
+            self.notices.clear();
+            self.notices.enabled = crate::skills::notices::enabled(snapshot);
+            reply.ticking = self.notices.enabled;
             return self.enter(actor, snapshot);
         }
         if self.output.actor != actor {
@@ -133,6 +139,7 @@ impl Combat {
         }
         let event = match kind {
             host::LEAVE => {
+                self.notices.clear();
                 self.battle.clear(&mut self.output);
                 self.output.actor = 0;
                 return true;
@@ -140,8 +147,9 @@ impl Combat {
             host::DRAW if !self.battle.is_drawn() => Event::Draw,
             host::SHEATHE if self.battle.is_drawn() => Event::Sheathe,
             host::TICK => {
+                self.notices.tick(actor, reply.elapsed, catalog);
                 self.battle.advance(reply.elapsed, &mut self.output);
-                reply.ticking = self.battle.ticking();
+                reply.ticking = self.notices.enabled || self.battle.ticking();
                 reply.element_damage_bonus = self.battle.element_damage_bonus();
                 return true;
             }
@@ -153,7 +161,7 @@ impl Combat {
         self.battle.event(event, &mut self.output);
         reply.restore_sharpness = self.output.restore;
         if matches!(event, Event::Draw | Event::Sheathe) {
-            reply.ticking = self.battle.ticking();
+            reply.ticking = self.notices.enabled || self.battle.ticking();
             reply.element_damage_bonus = self.battle.element_damage_bonus();
             reply.update_stats = self.battle.changes_panel();
             if !reply.update_stats {
