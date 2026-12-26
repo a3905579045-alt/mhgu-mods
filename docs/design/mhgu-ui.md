@@ -48,7 +48,7 @@
 
 UI 只读取快照，绘制、翻页、排序和取消都不写存档。字段允许客制，不代表页面可以直接编辑它。预览使用候选副本，任务状态页读取当前猎人的实时结果。
 
-[混队时查看队友](equipment-newtype-network.md#一份资料发给所有人)沿用 GU 成员列表。选中带有[可读详情](equipment-newtype-network.md#可选的队友详情)的猎人时显示[队友装备](../../plugins/equipment-newtype/src/menu/panels/paint/peer.rs)，查看者使用 Classic 也可打开。上下选部位，左右翻页，ZL / ZR 浏览技能。X 切随从和 B 返回交给原生控制器。换人或缺少详情时撤下旧画面，继续显示 GU 资料。队友页只读，不显示安装状态，不改变自己的装备系统。
+[混队时查看队友](equipment-newtype-network.md#一份资料发给所有人)沿用 GU 成员列表。选中带有[可读详情](equipment-newtype-network.md#可选的队友详情)的猎人时显示[队友装备](../../plugins/equipment-newtype/src/menu/panels/paint/peer.rs)，查看者使用 Classic 也可打开。顶栏沿用 GU 成员列表的猎人名，无法读取时显示玩家编号。上下选部位，左右翻页，ZL / ZR 浏览技能。X 切随从和 B 返回交给原生控制器。换人或缺少详情时撤下旧画面，继续显示 GU 资料。队友页只读，不显示安装状态，不改变自己的装备系统。
 
 ### 插件可以怎样扩展
 

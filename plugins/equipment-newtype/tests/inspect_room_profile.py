@@ -255,6 +255,7 @@ def captures(image):
 
     tx = Endpoint(image, ["sdk", "plugin"])
     g = tx.g
+    g.cpu.mem_write(g.classic + 1300, "霜月".encode().ljust(32, b"\0"))
     results = {"starter": (starter, message)}
     for name, key, mods in (
         ("bare", "iron_hbg", ()),
@@ -297,10 +298,12 @@ def captures(image):
             },
         ],
     )
+    g.cpu.mem_write(g.classic + 1300, "猎人".encode() * 5 + b"A\0")
     results["dual"] = fields(g, eq), tx.send()
     base.receive(results["heavy"][1])
     frame, _ = roster(base)
     page = frame()
+    assert page[0] == "队友装备    霜月", page
     assert "iron_hbg" in page and "120" in page and "盾牌" not in page, page
     assert not frame(B)
     return results, request, classic, small
@@ -377,6 +380,7 @@ def verify_roster(rx, results, classic, request):
     assert not frame() and native
     rx.receive(results["dual"][1])
     page = frame()
+    assert page[0] == "队友装备    " + "猎人" * 5 + "A", page
     assert {"冰", "12", "毒", "10", "攻击护石Ⅰ", "Lv.4", "火龙", "2 件", "匠"} <= set(
         page
     )
@@ -391,7 +395,7 @@ def verify_roster(rx, results, classic, request):
     assert "装备能力值" in frame(slot=1)
     bare, tuned, heavy = (results[n][1] for n in ("bare", "tuned", "heavy"))
     rx.receive(bare)
-    assert "装备能力值" in frame()
+    assert frame()[0] == "队友装备    霜月"
     count = len(native)
 
     def magazine(n):
@@ -441,7 +445,8 @@ def verify_roster(rx, results, classic, request):
     rx.receive(tuned, slot=2)
     rx.receive(classic, slot=3)
     assert not frame(slot=2)
-    assert "盾牌" in frame(slot=3)
+    page = frame(slot=3)
+    assert "盾牌" in page and page[0] == "队友装备    4P", page
     assert "装备能力值" in frame(slot=1)
     magazine(6)
     desc = g.alloc(128)
@@ -456,8 +461,10 @@ def verify_roster(rx, results, classic, request):
     assert not g.draw_ui() and not frame()
     rx.receive(classic)
     assert not frame()
+    rx.receive(results["starter"][1])
+    assert frame()[0] == "队友装备    2P"
     rx.receive(tuned)
-    assert "装备能力值" in frame()
+    assert frame()[0] == "队友装备    霜月"
     g.run(0x273BE0, g.manager)
     assert not g.draw_ui() and not frame()
     print(

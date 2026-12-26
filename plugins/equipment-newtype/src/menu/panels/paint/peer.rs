@@ -86,12 +86,13 @@ impl Panels {
         let mut c = Canvas::default();
         c.fill(Rect(0, 0, 1280, 720), 0xf10b0906);
         divider(&mut c, false);
+        let name = mhgu_sdk::hunter::room_name(slot).unwrap_or_else(|| format!("{}P", slot + 1));
         c.label(
-            Rect(29, 4, 600, 50),
+            Rect(29, 4, 1222, 50),
             25,
             GOLD,
             Left,
-            &format!("队友装备    {}P", slot + 1),
+            &format!("队友装备    {name}"),
         );
         panel(&mut c, LEFT_BOX);
         for (i, &part) in SLOTS.iter().enumerate() {

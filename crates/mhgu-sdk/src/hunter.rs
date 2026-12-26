@@ -509,6 +509,27 @@ pub(crate) unsafe fn manager() -> Option<u32> {
     (manager != 0).then_some(manager)
 }
 
+/// Copy a remote hunter's display name from GU's member list, even before
+/// the hunter spawns. The room slot is zero-based.
+pub fn room_name(slot: u32) -> Option<alloc::string::String> {
+    if slot as usize >= party::PLAYER_COUNT || !crate::service::on_game_thread() {
+        return None;
+    }
+    // GU 1.4: 632EE8 selects the room cEquip, 62E258 displays its first
+    // name. 202894 copies at most 32 bytes and terminates the field.
+    let bytes: [u8; 32] = unsafe {
+        crate::memory::singleton(0x18843f0)?;
+        let lookup: unsafe extern "C" fn(u32, u32) -> u32 = core::mem::transmute(entry(0x27617c));
+        Object::at(lookup(manager()?, slot))?.get(Field::at(1300))
+    };
+    let name = core::ffi::CStr::from_bytes_until_nul(&bytes)
+        .ok()?
+        .to_str()
+        .ok()?
+        .trim();
+    (!name.is_empty()).then(|| name.into())
+}
+
 pub(crate) unsafe fn local_in(manager: u32) -> u32 {
     let local: unsafe extern "C" fn(u32) -> u32 = unsafe { core::mem::transmute(entry(0x276278)) };
     unsafe { local(manager) }
