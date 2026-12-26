@@ -1,4 +1,4 @@
-//! Equipped style and arts stay in view while the other pane browses candidates.
+//! Shared read-only style and Hunter Arts summary and the equipment-box editor.
 use super::*;
 
 fn art_row(
@@ -26,19 +26,24 @@ fn art_row(
     }
 }
 
-pub(super) fn peer(c: &mut Canvas, member: &host::PeerEquipment, Rect(x, y, w, h): Rect) {
-    let style = styles::name(member.kind, member.style)
-        .unwrap_or_else(|| format!("风格 #{}", member.style));
-    let line = h / 4;
+pub(super) fn summary(
+    c: &mut Canvas,
+    Rect(x, y, w, h): Rect,
+    kind: u16,
+    style: u16,
+    slots: u8,
+    arts: &[u16],
+    sp: u8,
+) {
+    let style = styles::name(kind, style).unwrap_or_else(|| format!("风格 #{style}"));
+    let line = 38;
+    let y = y + h - 4 * line;
     c.label(Rect(x, y, 90, line), 18, GOLD, Left, "狩猎风格");
     c.label(Rect(x + 100, y, w - 100, line), 20, WHITE, Left, &style);
     rule(c, x, y + line, w);
-    for (i, &id) in member
-        .arts
-        .iter()
-        .take(usize::from(member.slots))
-        .enumerate()
-    {
+    // An outfit may omit trailing empty slots. GU always supplies three IDs.
+    for i in 0..usize::from(slots) {
+        let id = arts.get(i).copied().unwrap_or_default();
         let name = if id == 0 {
             "空".into()
         } else {
@@ -52,7 +57,7 @@ pub(super) fn peer(c: &mut Canvas, member: &host::PeerEquipment, Rect(x, y, w, h
             &name,
             if id == 0 { DIM } else { WHITE },
             GOLD,
-            id != 0 && member.sp & (1 << i) != 0,
+            id != 0 && sp & (1 << i) != 0,
         );
         rule(c, x, top + line, w);
     }

@@ -3,8 +3,6 @@ use super::*;
 use crate::features;
 use equipment_newtype_core::{profile::EquipmentSnapshot, weapon::Weapon};
 
-const CENTER: Rect = Rect(354, 74, 585, 570);
-
 pub(in crate::menu::panels) struct Peer {
     member: host::PeerEquipment,
     bytes: Vec<u8>,
@@ -185,12 +183,20 @@ fn overview(
     member: &host::PeerEquipment,
     counter: &str,
 ) {
-    let Rect(x, y, w, h) = page_body(c, CENTER, "装备能力值", counter);
+    let body @ Rect(x, y, w, _) = page_body(c, CENTER, "装备能力值", counter);
     let col = w / 2 - 14;
     heading(c, x, y, col, "攻击状态");
     attack(c, &s.stats, weapon, Rect(x, y + 37, col, 35));
     Panels::defense(c, &s.stats, x + w - col, y, col);
-    hunting::peer(c, member, Rect(x, y + h - 152, w, 152));
+    hunting::summary(
+        c,
+        body,
+        member.kind,
+        member.style,
+        member.slots,
+        &member.arts,
+        member.sp,
+    );
 }
 
 fn piece(

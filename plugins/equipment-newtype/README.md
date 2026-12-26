@@ -31,7 +31,9 @@
 
 **风格与狩技**仅从「更换装备 → 武器 → 风格与狩技」编辑。左侧选风格或狩技栏，按 ZR 或 A 进入候选列表，左右翻页，A 应用，B 取消。用 ZL 回到左栏，按 ZR 可继续查看刚才的候选。左侧选中已装备的狩技，X 切换 SP，Y 卸下。
 
-**装备详情**从武器开始，单件面板标题显示武器类型或防具部位。**人物状态**从「能力值」进入，默认显示能力与外观，焦点在技能栏。两个入口都保留当前场景和镜头，不显示试穿人偶。按 ZL 切到装备栏，上下逐件查看武器、防具和护石的详情、镶嵌与技能，跳过空部位。右侧用青色菱形标出当前装备贡献的技能和系列效果。按 ZR 返回技能栏，上下选择，A 展开或收起来源。左右方向键也能切栏，两栏分别记住光标。X 查看完整能力值，B 关闭能力值或返回游戏菜单。两页都只能查看装备和风格。
+**人物状态**从「能力值」进入，默认聚焦技能栏。总览中间并排列出实时攻防、武器特性和外观。下方和[队友装备](#联机与队友装备)一样，按当前狩猎风格显示狩技槽，保留空槽并标记 SP。
+
+**装备详情**从武器开始，单件面板标题显示武器类型或防具部位。两个入口都保留当前场景和镜头，不显示试穿人偶。按 ZL 切到装备栏，上下逐件查看武器、防具和护石的详情、镶嵌与技能，跳过空部位。右侧用青色菱形标出当前装备贡献的技能和系列效果。按 ZR 返回技能栏，上下选择，A 展开或收起来源。左右方向键也能切栏，两栏分别记住光标。X 查看完整能力值，B 关闭能力值或返回游戏菜单。两个入口均为只读。
 
 左侧五个部位显示试穿中的外观名称。右侧勾号表示已选的外观。搭配与应用结果不同时，左上角显示「试穿」。
 
@@ -142,11 +144,11 @@ python3 plugins/equipment-newtype/package.py
 - [菜单控制器](src/menu/panels.rs)管理一次打开和关闭。手柄和[鼠标](src/menu/panels/pointer.rs)共用[导航](src/menu/panels/navigation.rs)，[确认框](src/menu/panels/transactions.rs)绑定当前会话版本。生产后立即穿戴会创建新的免费换装请求，默认选「否」。
 - [试穿](src/menu/panels/fitting.rs)、[命名](src/menu/panels/naming.rs)和[绘制](src/menu/panels/paint.rs)分开维护。预览变化时计算一次属性差异，绘制和翻页共用结果。渲染线程只消费已生成的画面。
 - [GU 接入](src/game.rs)提交私有配装，[战斗](src/combat.rs)处理技能和表现，[存档](src/storage.rs)验证独立文件。装备定义、库存与配方由[核心库](../../crates/equipment-newtype-core/README.md)处理。
-- [公开配装](../../crates/equipment-newtype-core/src/profile.rs)只从已提交结果取值。[队友页](src/menu/panels/paint/peer.rs)复用本机属性、技能和武器专页。GU 收发、槽位和出发交接由 [SDK](../mhgu-sdk-runtime/docs/network.md#私有配装与队友详情)负责。
+- [公开配装](../../crates/equipment-newtype-core/src/profile.rs)只从已提交结果取值。[队友页](src/menu/panels/paint/peer.rs)复用本机属性、技能和武器专页，和[人物状态](src/menu/panels/paint/status.rs)共用[风格与狩技](src/menu/panels/paint/hunting.rs)的只读视图。GU 收发、槽位和出发交接由 [SDK](../mhgu-sdk-runtime/docs/network.md#私有配装与队友详情)负责。
 
 ## 离线回放
 
-先在仓库根目录运行 `uv sync --frozen` 并激活 `.venv`。成品回放需要本地 `research/mhgu/main.elf`、本地 GU 资源 `$MHGU_ROMFS`（默认 `game_resources/mhgu`，使用 `nativeNX/table`、`nativeNX/eng/GUI/04_lobby/common/menu_left.gui`、`nativeNX/eng/GUI/99_texture/HD_cmn_icon_GSM_NOMIP.tex` 和 `nativeNX/chS/table/` 下的 `Lb_ItemBoxMsg_chS.gmd`、`itemData_chS.gmd`、`weapon00MsgData_chS.gmd`、`weapon00MsgData.w00m`）、Unicorn、`zstd` 命令和上述两个成品。风格回放还会读取 `table/hunterArtsData.hta` 和 `chS/table/hunterArtsData_chS.gmd`，需要六个极之型插件的成品。[队友装备回放](tests/inspect_room_profile.py)用到这两张狩技表，以及极之型大剑和磁斩锤的成品。完整回放还需要三种扩展武器的成品。使用合成猎人和内存文件系统，不读取本机玩家存档。
+先在仓库根目录运行 `uv sync --frozen` 并激活 `.venv`。成品回放需要本地 `research/mhgu/main.elf`、本地 GU 资源 `$MHGU_ROMFS`（默认 `game_resources/mhgu`，使用 `nativeNX/table`、`nativeNX/eng/GUI/04_lobby/common/menu_left.gui`、`nativeNX/eng/GUI/99_texture/HD_cmn_icon_GSM_NOMIP.tex` 和 `nativeNX/chS/table/` 下的 `Lb_ItemBoxMsg_chS.gmd`、`itemData_chS.gmd`、`weapon00MsgData_chS.gmd`、`weapon00MsgData.w00m`）、Unicorn、`zstd` 命令和上述两个成品。风格回放还会读取 `table/hunterArtsData.hta` 和 `chS/table/hunterArtsData_chS.gmd`，需要六个极之型插件的成品。[个人状态](tests/status_scene.py)和[队友装备](tests/inspect_room_profile.py)回放也用到这两张狩技表。队友装备另需极之型大剑和磁斩锤的成品。完整回放还需要三种扩展武器的成品。使用合成猎人和内存文件系统，不读取本机玩家存档。
 
 [混装回放](tests/verify_coexistence.py)直接使用随包的两份 NTC。[功能回放](tests/verify_newtype.py)在此基础上通过 [RegistryV1](../../crates/equipment-newtype-api/README.md) 加载[测试清单](tests/fixtures/)，覆盖尚未配置到游戏的装备树、技能、装饰品与扩展参数。测试清单只在本次回放的内存中登记，不进入发布包。
 

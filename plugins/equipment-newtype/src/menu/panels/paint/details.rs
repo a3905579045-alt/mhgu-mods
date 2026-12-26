@@ -183,6 +183,7 @@ impl Panels {
         };
         let Rect(x, y, w, _) = LEFT_BOX;
         let part = self.part_index();
+        let overview = self.view() == Status && self.current.on_right && !self.stats;
         let socket = match self.selected().map(|r| &r.intent) {
             Some(Intent::Hole(n)) => Some(*n),
             _ if self.view() == Jewels => Some(self.socket),
@@ -232,7 +233,9 @@ impl Panels {
             let mut title = Rect(x + 82, y, w - 146, CELL);
             if *slot == Slot::Weapon {
                 name.push_str(&format!(" #{id:02}"));
-                if let Some(style) = d.session.snapshot().and_then(styles::equipped_name) {
+                if !overview
+                    && let Some(style) = d.session.snapshot().and_then(styles::equipped_name)
+                {
                     title = Rect(x + 82, y + 7, w - 146, 36);
                     c.label(Rect(x + 82, y + 42, w - 146, 29), 17, GOLD, Left, &style);
                 }
@@ -262,7 +265,10 @@ impl Panels {
             }
             rule(c, x + 12, y + CELL, w - 24);
         }
-        if self.view() == Status && self.current.on_right {
+        if self.stats {
+            return;
+        }
+        if overview {
             self.status(c, d);
             return;
         }

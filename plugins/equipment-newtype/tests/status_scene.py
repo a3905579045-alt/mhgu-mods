@@ -11,7 +11,8 @@ UP, RIGHT, DOWN, LEFT = 0x10, 0x20, 0x40, 0x80
 
 def verify_quest_status(image, replay):
     """Run 677EE0 -> 672B98 with the real stock status and equipment copy."""
-    from panel_cases import start_ui
+    from gu_replay import PLAYER
+    from panel_cases import install_localized_tables, start_ui
 
     sdk = replay(image, ["sdk"])
     assert not {UPDATE, CLOSE}.intersection(sdk.hooks)
@@ -72,7 +73,9 @@ def verify_quest_status(image, replay):
     g.put(g.scene + 28, 2)
     # Loading a different character needs the real equipment calculation.
     g.cpu.hook_del(g.traps.pop(0x26FC24))
-    eq = g.equip_file("iron_gl")
+    install_localized_tables(g, arts=True)
+    g.put(PLAYER + 3364, (1 << 1) | (1 << 2))
+    eq = g.equip_file("iron_gl", style=4, arts=[1, 0, 2], sp=5)
     g.stub(0x26FC24, lambda eq, *_: recalcs.append((eq, g.get(eq + 1292))))
     g.put(g.scene + 28, 5)
     g.put(g.actor + 5064, 0)
@@ -84,7 +87,20 @@ def verify_quest_status(image, replay):
         g.put(owner + 140, 1)  # native input also refreshes on exit
         assert frame(A) == 0
         assert not recalcs, ("native status recalculated stale equipment", recalcs)
-        assert "人物状态" in g.draw_ui()
+        overview = g.draw_ui()
+        assert "人物状态" in overview and "炼金风格" not in overview
+        hunting = overview[overview.index("狩猎风格") + 1 : overview.index("发动技能")]
+        assert hunting == [
+            "炼金",
+            "狩技 1",
+            "绝对闪避",
+            "SP",
+            "狩技 2",
+            "空",
+            "狩技 3",
+            "绝对闪避【临战】",
+            "SP",
+        ], hunting
         assert frame(X) == 0 and "完整能力值" in g.draw_ui()
         assert frame(B) == 0 and frame(B | RIGHT) == 2
         assert not g.draw_ui() and not recalcs
@@ -195,7 +211,7 @@ def verify_status(g, cancel=None, *, on_open=None, capture=None):
             if on_open and location == 1:
                 on_open(g)
 
-            def show(name):
+            def show(name, location=location):
                 if capture and location == 1:
                     capture(name, g.ui.commands)
 
@@ -207,6 +223,7 @@ def verify_status(g, cancel=None, *, on_open=None, capture=None):
             def detail(rows):
                 assert "装备详情" in rows and "能力与外观" not in rows, rows
                 assert not {
+                    "狩猎风格",
                     "操作",
                     "更换武器",
                     "风格与狩技",
@@ -221,6 +238,7 @@ def verify_status(g, cancel=None, *, on_open=None, capture=None):
             opened = g.snapshot()
             overview = g.draw_ui()
             assert {"ZL", "ZR", "能力与外观"} <= set(overview), overview
+            assert overview.count("狩猎风格") == 1, overview
             show("status")
             for key in (Y, L, R):
                 assert press(key) == overview
@@ -257,7 +275,7 @@ def verify_status(g, cancel=None, *, on_open=None, capture=None):
                 if len(names) == 7:
                     show("status-charm")
             back = press(RIGHT)
-            assert "能力与外观" in back
+            assert "能力与外观" in back and back.count("狩猎风格") == 1
             assert ("收起来源" in back) == has_skills
             assert g.snapshot() == opened
             # A temporary GU buff while the menu is open must appear without

@@ -1,5 +1,6 @@
 use super::*;
 use details::{attack, value};
+use equipment_newtype_core::session::World;
 
 impl Panels {
     pub(super) fn status(&self, c: &mut Canvas, d: &Data) {
@@ -7,50 +8,48 @@ impl Panels {
             return;
         };
         let stats = d.live.as_ref().unwrap_or(&s.stats);
-        let mut ly = DETAIL.1 + 54;
-        let x = DETAIL.0 + 17;
-        let w = DETAIL.2 - 34;
-        panel(c, DETAIL);
-        header(c, DETAIL, "能力与外观", "");
-        ly = attack(c, stats, d.offhand.as_ref(), Rect(x, ly, w, 31));
-        ly = sharpness::draw(c, s, Rect(x, ly, w, 32));
-        ly = self.weapon_summary(
-            c,
-            s,
-            equipment_newtype_api::panel::STATUS,
-            Rect(x, ly, w, 30),
-        );
-        field(
-            c,
-            Rect(x, ly, w, 32),
-            "防御力",
-            &value(stats, Stat::Defense),
-            WHITE,
-        );
-        ly += 42;
-        heading(c, x, ly, w, "武器外观");
-        ly += 31;
+        panel(c, CENTER);
+        let body @ Rect(x, y, w, _) = page_body(c, CENTER, "能力与外观", "");
+        let col = w / 2 - 14;
+        let right = x + w - col;
+        heading(c, x, y, col, "攻防状态");
+        let row = |top| Rect(x, top, col, 35);
+        let top = attack(c, stats, d.offhand.as_ref(), row(y + 37));
+        let top = sharpness::draw(c, s, row(top));
+        let top = self.weapon_summary(c, s, equipment_newtype_api::panel::STATUS, row(top));
+        field(c, row(top), "防御力", &value(stats, Stat::Defense), WHITE);
+
+        let appearance = |slot| appearance_name(d.catalog, s.appearances.get(&slot));
+        heading(c, right, y, col, "武器外观");
         c.label(
-            Rect(x, ly, w, 29),
+            Rect(right, y + 37, col, 35),
             18,
             WHITE,
             Left,
-            appearance_name(d.catalog, s.appearances.get(&Slot::Weapon)),
+            appearance(Slot::Weapon),
         );
-        ly += 36;
-        heading(c, x, ly, w, "防具幻化");
-        ly += 31;
+        rule(c, right, y + 72, col);
+        heading(c, right, y + 82, col, "防具幻化");
         for i in 1..=5 {
-            c.label(Rect(x, ly, 65, 30), 17, PALE, Left, PARTS[i]);
+            let top = y + 119 + (i - 1) as i32 * 38;
+            c.label(Rect(right, top, 60, 38), 17, PALE, Left, PARTS[i]);
             c.label(
-                Rect(x + 66, ly, w - 66, 30),
+                Rect(right + 60, top, col - 60, 38),
                 18,
                 WHITE,
                 Right,
-                appearance_name(d.catalog, s.appearances.get(&SLOTS[i])),
+                appearance(SLOTS[i]),
             );
-            ly += 30;
-            rule(c, x, ly, w);
+            rule(c, right, top + 38, col);
+        }
+
+        if let Some(&weapon) = s.equipment_models.get(&Slot::Weapon) {
+            let outfit = &s.outfit;
+            let kind = if weapon.registered { 0 } else { weapon.kind };
+            let slots = Game
+                .weapon_slots(weapon, outfit.style)
+                .unwrap_or(outfit.arts.len() as u8);
+            hunting::summary(c, body, kind, outfit.style, slots, &outfit.arts, outfit.sp);
         }
     }
 
@@ -89,9 +88,11 @@ impl Panels {
         }
         // Keep both outer columns visible. The opaque centre covers only
         // the mannequin and the compact item summary behind this modal.
-        let x = if wide { 467 } else { 354 };
-        let width = if wide { 789 } else { 585 };
-        let r = Rect(x, 74, width, 570);
+        let r @ Rect(x, _, width, _) = if wide {
+            Rect(467, 74, 789, 570)
+        } else {
+            CENTER
+        };
         c.fill(r, 0xff16120c);
         panel(c, r);
         c.hits.modal();

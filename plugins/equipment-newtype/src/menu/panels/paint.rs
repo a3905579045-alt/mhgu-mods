@@ -28,6 +28,7 @@ mod weapon;
 mod workshop_page;
 
 const LEFT_BOX: Rect = Rect(24, 74, 318, 570);
+const CENTER: Rect = Rect(354, 74, 585, 570);
 const DETAIL: Rect = Rect(658, 74, 281, 570);
 const SKILLS: Rect = Rect(952, 74, 304, 570);
 const CELL: i32 = 80;
