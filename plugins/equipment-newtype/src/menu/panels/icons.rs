@@ -1,6 +1,9 @@
 //! Vector outlines in design coordinates from docs/design/newtype-ui/jewels.js.
 //! The socket recess, inventory jewel and mounted jewel use the same cut.
-use equipment_newtype_core::{content::Decoration, stat::Element};
+use equipment_newtype_core::{
+    content::Decoration,
+    stat::{Ailment, Element},
+};
 use mhgu_ui::canvas::{Canvas, Color, Point, Rect};
 type Shape = &'static [(u8, u8)];
 #[rustfmt::skip]
@@ -85,7 +88,7 @@ impl Glyph<'_> {
     fn map(&self, x: f32, y: f32) -> Point {
         [self.x + x * self.unit, self.y + y * self.unit]
     }
-    fn shape(&mut self, path: Shape, fill: Color, edge: Color, thickness: f32) {
+    fn shape(&mut self, path: &[(u8, u8)], fill: Color, edge: Color, thickness: f32) {
         let mut points = [[0.; 2]; 32];
         let out = &mut points[..path.len()];
         for (pt, &(x, y)) in out.iter_mut().zip(path) {
@@ -161,6 +164,15 @@ pub(super) fn jewel(
         let tri = [g.map(x, top), g.map(x + w, top + h), g.map(x - w, top + h)];
         g.c.path(&tri, if i < level { tint } else { 0xff15120e }, 0., true);
         g.c.path(&tri, 0xff11100e, scale.max(0.68), true);
+    }
+}
+
+fn symbol(c: &mut Canvas, x: i32, y: i32, size: i32) -> Glyph<'_> {
+    Glyph {
+        c,
+        x: x as f32,
+        y: y as f32,
+        unit: size as f32 / 24.,
     }
 }
 
@@ -258,15 +270,98 @@ pub(super) fn element(c: &mut Canvas, element: Element, x: i32, y: i32, size: i3
             ],
         ),
     };
-    let mut g = Glyph {
-        c,
-        x: x as f32,
-        y: y as f32,
-        unit: size as f32 / 24.,
-    };
+    let mut g = symbol(c, x, y, size);
     g.shape(path, color, 0xff211c16, 0.9);
     if matches!(element, Fire | Water) {
         g.shape(&[(9, 13), (14, 19), (10, 19), (8, 17)], 0xff35221a, 0, 0.);
+    }
+}
+
+// Keep each filled piece convex for the Forge draw list.
+pub(super) fn ailment(c: &mut Canvas, status: Ailment, x: i32, y: i32, size: i32) {
+    let mut g = symbol(c, x, y, size);
+    let dark = 0xff211c16;
+    match status {
+        Ailment::Poison => {
+            let purple = 0xffd993ff;
+            g.shape(
+                &[
+                    (8, 1),
+                    (16, 1),
+                    (21, 5),
+                    (23, 11),
+                    (21, 16),
+                    (16, 18),
+                    (8, 18),
+                    (3, 16),
+                    (1, 11),
+                    (3, 5),
+                ],
+                purple,
+                dark,
+                0.9,
+            );
+            g.shape(&[(6, 15), (18, 15), (17, 22), (7, 22)], purple, 0, 0.);
+            g.shape(&[(5, 8), (10, 10), (10, 13), (6, 13)], dark, 0, 0.);
+            g.shape(&[(14, 10), (19, 8), (18, 13), (14, 13)], dark, 0, 0.);
+            g.shape(&[(12, 13), (14, 17), (10, 17)], dark, 0, 0.);
+            for x in [10, 14] {
+                g.shape(&[(x, 19), (x, 22)], 0, dark, 1.3);
+            }
+        }
+        Ailment::Paralysis => {
+            let gold = 0xfff4e457;
+            for x in [0, 10] {
+                g.shape(
+                    &[(x + 8, 2), (x + 14, 2), (x + 6, 13), (x + 1, 13)],
+                    gold,
+                    0,
+                    0.,
+                );
+                g.shape(&[(x + 6, 10), (x + 12, 10), (x + 1, 23)], gold, 0, 0.);
+            }
+        }
+        Ailment::Sleep => {
+            let blue = 0xff99b8ff;
+            for (x, y, w, t) in [(1, 9, 13, 3), (13, 1, 9, 2)] {
+                g.shape(
+                    &[(x, y), (x + w, y), (x + w, y + t), (x, y + t)],
+                    blue,
+                    0,
+                    0.,
+                );
+                g.shape(
+                    &[
+                        (x + w - t - 1, y + t),
+                        (x + w, y + t),
+                        (x + t + 1, y + w - t),
+                        (x, y + w - t),
+                    ],
+                    blue,
+                    0,
+                    0.,
+                );
+                g.shape(
+                    &[
+                        (x, y + w - t),
+                        (x + w, y + w - t),
+                        (x + w, y + w),
+                        (x, y + w),
+                    ],
+                    blue,
+                    0,
+                    0.,
+                );
+            }
+        }
+        Ailment::Blast => {
+            let orange = 0xffff874d;
+            g.shape(&[(12, 0), (18, 12), (12, 24), (6, 12)], orange, 0, 0.);
+            g.shape(&[(0, 12), (12, 6), (24, 12), (12, 18)], orange, 0, 0.);
+            g.shape(&[(3, 3), (16, 8), (21, 21), (8, 16)], orange, 0, 0.);
+            g.shape(&[(21, 3), (16, 16), (3, 21), (8, 8)], orange, 0, 0.);
+            g.shape(&[(12, 5), (17, 12), (12, 19), (7, 12)], 0xffffec99, 0, 0.);
+        }
     }
 }
 

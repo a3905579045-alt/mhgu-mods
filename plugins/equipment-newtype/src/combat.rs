@@ -5,7 +5,7 @@ use equipment_newtype_api as api;
 use equipment_newtype_core::{
     battle::{Action, Battle, Cue, Event, Feedback, Kind},
     loadout::Snapshot,
-    stat::{Channel, Stat},
+    stat::Stat,
 };
 use mhgu_sdk::equipment_session as host;
 
@@ -159,14 +159,16 @@ impl Combat {
             if !reply.update_stats {
                 return true;
             }
+            // GU replaces both amounts even when a stance only changes attack.
+            if let Some((_, amount)) = &snapshot.weapon.offhand {
+                reply.amounts[1] = *amount;
+            }
             for (stat, &n) in self.battle.stats() {
                 let dest = match stat {
                     Stat::Attack => &mut reply.attack,
                     Stat::Affinity => &mut reply.affinity,
                     Stat::Defense => &mut reply.defense,
-                    Stat::Element(channel, _) | Stat::Ailment(channel, _) => {
-                        &mut reply.amounts[usize::from(*channel == Channel::Secondary)]
-                    }
+                    Stat::Element(_) | Stat::Ailment(_) => &mut reply.amounts[0],
                     _ => continue,
                 };
                 *dest = n.clamp(i16::MIN as i32, i16::MAX as i32) as i16;

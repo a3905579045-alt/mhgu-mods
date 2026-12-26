@@ -122,6 +122,9 @@ def verify_weapons(g):
             assert fields(338, 4) == [5, 6, 12, 10]
             assert [g.run(0xDB984, rec, i) for i in (0, 1)] == [5, 6]
             assert [g.run(0xDBA5C, rec, i) for i in (0, 1)] == [12, 10]
+            # GU snapshots both settled amounts when the hunter starts an action.
+            g.run(0xE6890, stats, g.actor)
+            assert fields(800, 2) == [12, 10]
         if kind == 19:
             assert fields(358, 3) == [1, 3, 4]
         if kind == 20:

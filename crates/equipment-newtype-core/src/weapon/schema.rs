@@ -93,6 +93,13 @@ pub(super) fn template(id: &str) -> Option<FeatureTemplate> {
         ]),
         "bow:coating" => fields([("bottles", array(int(0, 2), 12))]),
         "gunlance:shelling" => fields([("type", int(0, 2)), ("level", int(1, 5))]),
+        "dual_blades:offhand" => super::attributes()
+            .map(|(name, _)| {
+                let mut amount = int(1, i16::MAX.into());
+                amount.required = false;
+                (name.into(), amount)
+            })
+            .collect(),
         "switch_axe:phial" | "charge_blade:phial" => fields([
             ("type", int(0, if id == "switch_axe:phial" { 5 } else { 1 })),
             ("value", default(int(0, 32767), 0)),

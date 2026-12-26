@@ -12,7 +12,7 @@ impl Panels {
         let w = DETAIL.2 - 34;
         panel(c, DETAIL);
         header(c, DETAIL, "能力与外观", "");
-        ly = attack(c, stats, x, ly, w, 31);
+        ly = attack(c, stats, d.offhand.as_ref(), Rect(x, ly, w, 31));
         ly = sharpness(c, s, x, ly, w, 32);
         ly = self.weapon_summary(
             c,
@@ -134,7 +134,12 @@ impl Panels {
                 rule(c, left, 282, w);
             }
             let gun = s.weapon.gun.is_some();
-            let y = attack(c, stats, left, 283, w, if gun { 35 } else { 43 });
+            let y = attack(
+                c,
+                stats,
+                d.offhand.as_ref(),
+                Rect(left, 283, w, if gun { 35 } else { 43 }),
+            );
             let y = sharpness(c, s, left, y, w, 46);
             self.weapon_summary(
                 c,
@@ -151,7 +156,7 @@ impl Panels {
                 self.native_weapon(),
             );
             rule(c, left, 282, w);
-            attack(c, stats, left, 283, w, 43);
+            attack(c, stats, d.offhand.as_ref(), Rect(left, 283, w, 43));
         }
         heading(c, right, 201, w, "防御状态");
         field(

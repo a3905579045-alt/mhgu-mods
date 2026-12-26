@@ -51,6 +51,7 @@ struct Data<'a> {
     panels: BTreeMap<Id, Arc<Panel>>,
     snapshot: Option<&'a Snapshot>,
     live: Option<Stats>,
+    offhand: Option<(Stat, i16)>,
 }
 impl Data<'_> {
     fn save(&self) -> Option<&Save> {
@@ -479,12 +480,17 @@ impl Panels {
                 e.insert(p);
             }
         }
+        let snapshot = self.snapshot(session);
         let data = Data {
             session,
             catalog,
             panels,
-            snapshot: self.snapshot(session),
+            snapshot,
             live: self.live.map(crate::game::status_stats),
+            offhand: match &self.live {
+                Some(values) => crate::game::status_element(values, 1),
+                None => snapshot.and_then(|s| s.weapon.offhand.clone()),
+            },
         };
         let mut c = Canvas::default();
         divider(&mut c, self.origin != host::STATUS);

@@ -259,8 +259,9 @@
         "slot": "weapon",
         "name": "铁制双剑",
         "model": {"kind": 18, "row": 1},
-        "stats": {"attack": 120, "affinity": 0, "socket.1": 1, "element.ice": 12, "secondary_ailment.poison": 10},
+        "stats": {"attack": 120, "affinity": 0, "socket.1": 1, "element.ice": 12},
         "features": {
+          "dual_blades:offhand": {"poison": 10},
           "native:special": {},
           "melee:sharpness": {"curve": 12, "level": 4}
         }
@@ -270,8 +271,9 @@
         "slot": "weapon",
         "name": "钢制双剑",
         "model": {"kind": 18, "row": 2},
-        "stats": {"attack": 180, "affinity": 10, "socket.1": 1, "element.ice": 20, "secondary_ailment.poison": 18},
+        "stats": {"attack": 180, "affinity": 10, "socket.1": 1, "element.ice": 20},
         "features": {
+          "dual_blades:offhand": {"poison": 18},
           "native:special": {},
           "melee:sharpness": {"curve": 18, "level": 8}
         }
@@ -812,10 +814,17 @@
         }
       },
       "power_remove": {"name": "强击瓶", "product": {"kind": "augment", "equipment": {"feature": "bow:coating"}, "group": "power", "modifiers": []}},
-      "pair_iron_db": {"name": "副手毒 +8", "cost": {"money": 110}, "product": {"kind": "augment", "equipment": "iron_db", "group": "second", "modifiers": [{"stat": "secondary_ailment.poison", "operations": [{"op": "Add", "value": 8}]}]}},
-      "pair_remove_iron_db": {"name": "副手客制", "product": {"kind": "augment", "equipment": "iron_db", "group": "second", "modifiers": []}},
-      "pair_steel_db": {"name": "副手毒 +8", "cost": {"money": 110}, "product": {"kind": "augment", "equipment": "steel_db", "group": "second", "modifiers": [{"stat": "secondary_ailment.poison", "operations": [{"op": "Add", "value": 8}]}]}},
-      "pair_remove_steel_db": {"name": "副手客制", "product": {"kind": "augment", "equipment": "steel_db", "group": "second", "modifiers": []}},
+      "offhand_poison": {
+        "name": "副手毒 +8",
+        "cost": {"money": 110},
+        "product": {
+          "kind": "augment",
+          "equipment": {"feature": "dual_blades:offhand"},
+          "group": "offhand",
+          "modifiers": [{"stat": {"feature": "dual_blades:offhand", "path": ["poison"]}, "operations": [{"op": "Add", "value": 8}]}]
+        }
+      },
+      "offhand_remove": {"name": "副手客制", "product": {"kind": "augment", "equipment": {"feature": "dual_blades:offhand"}, "group": "offhand", "modifiers": []}},
       "sa_phial_0": {
         "name": "强击瓶",
         "cost": {"money": 110},

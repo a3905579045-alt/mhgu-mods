@@ -228,6 +228,11 @@ pub fn rows(catalog: &Catalog, panel: &Panel, before: Option<&Panel>) -> Vec<Row
             &f.data,
             old,
             |path| {
+                if id == "dual_blades:offhand"
+                    && let Some((stat, _)) = panel.weapon.as_ref().and_then(|w| w.offhand.as_ref())
+                {
+                    return format!("副手{}", crate::menu::stat_name(stat));
+                }
                 if old.is_none() {
                     match (id.as_str(), path) {
                         ("bowgun:ammo", ["ammo", ..]) => return String::new(),

@@ -532,6 +532,10 @@ impl Catalog {
                 return Err(format!("{id}: invalid model slot"));
             }
             for (name, feature) in &mut def.features {
+                if (def.slot != Slot::Weapon || def.model.is_none()) && crate::weapon::builtin(name)
+                {
+                    return Err(format!("{id}: {name} requires a weapon model"));
+                }
                 if let Some(template) = self
                     .templates
                     .get(name)

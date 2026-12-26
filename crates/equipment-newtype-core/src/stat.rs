@@ -11,17 +11,12 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error};
 
 pub type Stats = BTreeMap<Stat, i32>;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
-pub enum Channel {
-    Primary,
-    Secondary,
-}
-
 macro_rules! elements {
     ($name:ident, $($variant:ident => $key:literal),+) => {
         #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
         pub enum $name { $($variant),+ }
         impl $name {
+            pub(crate) const NAMED: &'static [(&'static str, Self)] = &[$(($key, Self::$variant)),+];
             fn key(self) -> &'static str { match self { $(Self::$variant => $key),+ } }
             fn parse(s: &str) -> Result<Self> {
                 match s { $($key => Ok(Self::$variant)),+, _ => Err(format!("unknown {} {s}", stringify!($name))) }
@@ -44,8 +39,8 @@ pub enum Stat {
     Attack,
     Defense,
     Affinity,
-    Element(Channel, Element),
-    Ailment(Channel, Ailment),
+    Element(Element),
+    Ailment(Ailment),
     Resistance(Element),
     Skill(String),
     SocketLevel(u16),
@@ -60,14 +55,8 @@ impl FromStr for Stat {
             ("attack", "") if key == group => Self::Attack,
             ("defense", "") if key == group => Self::Defense,
             ("affinity", "") if key == group => Self::Affinity,
-            ("element", value) => Self::Element(Channel::Primary, Element::parse(value)?),
-            ("secondary_element", value) => {
-                Self::Element(Channel::Secondary, Element::parse(value)?)
-            }
-            ("ailment", value) => Self::Ailment(Channel::Primary, Ailment::parse(value)?),
-            ("secondary_ailment", value) => {
-                Self::Ailment(Channel::Secondary, Ailment::parse(value)?)
-            }
+            ("element", value) => Self::Element(Element::parse(value)?),
+            ("ailment", value) => Self::Ailment(Ailment::parse(value)?),
             ("resistance", value) => Self::Resistance(Element::parse(value)?),
             ("skill", id) if !id.is_empty() => Self::Skill(id.into()),
             ("socket", id) if !id.starts_with('0') && id.bytes().all(|b| b.is_ascii_digit()) => {
@@ -80,23 +69,12 @@ impl FromStr for Stat {
 
 impl Serialize for Stat {
     fn serialize<S: Serializer>(&self, s: S) -> core::result::Result<S::Ok, S::Error> {
-        let prefix = |ch: &Channel| {
-            if *ch == Channel::Primary {
-                ""
-            } else {
-                "secondary_"
-            }
-        };
         match self {
             Self::Attack => s.serialize_str("attack"),
             Self::Defense => s.serialize_str("defense"),
             Self::Affinity => s.serialize_str("affinity"),
-            Self::Element(ch, el) => {
-                s.serialize_str(&format!("{}element.{}", prefix(ch), el.key()))
-            }
-            Self::Ailment(ch, ail) => {
-                s.serialize_str(&format!("{}ailment.{}", prefix(ch), ail.key()))
-            }
+            Self::Element(el) => s.serialize_str(&format!("element.{}", el.key())),
+            Self::Ailment(ail) => s.serialize_str(&format!("ailment.{}", ail.key())),
             Self::Resistance(el) => s.serialize_str(&format!("resistance.{}", el.key())),
             Self::Skill(id) => s.serialize_str(&format!("skill.{id}")),
             Self::SocketLevel(id) => s.serialize_str(&format!("socket.{id}")),

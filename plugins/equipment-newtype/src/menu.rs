@@ -5,7 +5,7 @@ use equipment_newtype_core::{
     character::System,
     content::Catalog,
     session::{Command, Place, Session},
-    stat::{Ailment, Channel, Element, Stat},
+    stat::{Ailment, Element, Stat},
 };
 use mhgu_sdk::equipment_session as host;
 
@@ -128,14 +128,7 @@ fn material(id: u16) -> String {
     mhgu_sdk::item::name(id).unwrap_or_else(|| format!("素材 #{id}"))
 }
 
-fn stat_name(stat: &Stat) -> String {
-    let hand = |ch: &Channel| {
-        if ch == &Channel::Secondary {
-            "副手"
-        } else {
-            ""
-        }
-    };
+pub(crate) fn stat_name(stat: &Stat) -> String {
     let element = |e: &Element| match e {
         Element::Fire => "火",
         Element::Water => "水",
@@ -148,18 +141,15 @@ fn stat_name(stat: &Stat) -> String {
         Stat::Defense => "防御力".into(),
         Stat::Affinity => "会心率".into(),
         Stat::Skill(name) => name.clone(),
-        Stat::Element(ch, e) => format!("{}{}属性", hand(ch), element(e)),
+        Stat::Element(e) => element(e).into(),
         Stat::Resistance(e) => format!("{}耐性", element(e)),
-        Stat::Ailment(ch, a) => format!(
-            "{}{}",
-            hand(ch),
-            match a {
-                Ailment::Poison => "毒",
-                Ailment::Paralysis => "麻痹",
-                Ailment::Sleep => "睡眠",
-                Ailment::Blast => "爆破",
-            }
-        ),
+        Stat::Ailment(a) => match a {
+            Ailment::Poison => "毒",
+            Ailment::Paralysis => "麻痹",
+            Ailment::Sleep => "睡眠",
+            Ailment::Blast => "爆破",
+        }
+        .into(),
         Stat::SocketLevel(id) => format!("孔{id} 等级"),
         Stat::Feature(key) => key.feature.clone(),
     }

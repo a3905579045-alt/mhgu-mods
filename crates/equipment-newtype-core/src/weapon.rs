@@ -5,6 +5,7 @@ use crate::{
     Result,
     content::{Model, Table},
     feature::{Feature, FeatureTemplate},
+    stat::{Ailment, Element, Stat},
 };
 use alloc::format;
 pub(crate) use schema::bind_templates;
@@ -25,6 +26,7 @@ pub struct Weapon {
     pub ends: [u16; 7],
     pub extra: u8,
     pub value: i16,
+    pub offhand: Option<(Stat, i16)>,
     pub insect: [u8; 10],
     pub arc: u8,
     pub charges: u8,
@@ -122,6 +124,17 @@ fn require<'a>(features: &'a Table<Feature>, key: &str) -> Result<&'a Value> {
         .get(key)
         .map(|f| &f.data)
         .ok_or_else(|| format!("缺少武器特性 {key}"))
+}
+
+fn attributes() -> impl Iterator<Item = (&'static str, Stat)> {
+    Element::NAMED
+        .iter()
+        .map(|&(name, e)| (name, Stat::Element(e)))
+        .chain(
+            Ailment::NAMED
+                .iter()
+                .map(|&(name, a)| (name, Stat::Ailment(a))),
+        )
 }
 
 impl Gun {
@@ -225,6 +238,7 @@ impl Weapon {
                 "bowgun:siege" => kind == 11,
                 "bow:charge" | "bow:coating" => kind == 17,
                 "gunlance:shelling" => kind == 16,
+                "dual_blades:offhand" => kind == 18,
                 "switch_axe:phial" => kind == 15,
                 "charge_blade:phial" => kind == 21,
                 "hunting_horn:melody" => kind == 19,
@@ -314,6 +328,16 @@ impl Weapon {
                     return Err("蓄力段缺少箭种".into());
                 }
                 weapon.coatings = array(&require(features, "bow:coating")?["bottles"])?;
+            }
+            18 => {
+                if let Some(f) = features.get("dual_blades:offhand") {
+                    let mut selected = attributes()
+                        .filter_map(|(name, stat)| f.data.get(name).map(|value| (stat, value)));
+                    let (Some((stat, value)), None) = (selected.next(), selected.next()) else {
+                        return Err("双剑副手须指定一种属性或异常".into());
+                    };
+                    weapon.offhand = Some((stat, number(value)?));
+                }
             }
             19 => weapon.value = number(&require(features, "hunting_horn:melody")?["song"])?,
             20 => {

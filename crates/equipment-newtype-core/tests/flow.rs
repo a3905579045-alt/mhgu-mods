@@ -1948,9 +1948,82 @@ fn an_external_weapon_owns_its_schema_tags_and_appearance_namespace() {
 }
 
 #[test]
+fn offhand_tuning_follows_the_attribute_across_dual_blade_nodes() {
+    use equipment_newtype_core::stat::{Ailment, Element};
+    use serde_json::json;
+
+    let ice = Stat::Element(Element::Ice);
+    let poison = Stat::Ailment(Ailment::Poison);
+    let catalog = with_weapons(None);
+    for (target, expected, removed) in [
+        (Some(json!({"poison": 18})), Some((poison.clone(), 26)), 0),
+        (Some(json!({"ice": 7})), Some((ice.clone(), 7)), 1),
+        (None, None, 1),
+    ] {
+        let mut cat = (*catalog).clone();
+        let fields = &mut cat.equipment.get_mut("steel_db").unwrap().features;
+        if let Some(value) = target {
+            fields.get_mut("dual_blades:offhand").unwrap().data = value;
+        } else {
+            fields.remove("dual_blades:offhand");
+        }
+        cat.validate().unwrap();
+        let mut s = Session::open(Arc::new(cat), 123456, None).unwrap();
+        let mut g = Gu::new();
+        s.set_place(Place::Village);
+        run(&mut s, &mut g, Switch(System::Newtype));
+        let id = make(&mut s, &mut g, "iron_db");
+        run(&mut s, &mut g, Equip(id));
+        let forge = |name| smith(name, Some(id));
+        run(&mut s, &mut g, forge("offhand_poison"));
+        let source = s.snapshot().unwrap();
+        assert_eq!(source.stats[&ice], 12);
+        assert!(!source.stats.contains_key(&poison));
+        assert_eq!(source.weapon.offhand, Some((poison.clone(), 18)));
+
+        let fit = s.inspect_node("steel_db", Some(id)).unwrap();
+        assert_eq!(fit.stats[&ice], 20);
+        assert_eq!(fit.weapon.offhand, expected);
+        let preview = s.preview(forge("derive_iron_db_steel_db"), &g).unwrap();
+        assert_eq!(preview.removed_tuning(), removed);
+        assert_eq!(preview.snapshot(), Some(&fit));
+        s.confirm(&preview, &mut g).unwrap();
+        assert_eq!(s.snapshot(), Some(&fit));
+        if removed == 0 {
+            run(&mut s, &mut g, forge("offhand_remove"));
+            assert_eq!(
+                s.snapshot().unwrap().weapon.offhand,
+                Some((poison.clone(), 18))
+            );
+        } else {
+            assert!(s.preview(forge("offhand_poison"), &g).is_err());
+        }
+    }
+}
+
+#[test]
 fn native_feature_combinations_are_checked_before_spending() {
     use serde_json::json;
     let value = serde_json::from_slice::<serde_json::Value>(WEAPONS).unwrap();
+    let offhand = "dual_blades:offhand";
+    for (slot, model, fields) in [
+        ("weapon", json!({"kind":18, "row":1}), json!({})),
+        (
+            "weapon",
+            json!({"kind":18, "row":4609, "registered":true}),
+            json!({"poison":10}),
+        ),
+        ("charm", json!(null), json!({"poison":10})),
+    ] {
+        let definition = json!({
+            "groups": {"test": {"name": "Test"}},
+            "equipment": {"test": {
+                "slot": slot, "group": "test", "name": "Test",
+                "model": model, "features": {(offhand): fields}
+            }}
+        });
+        assert!(Catalog::from_json(&serde_json::to_vec(&definition).unwrap()).is_err());
+    }
     for (name, feature, field, bad) in [
         (
             "iron_lbg",
@@ -1959,6 +2032,10 @@ fn native_feature_combinations_are_checked_before_spending() {
             json!([60, 60, 74, 74, 74]),
         ),
         ("iron_lbg", "bowgun:mods", "barrel", json!(3)),
+        ("iron_db", offhand, "poison", json!(0)),
+        ("iron_db", offhand, "poison", json!(32768)),
+        ("iron_db", offhand, "fire", json!(12)),
+        ("iron_ls", offhand, "poison", json!(10)),
         ("iron_hbg", "bowgun:siege", "rows", json!([2, 2, 0, 0, 0])),
         (
             "iron_db",

@@ -87,6 +87,35 @@ def verify_melee(g, show):
         start = lines.index(key) + 1
         assert lines[start : start + len(expected)] == expected, lines
 
+    g.equip_file("iron_db", look="steel_db")
+    after(step(g, 0), "冰", ["12", "毒", "10"])
+    labels = [
+        r for r in g.ui.commands
+        if r[0] == "text" and r[1] != 0xB0000000 and r[-1] in ("冰", "毒")
+    ]
+    assert len(labels) == 2 and labels[0][2] == labels[1][2], labels
+    for _, _, x, y, _, label in labels:
+        assert any(
+            r[0] == "path" and not r[3]
+            and all(x - 34 < px < x and y - 6 < py < y + 26 for px, py in r[2])
+            for r in g.ui.commands
+        ), label
+    stats = show("offhand-abilities", X)
+    after(stats, "冰", ["12", "毒", "10"])
+    assert "冰耐性" in stats
+    step(g, B, L, L)
+    choose(g, "装备客制", "双剑", "#01")
+    focus(g, "副手毒 +8")
+    after(show("offhand", 0), "副手毒", ["10", "→", "18"])
+    after(step(g, X), "冰", ["12", "毒", "18"])
+    after(step(g, B, A, A), "副手毒", ["18", "→", "10"])
+    assert "副手毒 18" in step(g, Y)
+    rec = g.get(g.actor + 5060) + 24
+    assert [g.run(0xDBA5C, rec, i) for i in (0, 1)] == [12, 18]
+    step(g, B, A, A)
+    rec = g.get(g.actor + 5060) + 24
+    assert [g.run(0xDBA5C, rec, i) for i in (0, 1)] == [12, 10]
+
     for gear, look, mods, expected in [
         ("iron_gl", "steel_gl", (), "通常型 Lv.2"),
         ("steel_gl", "iron_gl", (), "扩散型 Lv.3"),
@@ -257,7 +286,7 @@ def verify_weapon_pages(image, replay, capture):
     assert capacities == list(range(1, 34)), capacities
     assert "内藏弹" in step(g, RIGHT) and step(g, RIGHT) == overview
     print(
-        "Weapon panels: shelling, melodies, kinsects, phials, barrels, scopes, "
+        "Weapon panels: dual blade offhand, shelling, melodies, kinsects, phials, barrels, scopes, "
         "explicit rapid/siege, internal ammo, bow, extension UI and modal paging passed"
     )
 

@@ -213,7 +213,12 @@ impl Panels {
                 .map(|p| &p.stats);
             smithy_skills(c, d, stats, previous, Rect(x, 133, w, source_y - 143));
         } else if let Some(s) = self.display.as_ref() {
-            let y = details::attack(c, &s.weapon_stats, x, 133, w, 28);
+            let y = details::attack(
+                c,
+                &s.weapon_stats,
+                s.weapon.offhand.as_ref(),
+                Rect(x, 133, w, 28),
+            );
             let y = details::sharpness(c, s, x, y, w, 29);
             let y =
                 self.weapon_summary(c, s, equipment_newtype_api::panel::TREE, Rect(x, y, w, 28));

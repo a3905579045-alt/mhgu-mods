@@ -97,13 +97,27 @@
 | --- | --- |
 | `native:special` | `skill` 取 0 无、1 近战回避磨刀、2 弩炮回避装填、3 狂龙双会心。`negative_affinity` 是双会心负值幅度，0 按 GU 类别取默认值，1–100 指定百分比。`named` 单独控制二名狩技槽加成，0 关闭、1 开启 |
 | `melee:sharpness` | `curve` 为 GU 锋利度表 0–163，`level` 为基础等级 0–12。可填 `ends` 覆盖曲线，依次为红、橙、黄、绿、蓝、白、紫的累计终点，允许相等，末项为 450。省略或全零时使用 `curve`。匠沿用 GU 对当前等级的加成和 12 级上限 |
+| `dual_blades:offhand` | 双剑可选的副手属性。填写一个元素或异常名，值为 1–32767 的整数。没有独立副手属性时省略整个特性 |
 | `gunlance:shelling` | `type` 取 0 通常、1 扩散、2 放射，基础弹仓依次为 5、2、3 发。`level` 取 1–5，写入 GU 等级行时减一 |
 | `switch_axe:phial` | `type` 取 0 强击、1 强属性、2 麻痹、3 灭龙、4 减气、5 毒。`value` 为瓶属性值，前两种通常填 0。需要切换附加属性时可将类型和值放在同一组 |
 | `charge_blade:phial` | `type` 取 0 榴弹、1 强属性。`value` 默认为 0，强属性瓶使用本体元素 |
 | `hunting_horn:melody` | `song` 为 GU 的 `fueMusicData` 行 0–49。原版据此读取三个音色和相应旋律 |
 | `insect_glaive:kinsect` | `base` 为初始虫种，`id` 为当前虫种，均取 1–31。`level` 取 1–18，`power`、`stamina`、`speed` 取 1–20。以上等级转为表行时减一。`elements` 为五个 0–7 的属性等级，GU 选取最高两项 |
 
-双剑直接使用两路属性，例如 `"stats": {"attack": 120, "element.ice": 12, "secondary_ailment.poison": 10}`。主副手可分别使用 `element`、`ailment` 或带 `secondary_` 前缀的对应键。每路只用一种元素或异常。
+双剑主手和其他武器一样，在 `stats` 中使用 `element.*` 或 `ailment.*`。副手在 `dual_blades:offhand` 中选填一项。元素名为 `fire`、`water`、`thunder`、`ice`、`dragon`，异常名为 `poison`、`paralysis`、`sleep`、`blast`。两手即使用同一种属性也分别结算。
+
+[铁制双剑](content/weapons.json)的主手为冰 12，副手为毒 10。以下片段只列出属性相关字段。
+
+```json
+{
+  "stats": {"element.ice": 12},
+  "features": {"dual_blades:offhand": {"poison": 10}}
+}
+```
+
+「副手毒 +8」的目标为 `{"feature": "dual_blades:offhand", "path": ["poison"]}`。所有副手带毒的双剑共用这一条客制配方。派生成钢制双剑后，副手毒按新基础值算为 18 + 8 = 26。若目标没有 `poison` 字段，派生时自动撤销该组。
+
+GU 的 `0xDB984`、`0xDBA5C` 分别从私有装备行读取两手的种类和值。切换动作时，`0xE6890` 将最终面板的属性值复制给本次攻击。双剑的 `0x11BAD38` 遇到挂点 8 且装备有第二属性时，用 `0x2ACFB8` 读取副手。副手异常判定未触发时，该次命中不附加属性。
 
 ## 弩炮
 

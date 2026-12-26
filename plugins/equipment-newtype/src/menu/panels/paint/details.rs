@@ -358,7 +358,8 @@ impl Panels {
         let w = w - 34;
         let mut ly = y + 94;
         if weapon {
-            ly = attack(c, &p.stats, x, ly, w, 30);
+            let offhand = p.weapon.as_ref().and_then(|weapon| weapon.offhand.as_ref());
+            ly = attack(c, &p.stats, offhand, Rect(x, ly, w, 30));
             if let Some(s) = d
                 .snapshot
                 .filter(|s| s.outfit.equipped.get(&Slot::Weapon) == Some(&id))
@@ -507,7 +508,12 @@ pub(super) fn value(stats: &Stats, key: Stat) -> String {
     stats.get(&key).copied().unwrap_or_default().to_string()
 }
 
-pub(super) fn attack(c: &mut Canvas, stats: &Stats, x: i32, y: i32, w: i32, h: i32) -> i32 {
+pub(super) fn attack(
+    c: &mut Canvas,
+    stats: &Stats,
+    offhand: Option<&(Stat, i16)>,
+    Rect(x, y, w, h): Rect,
+) -> i32 {
     field(
         c,
         Rect(x, y, w, h),
@@ -523,25 +529,25 @@ pub(super) fn attack(c: &mut Canvas, stats: &Stats, x: i32, y: i32, w: i32, h: i
         WHITE,
     );
     let mut ly = y + 2 * h;
-    for (key, n) in stats
-        .iter()
-        .filter(|(k, v)| matches!(k, Stat::Element(..) | Stat::Ailment(..)) && **v != 0)
-        .take(2)
-    {
-        let label = stat_name(key);
-        let color = if *n < 0 { RED } else { WHITE };
-        if let Stat::Element(_, e) = key {
-            icons::element(c, *e, x, ly + (h - 22) / 2, 22);
-            field(
-                c,
-                Rect(x + 29, ly, w - 29, h),
-                &label,
-                &n.to_string(),
-                color,
-            );
-        } else {
-            field(c, Rect(x, ly, w, h), &label, &n.to_string(), color);
+    let offhand = offhand.map(|(key, n)| (key, i32::from(*n)));
+    for (key, n) in stats.iter().map(|(key, &n)| (key, n)).chain(offhand) {
+        if n == 0 {
+            continue;
         }
+        let top = ly + (h - 22) / 2;
+        match key {
+            Stat::Element(e) => icons::element(c, *e, x, top, 22),
+            Stat::Ailment(a) => icons::ailment(c, *a, x, top, 22),
+            _ => continue,
+        }
+        let color = if n < 0 { RED } else { WHITE };
+        field(
+            c,
+            Rect(x + 29, ly, w - 29, h),
+            &stat_name(key),
+            &n.to_string(),
+            color,
+        );
         ly += h;
     }
     if ly == y + 2 * h {

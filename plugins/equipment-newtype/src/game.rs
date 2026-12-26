@@ -5,7 +5,7 @@ use equipment_newtype_core::{
     content::Cost,
     loadout::Snapshot,
     session::{Session, World},
-    stat::{Ailment, Channel, Element, Stat, Stats},
+    stat::{Ailment, Element, Stat, Stats},
 };
 use mhgu_sdk::{
     equipment_session as host,
@@ -34,6 +34,26 @@ pub const RESISTS: [Element; 5] = [
     Element::Dragon,
 ];
 
+// GU uses the same IDs for both hands and stores elements and ailments in one slot.
+static ATTRIBUTES: [(GuElement, Stat); 9] = [
+    (GuElement::FIRE, Stat::Element(Element::Fire)),
+    (GuElement::WATER, Stat::Element(Element::Water)),
+    (GuElement::THUNDER, Stat::Element(Element::Thunder)),
+    (GuElement::ICE, Stat::Element(Element::Ice)),
+    (GuElement::DRAGON, Stat::Element(Element::Dragon)),
+    (GuElement::POISON, Stat::Ailment(Ailment::Poison)),
+    (GuElement::PARALYSIS, Stat::Ailment(Ailment::Paralysis)),
+    (GuElement::SLEEP, Stat::Ailment(Ailment::Sleep)),
+    (GuElement::BLAST, Stat::Ailment(Ailment::Blast)),
+];
+
+pub fn status_element(values: &host::StatusValues, index: usize) -> Option<(Stat, i16)> {
+    ATTRIBUTES
+        .iter()
+        .find(|(id, _)| i16::from(id.id()) == values.elements[index])
+        .map(|(_, key)| (key.clone(), values.amounts[index]))
+}
+
 /// GU's settled values already include food, inventory, skills and quest effects.
 /// Keep these in the view only. A candidate uses its own equipment calculation.
 pub fn status_stats(values: host::StatusValues) -> Stats {
@@ -45,23 +65,8 @@ pub fn status_stats(values: host::StatusValues) -> Stats {
     for (e, n) in RESISTS.into_iter().zip(values.resistances) {
         stats.insert(Stat::Resistance(e), i32::from(n));
     }
-    for (index, ch) in [Channel::Primary, Channel::Secondary]
-        .into_iter()
-        .enumerate()
-    {
-        let key = match GuElement::from_raw(values.elements[index] as u8) {
-            GuElement::FIRE => Stat::Element(ch, Element::Fire),
-            GuElement::WATER => Stat::Element(ch, Element::Water),
-            GuElement::THUNDER => Stat::Element(ch, Element::Thunder),
-            GuElement::ICE => Stat::Element(ch, Element::Ice),
-            GuElement::DRAGON => Stat::Element(ch, Element::Dragon),
-            GuElement::POISON => Stat::Ailment(ch, Ailment::Poison),
-            GuElement::PARALYSIS => Stat::Ailment(ch, Ailment::Paralysis),
-            GuElement::SLEEP => Stat::Ailment(ch, Ailment::Sleep),
-            GuElement::BLAST => Stat::Ailment(ch, Ailment::Blast),
-            _ => continue,
-        };
-        stats.insert(key, i32::from(values.amounts[index]));
+    if let Some((key, amount)) = status_element(&values, 0) {
+        stats.insert(key, i32::from(amount));
     }
     stats
 }
@@ -84,10 +89,9 @@ fn view(snapshot: &Snapshot) -> Result<host::Loadout> {
         sp: snapshot.outfit.sp,
         ..Default::default()
     };
-    let base = *snapshot
-        .equipment_models
-        .get(&Slot::Weapon)
-        .ok_or("缺少武器型号")?;
+    if !snapshot.equipment_models.contains_key(&Slot::Weapon) {
+        return Err("缺少武器型号".into());
+    }
     for (i, slot) in SLOTS.iter().enumerate() {
         loadout.parts[i].kind = i as u16;
         let Some(&model) = snapshot.equipment_models.get(slot) else {
@@ -124,35 +128,15 @@ fn view(snapshot: &Snapshot) -> Result<host::Loadout> {
     for (i, element) in RESISTS.into_iter().enumerate() {
         loadout.resistances[i] = number(Stat::Resistance(element))?;
     }
-    for (stat, &value) in &snapshot.stats {
-        let (channel, element) = match stat {
-            Stat::Element(ch, element) => (
-                ch,
-                match element {
-                    Element::Fire => GuElement::FIRE,
-                    Element::Water => GuElement::WATER,
-                    Element::Thunder => GuElement::THUNDER,
-                    Element::Dragon => GuElement::DRAGON,
-                    Element::Ice => GuElement::ICE,
-                },
-            ),
-            Stat::Ailment(ch, status) => (
-                ch,
-                match status {
-                    Ailment::Poison => GuElement::POISON,
-                    Ailment::Paralysis => GuElement::PARALYSIS,
-                    Ailment::Sleep => GuElement::SLEEP,
-                    Ailment::Blast => GuElement::BLAST,
-                },
-            ),
-            _ => continue,
+    for (id, stat) in &ATTRIBUTES {
+        let Some(&value) = snapshot.stats.get(stat) else {
+            continue;
         };
-        let hand = usize::from(*channel == Channel::Secondary);
-        if loadout.elements[hand] != 0 {
+        if loadout.elements[0] != 0 {
             return Err("同一栏有多个属性".into());
         }
-        loadout.elements[hand] = i16::from(element.id());
-        loadout.amounts[hand] = i16::try_from(value).map_err(|_| "属性超出范围")?;
+        loadout.elements[0] = i16::from(id.id());
+        loadout.amounts[0] = i16::try_from(value).map_err(|_| "属性超出范围")?;
     }
     let data = &snapshot.weapon;
     let w = &mut loadout.weapon;
@@ -178,9 +162,15 @@ fn view(snapshot: &Snapshot) -> Result<host::Loadout> {
     level.kire_level = data.level;
     level.element_value = loadout.amounts[0];
     level.element_value2_or_extra = data.value;
-    if !base.registered && base.kind == 18 {
-        w.extra = loadout.elements[1] as u8;
-        level.element_value2_or_extra = loadout.amounts[1];
+    if let Some((stat, amount)) = &data.offhand {
+        let (id, _) = ATTRIBUTES
+            .iter()
+            .find(|(_, key)| key == stat)
+            .ok_or("无效副手属性")?;
+        w.extra = id.id();
+        level.element_value2_or_extra = *amount;
+        loadout.elements[1] = i16::from(w.extra);
+        loadout.amounts[1] = *amount;
     }
     level.arc_shot = data.arc;
     level.charge_levels = data.charges;

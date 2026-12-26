@@ -34,7 +34,7 @@
 | `Effect` | 整理触发事件、条件描述、操作参数及视听模板引用 | 激活状态、目标、概率、计时、播放句柄和清理 |
 | 视图与本地化 | 编译组件树、布局约束、公开字段路径、行键、命令和文本 ID | 绑定自定义组件、格式化器和命令，按语言、字体及可用尺寸完成布局 |
 
-例如 `element.fire` 可解析为 `Stat::Element(Channel::Primary, ElementType::Fire)`。同一阶段内可以提前把 `Add`、`Multiply` 和 `AddAfterMul` 分组，保留来源供技能页追溯。等所有生效来源汇合后，统一按[结算顺序](equipment-newtype.md#组合操作与结算顺序)计算。分包时不能提前对每个包分别乘算和取整。
+例如 `element.fire` 可解析为 `Stat::Element(Element::Fire)`。同一阶段内可以提前把 `Add`、`Multiply` 和 `AddAfterMul` 分组，保留来源供技能页追溯。等所有生效来源汇合后，统一按[结算顺序](equipment-newtype.md#组合操作与结算顺序)计算。分包时不能提前对每个包分别乘算和取整。
 
 ### 独立内容包
 

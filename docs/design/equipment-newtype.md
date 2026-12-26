@@ -74,9 +74,9 @@ enum Stat {
     Attack,
     Defense,
     Affinity,
-    Element(Channel, ElementType),
-    Ailment(Channel, AilmentType),
-    Resistance(ElementType),
+    Element(Element),
+    Ailment(Ailment),
+    Resistance(Element),
     Skill(SkillId),
     SocketLevel(SocketId),
     Feature(FeatureStatKey),
@@ -87,7 +87,7 @@ struct Modifier { stat: Stat, operations: Vec<Operation> }
 enum Operation { Add(i32), Multiply(Ratio), AddAfterMul(i32), Override(i32), Remove }
 ```
 
-- `ElementType` 区分火、水、雷、冰、龙，`AilmentType` 区分毒、麻痹、睡眠、爆破的蓄积值。`Channel` 保留[武器两路属性](../../crates/mhgu-sdk/src/weapon/mod.rs)的主副归属。属性攻击、异常蓄积和防具耐性各自结算。
+- `Element` 区分火、水、雷、冰、龙，`Ailment` 区分毒、麻痹、睡眠、爆破的蓄积值。属性攻击、异常蓄积和防具耐性各自结算。双剑主手使用通用属性，副手由[内建特性](../../plugins/equipment-newtype/weapons.md#近战与固有能力)独立结算，写入 GU 的第二栏。
 - 技能由插件登记稳定的 `SkillId`。例如 `attack` 指攻击力，`skill.attack_boost` 指攻击技能等级。新增技能无需修改枚举。会心率增减以百分点计，技能等级取整数，倍率由 `Ratio` 表示。
 - `SocketLevel(SocketId)` 表示本件装备上指定装饰品孔位的等级。两个同级孔各有独立 ID，等级不相加。孔位数量按当前有效的 ID 统计。
 - `FeatureStatKey` 由特性 ID 和字段路径组成。只有特性明确开放的数值字段才能参与修改。模型、幻化和派生关系保留各自的结构。
@@ -234,6 +234,7 @@ Modifier::new(Stat::Attack)
 | --- | --- | --- |
 | 使用锋利度的武器 | `melee:sharpness` | 各颜色长度、匠的延伸区间 |
 | 武器固有能力 | `native:special` | 二名狩技槽加成、回避回复、狂龙双会心 |
+| 双剑 | `dual_blades:offhand` | 可选的副手元素或异常，按实际属性名匹配客制 |
 | 轻弩、重弩 | `bowgun:ammo`、`bowgun:internal`、`bowgun:rapid`、`bowgun:siege`、`bowgun:mods` | 弹种、装填数、速射与蹲射表行、装填速度与反动、偏移和枪械改造 |
 | 弓 | `bow:charge`、`bow:coating` | 蓄力阶段、箭种与可用瓶 |
 | 铳枪、斩斧、盾斧 | `gunlance:shelling`、`switch_axe:phial`、`charge_blade:phial` | 各自的炮击类型、等级或瓶种 |
