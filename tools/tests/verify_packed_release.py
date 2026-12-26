@@ -12,7 +12,7 @@ sys.path.insert(0, str(TOOLS))
 from monster_effect_routes import effect_routes
 from package_release import (
     ACCEL_AXE, DALAMADUR, ER_WEAPONS_FOLDER, FRONTIER_EQUIPMENT, FRONTIER_MAPS, HOWLING_ZINOGRE, KINDS, MAGNET_SPIKE, MAPS_FOLDER,
-    MH4U_MAPS, MH4U_MAPS_FOLDER, MH4U_MONSTERS_FOLDER, MONSTERS_FOLDER,
+    MH4U_MAPS, MH4U_MAPS_FOLDER, MH4U_MONSTERS_FOLDER, MONSTERS_FOLDER, NEWTYPE,
     PLUGINS, RELEASE_DIR, REPO, SDK_FOLDER, STYGIAN_ZINOGRE, SUPREMACY_DORAGYUROSU, TONFA, UTILITIES, UTILITIES_FOLDER,
     TARNISHED, VARUSABUROSU, VOLJANG, WEAPONS, WEAPONS_FOLDER, XR_WEAPONS_FOLDER,
 )
@@ -350,6 +350,7 @@ def verify_payloads(
     include_howling_zinogre=False, include_supremacy_doragyurosu=False,
     include_voljang=False, include_varusaburosu=False, include_frontier_maps=False, include_utilities=False,
     include_stygian_zinogre=False, include_dalamadur=False, include_mh4u_maps=False,
+    include_newtype=False,
 ):
     path = "romfs/nativeNX/arc/frontier"
     folders = [SDK_FOLDER, WEAPONS_FOLDER]
@@ -367,6 +368,8 @@ def verify_payloads(
         folders.append(MH4U_MONSTERS_FOLDER)
     if include_mh4u_maps:
         folders.append(MH4U_MAPS_FOLDER)
+    if include_newtype:
+        folders.append(NEWTYPE)
     assert sorted(path.name for path in release.iterdir()) == sorted(folders)
     sdk = release / SDK_FOLDER
     assert (sdk / "romfs/nativeNX/plugins/mhgu-sdk.nro").read_bytes() == SDK_NRO.read_bytes()
@@ -375,6 +378,15 @@ def verify_payloads(
     used = Counter()
     expected_files = 14 + 5 * include_frontier_equipment + 4 * sum((include_magnet_spike, include_tonfa))
     native = Path("romfs/nativeNX")
+    if include_newtype:
+        source = PLUGINS / NEWTYPE / "dist" / NEWTYPE / native
+        target = release / NEWTYPE / native
+        files = {"plugins/equipment_newtype.nro", "equipment-newtype/base.ntc",
+                 "equipment-newtype/weapons.ntc"}
+        for relative in files:
+            data = (target / relative).read_bytes()
+            assert data and data == (source / relative).read_bytes(), relative
+        expected_files += len(files)
     if include_utilities:
         nro = native / "plugins/mhgu-utilities.nro"
         source = PLUGINS / UTILITIES / "dist" / UTILITIES / nro
@@ -892,6 +904,7 @@ if __name__ == "__main__":
     parser.add_argument("--include-accel-axe", action="store_true")
     parser.add_argument("--include-tarnished", action="store_true")
     parser.add_argument("--include-utilities", action="store_true")
+    parser.add_argument("--include-newtype", action="store_true")
     parser.add_argument("--include-howling-zinogre", action="store_true")
     parser.add_argument("--include-supremacy-doragyurosu", action="store_true")
     parser.add_argument("--include-varusaburosu", action="store_true")

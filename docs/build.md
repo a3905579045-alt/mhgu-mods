@@ -62,6 +62,12 @@ python3 plugins/em090-dalamadur/package.py "$MHGU_ROMFS" --dat "$MH4U_DAT"
 - 单独测试时启用 SDK 和 `plugins/<插件>/dist/<插件>/`。插件 README 给出本地资源与专项回放要求。
 - 只改 Rust 且缓存资源仍匹配时，可在插件目录运行 `cargo forge build --release`。回放和合包通常读取 `dist`，需同步本次 NRO。更改表、转换器、资源布局或公共接口后，重新运行受影响的打包脚本。
 
+### 可选离线装备系统
+
+按[Newtype 构建说明](../plugins/equipment-newtype/README.md#构建与安装)运行 `python3 plugins/equipment-newtype/package.py`，同时更新运行时。安装已有整合包时直接更新 `0-mhgu-sdk` 内的 NRO，另装 `equipment-newtype` 目录。不要重复安装 SDK。磁斩锤、穿龙棍与爆速斧的可选数据随各自 NRO 构建。
+
+给合包器和验收脚本同时加 `--include-newtype`，即可收录独立的 NRO、`base.ntc` 和 `weapons.ntc`。不传该参数时不带装备系统。各扩展武器仍按自己的开关选用。
+
 ## 整合包与归档
 
 [合包器](../tools/package_release.py)从现有开发成品重新生成 `dist/mods/`。插件需事先编译。基础包需要先构建 SDK 和下列六个风格。
