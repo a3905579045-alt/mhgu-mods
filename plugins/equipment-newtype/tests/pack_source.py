@@ -1,10 +1,15 @@
 """Newtype source manifests for the ARM replay fixtures."""
 
+import subprocess
+import tempfile
+from functools import cache
 from pathlib import Path
 
 import yaml
 
 CONTENT = Path(__file__).resolve().parents[1] / "content"
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+EXTENSIONS = ("magnet-spike", "tonfa", "accel-axe")
 
 
 def read_pack(source):
@@ -21,16 +26,44 @@ def read_pack(source):
     return pack
 
 
+@cache
+def compile_pack(source):
+    with tempfile.TemporaryDirectory() as directory:
+        result = Path(directory) / "pack.ntc"
+        subprocess.run(
+            [
+                "cargo", "run", "--quiet", "--manifest-path",
+                "crates/equipment-newtype-core/Cargo.toml", "--example", "compile",
+                "--", source, result,
+            ],
+            check=True,
+            cwd=CONTENT.parents[2],
+            stdout=subprocess.DEVNULL,
+        )
+        return result.read_bytes()
+
+
+def fixture_packs(plugins, weapons):
+    yield compile_pack(FIXTURES / "base.yaml")
+    if weapons:
+        yield weapons if isinstance(weapons, bytes) else compile_pack(FIXTURES / "weapons.yaml")
+    for slug in EXTENSIONS:
+        if slug in plugins:
+            yield compile_pack(FIXTURES / f"{slug}.yaml")
+
+
 def definitions(name):
     if name == "extended":
         result = {"equipment": {}, "recipes": {}, "groups": {}}
-        for slug in ["magnet-spike", "tonfa", "accel-axe"]:
-            source = CONTENT.parents[1] / slug / "newtype.yaml"
-            pack = read_pack(source)["definitions"]
+        for slug in EXTENSIONS:
+            pack = read_pack(FIXTURES / f"{slug}.yaml")["definitions"]
             for field in result:
                 result[field].update(pack[field])
         return result
-    return read_pack(CONTENT / f"{name}.yaml")["definitions"]
+    pack = read_pack(CONTENT / f"{name}.yaml")["definitions"]
+    for table, entries in read_pack(FIXTURES / f"{name}.yaml")["definitions"].items():
+        pack.setdefault(table, {}).update(entries)
+    return pack
 
 
 def tuning(*keys):

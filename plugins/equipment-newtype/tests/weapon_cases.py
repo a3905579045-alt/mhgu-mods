@@ -1,7 +1,6 @@
 """Exercise the GU weapon readers with the release SDK and Newtype NROs."""
 
 import json
-import struct
 
 from pack_source import CONTENT, definitions, tuning
 from verify_equipment_registry import find_service
@@ -370,7 +369,6 @@ def verify_extended(g):
         "42 independent nodes, 10 registered models, unchanged Classic rows, private stats and tuning"
     )
     g.put(0x2126A64, 0)
-    verify_gauges(g)
 
 
 def mesh_binding(g, registry):
@@ -413,114 +411,8 @@ def mesh_binding(g, registry):
     return check
 
 
-def verify_gauges(g):
-    from verify_style import setup_controller, CHANGE_ACTION
-
-    a = g.actor
-    vt = g.alloc(2224)
-    g.cpu.mem_write(vt, bytes(g.cpu.mem_read(0x174D838, 2224)))
-    g.put(g.run(g.get(vt + 20)) + 16, 0x1886BB8)
-    g.put(a, vt)
-    g.put(a + 240, g.alloc(128))
-    g.put(a + 5068, 1)
-    g.put(a + 5078, 100)
-    g.put(a + 5104, 1)
-    g.put(a + 10068, 3)
-    clock = g.alloc(128)
-    g.put(0x2126764, clock)
-    g.put(clock + 104, 0x40000000)
-    g.put(a + 28, 0x40000000)
-    set_action = setup_controller(g, a)
-    for address in (
-        0x2A8B34,
-        0x27D5C4,
-        0x3A5ED0,
-        0x5584A0,
-        0x27FE18,
-        0x27DB78,
-        0x887648,
-        0x887660,
-    ):
-        g.stub(address, lambda *_: 0)
-    g.stub(0x65FA04, lambda *_: 0x800)
-    g.stub(CHANGE_ACTION, lambda owner, group, slot, *_: set_action(group, slot) or 1)
-    meter = g.alloc(1024)
-    controls = g.alloc(40)
-
-    def start(slug, key, *mods):
-        g.equip_file(key, tuning=tuning(*mods))
-        g.put(a + 5064, 0)
-        g.put(a + 10057, 1)
-        g.put(a + 5108, 0)
-        g.put(a + 5112, 0)
-        g.put(a + 5088, 0x447A0000)
-        set_action(1, 0)
-        descriptor = g.callbacks[slug, "WeaponRegistryV9"]
-        owner = g.get(descriptor + 20)
-        update = g.get(owner)
-
-        def tick():
-            return g.run(update, a, controls)
-
-        def charge():
-            g.run(g.callbacks[slug, "WeaponMeter"], meter, a)
-            return g.half(meter)
-
-        return tick, charge
-
-    tick, charge = start("tonfa", "tonfa_4353", "tonfa_ex_150", "tonfa_combo_125")
-    tick()
-    hit = g.alloc(64)
-    g.put(hit + 8, 36)
-    g.cpu.mem_write(hit + 10, bytes([45, 60, 35] * 2 + [0] * 18))
-    g.cpu.mem_write(hit + 46, bytes([1]))
-    g.run(g.callbacks["tonfa", "on_part"], a, hit)
-    assert charge() == 60, charge()
-    owner = g.get(g.callbacks["tonfa", "WeaponRegistryV9"] + 20)
-    g.run(g.get(owner + 4), a, 5)
-    tick, charge = start("tonfa", "tonfa_4353")
-    tick()
-    g.run(g.callbacks["tonfa", "on_part"], a, hit)
-    assert charge() == 40, charge()
-    print("Tonfa: the same real hit grants 60 with tuning and 40 without it")
-    tick, charge = start("accel-axe", "accel_axe_4609", "axe_cost_80", "axe_regen_150")
-    tick()
-    assert charge() == 100, charge()
-    g.put(a + 5108, 0x60)
-    g.put(a + 5112, 0x20)
-    for i in range(2):
-        tick()
-        if charge() != 100:
-            break
-    assert charge() == 92, (charge(), g.half(a + 9482))
-    g.put(a + 5108, 0)
-    g.put(a + 5112, 0)
-    set_action(64, 0)
-    for i in range(30):
-        tick()
-    assert charge() == 95, charge()
-    print("Accel Axe: R+X costs 8 fuel, passive recovery enabled")
-    tick, charge = start(
-        "magnet-spike", "magnet_spike_4097", "magnet_cost_80", "magnet_gain_150"
-    )
-    tick()
-    initial = charge()
-    unit = g.half(meter + 2)
-    set_action(16, 0x8000 + 11)
-    tick()
-    assert charge() == initial - (unit * 80 + 99) // 100, (initial, unit, charge())
-    paid = charge()
-    # The regular 30-tick grant is 200. Tuning changes only the grant.
-    scene = g.alloc(32)
-    g.put(scene, a)
-    g.cpu.mem_write(clock + 104, struct.pack("<f", 60.0))
-    g.run(g.callbacks["magnet-spike", "hurt_pass"], scene)
-    assert charge() == paid + 300, (paid, charge())
-    print("Magnet Spike: after a segment and one timed refill", initial, paid, charge())
-
-
 def verify_registration(image, game, player, file, sdk_file, unpack):
-    # Let the weapon queue its own embedded NTC while the provider is absent.
+    # Register test content only for the loaded Classic weapon.
     g = game(image, ["tonfa", "sdk", "plugin"])
     start_ui(g)
     step(g, X, DOWN, A, A, L, L)
@@ -555,9 +447,8 @@ def verify_registration(image, game, player, file, sdk_file, unpack):
     assert "撤销客制  连携积蓄 125%" in choose(g, "连携积蓄 125%")
     step(g, A, Y)
     focus(g, "EX 积蓄 % 150")
-    assert "EX 150%" in step(g, B, B, B, B, R, R)
-    assert "穿龙棍 · 连携" in step(g, X, RIGHT)
-    step(g, B, A)
+    assert "更换装备" in step(g, B, B, B, B, R, R)
+    step(g, A)
     lines = choose(g, "风格与狩技")
     assert any("专用风格" in line for line in lines), lines
     assert all(f"狩技 {i}" in lines for i in range(1, 4)) and lines.count("空") == 3
@@ -592,5 +483,5 @@ def verify_registration(image, game, player, file, sdk_file, unpack):
     )
     assert restored.get(value) == 150
     print(
-        "Weapon-owned NTC: both startup orders, duplicate copies, forge, derive, independent groups, save, disabled plugin and re-enable"
+        "Fixture NTC: both startup orders, duplicate copies, forge, derive, independent groups, save, disabled plugin and re-enable"
     )

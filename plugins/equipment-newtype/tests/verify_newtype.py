@@ -16,7 +16,7 @@ from box_menu import GOLD, ROWS, redraw, setup_menu
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "plugins/mhgu-sdk-runtime/tests"))
 sys.path.insert(0, str(ROOT / "plugins/great-sword-extreme/tests"))
-import hit_lifecycle
+from pack_source import fixture_packs
 from damage_target import damage_target
 from gu_replay import MANAGER, PLAYER, QUEST, SDK_NRO, StrictGame
 from unicorn import UC_HOOK_CODE
@@ -90,7 +90,7 @@ class Replay(StrictGame):
     inline_hooks = StrictGame.inline_hooks | grid_hooks
 
     def __init__(
-        self, image, order, files=None, *, weapons=True, before_select=None, mouse=None
+        self, image, order, files=None, *, fixtures=True, weapons=True, before_select=None, mouse=None
     ):
         super().__init__(image)
         # The shared harness uses a monotonic test heap. Keep space for multiple Zstd workspaces.
@@ -104,11 +104,8 @@ class Replay(StrictGame):
         )
         sheet = "eng/GUI/99_texture/HD_cmn_icon_GSM_NOMIP.tex"
         self.romfs["app:/nativeNX/" + sheet] = (self.rom_root / sheet).read_bytes()
-        if weapons:
-            path = "equipment-newtype/weapons.ntc"
-            self.romfs["app:/nativeNX/" + path] = (
-                weapons if isinstance(weapons, bytes) else (NX / path).read_bytes()
-            )
+        path = "equipment-newtype/weapons.ntc"
+        self.romfs["app:/nativeNX/" + path] = (NX / path).read_bytes()
         install_fake_heap(self)
         self.owner, self.panel, sub = self.alloc(4096), self.alloc(512), self.alloc(512)
         self.put(self.panel + 84, self.owner + 300)
@@ -179,10 +176,8 @@ class Replay(StrictGame):
         self.stub(0xB84114, lambda *_: 0)
         self.stub(0xDDD48, lambda *_: 0)
         self.setup_resources()
-        self.callbacks = {}
         self.modules = {}
         for i, name in enumerate(order):
-            hit_capture = None
             nro = {"sdk": SDK_NRO, "plugin": PLUGIN}.get(name)
             if nro is None:
                 nro = (
@@ -199,30 +194,14 @@ class Replay(StrictGame):
                     self.romfs[
                         "app:/nativeNX/" + path.relative_to(native).as_posix()
                     ] = path.read_bytes()
-            if name not in ("sdk", "plugin") and "sdk" in self.modules:
-                def remember_hooks(_, hooks, slug=name):
-                    for key, function in hooks.items():
-                        self.callbacks[slug, key] = function
+            style_hook = None
+            if name == "great-sword-extreme" and "sdk" in self.modules:
+                bind = self.get(find_service(self, b"mhgu::StyleRegistryV4", b"SRG4"))
 
-                hit_capture = hit_lifecycle.capture(self, remember_hooks)
-                for label, magic in [
-                    ("StyleRegistryV4", b"SRG4"),
-                    ("WeaponRegistryV9", b"WPN9"),
-                    ("WeaponMeter", b"WMTR"),
-                ]:
-                    bind = self.get(
-                        find_service(self, ("mhgu::" + label).encode(), magic)
-                    )
+                def capture(cpu, *_):
+                    self.great_sword_style = cpu.reg_read(arm.UC_ARM_REG_R0)
 
-                    def capture(cpu, *_, tag=label, slug=name):
-                        reg = (
-                            arm.UC_ARM_REG_R0
-                            if tag == "StyleRegistryV4"
-                            else arm.UC_ARM_REG_R1
-                        )
-                        self.callbacks.setdefault((slug, tag), cpu.reg_read(reg))
-
-                    self.cpu.hook_add(UC_HOOK_CODE, capture, begin=bind, end=bind)
+                style_hook = self.cpu.hook_add(UC_HOOK_CODE, capture, begin=bind, end=bind)
             self.modules[name] = base = HEAP_END + i * MODULE_STRIDE
             if name == "plugin":
                 self.ui = Overlay(self)
@@ -236,8 +215,8 @@ class Replay(StrictGame):
                 ex = self.load(nro, base)
             for call in ("forge_onLoad", "forge_onInit"):
                 self.run(ex[call], MANAGER, count=60000000)
-            if hit_capture is not None:
-                self.cpu.hook_del(hit_capture)
+            if style_hook is not None:
+                self.cpu.hook_del(style_hook)
         pc = self.trampolines[BOX]
         self.cpu.hook_add(UC_HOOK_CODE, self.native, begin=pc, end=pc)
         # Native DEE34 reads real weapon vtables and populates the class data.
@@ -246,6 +225,13 @@ class Replay(StrictGame):
         for addr in (0xDBE74, 0xDBF78, 0x28813C, 0x500818):
             self.stub(addr, lambda *_: 0)
         self.stub(0x26E50C, lambda *_: 0)
+        # Fixtures use the real content API. The release packs are never replaced.
+        if fixtures and "plugin" in order:
+            service = find_service(self, b"equipment-newtype::RegistryV1", b"NTE1")
+            for data in fixture_packs(order, weapons):
+                ptr = self.alloc(len(data))
+                self.cpu.mem_write(ptr, data)
+                assert self.run(self.get(service + 4), ptr, len(data), count=60000000), self.logs
         if before_select:
             before_select(self)
         self.select()
@@ -1003,7 +989,7 @@ def verify_extra_styles(image, capture):
     g.put(a + 28, 0x40000000)
     g.put(a + 9478, 1)
     g.put(a + 9482, 0)
-    controller = g.get(g.callbacks["great-sword-extreme", "StyleRegistryV4"] + 20)
+    controller = g.get(g.great_sword_style + 20)
     update = g.get(controller)
     calls = []
     g.cpu.hook_add(

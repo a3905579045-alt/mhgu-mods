@@ -1,5 +1,8 @@
 //! Feature schemas validate content and control which fields a modifier may edit.
-use crate::{Result, stat::OperationKind};
+use crate::{
+    Result,
+    stat::{Operation, OperationKind},
+};
 use alloc::{boxed::Box, collections::BTreeMap, format, string::String, vec::Vec};
 use core::fmt::{Arguments, Display};
 use serde::{Deserialize, Serialize};
@@ -43,9 +46,7 @@ impl Feature {
     /// The complete template was checked at binding. Modifiers only replace numeric leaves.
     pub(crate) fn set(&mut self, path: &[String], field: &Field, value: i32) -> Result<()> {
         let node = at_path!(&mut self.data, path, get_mut).ok_or("missing field")?;
-        let mut next = Value::from(value);
-        validate_field(field, &mut next, format_args!("{path:?}"), &mut |_, _| true)?;
-        *node = next;
+        *node = field.number(value, path)?;
         Ok(())
     }
 }
@@ -122,6 +123,12 @@ fn is_false(value: &bool) -> bool {
 }
 
 impl Field {
+    pub(crate) fn number(&self, n: i32, path: &[String]) -> Result<Value> {
+        let mut value = Value::from(n);
+        validate_field(self, &mut value, format_args!("{path:?}"), &mut |_, _| true)?;
+        Ok(value)
+    }
+
     pub fn is_leaf(&self) -> bool {
         !matches!(
             self.kind,
@@ -136,6 +143,18 @@ impl Field {
 }
 
 impl FeatureTemplate {
+    pub(crate) fn writable_field(
+        &self,
+        path: &[String],
+        operations: &[Operation],
+    ) -> Result<&Field> {
+        let field = self.field(path)?;
+        if !operations.iter().all(|op| field.allows(op.kind())) {
+            return Err(format!("read-only operation {path:?}"));
+        }
+        Ok(field)
+    }
+
     pub fn field(&self, path: &[String]) -> Result<&Field> {
         let (first, rest) = path.split_first().ok_or("field path must not be empty")?;
         let mut field = self
@@ -152,9 +171,13 @@ impl FeatureTemplate {
                 FieldKind::Map { .. } => {
                     return Err(format!("{}: map key must not be empty", prefix()));
                 }
-                FieldKind::Array { items, .. } => {
-                    key.parse::<usize>()
+                FieldKind::Array { items, max, .. } => {
+                    let index = key
+                        .parse::<usize>()
                         .map_err(|_| format!("{}: invalid array index '{key}'", prefix()))?;
+                    if max.is_some_and(|len| index >= len) {
+                        return Err(format!("{}: array index '{key}' out of bounds", prefix()));
+                    }
                     items
                 }
                 _ => {

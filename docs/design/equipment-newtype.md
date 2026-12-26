@@ -4,9 +4,9 @@
 
 [装备交互稿](newtype-ui/index.html) · [操作说明](newtype-ui/README.md) · [孔位对照](newtype-ui/sockets.html) · [系列效果](newtype-ui/series.html)
 
-**游戏内已接入装备管理、人物状态、装备详情、铁匠工房和装备商店。** 同一名猎人保留一份任务进度和素材库存，分别拥有 Classic（经典）和 Newtype 两套装备。选择「道具箱 → 装备管理 → 切换装备系统」进入[切换菜单](#在装备箱切换系统)。Classic 下保留 X 快捷键。当前样例、构建、按键和回放见[插件说明](../../plugins/equipment-newtype/README.md)。
+**游戏内已接入装备管理、人物状态、装备详情、铁匠工房和装备商店。** 同一名猎人保留一份任务进度和素材库存，分别拥有 Classic（经典）和 Newtype 两套装备。选择「道具箱 → 装备管理 → 切换装备系统」进入[切换菜单](#在装备箱切换系统)。Classic 下保留 X 快捷键。随包内容、构建、按键和回放见[插件说明](../../plugins/equipment-newtype/README.md)。
 
-本文描述完整目标。当前版本覆盖独立库存、配装、珠子、幻化、原版及扩展风格与狩技、共用扣料、独立压缩存档和部分战斗结算。14 类原版武器特性已内建，三种独立近战武器由各自插件注册。村庄和离线集会所的工房与装备商店共用 Newtype 库存和配方。
+本文描述完整目标。当前随包内容为初始大剑、五件防具，以及轻重弩部件、瞄准镜和操虫棍换虫配方。14 类原版武器的内建特性仍然可用。穿龙棍、磁斩锤和爆速斧只登记 Classic 内容。下文的技能、套装、装饰品、派生和扩展参数示例来自[测试清单](../../plugins/equipment-newtype/tests/fixtures/)，不随游戏安装。
 
 工房里的武器与护石共用[派生树](mhgu-ui.md#武器树与护石树)。直接生产新建实例，派生保留原编号并切换到目标定义。只有防具保留强化等级。[生产防具](mhgu-ui.md#防具生产)按分组和部位排列。客制配方单列在「装备客制」。
 
@@ -67,7 +67,7 @@
 | 技能等级 | `skills: {guard: 1, attack_boost: 2}` | `{skill: guard}` |
 | [装备孔位](#装饰品孔位) | `sockets: {1: 2, 2: 1}` | `{socket: 2}` |
 
-例如[攻击珠](../../plugins/equipment-newtype/content/base/decorations.yaml)用 `stats: {skills: {attack_boost: 1}}` 提供 1 级攻击。装饰品的 `level` 表示镶嵌要求，装饰品自身不能提供孔位。轻弩的弹种表等专属数据放在 `features` 中，单个装填数可以用特性 ID 和字段路径指定。
+例如[攻击珠](../../plugins/equipment-newtype/tests/fixtures/base/decorations.yaml)用 `stats: {skills: {attack_boost: 1}}` 提供 1 级攻击。装饰品的 `level` 表示镶嵌要求，装饰品自身不能提供孔位。轻弩的弹种表等专属数据放在 `features` 中，单个装填数可以用特性 ID 和字段路径指定。
 
 | 类型 | 负责表达什么 | 示例 |
 | --- | --- | --- |
@@ -183,7 +183,7 @@ operations: [{op: Add, value: 1}]
 
 ### 火龙胸甲改版示例
 
-下面两段依次展示 YAML 装备清单和 JSON 角色存档中的相关字段。装备的 `stats` 给出基础面板，实例的 `modifiers` 保存已取得的固有词条，`tuning` 按组保存客制。完整格式见[示例清单](../../plugins/equipment-newtype/content/base/armor.yaml)和[角色结构](../../crates/equipment-newtype-core/src/character.rs)。
+下面两段依次展示 YAML 装备清单和 JSON 角色存档中的相关字段。装备的 `stats` 给出基础面板，实例的 `modifiers` 保存已取得的固有词条，`tuning` 按组保存客制。完整格式见[示例清单](../../plugins/equipment-newtype/tests/fixtures/base/armor.yaml)和[角色结构](../../crates/equipment-newtype-core/src/character.rs)。
 
 ```yaml
 rathalos_chest:
@@ -235,14 +235,14 @@ rathalos_chest:
 | 弓 | `bow:charge`、`bow:coating` | 蓄力阶段、箭种与可用瓶 |
 | 铳枪、斩斧、盾斧 | `gunlance:shelling`、`switch_axe:phial`、`charge_blade:phial` | 各自的炮击类型、等级或瓶种 |
 | 狩猎笛、操虫棍 | `hunting_horn:melody`、`insect_glaive:kinsect` | 音色与旋律组合、猎虫配置 |
-| 穿龙棍、磁斩锤、爆速斧 | `tonfa:ex`、`magnet_spike:magnetism`、`accel_axe:booster` | 插件自己的资源消耗与回复倍率，随实际实例保存 |
+| 扩展武器测试数据 | `tonfa:ex`、`magnet_spike:magnetism`、`accel_axe:booster` | 测试特性模板、类型限制和实例参数的隔离 |
 
 [内建特性](../../plugins/equipment-newtype/weapons.md#内建特性模块)按功能组织。[核心](../../crates/equipment-newtype-core/src/weapon/mod.rs)将本体和当前客制结算为 `Weapon`，其中 `WeaponKind` 区分各类专属数据。以瓶种为例，同样的 `type` 值 0 在斩斧上是强击瓶，在盾斧上是榴弹瓶。[插件](../../plugins/equipment-newtype/src/features/phial.rs)直接用结算后的瓶种绘制和比较，写入 GU 时才转换为原生字段。结算结果只用于运行时，角色档仍保存实例和修改记录。
 
 ### 插件接入流程
 
 1. 原版武器直接引用[内建特性](../../plugins/equipment-newtype/weapons.md)。同一件装备可以组合本类可用的多个特性。不同来源的武器类型编号可重叠，`model.registered` 区分注册类型和 GU 类别。
-2. 扩展武器通过自己的 [newtype.yaml](../../plugins/tonfa/newtype.yaml) 提供装备节点、分组、派生与生产配方、特性模板及参数名。通过[装备内容 API](../../crates/equipment-newtype-api/README.md) 在 SDK 注册成功后登记包，支持先于或晚于 Newtype 启动。缺少内容时保留存档中的实例与客制。
+2. 扩展插件可在 SDK 注册成功后通过[装备内容 API](../../crates/equipment-newtype-api/README.md)登记装备节点、分组、配方和自定义模板。接口支持先于或晚于 Newtype 启动。缺少内容时保留存档中的实例与客制。
 3. 结算顺序为节点基础值、实例修改和各组客制、配装与技能。存档中的 `tuning` 以组名保存有效操作，清空一组时不改动其他组。配方省略 `group` 时使用 `default` 组。预览使用同一结算函数，确认后才提交。
 4. `templates` 的键用作特性 ID。装备在 `features` 的同名对象中直接填写字段。模板和特性默认 v1。模板用 `registered_kind` 限定所属类型。插件为顶层整数字段声明四字节 `parameter` 与显示名 `label`，角色绑定时由插件读取参数并执行自身规则。GU SDK 只传递键值并提供原生入口。
 5. 内建面板用当前候选的结算值生成摘要与专页。弹表和扩展模板的嵌套值按字段路径比较。插件可以[登记专用面板](../../crates/equipment-newtype-api/README.md#武器专用面板)。
@@ -259,7 +259,7 @@ rathalos_chest:
 
 ### 轻弩弹种表
 
-[火龙轻弩](../../plugins/equipment-newtype/content/weapons/light_bowgun.yaml) 的通常弹 2 初始装填 6 发，贯通弹 2 初始装填 4 发。装填数由 `bowgun:ammo` 定义，速射由 `bowgun:rapid` 引用 GU 原生表行。以下是该武器 `features` 中的两个条目。字段范围和默认值见[弩炮模板](../../crates/equipment-newtype-core/src/weapon/bowgun.rs)。
+[火龙轻弩](../../plugins/equipment-newtype/tests/fixtures/weapons/light_bowgun.yaml) 的通常弹 2 初始装填 6 发，贯通弹 2 初始装填 4 发。装填数由 `bowgun:ammo` 定义，速射由 `bowgun:rapid` 引用 GU 原生表行。以下是该武器 `features` 中的两个条目。字段范围和默认值见[弩炮模板](../../crates/equipment-newtype-core/src/weapon/bowgun.rs)。
 
 ```yaml
 "bowgun:ammo":
@@ -335,7 +335,7 @@ operations: [{op: Add, value: 2}]
 
 ### 火龙大剑拔刀示例
 
-[火龙大剑](../../plugins/equipment-newtype/content/base/great_sword.yaml)保留基础火属性 30，自带「拔刀术【属性】」1 级。装备和拔属珠在 `stats.skills` 中提供的 `draw_element` 等级相加，最高 3 级。每颗拔属珠占用一个 2 级或更高的孔，提供 1 级。效果由最终等级决定，每次拔刀只启动一次。
+[火龙大剑](../../plugins/equipment-newtype/tests/fixtures/base/great_sword.yaml)保留基础火属性 30，自带「拔刀术【属性】」1 级。装备和拔属珠在 `stats.skills` 中提供的 `draw_element` 等级相加，最高 3 级。每颗拔属珠占用一个 2 级或更高的孔，提供 1 级。效果由最终等级决定，每次拔刀只启动一次。
 
 | 技能等级 | 拔刀后 5 秒内的属性伤害 | 原属性伤害为 30 时 |
 | --- | --- | --- |
@@ -522,7 +522,7 @@ Newtype 使用自己的装备定义 ID。同款装备每次生产都获得独立
 
 现有 [SDK 角色 JSON](../../plugins/mhgu-sdk-runtime/src/save/native.rs) 的读写上限为 2 MiB，[SDK 角色结构](../../plugins/mhgu-sdk-runtime/src/save/mod.rs)也会拒绝未知字段。Newtype 独立管理格式版本和容量预算，无需扩充 `mhgu-sdk-<槽>.json`。实机可用存档空间仍需测量，预算要包含临时文件和备份。
 
-将完整的 UTF-8 JSON 对象压缩成一个标准 Zstd 帧，启用帧内容校验和，不加自定义文件头。用标准 Zstd 工具解压即可检查全部数据。下例使用[基础包](../../plugins/equipment-newtype/content/base/)中的火龙大剑、火龙胸甲α和攻击护石Ⅱ，实际写入时使用紧凑 JSON。
+将完整的 UTF-8 JSON 对象压缩成一个标准 Zstd 帧，启用帧内容校验和，不加自定义文件头。用标准 Zstd 工具解压即可检查全部数据。下例使用[测试包](../../plugins/equipment-newtype/tests/fixtures/base/)中的火龙大剑、火龙胸甲α和攻击护石Ⅱ，实际写入时使用紧凑 JSON。
 
 ```json
 {

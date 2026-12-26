@@ -101,7 +101,6 @@ struct Gauge {
     tick_fraction: f32,
     scene_tick: u16,
     refill_ticks: u32,
-    refill_fraction: u32,
     spend_flash: u8,
     refill_flashes: [u8; MAX_METER_SEGMENTS],
 }
@@ -139,7 +138,6 @@ impl Gauge {
             tick_fraction: 0.,
             scene_tick: 0,
             refill_ticks: 0,
-            refill_fraction: 0,
             spend_flash: 0,
             refill_flashes: [0; MAX_METER_SEGMENTS],
         }
@@ -159,7 +157,6 @@ impl Gauge {
         }
         if self.units == program::parameter(17) {
             self.refill_ticks = 0;
-            self.refill_fraction = 0;
         }
     }
 
@@ -171,7 +168,7 @@ impl Gauge {
         }
     }
 
-    fn advance(&mut self, actor: u32, frames: f32) {
+    fn advance(&mut self, frames: f32) {
         let elapsed = self.tick_fraction + frames / 2.;
         let mut ticks = elapsed as u32;
         self.tick_fraction = elapsed % 1.;
@@ -187,10 +184,7 @@ impl Gauge {
                 break;
             }
             self.advance_flashes(until_refill - 1);
-            let percent = crate::newtype::REFILL.for_actor(actor);
-            let grant = u32::from(program::parameter(20)) * percent + self.refill_fraction;
-            self.refill_fraction = grant % 100;
-            self.add(grant / 100);
+            self.add(u32::from(program::parameter(20)));
             self.advance_flashes(1);
             self.refill_ticks = 0;
             ticks -= until_refill;
@@ -583,19 +577,17 @@ impl MarkRange {
     }
 }
 
-fn cost(actor: u32, segments: u8) -> u16 {
-    let percent = crate::newtype::COST.for_actor(actor);
-    let units = u32::from(segments) * u32::from(SEGMENT_UNITS);
-    (units * percent).div_ceil(100).min(u32::from(u16::MAX)) as u16
+fn cost(segments: u8) -> u16 {
+    u16::from(segments).saturating_mul(SEGMENT_UNITS)
 }
 
 pub fn can_spend(actor: u32, segments: u8) -> bool {
-    MAGNETS.with(actor, |state| state.gauge.units >= cost(actor, segments))
+    MAGNETS.with(actor, |state| state.gauge.units >= cost(segments))
 }
 
 pub fn spend(actor: u32, segments: u8) -> bool {
     MAGNETS.with(actor, |state| {
-        let Some(remaining) = state.gauge.units.checked_sub(cost(actor, segments)) else {
+        let Some(remaining) = state.gauge.units.checked_sub(cost(segments)) else {
             return false;
         };
         state.gauge.units = remaining;
@@ -762,7 +754,7 @@ pub extern "C" fn update(scene: &HurtScene<'_>) {
         if frames == 0. {
             return;
         }
-        state.gauge.advance(actor, frames);
+        state.gauge.advance(frames);
         let mark = &mut state.mark;
         if let Some(current) = mark {
             if mark_clock_running(scene.owner()) {

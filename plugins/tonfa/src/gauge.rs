@@ -25,8 +25,6 @@ struct EvadedStrike {
 struct Gauges {
     actor: u32,
     form: u8,
-    combo_pct: u32,
-    ex_pct: u32,
     combo: u16,
     ex: u16,
     shown_combo: u16,
@@ -48,8 +46,6 @@ struct Gauges {
 const EMPTY: Gauges = Gauges {
     actor: 0,
     form: program::INITIAL_FORM,
-    combo_pct: 100,
-    ex_pct: 100,
     combo: 0,
     ex: 0,
     shown_combo: 0,
@@ -85,22 +81,18 @@ impl Gauges {
             (level * u32::from(param(1514)) + (levels - level) * u32::from(param(1512))) / levels;
         self.decay = (timer * 2) as f32;
         self.decay_max = self.decay;
-        // Scale each already-truncated grant separately. EX still uses the
-        // combo tier reached on this hit, and its own lockout and cap.
-        let gain = |rate: u16, pct: u32| {
-            let units = base * u32::from(rate) / 1000;
-            (units.saturating_mul(pct) / 100).min(u32::from(CAP)) as u16
-        };
         self.combo = self
             .combo
-            .saturating_add(gain(param(if evade { 1506 } else { 1504 }), self.combo_pct))
+            .saturating_add(
+                (base * u32::from(param(if evade { 1506 } else { 1504 })) / 1000) as u16,
+            )
             .min(CAP);
         if !self.ex_enabled && self.resonance == 0. {
             return;
         }
         self.ex = self
             .ex
-            .saturating_add(gain(program::gain(self.tier(), evade), self.ex_pct))
+            .saturating_add((base * u32::from(program::gain(self.tier(), evade)) / 1000) as u16)
             .min(CAP);
     }
 
@@ -122,13 +114,7 @@ impl Gauges {
 }
 
 pub fn reset(actor: u32) {
-    let next = Gauges {
-        actor,
-        combo_pct: crate::newtype::COMBO.for_actor(actor),
-        ex_pct: crate::newtype::EX.for_actor(actor),
-        ..EMPTY
-    };
-    GAUGES.with(actor, |g| *g = next);
+    GAUGES.with(actor, |g| *g = Gauges { actor, ..EMPTY });
 }
 pub fn form(actor: u32, form: u8) {
     GAUGES.with(actor, |g| g.form = form);

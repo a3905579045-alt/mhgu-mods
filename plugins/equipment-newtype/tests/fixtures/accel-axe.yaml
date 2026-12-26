@@ -1,6 +1,5 @@
-manifest: {namespace: accel-axe, version: 1}
+manifest: {namespace: test-accel-axe, version: 1}
 definitions:
-  # 专属参数以百分比计，100 表示使用原倍率。
   templates:
     "accel_axe:booster":
       registered_kind: 18

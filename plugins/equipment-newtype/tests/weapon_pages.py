@@ -1,6 +1,5 @@
-"""Read the actual NRO draw lists, including resident extension callbacks."""
+"""Read the release NRO draw lists using test weapon definitions."""
 
-import subprocess
 import tempfile
 from pathlib import Path
 
@@ -23,7 +22,7 @@ from panel_cases import (
     start_ui,
     install_localized_tables,
 )
-from pack_source import CONTENT, definitions, read_pack, tuning
+from pack_source import FIXTURES, compile_pack, read_pack, tuning
 from weapon_cases import record
 from mouse_cases import Mouse
 
@@ -255,24 +254,13 @@ def verify_weapon_pages(image, replay, capture):
     mouse.buttons = 0
     assert step(g, 0, B, X) == overview
 
-    # Tonfa and bow share numeric kind 17; extension pages are keyed by feature.
-    content = definitions("extended")["equipment"]
-    for kind, keys, check in [
-        (16, ("magnet_cost_80", "magnet_gain_150"), "回复 150%"),
-        (18, ("axe_cost_80", "axe_regen_150"), "油耗 80%"),
-        (17, ("tonfa_ex_150", "tonfa_combo_125"), "EX 150%"),
-    ]:
-        name = next(k for k, e in content.items() if e["model"]["kind"] == kind)
-        g.equip_file(name, tuning=tuning(*keys))
-        summary = show("custom-" + str(kind), 0)
-        assert check in summary and "曲射" not in summary, (summary, g.logs[-5:])
-        assert check in step(g, X)
-    custom = show("tonfa", RIGHT)
-    assert {"穿龙棍 · 连携", "连携等级", "威力加成", "连携 125%", "EX 150%"} <= set(
-        custom
-    ), custom
-    assert "蓄力箭种" not in custom
-    # Exercise all 33 magazine slots without altering the shipped sample.
+    # Tonfa and bow share numeric kind 17. No plugin supplies an extra page.
+    g.equip_file("tonfa_4353")
+    step(g, 0)
+    stats = step(g, X)
+    assert "曲射" not in stats and "蓄力箭种" not in stats
+    assert step(g, RIGHT) == stats
+    # Exercise all 33 magazine slots without changing the fixture on disk.
     g = replay(image, ["sdk", "plugin"], weapons=full_ammo_pack())
     start_ui(g)
     install_localized_tables(g)
@@ -290,36 +278,19 @@ def verify_weapon_pages(image, replay, capture):
     assert "内藏弹" in step(g, RIGHT) and step(g, RIGHT) == overview
     print(
         "Weapon panels: dual blade offhand, shelling, melodies, kinsects, phials, barrels, scopes, "
-        "explicit rapid/siege, internal ammo, bow, extension UI and modal paging passed"
+        "explicit rapid/siege, internal ammo, bow, registered weapons and modal paging passed"
     )
 
 
 def full_ammo_pack():
-    pack = read_pack(CONTENT / "weapons.yaml")
+    pack = read_pack(FIXTURES / "weapons.yaml")
     ammo = pack["definitions"]["equipment"]["iron_lbg"]["features"]["bowgun:ammo"]["ammo"]
     for i in range(33):
         key = {0: "normal_1", 1: "normal_2", 4: "pierce_2"}.get(i, f"shell_{i}")
         ammo[key] = {"capacity": i + 1}
     with tempfile.TemporaryDirectory() as tmp:
         source = Path(tmp) / "weapons.yaml"
-        result = source.with_suffix(".ntc")
         source.write_text(
             yaml.safe_dump(pack, allow_unicode=True, sort_keys=False), encoding="utf-8"
         )
-        subprocess.run(
-            [
-                "cargo",
-                "run",
-                "--quiet",
-                "--manifest-path",
-                "crates/equipment-newtype-core/Cargo.toml",
-                "--example",
-                "compile",
-                "--",
-                source,
-                result,
-            ],
-            check=True,
-            cwd=CONTENT.parents[2],
-        )
-        return result.read_bytes()
+        return compile_pack(source)

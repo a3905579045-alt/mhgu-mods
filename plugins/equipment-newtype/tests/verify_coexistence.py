@@ -4,7 +4,8 @@ import argparse
 import json
 
 from verify_newtype import (
-    A, B, DOWN, L, ROOT, SDK_FILE, X, Replay, choose, enter_quest, start_ui, step,
+    A, B, DOWN, FILE, L, ROOT, SDK_FILE, X, Replay, choose, enter_quest, start_ui,
+    step, unpack,
 )
 from verify_hunter_party import Party, vts
 from verify_style import api_for, character_save
@@ -34,7 +35,7 @@ class Mixed(Replay):
 def verify(image):
     for order in (["sdk", "plugin"], ["plugin", "sdk"]):
         save = character_save({}, equipment=WEAPON, upgrade=1)
-        g = Mixed(image, order, {SDK_FILE: save})
+        g = Mixed(image, order, {SDK_FILE: save}, fixtures=False)
         start_ui(g)
         record = g.classic + 24
         row = g.run(BASE, g.tables, record)
@@ -60,7 +61,7 @@ def verify(image):
 
 
 def verify_party(image):
-    g = Replay(image, ["sdk", "plugin"])
+    g = Replay(image, ["sdk", "plugin"], fixtures=False)
     start_ui(g)
     g.check([X, DOWN, A, A], "更换装备")
     g.press(B)
@@ -92,7 +93,10 @@ def verify_tarnished(image):
     payload = json.loads(character_save({}, equipment=40000, upgrade=1))
     payload["version"] = 3
     payload["data"]["equipment_box"]["instances"]["1"]["parameters"] = {"custom": [1]}
-    g = Replay(image, ["sdk", "plugin", "tarnished"], {SDK_FILE: json.dumps(payload).encode()})
+    g = Replay(
+        image, ["sdk", "plugin", "tarnished"],
+        {SDK_FILE: json.dumps(payload).encode()}, fixtures=False,
+    )
     start_ui(g)
     api = api_for(g, b"mhgu::WeaponCustomizationV2", b"WCM2")
     read_actor, read_instance = g.get(api + 4), g.get(api + 8)
@@ -131,16 +135,26 @@ def verify_load_orders(image, tarnished):
         key=lambda name: filenames.get(name, name.replace("-", "_")),
     )
     for order in (by_name, ["sdk", *content, "plugin"], ["plugin", *content, "sdk"]):
-        g = Replay(image, order)
+        g = Replay(image, order, fixtures=False)
         start_ui(g)
         g.check([X, DOWN, A, A], "更换装备")
         assert g.snapshot()[1] == 1
-        g.press(B)
-        for key in ("magnet_spike_4097", "tonfa_4353", "accel_axe_4609", "starter_blade"):
-            # Reload a synthetic hunter with each pack's weapon actually equipped.
-            g.equip_file(key)
+        step(g, L, L)
+        assert "暂无可选项目" in choose(g, "生产武器")
+        step(g, B)
+        assert "暂无适用客制" in choose(g, "装备客制")
+        step(g, B, B)
+        g.save()
+        initial = unpack(g.files[FILE])
+        assert [i["equipment"] for i in initial["instances"]] == [
+            "starter_blade", "starter_head", "starter_chest",
+            "starter_arms", "starter_waist", "starter_legs",
+        ]
+        assert not initial["decorations"]
+        g.select()
+        assert g.snapshot()[1] == 1 and g.snapshot()[-3] == 60
         assert not [msg for _, msg in g.logs if "registration failed" in msg.lower()], g.logs
-        print(f"{len(order)} NROs, switch and three optional content packs:", order)
+        print(f"{len(order)} NROs, Classic weapon plugins and starter-only Newtype:", order)
 
 
 if __name__ == "__main__":

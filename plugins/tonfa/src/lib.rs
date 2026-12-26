@@ -13,7 +13,6 @@ mod fx;
 mod gauge;
 mod media;
 mod motion;
-mod newtype;
 mod piston;
 mod program;
 mod recovery;
@@ -86,8 +85,6 @@ mod entry {
     extern "C" fn register() {
         if let Err(error) = super::register() {
             forge::log::prelude::warn!("Tonfa registration failed: {error:?}");
-        } else {
-            equipment_newtype_api::register_embedded_pack!(crate::newtype::register);
         }
     }
 }

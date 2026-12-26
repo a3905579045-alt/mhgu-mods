@@ -16,8 +16,10 @@ use equipment_newtype_core::{
 use serde_yaml_ng as yaml;
 use std::{collections::BTreeMap, sync::Arc};
 
-const BASE: &str = "../../plugins/equipment-newtype/content/base.yaml";
-const WEAPONS: &str = "../../plugins/equipment-newtype/content/weapons.yaml";
+const BASE: &str = "../../plugins/equipment-newtype/tests/fixtures/base.yaml";
+const WEAPONS: &str = "../../plugins/equipment-newtype/tests/fixtures/weapons.yaml";
+const STARTER: &str = "../../plugins/equipment-newtype/content/base.yaml";
+const CUSTOMIZATIONS: &str = "../../plugins/equipment-newtype/content/weapons.yaml";
 const RUBY: u16 = 1214;
 const ORE: u16 = 318;
 
@@ -30,12 +32,93 @@ fn catalog() -> Catalog {
     let compiled = pack.encode().unwrap();
     let loaded = Pack::read(&compiled).unwrap();
     assert_eq!(loaded, pack);
-    loaded.definitions
+    let mut registry = equipment_newtype_core::pack::Registry::default();
+    registry
+        .register(Pack::compile_file(STARTER).unwrap())
+        .unwrap();
+    registry.register(loaded).unwrap();
+    registry.bind().unwrap()
+}
+
+#[test]
+fn shipped_packs_only_grant_the_starter_and_offer_no_tuning_for_it() {
+    use equipment_newtype_core::{
+        content::{Product, Target},
+        pack::Registry,
+    };
+    let mut registry = Registry::default();
+    for file in [STARTER, CUSTOMIZATIONS] {
+        let pack = Pack::compile_file(file).unwrap();
+        assert_eq!(pack.manifest.version, 1);
+        let bytes = pack.encode().unwrap();
+        assert_eq!(&bytes[..4], b"NTC\x01");
+        registry.register(Pack::read(&bytes).unwrap()).unwrap();
+    }
+    let c = Arc::new(registry.bind().unwrap());
+    assert_eq!(c.equipment.len(), 6);
+    assert!(c.skills.is_empty() && c.series.is_empty() && c.decorations.is_empty());
+    assert!(c.templates.keys().all(|id| matches!(
+        id.as_str(),
+        "melee:sharpness" | "bowgun:mods" | "insect_glaive:kinsect"
+    )));
+    assert!(!c.recipes.is_empty());
+    for recipe in c.recipes.values() {
+        let Product::Augment {
+            equipment,
+            modifiers,
+            ..
+        } = &recipe.product
+        else {
+            panic!("unexpected starter recipe");
+        };
+        assert!(
+            matches!(equipment, Target::With {feature, ..} if matches!(feature.as_str(), "bowgun:mods" | "insect_glaive:kinsect"))
+        );
+        assert!(
+            c.equipment
+                .iter()
+                .all(|(id, def)| !equipment.matches(id, def, modifiers))
+        );
+    }
+    let mut session = Session::open(c, 1, None).unwrap();
+    session.set_place(Place::Village);
+    let mut world = Gu::new();
+    for system in [System::Newtype, System::Classic, System::Newtype] {
+        run(&mut session, &mut world, Switch(system));
+        let saved = session.saved().unwrap();
+        assert_eq!(saved.instances.len(), 6);
+        assert_eq!(saved.outfit.equipped.len(), 6);
+        assert!(saved.decorations.is_empty());
+    }
+    assert_eq!(world.debits, 0);
+}
+
+#[test]
+fn shared_customizations_validate_without_sample_weapons() {
+    let source = read_source(CUSTOMIZATIONS).unwrap();
+    for (field, value) in [
+        ("equipment", "missing"),
+        ("equipment", "{feature: unknown}"),
+        ("equipment", "{feature: 'bowgun:mods', kind: 7}"),
+        ("stat", "{feature: 'bowgun:mods', path: [unknown]}"),
+        ("operations", "[{op: Multiply, value: 2}]"),
+        ("operations", "[{op: Override, value: 3}]"),
+    ] {
+        let mut bad = source.clone();
+        let change = &mut bad["definitions"]["recipes"]["light_barrel_1"]["product"];
+        let update = yaml::from_str(value).unwrap();
+        if field == "equipment" {
+            change[field] = update;
+        } else {
+            change["modifiers"][0][field] = update;
+        }
+        assert!(compile(&bad).is_err(), "{field}: {value}");
+    }
 }
 
 #[test]
 fn equipment_icon_rarity_is_optional_and_survives_pack_roundtrip() {
-    let mut source: yaml::Value = read_source(BASE).unwrap();
+    let mut source: yaml::Value = read_source(STARTER).unwrap();
     assert_eq!(catalog().equipment["starter_head"].rarity, None);
     for value in [1, 11, 0, 12] {
         source["definitions"]["equipment"]["starter_head"]["rarity"] = value.into();
@@ -1612,7 +1695,9 @@ fn content_binary_and_external_schema_binding() {
 fn with_weapons(extra: Option<Pack>) -> Arc<Catalog> {
     let mut registry = equipment_newtype_core::pack::Registry::default();
     for pack in [
+        Pack::compile_file(STARTER).unwrap(),
         Pack::compile_file(BASE).unwrap(),
+        Pack::compile_file(CUSTOMIZATIONS).unwrap(),
         Pack::compile_file(WEAPONS).unwrap(),
     ]
     .into_iter()

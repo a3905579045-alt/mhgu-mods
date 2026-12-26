@@ -1,6 +1,5 @@
-manifest: {namespace: tonfa, version: 1}
+manifest: {namespace: test-tonfa, version: 1}
 definitions:
-  # 专属参数以百分比计，100 表示使用原倍率。
   templates:
     "tonfa:ex":
       registered_kind: 17

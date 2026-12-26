@@ -16,7 +16,7 @@ ABI 使用 `repr(C)`、显式大小和调用期借用。调用方不能保留临
 
 ## 从武器插件登记
 
-参考[穿龙棍入口](../../plugins/tonfa/src/lib.rs)、[构建脚本](../../plugins/tonfa/build.rs)和[内容包](../../plugins/tonfa/newtype.yaml)。在武器插件的 `Cargo.toml` 中添加两项依赖。编译器只在宿主的构建脚本使用。
+[测试清单](../../plugins/equipment-newtype/tests/fixtures/tonfa.yaml)演示了一个注册武器类型的装备、配方和参数模板。实际的穿龙棍、磁斩锤、爆速斧插件只注册 Classic 内容。需要为其他插件接入 Newtype 时，在插件的 `Cargo.toml` 中添加两项依赖。编译器只在宿主构建脚本使用。
 
 ```toml
 [build-dependencies]
@@ -26,7 +26,7 @@ equipment-newtype-api = { path = "../../crates/equipment-newtype-api", features 
 equipment-newtype-api = { path = "../../crates/equipment-newtype-api" }
 ```
 
-1. 在 `build.rs` 的 Switch 构建路径调用 `equipment_newtype_api::build_pack("newtype.yaml");`。可以只写一个文件，也可以将定义分到 `newtype/` 目录的 `*.yaml` 中。示例插件沿用 Cargo 默认的包文件跟踪，首次新增同名目录也会重建。游戏端仍只登记一份 NTC v1。
+1. 在 `build.rs` 的 Switch 构建路径调用 `equipment_newtype_api::build_pack("newtype.yaml");`。可以只写一个文件，也可以将定义分到 `newtype/` 目录的 `*.yaml` 中。沿用 Cargo 默认的包文件跟踪时，首次新增同名目录也会重建。游戏端仍只登记一份 NTC v1。
 2. 在插件 `registry::when_ready` 的初始化函数中完成原有注册，成功后调用 `equipment_newtype_api::register_embedded_pack!();`。服务提前或延后加载均可。主插件没有独立武器列表。
 3. 清单中使用 `model.registered = true`，`kind` 和 `row` 对应已在 SDK 注册的武器类型和装备 ID。每个派生节点有独立的装备 ID、[基础属性 `stats`](../../docs/design/equipment-newtype.md#统一属性) 和 `group`，多个节点可共用同一模型。各包通过 [`craft` 和 `derive`](../../plugins/equipment-newtype/weapons.md#装备分组与派生配方) 声明直接生产和派生，独立提供模板和客制组。
 4. `templates` 的键就是特性 ID。`features` 用同一个键引用模板，直接写字段，例如 `"tonfa:ex": {gain_pct: 120}`。只用默认值时写 `"tonfa:ex": {}`。模板和特性的 `version` 默认都是 1，保留该字段名用于版本匹配。按[字段类型和修改权限](../../docs/design/equipment-newtype.md#特性字段与修改权限)填写 `operations`，例如 `[Add, Override]`，省略或留空即只读。
@@ -38,7 +38,7 @@ equipment-newtype-api = { path = "../../crates/equipment-newtype-api" }
 
 `Region::new` 的模型参数为 `[kind, row]`。注册标志单独传递。各节点的面板值通过当前试穿或生效实例查询，武器没有强化等级。
 
-[绘制接口](src/panel.rs)由可选服务 `equipment-newtype::PanelsV1`（`NUI1`）提供。缺少面板服务时，`panel::register` 返回 `false`，武器和配方仍可使用。插件在原来的初始化函数里调用 `equipment_newtype_api::register_embedded_pack!(crate::newtype::register)`，内容登记成功后才会调用绘制注册函数。示例见[穿龙棍](../../plugins/tonfa/src/newtype.rs)。
+[绘制接口](src/panel.rs)由可选服务 `equipment-newtype::PanelsV1`（`NUI1`）提供。缺少面板服务时，`panel::register` 返回 `false`，武器和配方仍可使用。插件在原来的初始化函数里调用 `equipment_newtype_api::register_embedded_pack!(crate::newtype::register)`，内容登记成功后才会调用绘制注册函数。下面以测试特性为例。
 
 ```rust
 use equipment_newtype_api::panel::{self, Region};

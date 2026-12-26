@@ -4,7 +4,7 @@ use crate::{
     battle::{Effect, Source},
     character::{Id, Instance, Slot},
     feature::{Feature, FeatureTemplate},
-    stat::{Modifier, Stat, Stats, settle},
+    stat::{Modifier, Operation, Stat, Stats, settle},
 };
 use alloc::{
     collections::{BTreeMap, BTreeSet},
@@ -310,11 +310,8 @@ impl Catalog {
                 };
                 let template = self.template(&key.feature)?;
                 let field = template
-                    .field(&key.path)
+                    .writable_field(&key.path, &m.operations)
                     .map_err(|e| format!("{}: {e}", key.feature))?;
-                if !m.operations.iter().all(|op| field.allows(op.kind())) {
-                    return Err(format!("read-only operation {:?}", key.path));
-                }
                 let Some(value) = feature.get(&key.path) else {
                     if optional {
                         continue;
@@ -461,6 +458,32 @@ impl Catalog {
             }
         }
         Ok(returned)
+    }
+
+    // A selector may have no local weapons. Check the schema now, then validate
+    // concrete panels when the registry binds the packs that supply them.
+    fn validate_selector(&self, target: &Target, modifiers: &[Modifier]) -> Result<()> {
+        let Target::With { feature, kind } = target else {
+            return Err("missing equipment".into());
+        };
+        let owner = self.template(feature)?.registered_kind;
+        if owner.is_some() && kind.is_some() && owner != *kind {
+            return Err(format!("武器不支持 {feature}"));
+        }
+        for m in modifiers {
+            m.validate()?;
+            if let Stat::Feature(key) = &m.stat {
+                let field = self
+                    .template(&key.feature)?
+                    .writable_field(&key.path, &m.operations)?;
+                for &op in &m.operations {
+                    if let Operation::Override(n) = op {
+                        field.number(n, &key.path)?;
+                    }
+                }
+            }
+        }
+        Ok(())
     }
 
     fn validate_groups(&self) -> Result<()> {
@@ -670,7 +693,8 @@ impl Catalog {
                         }
                     }
                     if !matched {
-                        return Err(invalid());
+                        self.validate_selector(equipment, modifiers)
+                            .map_err(|e| format!("{id}: {e}"))?;
                     }
                 }
             }

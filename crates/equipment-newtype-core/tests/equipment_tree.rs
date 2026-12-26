@@ -8,16 +8,18 @@ use equipment_newtype_core::{
     view::tree::EquipmentTree,
 };
 
-const BASE: &str = "../../plugins/equipment-newtype/content/base.yaml";
+const BASE: &str = "../../plugins/equipment-newtype/tests/fixtures/base.yaml";
 
 fn catalog() -> Catalog {
     let mut registry = Registry::default();
     for file in [
         BASE,
+        "../../plugins/equipment-newtype/content/base.yaml",
         "../../plugins/equipment-newtype/content/weapons.yaml",
-        "../../plugins/accel-axe/newtype.yaml",
-        "../../plugins/tonfa/newtype.yaml",
-        "../../plugins/magnet-spike/newtype.yaml",
+        "../../plugins/equipment-newtype/tests/fixtures/weapons.yaml",
+        "../../plugins/equipment-newtype/tests/fixtures/accel-axe.yaml",
+        "../../plugins/equipment-newtype/tests/fixtures/tonfa.yaml",
+        "../../plugins/equipment-newtype/tests/fixtures/magnet-spike.yaml",
     ] {
         let pack = Pack::compile_file(file).unwrap();
         assert_eq!(pack.manifest.version, 1);
@@ -203,7 +205,7 @@ fn equipment_groups_are_required_typed_and_checked_across_packs() {
             .contains("conflicting groups")
     );
     let mut c = registry.bind().unwrap();
-    for key in ["missing", "starter_gs", "starter_armor"] {
+    for key in ["missing", "starter_gs", "rathalos_alpha"] {
         c.equipment.get_mut("attack_charm").unwrap().group = key.into();
         assert!(c.validate().unwrap_err().contains("equipment group"));
     }

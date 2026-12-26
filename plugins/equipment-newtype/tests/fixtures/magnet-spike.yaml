@@ -1,6 +1,5 @@
-manifest: {namespace: magnet-spike, version: 1}
+manifest: {namespace: test-magnet-spike, version: 1}
 definitions:
-  # 专属参数以百分比计，100 表示使用原倍率。
   templates:
     "magnet_spike:magnetism":
       registered_kind: 16

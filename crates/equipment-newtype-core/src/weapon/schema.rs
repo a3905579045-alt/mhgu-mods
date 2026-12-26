@@ -3,7 +3,7 @@
 use super::{bow, bowgun, is_melee, kinsect, melody, offhand, phial, sharpness, shelling, special};
 use crate::{
     Result,
-    content::{Catalog, Table},
+    content::{Catalog, Product, Table, Target},
     feature::{FeatureTemplate, Field, FieldKind},
     stat::OperationKind,
 };
@@ -82,11 +82,22 @@ pub(super) fn lookup(id: &str) -> Option<Builtin> {
 }
 
 pub(crate) fn bind_templates(catalog: &mut Catalog) -> Result<()> {
+    let features = catalog.equipment.values().flat_map(|d| d.features.keys());
+    // A shared recipe can be shipped independently of the weapons that use it.
+    let targets = catalog.recipes.values().filter_map(|r| match &r.product {
+        Product::Augment {
+            equipment: Target::With { feature, kind },
+            ..
+        } => Some((feature, *kind)),
+        _ => None,
+    });
     let mut seen = alloc::collections::BTreeSet::new();
-    for name in catalog.equipment.values().flat_map(|d| d.features.keys()) {
-        if seen.insert(name)
-            && let Some(spec) = lookup(name)
-        {
+    for (name, kind) in features.map(|name| (name, None)).chain(targets) {
+        let Some(spec) = lookup(name) else { continue };
+        if kind.is_some() && !(spec.supports)(kind) {
+            return Err(format!("武器不支持 {name}"));
+        }
+        if seen.insert(name) {
             let schema = FeatureTemplate {
                 version: 1,
                 registered_kind: None,

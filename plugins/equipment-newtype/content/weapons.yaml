@@ -1,115 +1,21 @@
 manifest: {namespace: weapons, version: 1}
 definitions:
   recipes:
-    sharp_10:
-      name: 锋利度等级 10
+    scope_1:
+      name: 安装瞄准镜
       cost: {money: 110}
       product:
         kind: augment
-        equipment: {feature: "melee:sharpness"}
-        group: sharp
+        equipment: {feature: "bowgun:mods"}
+        group: scope
         modifiers:
-          - stat: {feature: "melee:sharpness", path: [level]}
-            operations: [{op: Override, value: 10}]
-
-    sharp_12:
-      name: 锋利度等级 12
-      cost: {money: 110}
-      product:
-        kind: augment
-        equipment: {feature: "melee:sharpness"}
-        group: sharp
-        modifiers:
-          - stat: {feature: "melee:sharpness", path: [level]}
-            operations: [{op: Override, value: 12}]
-
-    sharp_remove:
-      name: 锋利度等级
-      product:
-        kind: augment
-        equipment: {feature: "melee:sharpness"}
-        group: sharp
-        modifiers: []
-
-    # 七色锋利度使用各段的累计终点。path 里的数组下标写成字符串。
-    edge_fixed:
-      name: 七色锋利度
-      cost: {money: 110}
-      product:
-        kind: augment
-        equipment: {feature: "melee:sharpness"}
-        group: edge
-        modifiers:
-          - stat: {feature: "melee:sharpness", path: [ends, "0"]}
-            operations: [{op: Override, value: 40}]
-          - stat: {feature: "melee:sharpness", path: [ends, "1"]}
-            operations: [{op: Override, value: 80}]
-          - stat: {feature: "melee:sharpness", path: [ends, "2"]}
-            operations: [{op: Override, value: 145}]
-          - stat: {feature: "melee:sharpness", path: [ends, "3"]}
-            operations: [{op: Override, value: 205}]
-          - stat: {feature: "melee:sharpness", path: [ends, "4"]}
-            operations: [{op: Override, value: 275}]
-          - stat: {feature: "melee:sharpness", path: [ends, "5"]}
-            operations: [{op: Override, value: 355}]
-          - stat: {feature: "melee:sharpness", path: [ends, "6"]}
-            operations: [{op: Override, value: 450}]
-
-    edge_remove:
-      name: 七色锋利度
-      product:
-        kind: augment
-        equipment: {feature: "melee:sharpness"}
-        group: edge
-        modifiers: []
-
-    deviant_1:
-      name: 二名狩技槽加成
-      cost: {money: 110}
-      product:
-        kind: augment
-        equipment: {feature: "native:special"}
-        group: deviant
-        modifiers:
-          - stat: {feature: "native:special", path: [named]}
+          - stat: {feature: "bowgun:mods", path: [scope]}
             operations: [{op: Override, value: 1}]
 
-    deviant_remove:
-      name: 二名加成
+    scope_remove:
+      name: 瞄准镜
       product:
         kind: augment
-        equipment: {feature: "native:special"}
-        group: deviant
-        modifiers: []
-
-    scale:
-      name: 回避回复锋利度
-      cost: {money: 110}
-      product:
-        kind: augment
-        equipment: {feature: "melee:sharpness"}
-        group: special
-        modifiers:
-          - stat: {feature: "native:special", path: [skill]}
-            operations: [{op: Override, value: 1}]
-
-    special_3:
-      name: 狂龙双会心 -20%
-      cost: {money: 110}
-      product:
-        kind: augment
-        equipment: {feature: "native:special"}
-        group: special
-        modifiers:
-          - stat: {feature: "native:special", path: [skill]}
-            operations: [{op: Override, value: 3}]
-          - stat: {feature: "native:special", path: [negative_affinity]}
-            operations: [{op: Override, value: 20}]
-
-    special_remove:
-      name: 固有效果
-      product:
-        kind: augment
-        equipment: {feature: "native:special"}
-        group: special
+        equipment: {feature: "bowgun:mods"}
+        group: scope
         modifiers: []

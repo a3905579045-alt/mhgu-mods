@@ -1,6 +1,6 @@
 # equipment-newtype-core
 
-[装备设计](../../docs/design/equipment-newtype.md) · [插件与回放](../../plugins/equipment-newtype/README.md) · [示例清单](../../plugins/equipment-newtype/content/)
+[装备设计](../../docs/design/equipment-newtype.md) · [插件与回放](../../plugins/equipment-newtype/README.md) · [随包清单](../../plugins/equipment-newtype/content/)
 
 宿主工具与 ARM 插件共用定义、校验和结算代码。默认启用的 `compiler` 特性供宿主把 YAML 清单编译为 NTC v1。游戏插件通过 `default-features = false` 使用 `no_std + alloc` 核心，只读取编译包。
 
@@ -75,11 +75,11 @@
 
 `Battle::advance` 按 GU 的 60 Hz 时间单位累计 `while.after_draw.seconds`，5 秒对应 300 单位。重复拔刀通知与模型重绑不重置时间。`element_damage_bonus` 以整数百分比提供给命中结算，定时条件不能修改缓存面板。外观不能提供战斗加成。
 
-匠珠与匠珠Ⅱ使用 GU 技能 84、83，由原版 `0xE1EEC` 在基础锋利度等级上加 1、2，最高 12 级。七色累计终点仍由武器客制提供。
+测试清单中的匠珠与匠珠Ⅱ使用 GU 技能 84、83，由原版 `0xE1EEC` 在基础锋利度等级上加 1、2，最高 12 级。七色累计终点仍由武器客制提供。
 
 ## 离线验收
 
-从仓库根目录运行全部核心测试，或用 `nt03` 等编号筛选[流程用例](tests/flow.rs)。
+从仓库根目录运行全部核心测试，或用 `nt03` 等编号筛选[流程用例](tests/flow.rs)。[随包内容](../../plugins/equipment-newtype/content/)单独检查初始六件装备和按特性匹配的客制。[测试清单](../../plugins/equipment-newtype/tests/fixtures/)提供装备树、技能、珠子和外部特性样例。
 
 ```sh
 cargo test --offline --manifest-path crates/equipment-newtype-core/Cargo.toml
