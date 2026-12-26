@@ -1,8 +1,7 @@
-use alloc::boxed::Box;
-use alloc::collections::BTreeMap;
-use alloc::format;
-use alloc::string::String;
-use alloc::vec::Vec;
+//! Feature schemas validate content and control which fields a modifier may edit.
+use crate::{Result, stat::OperationKind};
+use alloc::{boxed::Box, collections::BTreeMap, format, string::String, vec::Vec};
+use core::fmt::{Arguments, Display};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -25,6 +24,32 @@ pub struct Feature {
     pub data: Value,
 }
 
+// Both lookups walk literal keys. Only an array interprets a segment as an index.
+macro_rules! at_path {
+    ($root:expr, $path:expr, $get:ident) => {
+        $path.iter().try_fold($root, |node, segment| match node {
+            Value::Object(map) => map.$get(segment),
+            Value::Array(items) => items.$get(segment.parse::<usize>().ok()?),
+            _ => None,
+        })
+    };
+}
+
+impl Feature {
+    pub(crate) fn get(&self, path: &[String]) -> Option<&Value> {
+        at_path!(&self.data, path, get)
+    }
+
+    /// The complete template was checked at binding. Modifiers only replace numeric leaves.
+    pub(crate) fn set(&mut self, path: &[String], field: &Field, value: i32) -> Result<()> {
+        let node = at_path!(&mut self.data, path, get_mut).ok_or("missing field")?;
+        let mut next = Value::from(value);
+        validate_field(field, &mut next, format_args!("{path:?}"), &mut |_, _| true)?;
+        *node = next;
+        Ok(())
+    }
+}
+
 fn v1() -> u32 {
     1
 }
@@ -43,7 +68,7 @@ pub struct Field {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default: Option<Value>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub operations: Vec<String>,
+    pub operations: Vec<OperationKind>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -96,97 +121,68 @@ fn is_false(value: &bool) -> bool {
     !*value
 }
 
-fn join_path(prefix: &str, segment: &str) -> String {
-    if prefix.is_empty() {
-        String::from(segment)
-    } else {
-        format!("{prefix}.{segment}")
-    }
-}
-
 impl Field {
     pub fn is_leaf(&self) -> bool {
-        matches!(
+        !matches!(
             self.kind,
-            FieldKind::Int { .. }
-                | FieldKind::Float { .. }
-                | FieldKind::Bool
-                | FieldKind::String { .. }
-                | FieldKind::Enum { .. }
+            FieldKind::Object { .. } | FieldKind::Array { .. } | FieldKind::Map { .. }
         )
     }
 
-    pub fn allows(&self, operation: &str) -> bool {
+    pub fn allows(&self, operation: OperationKind) -> bool {
         matches!(self.kind, FieldKind::Int { .. } | FieldKind::Float { .. })
-            && self.operations.iter().any(|op| op.as_str() == operation)
+            && self.operations.contains(&operation)
     }
 }
 
 impl FeatureTemplate {
-    pub fn validate(&self, feature: &mut Feature) -> Result<(), String> {
-        self.validate_inner(feature, None)
-    }
-
-    pub fn validate_with_refs<F>(
-        &self,
-        feature: &mut Feature,
-        mut check_ref: F,
-    ) -> Result<(), String>
-    where
-        F: FnMut(&str, &str) -> bool,
-    {
-        self.validate_inner(feature, Some(&mut check_ref))
-    }
-
-    pub fn field(&self, path: &[String]) -> Result<&Field, String> {
-        let Some((first, rest)) = path.split_first() else {
-            return Err(String::from("field path must not be empty"));
-        };
-
-        let mut current = self
+    pub fn field(&self, path: &[String]) -> Result<&Field> {
+        let (first, rest) = path.split_first().ok_or("field path must not be empty")?;
+        let mut field = self
             .fields
             .get(first)
             .ok_or_else(|| format!("unknown field '{first}'"))?;
-        let mut walked = first.clone();
-
-        for segment in rest {
-            current = match &current.kind {
+        for (i, key) in rest.iter().enumerate() {
+            let prefix = || path[..=i].join(".");
+            field = match &field.kind {
                 FieldKind::Object { fields } => fields
-                    .get(segment)
-                    .ok_or_else(|| format!("{walked}: unknown field '{segment}'"))?,
-                FieldKind::Map { value, .. } => {
-                    if segment.is_empty() {
-                        return Err(format!("{walked}: map key must not be empty"));
-                    }
-                    value.as_ref()
+                    .get(key)
+                    .ok_or_else(|| format!("{}: unknown field '{key}'", prefix()))?,
+                FieldKind::Map { value, .. } if !key.is_empty() => value,
+                FieldKind::Map { .. } => {
+                    return Err(format!("{}: map key must not be empty", prefix()));
                 }
                 FieldKind::Array { items, .. } => {
-                    segment
-                        .parse::<usize>()
-                        .map_err(|_| format!("{walked}: invalid array index '{segment}'"))?;
-                    items.as_ref()
+                    key.parse::<usize>()
+                        .map_err(|_| format!("{}: invalid array index '{key}'", prefix()))?;
+                    items
                 }
                 _ => {
                     return Err(format!(
-                        "{walked}: cannot traverse into leaf field with '{segment}'"
+                        "{}: cannot traverse into leaf field with '{key}'",
+                        prefix()
                     ));
                 }
             };
-            walked = join_path(&walked, segment);
         }
-
-        if !current.is_leaf() {
-            return Err(format!("{walked}: path does not point to a leaf field"));
+        if !field.is_leaf() {
+            return Err(format!(
+                "{}: path does not point to a leaf field",
+                path.join(".")
+            ));
         }
-
-        Ok(current)
+        Ok(field)
     }
 
-    fn validate_inner(
+    pub fn validate(&self, feature: &mut Feature) -> Result<()> {
+        self.validate_with_refs(feature, |_, _| true)
+    }
+
+    pub fn validate_with_refs(
         &self,
         feature: &mut Feature,
-        mut check_ref: Option<RefValidator<'_>>,
-    ) -> Result<(), String> {
+        mut check_ref: impl FnMut(&str, &str) -> bool,
+    ) -> Result<()> {
         if feature.version != self.version {
             return Err(format!(
                 "feature version mismatch (expected {}, got {})",
@@ -194,13 +190,14 @@ impl FeatureTemplate {
             ));
         }
 
-        let mut data = feature.data.clone();
-        let Some(root) = data.as_object_mut() else {
-            return Err("feature data must be a JSON object".into());
-        };
-
-        validate_object(&self.fields, root, "", &mut check_ref)?;
-        feature.data = data;
+        // Commit defaults only after the complete value, including references, is valid.
+        let mut root = feature
+            .data
+            .as_object()
+            .ok_or("feature data must be a JSON object")?
+            .clone();
+        validate_object(&self.fields, &mut root, format_args!(""), &mut check_ref)?;
+        feature.data = Value::Object(root);
         Ok(())
     }
 }
@@ -208,68 +205,63 @@ impl FeatureTemplate {
 fn check_reference(
     ref_kind: &str,
     key: &str,
-    path: &str,
-    check_ref: &mut Option<RefValidator<'_>>,
-) -> Result<(), String> {
+    path: Arguments<'_>,
+    check_ref: RefValidator<'_>,
+) -> Result<()> {
     if key.is_empty() {
         return Err(format!(
             "{path}: reference key for '{ref_kind}' must not be empty"
         ));
     }
-    if let Some(check) = check_ref.as_deref_mut()
-        && !check(ref_kind, key)
-    {
+    if !check_ref(ref_kind, key) {
         return Err(format!("{path}: unknown {ref_kind} '{key}'"));
     }
     Ok(())
 }
 
+// Build paths lazily so valid features never allocate diagnostic strings.
 fn validate_object(
     fields: &BTreeMap<String, Field>,
     map: &mut Map<String, Value>,
-    path: &str,
-    check_ref: &mut Option<RefValidator<'_>>,
-) -> Result<(), String> {
+    prefix: Arguments<'_>,
+    check_ref: RefValidator<'_>,
+) -> Result<()> {
     for key in map.keys() {
         if !fields.contains_key(key) {
-            let field_path = join_path(path, key);
-            return Err(format!("{field_path}: unexpected field"));
+            return Err(format!("{prefix}{key}: unexpected field"));
         }
     }
 
     for (name, field) in fields {
-        let field_path = join_path(path, name);
-        if !map.contains_key(name.as_str()) {
-            if let Some(default_val) = &field.default {
-                map.insert(name.clone(), default_val.clone());
-            } else if field.required {
-                return Err(format!("{field_path}: missing required field"));
-            } else {
-                continue;
-            }
-        }
-        if let Some(val) = map.get_mut(name.as_str()) {
-            validate_field(field, val, &field_path, check_ref)?;
-        }
+        let value = match map.get_mut(name) {
+            Some(value) => value,
+            None => match &field.default {
+                Some(default) => map.entry(name.clone()).or_insert_with(|| default.clone()),
+                None if field.required => {
+                    return Err(format!("{prefix}{name}: missing required field"));
+                }
+                None => continue,
+            },
+        };
+        validate_field(field, value, format_args!("{prefix}{name}"), check_ref)?;
     }
-
     Ok(())
 }
 
-fn validate_range<T: PartialOrd + core::fmt::Display>(
-    path: &str,
+fn validate_range<T: PartialOrd + Display>(
+    path: Arguments<'_>,
     label: &str,
     value: T,
-    min: &Option<T>,
-    max: &Option<T>,
-) -> Result<(), String> {
+    min: Option<T>,
+    max: Option<T>,
+) -> Result<()> {
     if let Some(min) = min
-        && value < *min
+        && value < min
     {
         return Err(format!("{path}: {label} {value} is less than min {min}"));
     }
     if let Some(max) = max
-        && value > *max
+        && value > max
     {
         return Err(format!("{path}: {label} {value} is greater than max {max}"));
     }
@@ -279,81 +271,64 @@ fn validate_range<T: PartialOrd + core::fmt::Display>(
 fn validate_field(
     field: &Field,
     value: &mut Value,
-    path: &str,
-    check_ref: &mut Option<RefValidator<'_>>,
-) -> Result<(), String> {
+    path: Arguments<'_>,
+    check_ref: RefValidator<'_>,
+) -> Result<()> {
+    let expected = |ty: &str| format!("{path}: expected {ty}");
     match &field.kind {
         FieldKind::Int { min, max } => {
-            let Some(v) = value.as_i64() else {
-                return Err(format!("{path}: expected integer"));
-            };
-            validate_range(path, "value", v, min, max)
+            let n = value.as_i64().ok_or_else(|| expected("integer"))?;
+            validate_range(path, "value", n, *min, *max)
         }
         FieldKind::Float { min, max } => {
-            let Some(v) = value.as_f64() else {
-                return Err(format!("{path}: expected number"));
-            };
-            validate_range(path, "value", v, min, max)
+            let n = value.as_f64().ok_or_else(|| expected("number"))?;
+            validate_range(path, "value", n, *min, *max)
         }
-        FieldKind::Bool => {
-            if value.is_boolean() {
-                Ok(())
-            } else {
-                Err(format!("{path}: expected boolean"))
-            }
-        }
+        FieldKind::Bool if value.is_boolean() => Ok(()),
+        FieldKind::Bool => Err(expected("boolean")),
         FieldKind::String { reference } => {
-            let Some(s) = value.as_str() else {
-                return Err(format!("{path}: expected string"));
-            };
-            if let Some(ref_kind) = reference {
-                check_reference(ref_kind, s, path, check_ref)?;
+            let s = value.as_str().ok_or_else(|| expected("string"))?;
+            if let Some(kind) = reference {
+                check_reference(kind, s, path, check_ref)?;
             }
             Ok(())
         }
         FieldKind::Enum { values } => {
-            let Some(s) = value.as_str() else {
-                return Err(format!("{path}: expected enum string"));
-            };
-            if values.iter().any(|allowed| allowed.as_str() == s) {
+            let s = value.as_str().ok_or_else(|| expected("enum string"))?;
+            if values.iter().any(|allowed| allowed == s) {
                 Ok(())
             } else {
                 Err(format!("{path}: invalid enum value '{s}'"))
             }
         }
         FieldKind::Object { fields } => {
-            let Some(map) = value.as_object_mut() else {
-                return Err(format!("{path}: expected object"));
-            };
-            validate_object(fields, map, path, check_ref)
+            let map = value.as_object_mut().ok_or_else(|| expected("object"))?;
+            validate_object(fields, map, format_args!("{path}."), check_ref)
         }
         FieldKind::Array { items, min, max } => {
-            let Some(arr) = value.as_array_mut() else {
-                return Err(format!("{path}: expected array"));
-            };
-            validate_range(path, "array length", arr.len(), min, max)?;
-            for (idx, elem) in arr.iter_mut().enumerate() {
-                let elem_path = format!("{path}[{idx}]");
-                validate_field(items, elem, &elem_path, check_ref)?;
+            let array = value.as_array_mut().ok_or_else(|| expected("array"))?;
+            validate_range(path, "array length", array.len(), *min, *max)?;
+            for (i, item) in array.iter_mut().enumerate() {
+                validate_field(items, item, format_args!("{path}[{i}]"), check_ref)?;
             }
             Ok(())
         }
         FieldKind::Map {
             key,
-            value: value_schema,
+            value: entry,
             min,
             max,
         } => {
-            let Some(map) = value.as_object_mut() else {
-                return Err(format!("{path}: expected map object"));
-            };
-            validate_range(path, "map length", map.len(), min, max)?;
-            for (entry_key, entry_val) in map.iter_mut() {
-                let entry_path = join_path(path, entry_key);
-                if let Some(ref_kind) = key {
-                    check_reference(ref_kind, entry_key, &entry_path, check_ref)?;
+            let map = value
+                .as_object_mut()
+                .ok_or_else(|| expected("map object"))?;
+            validate_range(path, "map length", map.len(), *min, *max)?;
+            for (name, item) in map.iter_mut() {
+                let child = format_args!("{path}.{name}");
+                if let Some(kind) = key {
+                    check_reference(kind, name, child, check_ref)?;
                 }
-                validate_field(value_schema, entry_val, &entry_path, check_ref)?;
+                validate_field(entry, item, child, check_ref)?;
             }
             Ok(())
         }
@@ -433,16 +408,15 @@ mod tests {
             .unwrap();
 
         let mut bad_ref = sample_ammo();
-        bad_ref.data["ammo"]
-            .as_object_mut()
-            .unwrap()
-            .insert(String::from("dragon_2"), json!({ "capacity": 2 }));
+        bad_ref.data["ammo"]["unknown"] = json!({ "capacity": 2 });
+        let original = bad_ref.clone();
         let err = template
             .validate_with_refs(&mut bad_ref, |kind, key| {
                 kind == "ammo_id" && registered.contains(&key)
             })
             .unwrap_err();
-        assert!(err.contains("dragon_2"));
+        assert!(err.contains("ammo.unknown: unknown ammo_id"));
+        assert_eq!(bad_ref, original);
     }
 
     #[test]
@@ -452,17 +426,17 @@ mod tests {
         let capacity = template
             .field(&path(&["ammo", "normal_2", "capacity"]))
             .unwrap();
-        assert!(capacity.allows("Add"));
-        assert!(capacity.allows("Override"));
-        assert!(!capacity.allows("Multiply"));
+        assert!(capacity.allows(OperationKind::Add));
+        assert!(capacity.allows(OperationKind::Override));
+        assert!(!capacity.allows(OperationKind::Multiply));
 
         let enabled = template
             .field(&path(&["ammo", "normal_2", "enabled"]))
             .unwrap();
-        assert!(!enabled.allows("Override"));
+        assert!(!enabled.allows(OperationKind::Override));
 
         let reload_speed = template.field(&path(&["reload_speed"])).unwrap();
-        assert!(!reload_speed.allows("Add"));
+        assert!(!reload_speed.allows(OperationKind::Add));
 
         assert!(template.field(&[]).is_err());
         assert!(template.field(&path(&["ammo"])).is_err());
@@ -474,6 +448,74 @@ mod tests {
                 .is_err()
         );
         assert!(template.field(&path(&["reload_speed", "extra"])).is_err());
+    }
+
+    #[test]
+    fn permissions_keep_the_v1_names_and_reject_typos() {
+        use crate::stat::{Operation, Ratio};
+        let operations = [
+            Operation::Add(1),
+            Operation::Multiply(Ratio::new(3, 2).unwrap()),
+            Operation::AddAfterMul(2),
+            Operation::Override(4),
+            Operation::Remove,
+        ];
+        let names = ["Add", "Multiply", "AddAfterMul", "Override", "Remove"];
+        let field: Field =
+            serde_json::from_value(json!({"type":"int", "operations":names})).unwrap();
+        assert_eq!(field.operations, operations.map(Operation::kind));
+        assert_eq!(
+            serde_json::to_value(&field).unwrap()["operations"],
+            json!(names)
+        );
+        assert_eq!(
+            serde_cbor::to_vec(&field.operations).unwrap(),
+            serde_cbor::to_vec(&names).unwrap()
+        );
+        assert!(
+            serde_json::from_value::<Field>(json!({"type":"int", "operations":["Overide"]}))
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn modifiers_follow_literal_map_keys_and_check_the_final_array_value() {
+        use crate::{
+            content::Catalog,
+            stat::{FeatureStatKey, Modifier, Operation, Stat, Stats},
+        };
+        let mut catalog = Catalog::default();
+        let template: FeatureTemplate = serde_json::from_value(json!({"fields":{
+            "a/b~c.d": {"type":"map", "value":{"type":"array", "items":{
+                "type":"int", "min":1, "max":9, "operations":["Add"]
+            }}}
+        }}))
+        .unwrap();
+        let mut feature: Feature =
+            serde_json::from_value(json!({"a/b~c.d":{"01":[1, 8], "1":[1, 2]}})).unwrap();
+        template.validate(&mut feature).unwrap();
+        catalog.templates.insert("test:table".into(), template);
+        let mut features = BTreeMap::from([(String::from("test:table"), feature)]);
+        let mut stats = Stats::new();
+        let change = |index: &str, amount| Modifier {
+            stat: Stat::Feature(FeatureStatKey {
+                feature: "test:table".into(),
+                path: path(&["a/b~c.d", "01", index]),
+            }),
+            operations: alloc::vec![Operation::Add(amount)],
+        };
+        let mut apply = |changes: &[Modifier], optional| {
+            catalog.apply(&mut stats, &mut features, changes, optional)
+        };
+        assert!(!apply(&[change("2", 1)], true).unwrap());
+        assert!(apply(&[change("2", 1)], false).is_err());
+        assert!(apply(&[change("1", 3), change("1", -2)], false).unwrap());
+        assert!(apply(&[change("1", 1)], false).is_err());
+        assert!(stats.is_empty());
+        assert_eq!(
+            features["test:table"].data,
+            json!({"a/b~c.d":{"01":[1, 9], "1":[1, 2]}})
+        );
     }
 
     #[test]
@@ -505,7 +547,8 @@ mod tests {
         assert!(template.validate(&mut extra_nested).is_err());
 
         let mut atomic = sample_ammo();
-        atomic.data["ammo"]["normal_2"]["capacity"] = json!(0);
+        // "ammo" receives defaults before the later "recoil" field fails validation.
+        atomic.data["recoil"] = json!(6);
         let before = atomic.data.clone();
         assert!(template.validate(&mut atomic).is_err());
         assert_eq!(atomic.data, before);
@@ -562,12 +605,13 @@ mod tests {
             })
             .unwrap();
         assert_eq!(feature.data["levels"][0]["multiplier"], json!(1.0));
+        assert_eq!(feature.data["levels"][1]["multiplier"], json!(1.5));
 
         let mult_field = template
             .field(&path(&["levels", "0", "multiplier"]))
             .unwrap();
-        assert!(mult_field.allows("Multiply"));
-        assert!(!mult_field.allows("Add"));
+        assert!(mult_field.allows(OperationKind::Multiply));
+        assert!(!mult_field.allows(OperationKind::Add));
         assert!(
             template
                 .field(&path(&["levels", "bad", "multiplier"]))
@@ -581,7 +625,8 @@ mod tests {
 
         let mut bad_float = feature.clone();
         bad_float.data["levels"][1]["multiplier"] = json!(2.5);
-        assert!(template.validate(&mut bad_float).is_err());
+        let err = template.validate(&mut bad_float).unwrap_err();
+        assert!(err.starts_with("levels[1].multiplier:"));
 
         let mut empty_arr = feature.clone();
         empty_arr.data["levels"] = json!([]);

@@ -207,7 +207,7 @@ impl Target {
                         Stat::Feature(path) => def
                             .features
                             .get(&path.feature)
-                            .is_some_and(|f| field_at(&f.data, &path.path).is_some()),
+                            .is_some_and(|f| f.get(&path.path).is_some()),
                         _ => true,
                     })
                     && kind.is_none_or(|k| def.model.is_some_and(|model| model.kind == k))
@@ -299,7 +299,7 @@ impl Catalog {
         optional: bool,
     ) -> Result<bool> {
         let mut applied = Vec::new();
-        let mut changed = BTreeSet::new();
+        let mut edits = BTreeMap::new();
         for m in modifiers {
             if let Stat::Feature(key) = &m.stat {
                 let Some(feature) = features.get(&key.feature) else {
@@ -312,10 +312,10 @@ impl Catalog {
                 let field = template
                     .field(&key.path)
                     .map_err(|e| format!("{}: {e}", key.feature))?;
-                if !m.operations.iter().all(|op| field.allows(op.name())) {
+                if !m.operations.iter().all(|op| field.allows(op.kind())) {
                     return Err(format!("read-only operation {:?}", key.path));
                 }
-                let Some(value) = field_at(&feature.data, &key.path) else {
+                let Some(value) = feature.get(&key.path) else {
                     if optional {
                         continue;
                     }
@@ -326,7 +326,7 @@ impl Catalog {
                     .and_then(|v| i32::try_from(v).ok())
                     .ok_or("expected integer field")?;
                 stats.insert(m.stat.clone(), n);
-                changed.insert(&key.feature);
+                edits.insert(&m.stat, (key, field));
             }
             applied.push(m);
         }
@@ -334,45 +334,16 @@ impl Catalog {
             return Ok(false);
         }
         *stats = settle(stats, applied)?;
-        for (stat, &value) in stats.iter() {
-            if let Stat::Feature(key) = stat {
+        let changed = !edits.is_empty();
+        for (stat, (key, field)) in edits {
+            if let Some(value) = stats.remove(stat) {
                 let feature = features.get_mut(&key.feature).ok_or("missing feature")?;
-                let mut node = &mut feature.data;
-                for name in &key.path {
-                    node = if node.is_array() {
-                        node.get_mut(name.parse::<usize>().map_err(|_| "expected array index")?)
-                    } else {
-                        node.get_mut(name)
-                    }
-                    .ok_or("missing field")?;
-                }
-                *node = value.into();
+                feature.set(&key.path, field, value)?;
             }
         }
-        for &name in &changed {
-            let feature = features.get_mut(name).ok_or("missing feature")?;
-            self.template(name)?.validate(feature)?;
-        }
-        stats.retain(|k, _| !matches!(k, Stat::Feature(_)));
-        Ok(!changed.is_empty())
+        Ok(changed)
     }
-}
 
-fn field_at<'a>(
-    mut value: &'a serde_json::Value,
-    path: &[String],
-) -> Option<&'a serde_json::Value> {
-    for name in path {
-        value = if value.is_array() {
-            value.get(name.parse::<usize>().ok()?)?
-        } else {
-            value.get(name)?
-        };
-    }
-    Some(value)
-}
-
-impl Catalog {
     pub fn from_json(bytes: &[u8]) -> Result<Self> {
         let mut catalog: Self = crate::pack::parse_json(bytes)?;
         crate::weapon::bind_templates(&mut catalog)?;

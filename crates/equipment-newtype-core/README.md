@@ -4,7 +4,8 @@
 
 独立的 `no_std + alloc` 计算库。宿主工具与 ARM 插件使用同一套定义和结算代码，无需连接游戏进程。
 
-- [内容](src/content.rs)和[特性](src/feature.rs)定义装备、孔位、珠子、技能、系列、配方和特性 Schema。普通装备可只提供基础面板。仅防具使用 `armor_growth`，第一个元素是 Lv.2 相对基础值的累计变化。
+- [内容](src/content.rs)定义装备、孔位、珠子、技能、系列和配方。普通装备可只提供基础面板。仅防具使用 `armor_growth`，第一个元素是 Lv.2 相对基础值的累计变化。
+- [特性模板](src/feature.rs)在绑定时校验整项特性并补齐默认值。`Field::allows` 用 [`OperationKind`](src/stat.rs) 检查[字段权限](../../docs/design/equipment-newtype.md#特性字段与修改权限)。配方匹配、读取与写回共用路径规则。结算后只校验改动字段的最终值，武器组合约束仍由 `Weapon::resolve` 检查。
 - 装备与装饰品的 [`stats` 读写](src/content/base_stats.rs)共用[清单格式](../../docs/design/equipment-newtype.md#统一属性)，编译后统一为 `Stats`。普通孔按稳定编号填写 1–4 级，特殊范围、类别限制和预留孔使用 [`socket_rules`](../../docs/design/equipment-newtype.md#装饰品孔位)。[基础属性测试](tests/base_stats.rs)覆盖 JSON 和 NTC v1 往返、孔位强化与客制。
 - [武器结算](src/weapon/mod.rs)只读取本体及当前候选的特性。每个功能模块定义 ID、字段范围、默认值、组合校验和结算类型。[模板入口](src/weapon/schema.rs)按 ID 选择适用的武器和字段，只为清单用到的内建特性建立模板。
 - `Weapon` 分开保存固有效果、锋利度、副手属性和扩展参数。`WeaponKind` 表示当前武器的专属数据，炮击、斧瓶、旋律、猎虫、弓和弩炮各有自己的字段。主手属性仍来自 `Stats`。例如[弩炮](src/weapon/bowgun.rs)用空槽、已配置但未解锁、可用三种状态保留弹仓信息。显示与 GU 写入见[插件的同名模块](../../plugins/equipment-newtype/src/features/bowgun.rs)，字段与客制示例见[武器配置](../../plugins/equipment-newtype/weapons.md)。

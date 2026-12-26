@@ -73,6 +73,7 @@
 | --- | --- | --- |
 | `Stat` | 可指定修改目标的单项数值 | 攻击力、火属性值、看破等级、单个孔位等级、特定弹种的装填数 |
 | `Stats` | 按属性索引的整数值 | 攻击力 280、会心率 10% |
+| `OperationKind` | 模板允许的操作种类 | `Add`、`Override` |
 | `Operation` | 对数值执行的一项操作 | 增加 10 点、乘以 1.1 |
 | `Modifier` | 对同一个 `Stat` 的一组操作，供防具强化、客制与技能效果共用 | 攻击力先加 20 点，再提高 10% |
 | `Feature` | 由插件定义的结构化数据和专属机制 | 弹种表、锋利度曲线、旋律组合 |
@@ -121,7 +122,7 @@ enum Operation { Add(i32), Multiply(Ratio), AddAfterMul(i32), Override(i32), Rem
 | 属性攻击、异常蓄积 | `Add`、`Multiply`、`AddAfterMul`、`Override`、`Remove` |
 | 本件提供的技能等级 | `Add`、`Override`、`Remove` |
 | 单个装饰品孔位的等级 | `Add`、`Override`、`Remove`，在校验镶嵌之前结算 |
-| 特性字段 | 以字段声明的允许列表为准，默认只读 |
+| [特性字段](#特性字段与修改权限) | 按字段的 `operations` 授权，默认只读。修改目标值须为 `i32` 可表示的整数 |
 
 [预编译清单](aot-and-cache.md#数据预编译)时按目标和单位逐项校验操作，生成实例或应用效果时再按实际装备检查适用性。技能和孔位等级用 `Add` 增减，不能使用 `Multiply` 或 `AddAfterMul`。移除某个技能只影响本件装备提供的等级。
 
@@ -258,8 +259,18 @@ Modifier::new(Stat::Attack)
 1. 原版武器直接引用[内建特性](../../plugins/equipment-newtype/weapons.md)。同一件装备可以组合本类可用的多个特性。不同来源的武器类型编号可重叠，`model.registered` 区分注册类型和 GU 类别。
 2. 扩展武器通过自己的 [newtype.json](../../plugins/tonfa/newtype.json) 提供装备节点、分组、派生与生产配方、特性模板及参数名。通过[装备内容 API](../../crates/equipment-newtype-api/README.md) 在 SDK 注册成功后登记包，支持先于或晚于 Newtype 启动。缺少内容时保留存档中的实例与客制。
 3. 结算顺序为节点基础值、实例修改和各组客制、配装与技能。存档中的 `tuning` 以组名保存有效操作，清空一组时不改动其他组。配方省略 `group` 时使用 `default` 组。预览使用同一结算函数，确认后才提交。
-4. `templates` 的键用作特性 ID。装备在 `features` 的同名对象中直接填写字段。模板和特性默认 v1，字段的 `operations` 默认留空，表示只读。模板用 `registered_kind` 限定所属类型。插件为整数字段声明四字节 `parameter` 与显示名 `label`，角色绑定时由插件读取参数并执行自身规则。GU SDK 只传递键值并提供原生入口。战斗中无需反复解释 Schema。
+4. `templates` 的键用作特性 ID。装备在 `features` 的同名对象中直接填写字段。模板和特性默认 v1。模板用 `registered_kind` 限定所属类型。插件为顶层整数字段声明四字节 `parameter` 与显示名 `label`，角色绑定时由插件读取参数并执行自身规则。GU SDK 只传递键值并提供原生入口。
 5. 内建面板用当前候选的结算值生成摘要与专页。弹表和扩展模板的嵌套值按字段路径比较。插件可以[登记专用面板](../../crates/equipment-newtype-api/README.md#武器专用面板)。
+
+### 特性字段与修改权限
+
+[字段模板](../../crates/equipment-newtype-core/src/feature.rs)支持 `int`、`float`、`bool`、`string`、`enum`、`object`、`array` 和 `map`。缺省字段使用 `default`，没有默认值的必填字段必须提供。校验器可按字符串的 `ref` 和映射的 `key` 检查引用。整项特性校验通过后才写入默认值。
+
+数值字段的 `operations` 填写[操作名称](#实例属性操作)，省略或留空即只读。拼错名称会在读取模板时报错。内建特性开放的字段允许 `Add` 和 `Override`。
+
+`float` 支持小数、默认值和范围校验。客制与技能只能修改 `i32` 范围内的整数值。以 `1.5` 为目标值会报错，向整数目标应用 `Multiply` 时仍可使用 `1.5` 作为倍率。
+
+`path` 中每段都是字符串。对象和映射按原键查找，数组按从 0 开始的下标查找。同一阶段对一个字段的操作合并后检查最终值，武器仍需通过各特性之间的组合校验。
 
 ### 轻弩弹种表
 
@@ -278,7 +289,7 @@ Modifier::new(Stat::Attack)
 }
 ```
 
-例如客制让通常弹 Lv.2 的装填数增加两发，实例只需保存一条 `Modifier`。字段 Schema 的 `operations` 列出允许的操作名称，`Modifier` 的 `operations` 记录实际获得的操作及数值。
+例如客制让通常弹 Lv.2 的装填数增加两发，实例只需保存一条 `Modifier`，其中 `operations` 记录实际获得的操作及数值。
 
 ```json
 {

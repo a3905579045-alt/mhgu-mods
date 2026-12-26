@@ -29,7 +29,7 @@ equipment-newtype-api = { path = "../../crates/equipment-newtype-api" }
 1. 在 `build.rs` 的 Switch 构建路径调用 `equipment_newtype_api::build_pack("newtype.json");`。修改清单时 Cargo 会重建嵌入包。
 2. 在插件 `registry::when_ready` 的初始化函数中完成原有注册，成功后调用 `equipment_newtype_api::register_embedded_pack!();`。服务提前或延后加载均可。主插件没有独立武器列表。
 3. 清单中使用 `model.registered = true`，`kind` 和 `row` 对应已在 SDK 注册的武器类型和装备 ID。每个派生节点有独立的装备 ID、[基础属性 `stats`](../../docs/design/equipment-newtype.md#统一属性) 和 `group`，多个节点可共用同一模型。各包通过 [`craft` 和 `derive`](../../plugins/equipment-newtype/weapons.md#装备分组与派生配方) 声明直接生产和派生，独立提供模板和客制组。
-4. `templates` 的键就是特性 ID。`features` 用同一个键引用模板，直接写字段，例如 `"tonfa:ex": {"gain_pct": 120}`。只用默认值时写 `"tonfa:ex": {}`。模板和特性的 `version` 默认都是 1，保留该字段名用于版本匹配。字段的 `operations` 列出允许的修改操作，省略或留空即只读。
+4. `templates` 的键就是特性 ID。`features` 用同一个键引用模板，直接写字段，例如 `"tonfa:ex": {"gain_pct": 120}`。只用默认值时写 `"tonfa:ex": {}`。模板和特性的 `version` 默认都是 1，保留该字段名用于版本匹配。按[字段类型和修改权限](../../docs/design/equipment-newtype.md#特性字段与修改权限)填写 `operations`，例如 `["Add", "Override"]`，省略或留空即只读。
 5. 特性模板的 `registered_kind` 指定所属类型。顶层整数字段可填 `label` 与四字节可打印 ASCII `parameter`。每把武器最多导出 8 个不同的键，值须能表示为 `i32`。插件在创建本机武器状态时调用 `mhgu_sdk::equipment_session::parameter(actor, *b"TFEX")` 等查询。未绑定时返回 `None`，插件自行使用原值。参数单位、默认值和动作规则均由武器插件定义。
 
 使用 1% 至 500% 且缺省为 100% 的倍率时，可用 `Percent::new(*b"TFEX", "EX")` 在武器插件中声明一次键与名称。`for_actor(actor)` 只读该猎人正在使用的参数。面板的 `Region::percent_pair(left, right)` 只读当前预览，两项都存在才绘制。武器插件自行决定取值时机、取整、消耗和回复规则。其他单位或范围继续用原始参数查询。

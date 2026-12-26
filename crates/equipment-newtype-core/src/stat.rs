@@ -97,14 +97,25 @@ pub enum Operation {
     Override(i32),
     Remove,
 }
+
+/// A template grants operations by name, without the modifier's operand.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub enum OperationKind {
+    Add,
+    Multiply,
+    AddAfterMul,
+    Override,
+    Remove,
+}
+
 impl Operation {
-    pub fn name(self) -> &'static str {
+    pub fn kind(self) -> OperationKind {
         match self {
-            Self::Add(_) => "Add",
-            Self::Multiply(_) => "Multiply",
-            Self::AddAfterMul(_) => "AddAfterMul",
-            Self::Override(_) => "Override",
-            Self::Remove => "Remove",
+            Self::Add(_) => OperationKind::Add,
+            Self::Multiply(_) => OperationKind::Multiply,
+            Self::AddAfterMul(_) => OperationKind::AddAfterMul,
+            Self::Override(_) => OperationKind::Override,
+            Self::Remove => OperationKind::Remove,
         }
     }
 }
@@ -133,19 +144,20 @@ impl Modifier {
             }
             _ => {}
         }
-        for op in &self.operations {
+        for operation in &self.operations {
+            let kind = operation.kind();
             let allowed = match self.stat {
                 Stat::Skill(_) | Stat::SocketLevel(_) => matches!(
-                    op,
-                    Operation::Add(_) | Operation::Override(_) | Operation::Remove
+                    kind,
+                    OperationKind::Add | OperationKind::Override | OperationKind::Remove
                 ),
                 Stat::Attack | Stat::Defense | Stat::Affinity | Stat::Resistance(_) => {
-                    *op != Operation::Remove
+                    kind != OperationKind::Remove
                 }
                 _ => true, // Feature permissions are checked against the concrete field when binding.
             };
             if !allowed {
-                return Err(format!("{} not allowed on {:?}", op.name(), self.stat));
+                return Err(format!("{kind:?} not allowed on {:?}", self.stat));
             }
         }
         Ok(())

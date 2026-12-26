@@ -5,6 +5,7 @@ use crate::{
     Result,
     content::{Catalog, Table},
     feature::{FeatureTemplate, Field, FieldKind},
+    stat::OperationKind,
 };
 use alloc::{boxed::Box, format, vec};
 use serde_json::Value;
@@ -32,7 +33,7 @@ pub(super) fn default(field: Field, value: impl Into<Value>) -> Field {
 
 pub(super) fn int(min: i64, max: i64) -> Field {
     Field {
-        operations: vec!["Add".into(), "Override".into()],
+        operations: vec![OperationKind::Add, OperationKind::Override],
         ..field(FieldKind::Int {
             min: Some(min),
             max: Some(max),

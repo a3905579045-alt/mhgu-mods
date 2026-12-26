@@ -104,7 +104,7 @@
 
 15 个内建特性按功能分为 9 个模块。[核心库](../../crates/equipment-newtype-core/src/weapon/mod.rs)负责字段、校验和结算，[插件](src/features/mod.rs)的同名模块负责特性明细、客制对比、摘要、专页以及写入 GU。比如改炮击等级范围看[炮击规则](../../crates/equipment-newtype-core/src/weapon/shelling.rs)，改炮击显示或表行换算看[炮击面板与写入](src/features/shelling.rs)。
 
-[菜单](src/menu/panels/paint/weapon.rs)统一处理翻页和扩展面板顺序。内建功能直接使用 Rust 模块，扩展插件沿用 [v1 面板接口](../../crates/equipment-newtype-api/README.md#武器专用面板)。[武器配置](weapons.md#内建特性模块)列出各模块对应的特性 ID。
+[菜单](src/menu/panels/paint/weapon.rs)统一处理翻页和扩展面板顺序。内建特性和扩展插件共用[字段类型、路径和修改权限](../../docs/design/equipment-newtype.md#特性字段与修改权限)。扩展插件沿用 [v1 面板接口](../../crates/equipment-newtype-api/README.md#武器专用面板)。[武器配置](weapons.md#内建特性模块)列出各模块对应的特性 ID。
 
 ## 构建与安装
 
