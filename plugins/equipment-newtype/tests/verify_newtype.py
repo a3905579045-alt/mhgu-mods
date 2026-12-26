@@ -365,7 +365,9 @@ class Replay(StrictGame):
         for addr in (0x1943A4, 0x1943D4, 0x3F8634, 0x3F8678):
             self.stub(addr, lambda *_: 0)
 
-    def equip_file(self, name, *, look=None, tuning=None, extra=(), armor=()):
+    def equip_file(
+        self, name, *, look=None, tuning=None, extra=(), armor=(), style=0, arts=(), sp=0
+    ):
         weapon = dict(id=1, equipment=name, tuning=tuning or {})
         if look:
             weapon["weapon_appearance"] = look
@@ -375,6 +377,9 @@ class Replay(StrictGame):
             generation=1,
             preferred_system="newtype",
             equipped=dict(armor, weapon=1),
+            style=style,
+            arts=arts,
+            sp=sp,
             armor_appearances={},
             instances=[weapon, *extra],
             next_id=2 + len(extra),

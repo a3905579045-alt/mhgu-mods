@@ -1,6 +1,63 @@
 //! Equipped style and arts stay in view while the other pane browses candidates.
 use super::*;
 
+fn art_row(
+    c: &mut Canvas,
+    Rect(x, y, w, h): Rect,
+    index: usize,
+    art: &str,
+    tint: Color,
+    label: Color,
+    sp: bool,
+) {
+    c.label(
+        Rect(x, y, 90, h),
+        18,
+        label,
+        Left,
+        &format!("狩技 {}", index + 1),
+    );
+    c.label(Rect(x + 100, y, w - 144, h), 20, tint, Left, art);
+    if sp {
+        let r = Rect(x + w - 39, y + (h - 27) / 2, 39, 27);
+        c.fill(r, 0xff243f35);
+        c.border(r, MINT, 1.);
+        c.label(r, 17, MINT, Center, "SP");
+    }
+}
+
+pub(super) fn peer(c: &mut Canvas, member: &host::PeerEquipment, Rect(x, y, w, h): Rect) {
+    let style = styles::name(member.kind, member.style)
+        .unwrap_or_else(|| format!("风格 #{}", member.style));
+    let line = h / 4;
+    c.label(Rect(x, y, 90, line), 18, GOLD, Left, "狩猎风格");
+    c.label(Rect(x + 100, y, w - 100, line), 20, WHITE, Left, &style);
+    rule(c, x, y + line, w);
+    for (i, &id) in member
+        .arts
+        .iter()
+        .take(usize::from(member.slots))
+        .enumerate()
+    {
+        let name = if id == 0 {
+            "空".into()
+        } else {
+            host::art_name(id)
+        };
+        let top = y + (i as i32 + 1) * line;
+        art_row(
+            c,
+            Rect(x, top, w, line),
+            i,
+            &name,
+            if id == 0 { DIM } else { WHITE },
+            GOLD,
+            id != 0 && member.sp & (1 << i) != 0,
+        );
+        rule(c, x, top + line, w);
+    }
+}
+
 impl Panels {
     pub(super) fn hunting(&self, c: &mut Canvas, d: &Data) {
         let overview = self.setup.overview();
@@ -73,30 +130,19 @@ impl Panels {
             let art = &overview[row].label;
             let removed = i >= usize::from(next.slots);
             let tint = if removed { DIM } else { tone(row) };
-            c.label(
-                Rect(54, y, 90, 49),
-                18,
-                if removed { DIM } else { GOLD },
-                Left,
-                &format!("狩技 {}", i + 1),
-            );
-            c.label(
-                Rect(154, y, 219, 49),
-                20,
+            art_row(
+                c,
+                Rect(54, y, 363, 49),
+                i,
+                art,
                 if self.setup.empty(i) && tint == WHITE {
                     DIM
                 } else {
                     tint
                 },
-                Left,
-                art,
+                if removed { DIM } else { GOLD },
+                self.setup.sp(i),
             );
-            if self.setup.sp(i) {
-                let r = Rect(378, y + 11, 39, 27);
-                c.fill(r, 0xff243f35);
-                c.border(r, MINT, 1.);
-                c.label(r, 17, MINT, Center, "SP");
-            }
         }
         let picker = match overview.get(focused).map(|r| &r.intent) {
             Some(Intent::Go(view)) => *view,

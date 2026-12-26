@@ -40,14 +40,23 @@ const DEDICATED: &str = "专用风格";
 // another type. Reading its label does not enumerate unlocked Hunter Arts.
 pub(super) fn equipped_name(loadout: &Snapshot) -> Option<String> {
     let weapon = loadout.equipment_models.get(&Slot::Weapon)?;
-    if weapon.registered {
+    let id = loadout.outfit.style;
+    let kind = if weapon.registered { 0 } else { weapon.kind };
+    let mut label = name(kind, id)?;
+    if !weapon.registered && id <= 5 {
+        label.push_str("风格");
+    }
+    Some(label)
+}
+
+pub(super) fn name(kind: u16, id: u16) -> Option<String> {
+    if kind == 0 {
         return Some(DEDICATED.into());
     }
-    let id = loadout.outfit.style;
     if let Some((_, name, _)) = NATIVE.iter().find(|(n, _, _)| u16::from(*n) == id) {
-        return Some(format!("{name}风格"));
+        return Some((*name).into());
     }
-    host::extra_styles(weapon.kind)
+    host::extra_styles(kind)
         .find(|s| s.id == id)
         .map(|s| s.name.to_string_lossy().into_owned())
 }

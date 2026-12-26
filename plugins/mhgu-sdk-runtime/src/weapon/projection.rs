@@ -147,29 +147,13 @@ pub(crate) unsafe extern "C" fn art(
         return false;
     }
     if !name.is_null() {
-        unsafe { *name = art_text(id, 0) };
+        unsafe { *name = api::art_text(id, 0) };
     }
     true
 }
 
-// 62FB78 reads the name and the short description from offsets 0 and 2
-// of the same four-string block in hunterArtsData.
-fn art_text(id: u16, offset: u32) -> *const core::ffi::c_char {
-    let data = global(0x1896b98);
-    let text = global(0x1896b9c);
-    unsafe {
-        if data != 0 && text != 0 && read::<u32>(data, 28) != 0 {
-            let row = gu!(0x4cf2d0, data, u32::from(id));
-            if row != 0 {
-                return gu!(0xb84114, text, 4 * read::<u32>(row, 4) + offset) as *const _;
-            }
-        }
-    }
-    core::ptr::null()
-}
-
 extern "C" fn art_description(id: u16) -> *const core::ffi::c_char {
-    art_text(id, 2)
+    unsafe { api::art_text(id, 2) }
 }
 
 // Registered IDs never share the native equipment kind namespace. Passing
@@ -248,9 +232,9 @@ fn extra_styles(kind: u16) -> impl Iterator<Item = &'static style::Entry> {
         .filter(move |e| kind != 12 && (7..=21).contains(&kind) && e.kind.is_none())
 }
 
-fn extra_limit(entry: &style::Entry) -> api::ArtLimit {
+pub(super) fn extra_limit(entry: &style::Entry) -> api::ArtLimit {
     let mut limit = art_limit(0);
-    if entry.style.independent || entry.style.art_slots != 0 {
+    if entry.kind.is_some() || entry.style.independent || entry.style.art_slots != 0 {
         limit.slots = entry.style.art_slots;
     }
     limit

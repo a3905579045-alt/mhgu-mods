@@ -219,17 +219,23 @@ mod entry {
         }
     }
 
-    unsafe extern "C" fn inspect(slot: u32, keys: u32, data: *const u8, len: u32) -> bool {
+    unsafe extern "C" fn inspect(
+        member: *const host::PeerEquipment,
+        keys: u32,
+        data: *const u8,
+        len: u32,
+    ) -> bool {
         STATE
             .try_with(|s| {
                 let runtime = s.as_mut()?;
-                if data.is_null() || !runtime.menus_enabled || !overlay::ready() {
+                if member.is_null() || !runtime.menus_enabled || !overlay::ready() {
                     runtime.panels.close_peer();
                     return None;
                 }
+                let member = unsafe { &*member };
                 let bytes = unsafe { core::slice::from_raw_parts(data, len as usize) };
                 let catalog = runtime.definitions.as_deref()?;
-                Some(runtime.panels.inspect(catalog, slot, keys, bytes))
+                Some(runtime.panels.inspect(catalog, member, keys, bytes))
             })
             .flatten()
             .unwrap_or(false)

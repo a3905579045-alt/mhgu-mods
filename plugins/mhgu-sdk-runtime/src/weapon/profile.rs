@@ -8,7 +8,6 @@ use super::{
     records::{self, DisplayEquipment},
     style::{Entry, active_equipment, controller, registered_entry},
 };
-use alloc::sync::Arc;
 use mhgu_sdk::sync::Shared;
 
 const MANAGER: u32 = 0x1885b58;
@@ -34,6 +33,7 @@ fn custom_params_checksum(id: u16, upgrade: u16, params: [u8; 8]) -> u32 {
 
 #[derive(Clone, Copy)]
 struct WeaponIdentity {
+    independent: bool,
     style: Option<u32>,
     weapon: u32,
     display: Option<DisplayEquipment>,
@@ -83,6 +83,7 @@ impl WeaponIdentity {
         // Keep an unresolved tag distinct from an untagged GU loadout.
         Ok(
             (independent || style.is_some() || display.is_some()).then(|| Self {
+                independent,
                 style,
                 weapon: unsafe { equipment_weapon(packet + 8) },
                 display,
@@ -97,7 +98,7 @@ impl WeaponIdentity {
 struct EquipmentProfile {
     manager: u32,
     identity: Option<WeaponIdentity>,
-    details: Option<Arc<[u8]>>,
+    details: Option<public::Received>,
 }
 
 impl EquipmentProfile {
@@ -132,8 +133,9 @@ static ROOM: Shared<[RoomSlot; PLAYERS]> = Shared::new([const { RoomSlot {
 
 struct Incoming {
     sender: u32,
-    equipment: u32,
-    profile: EquipmentProfile,
+    packet: u32,
+    manager: u32,
+    identity: Option<WeaponIdentity>,
 }
 static RECEIVING: Shared<Option<Incoming>> = Shared::new(None);
 
@@ -415,16 +417,12 @@ unsafe fn receive(process: u32, packet: u32, sender: u32) {
         let prior = ROOM
             .with(|room| room[sender as usize].profile.identity(manager))
             .and_then(|p| p.display);
-        let profile = EquipmentProfile {
-            manager,
-            identity,
-            details: public::incoming(packet, sender),
-        };
         let previous = RECEIVING.with(|pending| {
             pending.replace(Incoming {
                 sender,
-                equipment: packet + 8,
-                profile,
+                packet,
+                manager,
+                identity,
             })
         });
         original!(process, packet, sender);
@@ -453,13 +451,13 @@ unsafe fn replace_equipment(manager: u32, slot: u32, equipment: u32) -> u32 {
     }
     crate::weapon::party::discard(slot as usize);
     // The Prowler writer has no matching hunter packet and clears both fields.
-    let next = RECEIVING.with(|pending| {
-        pending
-            .take_if(|p| {
-                p.sender == slot && p.equipment == equipment && p.profile.manager == manager
-            })
-            .map(|p| p.profile)
-            .unwrap_or_default()
+    let accepted = RECEIVING.with(|pending| {
+        pending.take_if(|p| p.sender == slot && p.packet + 8 == equipment && p.manager == manager)
+    });
+    let next = accepted.map_or_else(EquipmentProfile::default, |packet| EquipmentProfile {
+        manager,
+        identity: packet.identity,
+        details: public::incoming(&packet),
     });
     let previous = ROOM.with(|room| core::mem::take(&mut room[slot as usize].profile));
     let room = manager + 7004 + 1376 * slot;

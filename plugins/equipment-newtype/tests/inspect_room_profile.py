@@ -1,11 +1,24 @@
 """Exercise the packaged SDK and Newtype through GU 1.4 room messages and roster."""
 
 from pack_source import definitions, tuning
-from panel_cases import DOWN, LEFT, RIGHT, A, B, L, X, choose, focus, start_ui, step
+from panel_cases import (
+    DOWN,
+    LEFT,
+    RIGHT,
+    A,
+    B,
+    L,
+    X,
+    choose,
+    focus,
+    install_localized_tables,
+    start_ui,
+    step,
+)
 from room_transport import deliver
 from unicorn import UC_HOOK_CODE
 from unicorn import arm_const as arm
-from verify_newtype import ROOT, Replay, StrictGame, install_fake_heap
+from verify_newtype import PLAYER, ROOT, Replay, StrictGame, install_fake_heap
 
 NATIVE = 630  # This GU netPlData fixture, including type and route.
 TAG = b"NTL\1"
@@ -253,7 +266,7 @@ def captures(image):
         len(message),
     )
 
-    tx = Endpoint(image, ["sdk", "plugin"])
+    tx = Endpoint(image, ["sdk", "plugin", "great-sword-extreme"])
     g = tx.g
     g.cpu.mem_write(g.classic + 1300, "霜月".encode().ljust(32, b"\0"))
     results = {"starter": (starter, message)}
@@ -300,6 +313,21 @@ def captures(image):
     )
     g.cpu.mem_write(g.classic + 1300, "猎人".encode() * 5 + b"A\0")
     results["dual"] = fields(g, eq), tx.send()
+    # These loadouts have exactly the same attachment. GU carries the
+    # native style, three Hunter Arts and SP, the SDK tags the extra style.
+    g.put(PLAYER + 3364, (1 << 1) | (1 << 2) | (1 << 11))
+    for key, style, arts, sp in (
+        ("striker", 1, [11, 1, 2], 1),
+        ("sp", 1, [11, 1, 2], 2),
+        ("reordered", 1, [1, 11, 2], 2),
+        ("alchemy", 4, [11, 0, 1], 5),
+        ("valor", 5, [1], 0),
+        ("extra", 10, [11, 1, 0], 2),
+    ):
+        eq = g.equip_file("starter_blade", style=style, arts=arts, sp=sp)
+        data = tx.send()
+        results[key] = fields(g, eq), data
+        assert data[NATIVE:] == results["striker"][1][NATIVE:]
     base.receive(results["heavy"][1])
     frame, _ = roster(base)
     page = frame()
@@ -420,6 +448,50 @@ def verify_roster(rx, results, classic, request):
     assert "装备能力值" in frame(slot=1)
     assert (g.snapshot(), g.files) == before and not g.snapshot()[1]
 
+    # Unlocked arts belong to the sender. A Classic viewer may have none.
+    install_localized_tables(g, arts=True)
+    assert g.get(PLAYER + 3364) == 0
+
+    def hunting(key):
+        rx.receive(results[key][1])
+        page = frame()
+        return page[page.index("狩猎风格") + 1 : page.index("发动技能")]
+
+    first = hunting("striker")
+    assert first == [
+        "强袭",
+        "狩技 1",
+        "拖刀斩Ⅰ",
+        "SP",
+        "狩技 2",
+        "绝对闪避",
+        "狩技 3",
+        "绝对闪避【临战】",
+    ], first
+    moved = hunting("sp")
+    assert (
+        moved.count("SP") == 1 and moved.index("SP") == moved.index("绝对闪避") + 1
+    ), moved
+    reordered = hunting("reordered")
+    assert reordered.index("绝对闪避") < reordered.index("拖刀斩Ⅰ")
+    assert reordered.index("SP") == reordered.index("拖刀斩Ⅰ") + 1, reordered
+    assert hunting("alchemy") == [
+        "炼金",
+        "狩技 1",
+        "拖刀斩Ⅰ",
+        "SP",
+        "狩技 2",
+        "空",
+        "狩技 3",
+        "绝对闪避",
+        "SP",
+    ]
+    assert hunting("valor") == ["勇气", "狩技 1", "绝对闪避"]
+    assert hunting("extra")[0] == "风格 #10"  # Missing plugin must not show Guild.
+    print(
+        "Native styles, locked arts, empty slots, SP-only changes and missing style passed"
+    )
+
     # An accepted GU update replaces even a previously readable attachment.
     for bad in (
         heavy[:NATIVE],
@@ -439,14 +511,15 @@ def verify_roster(rx, results, classic, request):
 
     # GU copies all three remote slots. Even an empty departure stays empty.
     rx.receive(classic, slot=2)
-    rx.receive(heavy, slot=3)
+    rx.receive(results["alchemy"][1], slot=3)
     departure(rx)
     rx.receive(bare)
     rx.receive(tuned, slot=2)
     rx.receive(classic, slot=3)
     assert not frame(slot=2)
     page = frame(slot=3)
-    assert "盾牌" in page and page[0] == "队友装备    4P", page
+    assert "炼金" in page and "拖刀斩Ⅰ" in page and page.count("SP") == 2, page
+    assert page[0] == "队友装备    " + "猎人" * 5 + "A"
     assert "装备能力值" in frame(slot=1)
     magazine(6)
     desc = g.alloc(128)
@@ -488,7 +561,7 @@ def verify_roster(rx, results, classic, request):
 
 
 def verify_commit(image, results):
-    tx = Endpoint(image, ["sdk", "plugin", "magnet-spike"])
+    tx = Endpoint(image, ["sdk", "plugin", "magnet-spike", "great-sword-extreme"])
     g = tx.g
     key, definition = next(iter(definitions("extended")["equipment"].items()))
     g.equip_file(key)
@@ -496,7 +569,12 @@ def verify_commit(image, results):
     assert tx.attr == 0x98000000 | definition["model"]["row"] << 1, hex(tx.attr)
     tx.receive(registered, transport=True)
     frame, _ = roster(tx)
-    assert definition["name"] in frame() and not frame(B)
+    page = frame()
+    assert definition["name"] in page and "专用风格" in page and not frame(B)
+    tx.receive(results["extra"][1])
+    page = frame(slot=1)
+    assert "极之型大剑" in page and "狩技 3" in page and "#11" in page, page
+    assert not frame(B)
 
     g.equip_file("iron_hbg")
     tx.dirty.clear()

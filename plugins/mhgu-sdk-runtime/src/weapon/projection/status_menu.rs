@@ -24,8 +24,8 @@ static ROSTER: Shared<Option<(u32, u32, bool)>> = Shared::new(None);
 
 pub(in crate::weapon) fn close_roster(slot: Option<u32>) {
     let old = ROSTER.with(|p| p.take_if(|current| slot.is_none_or(|i| i == current.1)));
-    if let Some((_, slot, _)) = old {
-        public::close(slot);
+    if old.is_some() {
+        public::close();
     }
 }
 

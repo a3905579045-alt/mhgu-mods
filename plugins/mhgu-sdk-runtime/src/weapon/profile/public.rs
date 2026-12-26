@@ -1,12 +1,15 @@
 //! Optional equipment provider data. Keep the native profile and its opaque
 //! attachment together through GU's existing message, room and quest slots.
-use super::{PLAYERS, ROOM, selection_changed};
+use super::{Incoming, PLAYERS, ROOM, selection_changed};
 use crate::{
     gu::{gu, read, set},
     weapon::projection::{self, Projected},
 };
 use alloc::sync::Arc;
-use mhgu_sdk::{equipment_session::Profile, sync::Shared};
+use mhgu_sdk::{
+    equipment_session::{PeerEquipment, Profile},
+    sync::Shared,
+};
 
 type Details = Option<Arc<[u8]>>;
 type Published = (Projected, Details);
@@ -167,13 +170,46 @@ unsafe fn decode(packet: u32, stream: u32) -> u32 {
     result
 }
 
-pub(super) fn incoming(packet: u32, sender: u32) -> Details {
-    DISPATCH.with(|p| {
+// Freeze GU's fields alongside the attachment at the same 274400 write.
+// 202894 has already populated the two bounded name buffers by this point.
+pub(super) type Received = (PeerEquipment, Arc<[u8]>);
+
+pub(super) fn incoming(update: &Incoming) -> Option<Received> {
+    let bytes = DISPATCH.with(|p| {
         p.as_mut()
-            .filter(|d| d.packet == packet && d.sender == sender)?
+            .filter(|d| d.packet == update.packet && d.sender == update.sender)?
             .details
             .take()
-    })
+    })?;
+    let eq = update.packet + 8;
+    let native = unsafe { read::<u8>(eq, 1241) };
+    let extra = update.identity.and_then(|id| id.style);
+    let dedicated = update.identity.is_some_and(|id| id.independent);
+    // 62FB78 -> E79C8 and E7A6C read the three art IDs and SP mask.
+    let arts: [u16; 3] = unsafe { read(eq, 576) };
+    let slots = match update.identity.and_then(super::WeaponIdentity::entry) {
+        Some(entry) => projection::extra_limit(entry).slots,
+        None if !dedicated && extra.is_none() => projection::art_limit(native).slots,
+        // A missing style plugin cannot tell us about trailing empty slots.
+        None => arts
+            .iter()
+            .rposition(|&id| id != 0)
+            .map_or(0, |i| (i + 1) as u8),
+    };
+    let peer = PeerEquipment {
+        slot: update.sender,
+        name: unsafe { read(eq, 1300) },
+        kind: if dedicated {
+            0
+        } else {
+            unsafe { read::<u16>(eq, 28) & 31 }
+        },
+        style: extra.map_or(u16::from(native), |id| id as u16),
+        arts,
+        slots,
+        sp: unsafe { read(eq, 582) },
+    };
+    Some((peer, bytes))
 }
 
 pub(in crate::weapon) fn inspect(slot: u32, quest: bool, keys: u32) -> bool {
@@ -197,15 +233,15 @@ pub(in crate::weapon) fn inspect(slot: u32, quest: bool, keys: u32) -> bool {
             .filter(|_| profile.manager == manager)
             .cloned()
     });
-    let (Some(bytes), Some(provider)) = (data, PROVIDER.with(|p| *p)) else {
+    let (Some((peer, bytes)), Some(provider)) = (data, PROVIDER.with(|p| *p)) else {
         return false;
     };
-    unsafe { (provider.inspect)(slot, keys, bytes.as_ptr(), bytes.len() as u32) }
+    unsafe { (provider.inspect)(&peer, keys, bytes.as_ptr(), bytes.len() as u32) }
 }
 
-pub(in crate::weapon) fn close(slot: u32) {
+pub(in crate::weapon) fn close() {
     if let Some(provider) = PROVIDER.with(|p| *p) {
-        unsafe { (provider.inspect)(slot, 0, core::ptr::null(), 0) };
+        unsafe { (provider.inspect)(core::ptr::null(), 0, core::ptr::null(), 0) };
     }
 }
 

@@ -21,7 +21,7 @@ GU 的装备资料始终完整。Newtype 另把一份可选的只读快照附在
 - [核心](../../crates/equipment-newtype-core/src/profile.rs)从已提交的配装取值，负责快照编解码。它不接触房间、网络和猎人地址。
 - [Newtype 插件](../../plugins/equipment-newtype/src/lib.rs)提交 [GU 投影](../../plugins/equipment-newtype/src/game.rs)和可选详情，复用[内建特性](../../plugins/equipment-newtype/src/features)绘制[队友页](../../plugins/equipment-newtype/src/menu/panels/paint/peer.rs)。只缓存当前查看的一份资料。
 - [SDK 装备会话](../../crates/mhgu-sdk/docs/equipment.md#可选装备会话)在现有单一提供方注册中以 `register_online` 显式启用联机能力。通过注册描述符 `size` 读取附加回调，保留 `EquipmentSessionV3` 函数表。普通注册沿用原有行为。
-- [SDK 装备资料](../../plugins/mhgu-sdk-runtime/src/weapon/profile.rs)管理 GU 收发、武器身份、槽位和出发交接。[通用附加块](../../plugins/mhgu-sdk-runtime/src/weapon/profile/public.rs)只处理标记、长度和字节。SDK 不依赖 Newtype 的数据结构或规则。
+- [SDK 装备资料](../../plugins/mhgu-sdk-runtime/src/weapon/profile.rs)管理 GU 收发、武器身份、槽位和出发交接。[通用附加块](../../plugins/mhgu-sdk-runtime/src/weapon/profile/public.rs)只校验标记和长度，把原始字节与同一条 GU 消息里的猎人资料一起交给查看方。SDK 不依赖 Newtype 的数据结构或规则。
 
 ## 发送与接收
 
@@ -82,11 +82,13 @@ GU 的装备资料始终完整。Newtype 另把一份可选的只读快照附在
 
 原生编码完成后按实际游标与容量判断。GU 1.4 的 `0xBBABF4` 提供 2,048 字节缓冲区。超出剩余预算就只发原生资料。接收只认本条消息剩余字节，版本未知、长度不符、截断、校验或结构错误都回到 GU 页面。详情的解压窗口上限为 128 KiB，输出上限为 8 KiB。协议不另设分片、重传、握手或轮询。
 
-[成员列表](../../plugins/mhgu-sdk-runtime/src/weapon/projection/status_menu.rs)沿用 GU 的选人、随从和返回操作。顶栏取自 GU 状态页使用的房间装备记录（`0x632EE8 → 0x27617C`、`0x62E258` 读取 `cEquip + 1300` 的 32 字节姓名），快照不含姓名。仅查看时解码，空闲帧复用画面。已知特性先按本地模板验证。缺定义时保留可确认的属性和定义键，跳过无法解释的专页。换人、退出、切回 Classic 或失去有效详情后撤下原画面。
+[成员列表](../../plugins/mhgu-sdk-runtime/src/weapon/projection/status_menu.rs)沿用 GU 的选人、随从和返回操作。顶栏显示 GU 猎人名（`0x62E258` 读取 `cEquip + 1300` 的 32 字节姓名）。总览显示狩猎风格、狩技和 SP。它们与姓名一起取自[已接收的 GU 资料](../../plugins/mhgu-sdk-runtime/docs/network.md#私有配装与队友详情)，不占用附加块。任务中使用出发时的记录。
+
+狩技名沿用 `0x62FB78` 的本地化消息表查询，不受查看者解锁进度限制。缺少扩展风格时保留风格编号和可确认的槽位。仅查看时解码，空闲帧复用画面。已知特性先按本地模板验证。缺定义时保留可确认的属性和定义键，跳过无法解释的专页。换人、退出、切回 Classic 或失去有效详情后撤下原画面。
 
 ## 离线观察
 
-按[回放环境](../../plugins/equipment-newtype/README.md#离线回放)准备 SDK、Newtype、磁斩锤及相关测试成品。测试使用合成角色和内存文件，额外武器与技能来自[测试清单](../../plugins/equipment-newtype/tests/fixtures/)。
+按[回放环境](../../plugins/equipment-newtype/README.md#离线回放)准备 SDK、Newtype、极之型大剑和磁斩锤的成品，以及 GU 狩技表和本地化文本。测试使用合成角色和内存文件，额外武器与技能来自[测试清单](../../plugins/equipment-newtype/tests/fixtures/)。
 
 ```sh
 python3 -B plugins/equipment-newtype/tests/inspect_room_profile.py
@@ -107,9 +109,11 @@ python3 -B plugins/mhgu-sdk-runtime/tests/verify_weapon_profiles.py
 
 GU 1.4 在 `0xCD37CC` 按最多 192 字节入队，`0xCD3B10` 生成数据报，`0xCD4548` 重组，超过 1 KiB 时 `0xCD4CF8` 扩容。回放用 900 字节的数据报预算，检查到 2,048 字节的消息均逐字节还原、只派发一次。
 
-另用四个独立 ARM 实例和 MHGURecomp 的四个 RyuLDN 客户端做过本机回环。测试服仅监听本机。Classic 房主请求资料，Newtype、仅 SDK、原版队员分别回复。房主切换 Newtype 后发送双刀，队员切回 Classic 后恢复原生详情。游戏端的角色、部分表、界面与网络调度使用测试夹具。
+另用合成注册记录检查了专用武器零槽、16 位风格编号和六种原生风格的槽数。
+
+用四个独立 ARM 实例和 MHGURecomp 的四个 RyuLDN 客户端做过本机回环。测试服仅监听本机。Classic 房主请求资料，Newtype、仅 SDK、原版队员分别回复。房主看到队员的强袭三槽。切到 Newtype 后，房主发送双刀，队员看到炼金的两个 SP 标记。仅取消其中一项 SP 后，队员的面板随之更新。队员切回 Classic 后恢复原生详情。游戏端的角色、部分表、界面与网络调度使用测试夹具。
 
 ## 混队验收
 
-- 已回放广播、单发、请求回包、无猎人的首包、普通武器与注册武器、双刀主副属性、镶嵌、系列、改装与撤销、预览取消、超预算、缺定义、损坏帧、查看对象切换、离开与同槽复用。任务复制覆盖四个槽位以及出发后房间资料变化。另核对过 Classic 高编号大剑切至初始大剑再切回，两端均按 60000、1、60000 解析。
+- 已回放广播、单发、请求回包、无猎人的首包、普通武器与注册武器、双刀主副属性、镶嵌、系列、改装与撤销、原生与扩展风格、空槽、狩技换位及单独变更 SP、预览取消、超预算、缺定义、损坏帧、查看对象切换、离开与同槽复用。任务复制覆盖四个槽位以及出发后房间资料变化。另核对过 Classic 高编号大剑切至初始大剑再切回，两端均按 60000、1、60000 解析。
 - 跨设备仍需核对真实建房、后加入、重连、任务完成、失败及放弃。重点检查双方模型和动作、技能只结算一次、装备与存档隔离，以及 Switch 上的帧耗和内存。

@@ -197,15 +197,50 @@ pub struct Listener {
     pub battle: unsafe extern "C" fn(event: u32, actor: u32, reply: *mut BattleReply) -> bool,
 }
 
+/// GU's read-only roster fields for the same member and departure as the
+/// provider data. The SDK copies them locally, never into the attachment.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PeerEquipment {
+    /// Zero-based GU room slot.
+    pub slot: u32,
+    pub name: [u8; 32],
+    /// GU equipment category, or zero for a dedicated weapon style.
+    pub kind: u16,
+    /// Native or registered style ID. A dedicated weapon determines its own style.
+    pub style: u16,
+    /// GU slot order, with zero for an empty slot.
+    pub arts: [u16; 3],
+    pub slots: u8,
+    /// Bit i marks the art in slot i as an SP art.
+    pub sp: u8,
+}
+
+impl PeerEquipment {
+    pub fn name(&self) -> Option<&str> {
+        let name = CStr::from_bytes_until_nul(&self.name)
+            .ok()?
+            .to_str()
+            .ok()?
+            .trim();
+        (!name.is_empty()).then_some(name)
+    }
+}
+
 /// Optional public details for the GU roster. The format belongs to the provider.
 /// Both callbacks run on the game thread. The snapshot sink must be used synchronously
-/// at most once. The inspector receives call-scoped bytes, or null on close.
+/// at most once. Both inspector pointers are valid for the call, or null on close.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct Profile {
     pub tag: [u8; 4],
     pub snapshot: unsafe extern "C" fn(*mut (), Sink),
-    pub inspect: unsafe extern "C" fn(slot: u32, keys: u32, data: *const u8, len: u32) -> bool,
+    pub inspect: unsafe extern "C" fn(
+        member: *const PeerEquipment,
+        keys: u32,
+        data: *const u8,
+        len: u32,
+    ) -> bool,
 }
 
 /// Size-delimited tail of the existing registration. No change to the V3 function table.
@@ -503,6 +538,50 @@ pub fn extra_styles(kind: u16) -> impl Iterator<Item = ExtraStyle> {
     })
 }
 
+// 62FB78 uses a block of four strings per Hunter Art. Reading the name of
+// a teammate's art must not require the local character to have unlocked it.
+/// # Safety
+/// Game thread only. Use the returned GU string within the callback.
+#[doc(hidden)]
+pub unsafe fn art_text(id: u16, offset: u32) -> *const c_char {
+    use crate::memory::{Field, Object, entry, singleton};
+    unsafe {
+        let (Some(data), Some(text)) = (singleton(0x1896b98), singleton(0x1896b9c)) else {
+            return core::ptr::null();
+        };
+        if id == 0 || data.get::<u32>(Field::at(28)) == 0 {
+            return core::ptr::null();
+        }
+        let lookup: unsafe extern "C" fn(u32, u32) -> u32 = core::mem::transmute(entry(0x4cf2d0));
+        let Some(row) = Object::at(lookup(data.addr(), id.into())) else {
+            return core::ptr::null();
+        };
+        let message: unsafe extern "C" fn(u32, u32) -> *const c_char =
+            core::mem::transmute(entry(0xb84114));
+        message(text.addr(), 4 * row.get::<u32>(Field::at(4)) + offset)
+    }
+}
+
+fn art_label(id: u16, name: *const c_char) -> String {
+    if name.is_null() {
+        alloc::format!("#{id}")
+    } else {
+        unsafe { CStr::from_ptr(name) }
+            .to_string_lossy()
+            .into_owned()
+    }
+}
+
+/// Localized name for a displayed art, independent of local unlocks.
+pub fn art_name(id: u16) -> String {
+    let name = if service::on_game_thread() {
+        unsafe { art_text(id, 0) }
+    } else {
+        core::ptr::null()
+    };
+    art_label(id, name)
+}
+
 /// Copy the short localized description for a Hunter Art.
 pub fn art_description(id: u16) -> Option<String> {
     let api = unsafe { STYLES.find_on_game_thread() }?;
@@ -536,14 +615,7 @@ pub fn hunter_arts(kind: u16) -> impl Iterator<Item = (u16, String)> {
         if !unsafe { (service?.art)(kind, id, &mut name) } {
             return None;
         }
-        let label = if name.is_null() {
-            alloc::format!("#{id}")
-        } else {
-            unsafe { CStr::from_ptr(name) }
-                .to_string_lossy()
-                .into_owned()
-        };
-        Some((id, label))
+        Some((id, art_label(id, name)))
     })
 }
 pub fn project(loadout: Option<&Loadout>) -> bool {

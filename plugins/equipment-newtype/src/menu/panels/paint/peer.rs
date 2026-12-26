@@ -6,7 +6,7 @@ use equipment_newtype_core::{profile::EquipmentSnapshot, weapon::Weapon};
 const CENTER: Rect = Rect(354, 74, 585, 570);
 
 pub(in crate::menu::panels) struct Peer {
-    slot: u32,
+    member: host::PeerEquipment,
     bytes: Vec<u8>,
     snapshot: Option<EquipmentSnapshot>,
     weapon: Option<Weapon>,
@@ -26,7 +26,7 @@ impl Panels {
     pub(crate) fn inspect(
         &mut self,
         catalog: &Catalog,
-        slot: u32,
+        member: &host::PeerEquipment,
         keys: u32,
         bytes: &[u8],
     ) -> bool {
@@ -37,7 +37,7 @@ impl Panels {
         let changed = self
             .peer
             .as_ref()
-            .is_none_or(|p| p.slot != slot || p.bytes != bytes);
+            .is_none_or(|p| p.member.slot != member.slot || p.bytes != bytes);
         if changed {
             let snapshot = EquipmentSnapshot::decode(bytes);
             let weapon = snapshot.as_ref().and_then(|s| s.weapon(catalog));
@@ -46,7 +46,7 @@ impl Panels {
                 .map(|s| skills::peer_rows(catalog, s))
                 .unwrap_or_default();
             self.peer = Some(Peer {
-                slot,
+                member: *member,
                 bytes: bytes.into(),
                 snapshot,
                 weapon,
@@ -62,16 +62,19 @@ impl Panels {
         let Some(s) = &peer.snapshot else {
             return false;
         };
-        if !changed && keys & (PAGE_KEYS | UP | DOWN | ZL | ZR) == 0 {
+        let input = keys & (PAGE_KEYS | UP | DOWN | ZL | ZR);
+        // GU can change a style, art or SP without changing the attachment.
+        if !changed && peer.member == *member && input == 0 {
             overlay::touch();
             return true;
         }
+        peer.member = *member;
         let pages = peer
             .weapon
             .as_ref()
             .map_or(features::Pages::None, features::Pages::new);
         let count = pages.len() + 2;
-        if !changed {
+        if !changed && input != 0 {
             let step = if keys & (UP | LEFT | ZL) != 0 { -1 } else { 1 };
             if keys & (UP | DOWN) != 0 {
                 peer.part = circle(peer.part, step, SLOTS.len());
@@ -86,14 +89,11 @@ impl Panels {
         let mut c = Canvas::default();
         c.fill(Rect(0, 0, 1280, 720), 0xf10b0906);
         divider(&mut c, false);
-        let name = mhgu_sdk::hunter::room_name(slot).unwrap_or_else(|| format!("{}P", slot + 1));
-        c.label(
-            Rect(29, 4, 1222, 50),
-            25,
-            GOLD,
-            Left,
-            &format!("队友装备    {name}"),
-        );
+        let title = match member.name() {
+            Some(name) => format!("队友装备    {name}"),
+            None => format!("队友装备    {}P", member.slot + 1),
+        };
+        c.label(Rect(29, 4, 1222, 50), 25, GOLD, Left, &title);
         panel(&mut c, LEFT_BOX);
         for (i, &part) in SLOTS.iter().enumerate() {
             let Rect(x, top, w, _) = LEFT_BOX;
@@ -126,7 +126,7 @@ impl Panels {
         panel(&mut c, CENTER);
         let counter = format!("< {}/{} >", peer.page + 1, count);
         match peer.page {
-            0 => overview(&mut c, s, peer.weapon.as_ref(), &counter),
+            0 => overview(&mut c, s, peer.weapon.as_ref(), member, &counter),
             1 => piece(
                 &mut c,
                 s,
@@ -178,12 +178,19 @@ fn attack(c: &mut Canvas, stats: &Stats, weapon: Option<&Weapon>, r: Rect) {
     }
 }
 
-fn overview(c: &mut Canvas, s: &EquipmentSnapshot, weapon: Option<&Weapon>, counter: &str) {
-    let Rect(x, y, w, _) = page_body(c, CENTER, "装备能力值", counter);
+fn overview(
+    c: &mut Canvas,
+    s: &EquipmentSnapshot,
+    weapon: Option<&Weapon>,
+    member: &host::PeerEquipment,
+    counter: &str,
+) {
+    let Rect(x, y, w, h) = page_body(c, CENTER, "装备能力值", counter);
     let col = w / 2 - 14;
     heading(c, x, y, col, "攻击状态");
-    attack(c, &s.stats, weapon, Rect(x, y + 37, col, 38));
+    attack(c, &s.stats, weapon, Rect(x, y + 37, col, 35));
     Panels::defense(c, &s.stats, x + w - col, y, col);
+    hunting::peer(c, member, Rect(x, y + h - 152, w, 152));
 }
 
 fn piece(

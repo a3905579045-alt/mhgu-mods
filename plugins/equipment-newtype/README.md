@@ -45,7 +45,9 @@
 
 每名猎人独立选择 Classic 或 Newtype。联机集会所准备出发前可以换装、试穿、交易和切换系统。进退房、开始准备或切换角色会取消未确认的操作。任务中保持出发时的装备。
 
-在 GU 成员列表选中队友。顶栏显示猎人名，名字不可用时显示玩家编号。安装本插件后，即使自己使用 Classic，也能查看对方分享的 Newtype 配装。上下选部位，左右在装备能力值、单件详情和武器专页之间切换，ZL / ZR 浏览技能，X 切随从，B 返回。队友页只读，数值取自对方已确认的配装，不含食事或临时效果。缺少本地定义时只显示能确认的内容。
+在 GU 成员列表选中队友。顶栏显示猎人名，名字不可用时显示玩家编号。安装本插件后，即使自己使用 Classic，也能查看对方分享的 Newtype 配装。总览在攻防下方显示狩猎风格，按槽位列出狩技并标记 SP。自己还没解锁的狩技也能查看。
+
+上下选部位，左右在装备能力值、单件详情和武器专页之间切换，ZL / ZR 浏览技能，X 切随从，B 返回。队友页只读，数值取自对方已确认的配装，不含食事或临时效果。缺少本地定义时只显示能确认的内容。
 
 普通队友依然能收到 GU 可表达的武器、防具、改造和总攻防。查看 Classic 队友、使用固定斗技配装，或详情缺失、损坏、超出消息预算时，显示 GU 原页。独立武器的模型与动作仍需对应武器插件。游戏按原有流程保存，不传角色存档、库存或组合。
 
@@ -144,7 +146,7 @@ python3 plugins/equipment-newtype/package.py
 
 ## 离线回放
 
-先在仓库根目录运行 `uv sync --frozen` 并激活 `.venv`。成品回放需要本地 `research/mhgu/main.elf`、本地 GU 资源 `$MHGU_ROMFS`（默认 `game_resources/mhgu`，使用 `nativeNX/table`、`nativeNX/eng/GUI/04_lobby/common/menu_left.gui`、`nativeNX/eng/GUI/99_texture/HD_cmn_icon_GSM_NOMIP.tex` 和 `nativeNX/chS/table/` 下的 `Lb_ItemBoxMsg_chS.gmd`、`itemData_chS.gmd`、`weapon00MsgData_chS.gmd`、`weapon00MsgData.w00m`）、Unicorn、`zstd` 命令和上述两个成品。风格回放还会读取 `table/hunterArtsData.hta` 和 `chS/table/hunterArtsData_chS.gmd`，需要六个极之型插件的成品。完整回放还需要三种扩展武器的成品。使用合成猎人和内存文件系统，不读取本机玩家存档。
+先在仓库根目录运行 `uv sync --frozen` 并激活 `.venv`。成品回放需要本地 `research/mhgu/main.elf`、本地 GU 资源 `$MHGU_ROMFS`（默认 `game_resources/mhgu`，使用 `nativeNX/table`、`nativeNX/eng/GUI/04_lobby/common/menu_left.gui`、`nativeNX/eng/GUI/99_texture/HD_cmn_icon_GSM_NOMIP.tex` 和 `nativeNX/chS/table/` 下的 `Lb_ItemBoxMsg_chS.gmd`、`itemData_chS.gmd`、`weapon00MsgData_chS.gmd`、`weapon00MsgData.w00m`）、Unicorn、`zstd` 命令和上述两个成品。风格回放还会读取 `table/hunterArtsData.hta` 和 `chS/table/hunterArtsData_chS.gmd`，需要六个极之型插件的成品。[队友装备回放](tests/inspect_room_profile.py)用到这两张狩技表，以及极之型大剑和磁斩锤的成品。完整回放还需要三种扩展武器的成品。使用合成猎人和内存文件系统，不读取本机玩家存档。
 
 [混装回放](tests/verify_coexistence.py)直接使用随包的两份 NTC。[功能回放](tests/verify_newtype.py)在此基础上通过 [RegistryV1](../../crates/equipment-newtype-api/README.md) 加载[测试清单](tests/fixtures/)，覆盖尚未配置到游戏的装备树、技能、装饰品与扩展参数。测试清单只在本次回放的内存中登记，不进入发布包。
 
