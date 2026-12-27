@@ -2375,6 +2375,8 @@ fn room_profile_only_contains_committed_equipment() {
     assert_eq!(publish(&mut s), six);
 }
 
+#[path = "flow/armor.rs"]
+mod armor;
 #[path = "flow/skills.rs"]
 mod skills;
 #[path = "flow/starter.rs"]

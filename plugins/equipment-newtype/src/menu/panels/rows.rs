@@ -6,9 +6,13 @@ use equipment_newtype_core::character::Instance;
 use equipment_newtype_core::content::{Equipment as Definition, Panel};
 
 pub(super) fn available(piece: &Definition) -> bool {
-    piece
-        .model
-        .is_none_or(|m| !m.registered || host::registered(m.kind, m.row, 0).is_some())
+    piece.model.is_none_or(|m| {
+        if piece.slot.is_armor() {
+            crate::game::fits_hunter(m)
+        } else {
+            !m.registered || host::registered(m.kind, m.row, 0).is_some()
+        }
+    })
 }
 
 pub(super) fn armor_badge(item: &Instance) -> String {
@@ -79,6 +83,7 @@ impl Panels {
         for key in owned {
             if let Some(piece) = catalog.equipment.get(key)
                 && piece.slot == slot
+                && available(piece)
             {
                 let mut looks = reset.clone();
                 looks.insert(slot, key.into());
@@ -311,15 +316,15 @@ impl Panels {
             ArmorMenu(index) => {
                 let save = save.ok_or("装备不可用")?;
                 let preset = save.armor_presets.get(index).ok_or("找不到幻化组合")?;
-                let available = preset.parts.iter().all(|(slot, key)| {
+                let usable = preset.parts.iter().all(|(slot, key)| {
                     catalog
                         .equipment
                         .get(key)
-                        .is_some_and(|piece| piece.slot == *slot)
+                        .is_some_and(|piece| piece.slot == *slot && available(piece))
                         && save.instances.values().any(|item| item.equipment == *key)
                 });
                 rows.push(Entry {
-                    disabled: !available,
+                    disabled: !usable,
                     ..Entry::new("选用组合", Intent::Wear(preset.parts.clone()))
                 });
                 rows.push(Entry::new("修改名称", Intent::NameArmor));

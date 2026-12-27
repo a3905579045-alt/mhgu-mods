@@ -6,7 +6,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-from gu_weapons import write_weapons
+import yaml
+
+from gu_armor import armor_data
+from gu_weapons import KINDS, weapon_type
 
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parents[1]
@@ -14,10 +17,18 @@ sys.path.insert(0, str(REPO / "tools"))
 from frontier_package import build_forge, resource_root, stage_overlay
 
 
+def write_definitions(path: Path, definitions: dict):
+    with path.open("x", encoding="utf-8") as target:
+        yaml.safe_dump(definitions, target, allow_unicode=True, sort_keys=False)
+
+
 def compile_content(output: Path, romfs: Path):
     with tempfile.TemporaryDirectory() as tmp:
         content = shutil.copytree(ROOT / "content", Path(tmp) / "content")
-        write_weapons(romfs, content / "weapons")
+        nx = romfs / "nativeNX"
+        for kind in KINDS:
+            write_definitions(content / f"weapons/g_{kind:02}.yaml", weapon_type(nx, kind))
+        write_definitions(content / "armor/g.yaml", armor_data(nx, content / "armor/stats"))
         for source in sorted(content.glob("*.yaml")):
             subprocess.run(
                 [

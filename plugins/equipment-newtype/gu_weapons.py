@@ -3,7 +3,7 @@
 from pathlib import Path
 from struct import unpack_from
 
-import yaml
+from gu_tables import materials, messages, table
 
 # GU file numbers. File 05 is not a hunter weapon.
 KINDS = tuple(k for k in range(15) if k != 5)
@@ -18,34 +18,6 @@ SOCKETS = (
     ((2, 1), (3, 1), (4, 1)),
     ((2, 1, 1), (3, 2, 1), (4, 2, 1)),
 )
-
-
-def table(path, width):
-    data = path.read_bytes()
-    (count,) = unpack_from("<I", data, 4)
-    if len(data) != 8 + count * width:
-        raise ValueError(f"{path}: expected {count} rows of {width} bytes")
-    return [data[pos : pos + width] for pos in range(8, len(data), width)]
-
-
-def names(path, count):
-    data = path.read_bytes()
-    (size,) = unpack_from("<I", data, 32)
-    strings = data[-size:].decode("utf-8").split("\0")
-    # Three (name, description) pairs for each model, including model zero.
-    if len(strings) != 6 * count + 1:
-        raise ValueError(f"{path}: expected three name pairs per model")
-    return strings[:-1:2]
-
-
-def materials(row, offset, stride):
-    # Only the four fixed item slots. Production and processing use different strides.
-    result = {}
-    for index in range(4):
-        item, qty = unpack_from("<HB", row, offset + index * stride)
-        if item:
-            result[item] = qty
-    return result
 
 
 def fee(base, level, first, craft):
@@ -177,7 +149,8 @@ def weapon_type(nx: Path, kind: int):
     models = table(tables / f"{stem}BaseData.w{code}d", base_width)
     levels = table(tables / f"{stem}LevelData.w{code}d", level_width)
     insects = table(tables / "insectData.isd", 47) if kind == GLAIVE else None
-    labels = names(nx / "chS/table" / f"{stem}MsgData_chS.gmd", len(models))
+    # Three (name, description) pairs per model, including model zero.
+    labels = messages(nx / "chS/table" / f"{stem}MsgData_chS.gmd", 6 * len(models))[::2]
     create = {}
     for row in table(tables / f"weaponCreateW{code}.wcd", 38):
         level, model = unpack_from("<HH", row)
@@ -218,10 +191,3 @@ def weapon_type(nx: Path, kind: int):
             "product": product,
         }
     return {"groups": groups, "equipment": weapons, "recipes": recipes}
-
-
-def write_weapons(romfs: Path, destination: Path):
-    for kind in KINDS:
-        definitions = weapon_type(romfs / "nativeNX", kind)
-        with (destination / f"g_{kind:02}.yaml").open("x", encoding="utf-8") as target:
-            yaml.safe_dump(definitions, target, allow_unicode=True, sort_keys=False)

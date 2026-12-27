@@ -40,17 +40,16 @@ class ReleaseSelection(unittest.TestCase):
         for name in ("base.ntc", "bowgun.ntc"):
             (content / name).write_bytes(b"NTC\x01")
         self.assertFalse((release.package() / release.NEWTYPE).exists())
-        with self.assertRaisesRegex(ValueError, "weapons.ntc"):
-            release.package(include_newtype=True)
-        (content / "weapons.ntc").write_bytes(b"NTC\x01")
-        with self.assertRaisesRegex(ValueError, "skills.ntc"):
-            release.package(include_newtype=True)
-        (content / "skills.ntc").write_bytes(b"NTC\x01")
+        for name in ("weapons.ntc", "skills.ntc", "armor.ntc"):
+            with self.assertRaisesRegex(ValueError, name):
+                release.package(include_newtype=True)
+            (content / name).write_bytes(b"NTC\x01")
         output = release.package(include_newtype=True) / release.NEWTYPE / "romfs/nativeNX"
         self.assertEqual(
             {p.relative_to(output).as_posix() for p in output.rglob("*") if p.is_file()},
             {"plugins/equipment_newtype.nro", "equipment-newtype/base.ntc",
-             "equipment-newtype/weapons.ntc", "equipment-newtype/skills.ntc"},
+             "equipment-newtype/weapons.ntc", "equipment-newtype/skills.ntc",
+             "equipment-newtype/armor.ntc"},
         )
 
     def test_native_equipment_and_magnet_spike_are_independent(self):

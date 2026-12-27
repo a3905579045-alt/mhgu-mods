@@ -70,6 +70,7 @@ mod entry {
         for path in [
             c"equipment-newtype/skills.ntc",
             c"equipment-newtype/weapons.ntc",
+            c"equipment-newtype/armor.ntc",
         ] {
             if let Some(bytes) = host::read_resource(path, LIMIT as u32)?
                 && let Err(reason) = Pack::read(&bytes).and_then(|pack| registry.register(pack))

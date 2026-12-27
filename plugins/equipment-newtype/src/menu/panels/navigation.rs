@@ -213,7 +213,7 @@ impl Panels {
             return self.confirm(session, catalog);
         } else {
             match (self.view(), key) {
-                (ForgeArmor, UP | DOWN | LEFT | RIGHT) => {
+                (ForgeArmor, UP | DOWN | LEFT | RIGHT | ZL | ZR) => {
                     if let Some(index) = self.armor_grid.navigate(self.current.index, key, step) {
                         self.current.index = index;
                         self.refresh(session, catalog);

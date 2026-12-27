@@ -37,10 +37,22 @@ impl Panels {
             );
         }
         rule(c, 38, 165, r.2 - 28);
-        let n = grid.lines.len();
-        let first = selected
-            .saturating_sub(PAGE / 2)
-            .min(n.saturating_sub(PAGE));
+        // Match list_step's page boundaries so a full pass shows every group,
+        // including the last few rows of a partial page.
+        let page = selected / PAGE;
+        let pages = grid.lines.len().div_ceil(PAGE);
+        if pages > 1 {
+            keycap(c, 161, 87, ZL);
+            c.label(
+                Rect(197, 87, 96, 27),
+                17,
+                PALE,
+                Center,
+                &format!("{}/{}", page + 1, pages),
+            );
+            keycap(c, 297, 87, ZR);
+        }
+        let first = page * PAGE;
         let mut ready = affordability();
         for (i, line) in grid.lines.iter().enumerate().skip(first).take(PAGE) {
             let y = 166 + (i - first) as i32 * LINE;
@@ -78,14 +90,15 @@ impl Panels {
             }
             rule(c, 38, y + LINE - 1, r.2 - 28);
         }
-        if n > PAGE {
+        if pages > 1 {
             let track = PAGE * LINE as usize;
+            let thumb = (track / pages).max(6);
             c.fill(
                 Rect(
                     r.0 + r.2 - 10,
-                    166 + (track * first / n) as i32,
+                    166 + ((track - thumb) * page / (pages - 1)) as i32,
                     3,
-                    (track * PAGE / n).max(6) as i32,
+                    thumb as i32,
                 ),
                 GOLD,
             );
@@ -154,10 +167,20 @@ impl Panels {
             y += 48;
             rule(c, x, y, w);
         }
-        let space = if self.problem.is_some() { 140 } else { 104 };
+        // Price heading, fee and margin, plus an optional 34 px warning.
+        let space = if self.problem.is_some() { 114 } else { 80 };
         let price_top = (r.1 + r.3 - space - 30 * recipe.cost.materials.len() as i32).min(476);
-        y = smithy_skills(c, d, stats, None, Rect(x, y, w, price_top - y));
-        Self::series_detail(c, d, key, Rect(x, y, w, price_top - y));
+        let reserved = d
+            .catalog
+            .series
+            .values()
+            .filter(|s| s.members.contains(key))
+            .map(|s| 44 + 28 * s.bonuses.len() as i32)
+            .sum::<i32>();
+        let end = smithy_skills(c, d, stats, None, Rect(x, y, w, price_top - y - reserved));
+        if reserved > 0 {
+            Self::series_detail(c, d, key, Rect(x, end, w, price_top - end));
+        }
         self.price(c, x, price_top, w, recipe);
     }
 }

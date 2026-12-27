@@ -196,7 +196,8 @@ def package(
         # Each extended weapon carries its own content inside its NRO.
         native = Path(NEWTYPE) / "romfs/nativeNX"
         for relative in ("plugins/equipment_newtype.nro", "equipment-newtype/base.ntc",
-                         "equipment-newtype/weapons.ntc", "equipment-newtype/skills.ntc"):
+                         "equipment-newtype/weapons.ntc", "equipment-newtype/skills.ntc",
+                         "equipment-newtype/armor.ntc"):
             src = PLUGINS / NEWTYPE / "dist" / native / relative
             if not src.is_file():
                 raise ValueError(f"Build {NEWTYPE} before assembling the release (missing {relative})")

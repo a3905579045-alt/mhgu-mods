@@ -1,0 +1,162 @@
+series:
+  s835:
+    name: 毒蝎X／毒蛛X
+    members: [a835_0, a835_1, a835_2, a835_3, a835_4, a836_0, a836_1, a836_2, a836_3, a836_4, a837_0, a837_1, a837_2, a837_3, a837_4, a838_0, a838_1, a838_2, a838_3, a838_4]
+    bonuses:
+      3: {name: 会心攻击【特殊】+1, skills: {critical_status: 1}}
+
+  s865:
+    name: 将军镰蟹X
+    members: [a865_0, a865_1, a865_2, a865_3, a865_4, a866_0, a866_1, a866_2, a866_3, a866_4]
+    bonuses:
+      3: {name: 利刃／弹丸节约+1, skills: {razor_sharp: 1}}
+
+  s906:
+    name: 熔岩龙X
+    members: [a906_0, a906_1, a906_2, a906_3, a906_4, a907_0, a907_1, a907_2, a907_3, a907_4]
+    bonuses:
+      3: {name: 毅力+1, skills: {guts: 1}}
+
+  s920:
+    name: 雷狼龙X
+    members: [a920_0, a920_1, a920_2, a920_3, a920_4, a921_0, a921_1, a921_2, a921_3, a921_4]
+    bonuses:
+      3: {name: 会心攻击【属性】+1, skills: {critical_element: 1}}
+
+  s1054:
+    name: 霸龙X
+    members: [a1054_0, a1054_1, a1054_2, a1054_3, a1054_4, a1055_0, a1055_1, a1055_2, a1055_3, a1055_4]
+    bonuses:
+      3: {name: 钝器能手+1, skills: {bludgeoner: 1}}
+
+  s1146:
+    name: GX轰龙
+    members: [a1146_0, a1146_1, a1146_2, a1146_3, a1146_4, a1147_0, a1147_1, a1147_2, a1147_3, a1147_4]
+    bonuses:
+      3: {name: 加速再生+1, skills: {hasten_recovery: 1}}
+
+  s617:
+    name: 红盔
+    members: [a617_0, a617_1, a617_2, a617_3, a617_4, a618_0, a618_1, a618_2, a618_3, a618_4]
+    bonuses:
+      3: {name: 集中+2, skills: {focus: 2}}
+      5: {name: 怨恨+3, skills: {resentment: 3}}
+
+  s619:
+    name: 大雪主
+    members: [a619_0, a619_1, a619_2, a619_3, a619_4, a620_0, a620_1, a620_2, a620_3, a620_4]
+    bonuses:
+      3: {name: 骑乘名人+1、飞燕+1, skills: {master_mounter: 1, airborne: 1}}
+      5: {name: 耐力急速回复+3, skills: {stamina_surge: 3}}
+
+  s621:
+    name: 矛碎
+    members: [a621_0, a621_1, a621_2, a621_3, a621_4, a622_0, a622_1, a622_2, a622_3, a622_4]
+    bonuses:
+      3: {name: 利刃／弹丸节约+1, skills: {razor_sharp: 1}}
+      5: {name: 回避性能+2、耐力急速回复+1, skills: {evade_window: 2, stamina_surge: 1}}
+
+  s623:
+    name: 紫毒姬
+    members: [a623_0, a623_1, a623_2, a623_3, a623_4, a624_0, a624_1, a624_2, a624_3, a624_4]
+    bonuses:
+      3: {name: 会心攻击【特殊】+1, skills: {critical_status: 1}}
+      5: {name: 广域化+2、快吃+1, skills: {wide_range: 2, speed_eating: 1}}
+
+  s625:
+    name: 岩穿
+    members: [a625_0, a625_1, a625_2, a625_3, a625_4, a626_0, a626_1, a626_2, a626_3, a626_4]
+    bonuses:
+      3: {name: 火场怪力+2, skills: {heroics: 2}}
+      5: {name: 破坏王+2、满足感+1, skills: {partbreaker: 2, free_meal: 1}}
+
+  s627:
+    name: 白疾风
+    members: [a627_0, a627_1, a627_2, a627_3, a627_4, a628_0, a628_1, a628_2, a628_3, a628_4]
+    bonuses:
+      3: {name: 回避性能+2, skills: {evade_window: 2}}
+      5: {name: 看破+2、潜伏+1, skills: {critical_eye: 2, stealth: 1}}
+
+  s629:
+    name: 宝缠
+    members: [a629_0, a629_1, a629_2, a629_3, a629_4, a630_0, a630_1, a630_2, a630_3, a630_4]
+    bonuses:
+      3: {name: 剥取铁人+1、采集达人+1, skills: {carving_pro: 1, master_gatherer: 1}}
+      5: {name: 毅力+1、耐震+2, skills: {guts: 1, tremor_resistance: 2}}
+
+  s631:
+    name: 独眼
+    members: [a631_0, a631_1, a631_2, a631_3, a631_4, a632_0, a632_1, a632_2, a632_3, a632_4]
+    bonuses:
+      3: {name: 毅力+1, skills: {guts: 1}}
+      5: {name: 挑战者+2、不屈+1, skills: {agitator: 2, fortify: 1}}
+
+  s633:
+    name: 黑炎王
+    members: [a633_0, a633_1, a633_2, a633_3, a633_4, a634_0, a634_1, a634_2, a634_3, a634_4]
+    bonuses:
+      3: {name: 攻击+2, skills: {attack_boost: 2}}
+      5: {name: 攻击+2、火场怪力+1, skills: {attack_boost: 2, heroics: 1}}
+
+  s635:
+    name: 金雷公
+    members: [a635_0, a635_1, a635_2, a635_3, a635_4, a636_0, a636_1, a636_2, a636_3, a636_4]
+    bonuses:
+      3: {name: 集中+2, skills: {focus: 2}}
+      5: {name: 力量解放+2、体术+1, skills: {latent_power: 2, constitution: 1}}
+
+  s637:
+    name: 荒钩爪
+    members: [a637_0, a637_1, a637_2, a637_3, a637_4, a638_0, a638_1, a638_2, a638_3, a638_4]
+    bonuses:
+      3: {name: 快吃+2, skills: {speed_eating: 2}}
+      5: {name: 耳塞+3, skills: {earplugs: 3}}
+
+  s639:
+    name: 烬灭刃
+    members: [a639_0, a639_1, a639_2, a639_3, a639_4, a640_0, a640_1, a640_2, a640_3, a640_4]
+    bonuses:
+      3: {name: 心眼／弹道强化+1, skills: {minds_eye: 1}}
+      5: {name: 爆破属性强化+3, skills: {blast_attack: 3}}
+
+  s1108:
+    name: 铠裂
+    members: [a1108_0, a1108_1, a1108_2, a1108_3, a1108_4, a1109_0, a1109_1, a1109_2, a1109_3, a1109_4]
+    bonuses:
+      3: {name: 利刃／弹丸节约+1, skills: {razor_sharp: 1}}
+      5: {name: 攻击+2、纳刀术+1, skills: {attack_boost: 2, quick_sheath: 1}}
+
+  s1110:
+    name: 胧隐
+    members: [a1110_0, a1110_1, a1110_2, a1110_3, a1110_4, a1111_0, a1111_1, a1111_2, a1111_3, a1111_4]
+    bonuses:
+      3: {name: 集中+2, skills: {focus: 2}}
+      5: {name: 耳塞+2、快吃+1, skills: {earplugs: 2, speed_eating: 1}}
+
+  s1112:
+    name: 天眼
+    members: [a1112_0, a1112_1, a1112_2, a1112_3, a1112_4, a1113_0, a1113_1, a1113_2, a1113_3, a1113_4]
+    bonuses:
+      3: {name: 挑战者+2, skills: {agitator: 2}}
+      5: {name: 看破+2、挑战者+1, skills: {critical_eye: 2, agitator: 1}}
+
+  s1114:
+    name: 青电主
+    members: [a1114_0, a1114_1, a1114_2, a1114_3, a1114_4, a1115_0, a1115_1, a1115_2, a1115_3, a1115_4]
+    bonuses:
+      3: {name: 超会心+1, skills: {critical_boost: 1}}
+      5: {name: 超会心+2、跳跃铁人+1, skills: {critical_boost: 2, jump_master: 1}}
+
+  s1116:
+    name: 银峰
+    members: [a1116_0, a1116_1, a1116_2, a1116_3, a1116_4, a1117_0, a1117_1, a1117_2, a1117_3, a1117_4]
+    bonuses:
+      3: {name: 跑者+2, skills: {marathon_runner: 2}}
+      5: {name: 攻击+3, skills: {attack_boost: 3}}
+
+  s1118:
+    name: 鏖魔
+    members: [a1118_0, a1118_1, a1118_2, a1118_3, a1118_4, a1119_0, a1119_1, a1119_2, a1119_3, a1119_4]
+    bonuses:
+      3: {name: 回避性能+2, skills: {evade_window: 2}}
+      5: {name: 攻击+2、怨恨+2, skills: {attack_boost: 2, resentment: 2}}

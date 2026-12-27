@@ -2,13 +2,13 @@
 
 [开发文档](../README.md) · [混队与装备同步](equipment-newtype-network.md) · [游戏内 UI 框架](mhgu-ui.md) · [AOT 与运行时缓存](aot-and-cache.md) · [现有装备与角色存档](../../plugins/mhgu-sdk-runtime/docs/equipment.md) · [SDK 职责边界](../development.md#sdk-职责边界)
 
-[G 位武器派生树](newtype-weapons.md) · [装备交互稿](newtype-ui/index.html) · [操作说明](newtype-ui/README.md) · [孔位对照](newtype-ui/sockets.html) · [系列效果](newtype-ui/series.html) · [《世界》《冰原》通用技能与装饰品](newtype-world/README.md)
+[G 位武器派生树](newtype-weapons.md) · [G 位防具](newtype-armor.md) · [装备交互稿](newtype-ui/index.html) · [操作说明](newtype-ui/README.md) · [孔位对照](newtype-ui/sockets.html) · [系列效果](newtype-ui/series.html) · [《世界》《冰原》通用技能与装饰品](newtype-world/README.md)
 
 **游戏内已接入装备管理、人物状态、装备详情、铁匠工房和装备商店。** 同一名猎人保留一份任务进度和素材库存，分别拥有 Classic（经典）和 Newtype 两套装备。选择「道具箱 → 装备管理 → 切换装备系统」进入[切换菜单](#在装备箱切换系统)。Classic 下保留 X 快捷键。随包内容、构建、按键和回放见[插件说明](../../plugins/equipment-newtype/README.md)。
 
-随包提供贝鲁纳赠装、[14 类 G 位武器](newtype-weapons.md)、[通用技能和装饰品](newtype-world/README.md)，以及轻重弩改装与操虫棍换虫配方。G 位武器有 1,588 条独立路线和 4,502 个节点。每条路线首件直接生产，后续只消耗前一节点、指定素材和金钱。孔数取自 GU，孔级随派生提升。穿龙棍、磁斩锤和爆速斧只登记 Classic 内容。下文中的套装与扩展参数示例可在[测试清单](../../plugins/equipment-newtype/tests/fixtures/)中查看。
+随包提供贝鲁纳赠装、[14 类 G 位武器](newtype-weapons.md)、[2,536 件 G 位防具](newtype-armor.md)、[通用技能和装饰品](newtype-world/README.md)，以及轻重弩改装与操虫棍换虫配方。G 位武器有 1,588 条独立路线和 4,502 个节点。每条路线首件直接生产，后续只消耗前一节点、指定素材和金钱。孔数取自 GU，孔级随派生提升。穿龙棍、磁斩锤和爆速斧只登记 Classic 内容。下文中的套装与扩展参数示例可在[测试清单](../../plugins/equipment-newtype/tests/fixtures/)中查看。
 
-工房里的武器与护石共用[派生树](mhgu-ui.md#武器树与护石树)。直接生产新建实例，派生保留原编号并切换到目标定义。只有防具保留强化等级。[生产防具](mhgu-ui.md#防具生产)按分组和部位排列。客制配方单列在「装备客制」。
+工房里的武器与护石共用[派生树](mhgu-ui.md#武器树与护石树)。直接生产新建实例，派生保留原编号并切换到目标定义。只有防具保留强化等级。[生产防具](mhgu-ui.md#防具生产)按分组和部位排列，2,536 件 G 位防具均可直接生产。原版 NPC 赠装始终进入 Classic 装备箱，对应 Newtype 款有独立的生产配方。客制配方单列在「装备客制」。
 
 人物状态、装备箱和队友装备共用[能力值面板](mhgu-ui.md#能力值)，显示攻防、武器特性、五项耐性和[狩猎风格、狩技与 SP](mhgu-ui.md#风格与狩技)。游戏菜单的「能力值」打开个人总览，「装备详情」从武器打开。这两个入口在村庄、集会所和任务中均只读，按 GU 结算刷新。ZL 查看单件装备，ZR 返回技能与整套配装概览。风格和狩技在「更换装备」的武器操作菜单中修改。[混队](equipment-newtype-network.md)时，成员列表按对方本次资料显示只读配装或 GU 详情。选人预览和完整视听资源仍待接入。实机状态见[已知边界](../../plugins/equipment-newtype/README.md#已知边界)。
 
@@ -52,7 +52,7 @@
 | 武器、护石 | 同组是一条横向路线，跨组连线表示分叉或汇合。每个节点有独立定义，可共用模型 | `craft` 直接生产，`derive` 按来源和目标 ID 派生。「攻击护石Ⅰ」和「攻击护石Ⅱ」为同组的两个节点 |
 | 防具 | 同组按头、身、腕、腰、脚分列。同部位有多条配方时另起同名行 | `craft` 生产，`upgrade_armor` 校验当前等级后增加 `armor_level`。属性取 `armor_growth` 对应等级相对基础值的累计变化 |
 
-`group` 不写入装备实例。火龙 α 与火龙 β 可分两行生产，混穿仍按 `series.members` 累计件数。客制配方中的 `augment.group` 只决定这一件装备的客制替换范围。
+`group` 不写入装备实例。火龙 α 与火龙 β 可分两行生产，混穿仍按 `series.members` 累计件数。[G 位防具](newtype-armor.md)用 α、β 提示技能分别偏向近战、远程。两款可搭配任意武器。后缀只用于命名，打包和运行时均不解析。客制配方中的 `augment.group` 只决定这一件装备的客制替换范围。
 
 ### 统一属性
 

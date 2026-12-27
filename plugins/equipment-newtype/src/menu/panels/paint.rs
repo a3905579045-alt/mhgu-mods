@@ -112,46 +112,53 @@ fn smithy_skills(
 ) -> i32 {
     let Rect(x, mut y, w, h) = area;
     let bottom = y + h;
-    let mut skills = stats
-        .iter()
-        .filter_map(|(stat, &n)| match stat {
-            Stat::Skill(id) if n > 0 => Some((id, n)),
-            _ => None,
-        })
-        .peekable();
-    if skills.peek().is_some() {
-        heading(c, x, y + 9, w, "装备技能");
-        y += 42;
-        for (id, n) in skills {
-            if y + 29 > bottom {
-                break;
-            }
-            c.label(
-                Rect(x, y, w - 70, 28),
-                18,
-                WHITE,
-                Left,
-                skill_name(d.catalog, id),
-            );
-            let stat = Stat::Skill(id.clone());
-            let value = match previous.and_then(|s| s.get(&stat)) {
-                Some(old) if *old != n => format!("{old} → {n}"),
-                _ => format!("+{n}"),
-            };
-            c.label(Rect(x + w - 70, y, 70, 28), 18, MINT, Right, &value);
-            y += 29;
-            if let Some(reward) = d
+    let skills = stats.iter().filter_map(|(stat, &n)| match stat {
+        Stat::Skill(id) if n > 0 => Some((id, stat, n)),
+        _ => None,
+    });
+    let count = skills.clone().count() as i32;
+    if count == 0 {
+        return y;
+    }
+    // Allow two description lines per skill. Never use the next skill's
+    // name or rank space for a partial description.
+    let (title, row, line, font) = if h >= 42 + count * (29 + 2 * 23) {
+        (42, 29, 23, 17)
+    } else {
+        (30, 24, 18, 16)
+    };
+    heading(c, x, y + title - 30, w, "装备技能");
+    y += title;
+    for (i, (id, stat, n)) in skills.enumerate() {
+        if y + row > bottom {
+            break;
+        }
+        let value = match previous.and_then(|s| s.get(stat)) {
+            Some(old) if *old != n => format!("{old} → {n}"),
+            _ => format!("+{n}"),
+        };
+        c.label(
+            Rect(x, y, w - 70, row),
+            18,
+            WHITE,
+            Left,
+            skill_name(d.catalog, id),
+        );
+        c.label(Rect(x + w - 70, y, 70, row), 18, MINT, Right, &value);
+        y += row;
+        let space = bottom - y - (count - i as i32 - 1) * row;
+        if space >= line
+            && let Some(reward) = d
                 .catalog
                 .skills
                 .get(id)
                 .and_then(|s| s.levels.get(&(n as u16)))
-            {
-                for text in Canvas::lines(&reward.description, w, 17) {
-                    if y + 23 > bottom {
-                        break;
-                    }
-                    c.label(Rect(x, y, w, 22), 17, PALE, Left, text);
-                    y += 23;
+        {
+            let lines = Canvas::lines(&reward.description, w, font);
+            if lines.len() as i32 * line <= space {
+                for text in lines {
+                    c.label(Rect(x, y, w, line), font, PALE, Left, text);
+                    y += line;
                 }
             }
         }

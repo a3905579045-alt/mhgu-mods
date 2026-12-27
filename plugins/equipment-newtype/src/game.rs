@@ -2,7 +2,7 @@
 use equipment_newtype_core::{
     Result,
     character::Slot,
-    content::Cost,
+    content::{Cost, Model},
     loadout::Snapshot,
     session::{Session, World},
     stat::{Ailment, Element, Stat, Stats},
@@ -75,6 +75,10 @@ pub fn status_stats(values: host::StatusValues) -> Stats {
     stats
 }
 
+pub fn fits_hunter(model: Model) -> bool {
+    mhgu_sdk::armor::fits_hunter(model.kind, model.row).unwrap_or(true)
+}
+
 fn view(snapshot: &Snapshot) -> Result<host::Loadout> {
     let number = |stat| {
         i16::try_from(snapshot.stats.get(&stat).copied().unwrap_or(0))
@@ -106,6 +110,9 @@ fn view(snapshot: &Snapshot) -> Result<host::Loadout> {
             return Err("外观与本体不兼容".into());
         }
         let skin = if model.row != look.row { look.row } else { 0 };
+        if slot.is_armor() && (!fits_hunter(model) || (skin != 0 && !fits_hunter(look))) {
+            return Err("该防具无法用于当前角色".into());
+        }
         if model.registered {
             if i != 0 || snapshot.outfit.style != 0 {
                 return Err("扩展武器使用专用风格".into());

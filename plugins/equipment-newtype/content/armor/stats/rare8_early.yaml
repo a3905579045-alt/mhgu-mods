@@ -1,0 +1,369 @@
+# 垂皮龙Xα
+a759_0: {skills: {water_attack: 1, water_resistance: 1}, sockets: {1: 2}}
+a759_1: {skills: {water_attack: 1, recovery_speed: 1}}
+
+# 垂皮龙Xβ
+a760_0: {skills: {water_attack: 1, water_resistance: 1}, sockets: {1: 2}}
+a760_1: {skills: {water_attack: 1, constitution: 1}}
+
+# 首鸣龙X伪装
+a761_0: {skills: {scenthound: 1, stealth: 1}, sockets: {1: 2}}
+
+# 丸鸟X伪装
+a762_0: {skills: {intimidator: 2}, sockets: {1: 2}}
+
+# 蓝速龙套装Xα
+a763_0: {skills: {critical_eye: 1, geologist: 1}, sockets: {1: 2}}
+a763_1: {skills: {attack_boost: 2}, sockets: {1: 1}}
+a763_2: {skills: {speed_sharpening: 1, critical_eye: 1}, sockets: {1: 2}}
+a763_4: {skills: {geologist: 1, evade_extender: 1}, sockets: {1: 1}}
+
+# 蓝速龙套装Xβ
+a764_0: {skills: {critical_eye: 1, geologist: 1}, sockets: {1: 2}}
+a764_1: {skills: {attack_boost: 2}, sockets: {1: 2}}
+a764_2: {skills: {normal_shots: 1, critical_eye: 1}, sockets: {1: 1}}
+a764_4: {skills: {geologist: 1, evade_extender: 1}, sockets: {1: 1}}
+
+# 黄速龙套装Xα
+a765_0: {skills: {thunder_attack: 1, geologist: 1}, sockets: {1: 2}}
+a765_1: {skills: {paralysis_resistance: 2}, sockets: {1: 2}}
+a765_2: {skills: {paralysis_attack: 1, speed_sharpening: 1}, sockets: {1: 1}}
+a765_4: {skills: {evade_window: 1, paralysis_resistance: 1}, sockets: {1: 1}}
+
+# 黄速龙套装Xβ
+a766_0: {skills: {thunder_attack: 1, geologist: 1}, sockets: {1: 2}}
+a766_1: {skills: {paralysis_resistance: 2}, sockets: {1: 2}}
+a766_2: {skills: {paralysis_attack: 1, paralysis_coating: 1}, sockets: {1: 1}}
+a766_4: {skills: {evade_window: 1, paralysis_resistance: 1}, sockets: {1: 1}}
+
+# 红速龙套装Xα
+a767_0: {skills: {poison_attack: 1, geologist: 1}, sockets: {1: 2}}
+a767_1: {skills: {poison_resistance: 1, health_boost: 1}, sockets: {1: 1}}
+a767_2: {skills: {speed_eating: 1, speed_sharpening: 1}, sockets: {1: 1}}
+a767_4: {skills: {poison_resistance: 2}, sockets: {1: 2}}
+
+# 红速龙套装Xβ
+a768_0: {skills: {poison_attack: 1, geologist: 1}, sockets: {1: 2}}
+a768_1: {skills: {poison_resistance: 1, health_boost: 1}, sockets: {1: 1}}
+a768_2: {skills: {speed_eating: 1, poison_coating: 1}, sockets: {1: 1}}
+a768_4: {skills: {poison_resistance: 2}, sockets: {1: 2}}
+
+# 蛇龙套装Xα
+a769_0: {skills: {poison_attack: 1, stealth: 1}, sockets: {1: 2}}
+a769_1: {skills: {windproof: 2}, sockets: {1: 1}}
+a769_2: {skills: {speed_crawler: 1, poison_attack: 1}, sockets: {1: 2}}
+a769_3: {skills: {speed_sharpening: 1, poison_attack: 1}, sockets: {1: 2, 2: 1}}
+a769_4: {skills: {windproof: 1, stealth: 1}}
+
+# 蛇龙套装Xβ
+a770_0: {skills: {poison_attack: 1, stealth: 1}, sockets: {1: 2}}
+a770_1: {skills: {windproof: 2}, sockets: {1: 1}}
+a770_2: {skills: {speed_crawler: 1, poison_attack: 1}, sockets: {1: 2}}
+a770_3: {skills: {constitution: 1, poison_attack: 1}, sockets: {1: 2, 2: 1}}
+a770_4: {skills: {windproof: 1, stealth: 1}}
+
+# 猎手皮Xα
+a771_2: {skills: {botanist: 2}, sockets: {1: 2}}
+a771_4: {skills: {item_prolonger: 1, speed_sharpening: 1}, sockets: {1: 2}}
+
+# 猎手皮Xβ
+a772_2: {skills: {botanist: 2}, sockets: {1: 2}}
+a772_4: {skills: {item_prolonger: 1, constitution: 1}, sockets: {1: 2}}
+
+# 蘑菇猪X
+a773_0: {skills: {mushroomancer: 1, speed_eating: 1}, sockets: {1: 2}}
+a773_1: {skills: {mushroomancer: 1, recovery_up: 1}, sockets: {1: 2, 2: 1}}
+a773_2: {skills: {item_prolonger: 2}, sockets: {1: 2}}
+a773_3: {skills: {mushroomancer: 1, speed_eating: 1}, sockets: {1: 2, 2: 1}}
+a773_4: {skills: {free_meal: 1, recovery_up: 1}}
+
+# 硬甲龙Xα
+a774_0: {skills: {artillery: 1, water_attack: 1}, sockets: {1: 1}}
+a774_1: {skills: {water_attack: 2}, sockets: {1: 2}}
+a774_2: {skills: {artillery: 2}, sockets: {1: 2, 2: 1}}
+a774_3: {skills: {defense_boost: 1, water_attack: 1}, sockets: {1: 2}}
+a774_4: {skills: {capacity_boost: 1, constitution: 1}, sockets: {1: 1}}
+
+# 硬甲龙Xβ
+a775_0: {skills: {special_ammo_boost: 1, water_attack: 1}, sockets: {1: 1}}
+a775_1: {skills: {water_attack: 2}, sockets: {1: 2}}
+a775_2: {skills: {special_ammo_boost: 1, ammo_up: 1}, sockets: {1: 2, 2: 1}}
+a775_3: {skills: {defense_boost: 1, water_attack: 1}, sockets: {1: 2}}
+a775_4: {skills: {ammo_up: 1, constitution: 1}, sockets: {1: 1}}
+
+# 狗龙Xα
+a776_0: {skills: {attack_boost: 2}}
+a776_1: {skills: {fire_attack: 1, health_boost: 1}, sockets: {1: 2}}
+a776_2: {skills: {fire_attack: 1, speed_sharpening: 1}, sockets: {1: 2, 2: 1}}
+a776_3: {skills: {attack_boost: 1, health_boost: 1}, sockets: {1: 1}}
+a776_4: {skills: {attack_boost: 2}, sockets: {1: 2}}
+
+# 狗龙Xβ
+a777_0: {skills: {attack_boost: 2}}
+a777_1: {skills: {fire_attack: 1, health_boost: 1}, sockets: {1: 2}}
+a777_2: {skills: {fire_attack: 1, normal_shots: 1}, sockets: {1: 2, 2: 1}}
+a777_3: {skills: {attack_boost: 1, health_boost: 1}, sockets: {1: 1}}
+a777_4: {skills: {attack_boost: 2}, sockets: {1: 2}}
+
+# 狗龙X伪装
+a778_0: {skills: {fortify: 1, attack_boost: 1}}
+
+# 水生兽Xα
+a780_1: {skills: {free_meal: 1, constitution: 1}, sockets: {1: 2}}
+a780_3: {skills: {water_attack: 1, marathon_runner: 1}, sockets: {1: 2, 2: 1, 3: 1}}
+a780_4: {skills: {constitution: 1, stamina_surge: 1}, sockets: {1: 2, 2: 1}}
+
+# 水生兽Xβ
+a781_1: {skills: {free_meal: 1, constitution: 1}, sockets: {1: 2}}
+a781_3: {skills: {water_attack: 1, constitution: 1}, sockets: {1: 2, 2: 1, 3: 1}}
+a781_4: {skills: {constitution: 1, stamina_surge: 1}, sockets: {1: 2, 2: 1}}
+
+# 熔岩兽Xα
+a782_1: {skills: {guard_up: 1, evade_window: 1}, sockets: {1: 2, 2: 1}}
+a782_3: {skills: {heat_guard: 1, evade_window: 1}, sockets: {1: 2, 2: 1}}
+
+# 熔岩兽Xβ
+a783_1: {skills: {special_ammo_boost: 1, evade_window: 1}, sockets: {1: 2, 2: 1}}
+a783_3: {skills: {ammo_up: 1, evade_window: 1}, sockets: {1: 2, 2: 1}}
+
+# 跳狗龙Xα
+a784_0: {skills: {airborne: 1, partbreaker: 1}, sockets: {1: 1}}
+a784_1: {skills: {partbreaker: 1, slugger: 1}, sockets: {1: 1}}
+a784_2: {skills: {jump_master: 1, slugger: 1}, sockets: {1: 2, 2: 1}}
+a784_3: {skills: {slugger: 1, attack_boost: 1}, sockets: {1: 2}}
+a784_4: {skills: {evade_extender: 1, partbreaker: 1}, sockets: {1: 2, 2: 1}}
+
+# 跳狗龙Xβ
+a785_0: {skills: {airborne: 1, partbreaker: 1}, sockets: {1: 1}}
+a785_1: {skills: {partbreaker: 1, special_ammo_boost: 1}, sockets: {1: 2}}
+a785_2: {skills: {jump_master: 1, constitution: 1}, sockets: {1: 2, 2: 1}}
+a785_3: {skills: {constitution: 1, attack_boost: 1}, sockets: {1: 2, 2: 1}}
+a785_4: {skills: {evade_extender: 1, partbreaker: 1}, sockets: {1: 1}}
+
+# 蓝速龙Xα
+a786_0: {skills: {stun_resistance: 2}, sockets: {1: 2}}
+a786_1: {skills: {attack_boost: 1, water_attack: 1}}
+a786_2: {skills: {stun_resistance: 1, speed_sharpening: 1}, sockets: {1: 2, 2: 1}}
+a786_3: {skills: {attack_boost: 2}, sockets: {1: 2, 2: 1}}
+a786_4: {skills: {water_attack: 1, evade_extender: 1}, sockets: {1: 2, 2: 1}}
+
+# 蓝速龙Xβ
+a787_0: {skills: {stun_resistance: 2}, sockets: {1: 2}}
+a787_1: {skills: {attack_boost: 1, water_attack: 1}}
+a787_2: {skills: {stun_resistance: 1, ammo_up: 1}, sockets: {1: 2, 2: 1}}
+a787_3: {skills: {attack_boost: 2}, sockets: {1: 2, 2: 1}}
+a787_4: {skills: {water_attack: 1, evade_extender: 1}, sockets: {1: 2, 2: 1}}
+
+# 白速龙Xα
+a788_0: {skills: {ice_attack: 2}, sockets: {1: 2}}
+a788_1: {skills: {latent_power: 1, ice_resistance: 1}, sockets: {1: 1}}
+a788_2: {skills: {ice_attack: 1, speed_sharpening: 1}, sockets: {1: 2}}
+a788_3: {skills: {latent_power: 2}, sockets: {1: 2, 2: 1}}
+a788_4: {skills: {ice_attack: 1, ice_resistance: 1}, sockets: {1: 2, 2: 1, 3: 1}}
+
+# 白速龙Xβ
+a789_0: {skills: {ice_attack: 2}, sockets: {1: 2}}
+a789_1: {skills: {latent_power: 1, ice_resistance: 1}, sockets: {1: 1}}
+a789_2: {skills: {ice_attack: 1, constitution: 1}, sockets: {1: 2}}
+a789_3: {skills: {latent_power: 2}, sockets: {1: 2, 2: 1}}
+a789_4: {skills: {ice_attack: 1, ice_resistance: 1}, sockets: {1: 2, 2: 1, 3: 1}}
+
+# 黄速龙Xα
+a790_0: {skills: {stealth: 1, paralysis_resistance: 1}, sockets: {1: 2, 2: 1}}
+a790_1: {skills: {thunder_attack: 2}, sockets: {1: 2}}
+a790_2: {skills: {thunder_attack: 1, speed_sharpening: 1}, sockets: {1: 2}}
+a790_3: {skills: {paralysis_resistance: 2}, sockets: {1: 2, 2: 1}}
+a790_4: {skills: {thunder_attack: 1, stealth: 1}, sockets: {1: 1}}
+
+# 黄速龙Xβ
+a791_0: {skills: {stealth: 1, paralysis_resistance: 1}, sockets: {1: 2, 2: 1}}
+a791_1: {skills: {thunder_attack: 2}, sockets: {1: 2}}
+a791_2: {skills: {thunder_attack: 1, paralysis_coating: 1}, sockets: {1: 1}}
+a791_3: {skills: {paralysis_resistance: 2}, sockets: {1: 2, 2: 1}}
+a791_4: {skills: {thunder_attack: 1, stealth: 1}, sockets: {1: 2}}
+
+# 红速龙Xα
+a792_0: {skills: {scenthound: 1, poison_attack: 1}, sockets: {1: 2, 2: 1}}
+a792_1: {skills: {poison_resistance: 2}, sockets: {1: 2, 2: 1}}
+a792_2: {skills: {poison_attack: 1, speed_sharpening: 1}, sockets: {1: 2}}
+a792_3: {skills: {stealth: 1, poison_attack: 1}, sockets: {1: 2, 2: 1}}
+a792_4: {skills: {poison_resistance: 1, constitution: 1}}
+
+# 红速龙Xβ
+a793_0: {skills: {scenthound: 1, poison_attack: 1}, sockets: {1: 2, 2: 1}}
+a793_1: {skills: {poison_resistance: 2}, sockets: {1: 2, 2: 1}}
+a793_2: {skills: {poison_attack: 1, poison_coating: 1}, sockets: {1: 1}}
+a793_3: {skills: {stealth: 1, poison_attack: 1}, sockets: {1: 3, 2: 1}}
+a793_4: {skills: {poison_resistance: 1, constitution: 1}}
+
+# 巨蜂Xα
+a794_0: {skills: {paralysis_attack: 1, quick_sheath: 1}, sockets: {1: 2, 2: 1, 3: 1}}
+a794_1: {skills: {jump_master: 1, quick_sheath: 1}, sockets: {1: 2, 2: 1}}
+a794_2: {skills: {airborne: 1, paralysis_attack: 1}, sockets: {1: 2, 2: 1}}
+a794_3: {skills: {quick_sheath: 1, constitution: 1}, sockets: {1: 2}}
+a794_4: {skills: {evade_window: 1, evade_extender: 1}, sockets: {1: 2, 2: 1}}
+
+# 巨蜂Xβ
+a795_0: {skills: {paralysis_attack: 1, quick_sheath: 1}, sockets: {1: 2, 2: 1, 3: 1}}
+a795_1: {skills: {jump_master: 1, quick_sheath: 1}, sockets: {1: 2, 2: 1}}
+a795_2: {skills: {special_ammo_boost: 1, paralysis_attack: 1}, sockets: {1: 3, 2: 1}}
+a795_3: {skills: {quick_sheath: 1, constitution: 1}, sockets: {1: 2}}
+a795_4: {skills: {evade_window: 1, evade_extender: 1}, sockets: {1: 2, 2: 1}}
+
+# 巨甲虫Xα
+a796_0: {skills: {dragon_attack: 2}, sockets: {1: 2}}
+a796_1: {skills: {dragon_resistance: 1, divine_blessing: 1}, sockets: {1: 2}}
+a796_2: {skills: {dragon_attack: 1, handicraft: 1}, sockets: {1: 2, 2: 1}}
+a796_3: {skills: {defense_boost: 2}, sockets: {1: 2, 2: 1}}
+a796_4: {skills: {dragon_resistance: 2}, sockets: {1: 2, 2: 1}}
+
+# 巨甲虫Xβ
+a797_0: {skills: {dragon_attack: 2}, sockets: {1: 2}}
+a797_1: {skills: {dragon_resistance: 1, divine_blessing: 1}, sockets: {1: 2}}
+a797_2: {skills: {dragon_attack: 1, ammo_up: 1}, sockets: {1: 2, 2: 1}}
+a797_3: {skills: {defense_boost: 2}, sockets: {1: 2, 2: 1}}
+a797_4: {skills: {dragon_resistance: 2}, sockets: {1: 2, 2: 1}}
+
+# 飞甲虫Xα
+a798_0: {skills: {blight_resistance: 1, poison_attack: 1}, sockets: {1: 2, 2: 1}}
+a798_1: {skills: {poison_attack: 1, evade_window: 1}, sockets: {1: 1}}
+a798_2: {skills: {speed_sharpening: 2}, sockets: {1: 2, 2: 1}}
+a798_3: {skills: {poison_attack: 1, constitution: 1}, sockets: {1: 1}}
+a798_4: {skills: {blight_resistance: 1, quick_sheath: 1}, sockets: {1: 2}}
+
+# 飞甲虫Xβ
+a799_0: {skills: {blight_resistance: 1, poison_attack: 1}, sockets: {1: 2, 2: 1}}
+a799_1: {skills: {poison_attack: 1, evade_window: 1}, sockets: {1: 1}}
+a799_2: {skills: {special_ammo_boost: 2}, sockets: {1: 2, 2: 1}}
+a799_3: {skills: {poison_attack: 1, constitution: 1}, sockets: {1: 1}}
+a799_4: {skills: {blight_resistance: 1, quick_sheath: 1}, sockets: {1: 2}}
+
+# 盾虫Xα
+a800_0: {skills: {guard: 2}, sockets: {1: 2, 2: 1}}
+a800_2: {skills: {guard: 1, stamina_thief: 1}, sockets: {1: 2, 2: 1}}
+
+# 盾虫Xβ
+a801_0: {skills: {special_ammo_boost: 2}, sockets: {1: 2, 2: 1}}
+a801_2: {skills: {ammo_up: 1, partbreaker: 1}, sockets: {1: 2, 2: 1}}
+
+# 野猪Xα
+a802_0: {skills: {heroics: 1, attack_boost: 1}, sockets: {1: 1}}
+a802_1: {skills: {attack_boost: 2}, sockets: {1: 2}}
+a802_2: {skills: {non_elemental_boost: 1, speed_sharpening: 1}, sockets: {1: 2, 2: 1}}
+a802_3: {skills: {attack_boost: 1, heroics: 1}, sockets: {1: 2}}
+a802_4: {skills: {heroics: 1, quick_sheath: 1}, sockets: {1: 2, 2: 1}}
+
+# 野猪Xβ
+a803_0: {skills: {heroics: 1, attack_boost: 1}, sockets: {1: 1}}
+a803_1: {skills: {attack_boost: 2}, sockets: {1: 2}}
+a803_2: {skills: {spread_shots: 1, constitution: 1}, sockets: {1: 2, 2: 1}}
+a803_3: {skills: {attack_boost: 1, heroics: 1}, sockets: {1: 2}}
+a803_4: {skills: {heroics: 1, quick_sheath: 1}, sockets: {1: 2, 2: 1}}
+
+# 野猪X伪装
+a804_0: {skills: {heroics: 2, fortify: 1}}
+
+# 青熊兽Xα
+a805_0: {skills: {constitution: 1, divine_blessing: 1}, sockets: {1: 2, 2: 1}}
+a805_1: {skills: {defense_boost: 2}}
+a805_2: {skills: {honey_hunter: 1, defense_boost: 1}}
+a805_3: {skills: {diversion: 1, guard: 1}, sockets: {1: 2, 2: 1, 3: 1}}
+a805_4: {skills: {divine_blessing: 2}, sockets: {1: 2}}
+
+# 青熊兽Xβ
+a806_0: {skills: {constitution: 1, divine_blessing: 1}, sockets: {1: 2, 2: 1}}
+a806_1: {skills: {defense_boost: 2}}
+a806_2: {skills: {honey_hunter: 1, defense_boost: 1}}
+a806_3: {skills: {constitution: 2}, sockets: {1: 2, 2: 1, 3: 1}}
+a806_4: {skills: {divine_blessing: 2}, sockets: {1: 2}}
+
+# 砂龙Xα
+a807_0: {skills: {fire_resistance: 1, defense_boost: 1}, sockets: {1: 2}}
+a807_1: {skills: {water_attack: 2}, sockets: {1: 2}}
+a807_2: {skills: {fire_resistance: 1, attack_boost: 1}, sockets: {1: 1}}
+a807_3: {skills: {heat_guard: 1, water_attack: 1}, sockets: {1: 1}}
+a807_4: {skills: {attack_boost: 1, water_attack: 1}, sockets: {1: 2, 2: 1}}
+
+# 砂龙Xβ
+a808_0: {skills: {fire_resistance: 1, constitution: 1}, sockets: {1: 1}}
+a808_1: {skills: {water_attack: 2}, sockets: {1: 2}}
+a808_2: {skills: {fire_resistance: 1, attack_boost: 1}, sockets: {1: 2}}
+a808_3: {skills: {heat_guard: 1, water_attack: 1}, sockets: {1: 1}}
+a808_4: {skills: {attack_boost: 1, water_attack: 1}, sockets: {1: 2, 2: 1}}
+
+# 怪鸟Xα
+a809_0: {skills: {fire_attack: 1, attack_boost: 1}, sockets: {1: 1}}
+a809_1: {skills: {attack_boost: 2}, sockets: {1: 2}}
+a809_2: {skills: {fire_attack: 1, speed_sharpening: 1}, sockets: {1: 2}}
+a809_3: {skills: {fire_attack: 2}, sockets: {1: 1}}
+a809_4: {skills: {attack_boost: 1, windproof: 1}, sockets: {1: 2, 2: 1}}
+
+# 怪鸟Xβ
+a810_0: {skills: {fire_attack: 1, attack_boost: 1}, sockets: {1: 1}}
+a810_1: {skills: {attack_boost: 2}, sockets: {1: 2}}
+a810_2: {skills: {fire_attack: 1, special_ammo_boost: 1}, sockets: {1: 2}}
+a810_3: {skills: {fire_attack: 2}, sockets: {1: 1}}
+a810_4: {skills: {attack_boost: 1, windproof: 1}, sockets: {1: 2, 2: 1}}
+
+# 奇猿狐Xα
+a811_0: {skills: {constitution: 1, evade_extender: 1}}
+a811_1: {skills: {stamina_surge: 2}, sockets: {1: 1}}
+a811_2: {skills: {horn_maestro: 1, constitution: 1}, sockets: {1: 2}}
+a811_3: {skills: {constitution: 1, evade_window: 1}, sockets: {1: 1}}
+a811_4: {skills: {cliffhanger: 1, evade_extender: 1}, sockets: {1: 2, 2: 1}}
+
+# 奇猿狐Xβ
+a812_0: {skills: {constitution: 1, evade_extender: 1}}
+a812_1: {skills: {stamina_surge: 2}, sockets: {1: 1}}
+a812_2: {skills: {ammo_up: 1, constitution: 1}, sockets: {1: 1}}
+a812_3: {skills: {constitution: 1, evade_window: 1}, sockets: {1: 1}}
+a812_4: {skills: {cliffhanger: 1, evade_extender: 1}, sockets: {1: 2, 2: 1}}
+
+# 白兔兽Xα
+a813_0: {skills: {jump_master: 1, evade_window: 1}, sockets: {1: 1}}
+a813_1: {skills: {evade_window: 2}, sockets: {1: 1}}
+a813_2: {skills: {airborne: 1, marathon_runner: 1}, sockets: {1: 2, 2: 1}}
+a813_3: {skills: {acrobat: 1, constitution: 1}, sockets: {1: 2, 2: 1}}
+a813_4: {skills: {leap_of_faith: 1, evade_extender: 1}, sockets: {1: 1}}
+
+# 白兔兽Xβ
+a814_0: {skills: {jump_master: 1, evade_window: 1}, sockets: {1: 1}}
+a814_1: {skills: {evade_window: 2}, sockets: {1: 1}}
+a814_2: {skills: {special_ammo_boost: 1, marathon_runner: 1}, sockets: {1: 2, 2: 1}}
+a814_3: {skills: {acrobat: 1, constitution: 1}, sockets: {1: 2, 2: 1}}
+a814_4: {skills: {leap_of_faith: 1, evade_extender: 1}, sockets: {1: 1}}
+
+# 毒怪鸟Xα
+a815_0: {skills: {poison_resistance: 2}, sockets: {1: 2}}
+a815_1: {skills: {guard: 1, defense_boost: 1}, sockets: {1: 2, 2: 1}}
+a815_2: {skills: {poison_attack: 1, poison_resistance: 1}, sockets: {1: 2}}
+a815_3: {skills: {marathon_runner: 2}, sockets: {1: 1}}
+a815_4: {skills: {defense_boost: 1, poison_attack: 1}, sockets: {1: 2, 2: 1}}
+
+# 毒怪鸟Xβ
+a816_0: {skills: {poison_resistance: 2}, sockets: {1: 2}}
+a816_1: {skills: {constitution: 1, defense_boost: 1}, sockets: {1: 2, 2: 1}}
+a816_2: {skills: {poison_attack: 1, poison_resistance: 1}, sockets: {1: 2}}
+a816_3: {skills: {marathon_runner: 2}, sockets: {1: 1}}
+a816_4: {skills: {defense_boost: 1, poison_attack: 1}, sockets: {1: 2, 2: 1}}
+
+# 鬼蛙Xα
+a817_0: {skills: {tremor_resistance: 2}, sockets: {1: 1}}
+a817_1: {skills: {stamina_surge: 1, health_boost: 1}, sockets: {1: 2}}
+a817_2: {skills: {slugger: 2}, sockets: {1: 1}}
+a817_3: {skills: {slugger: 1, stamina_surge: 1}, sockets: {1: 2, 2: 1}}
+a817_4: {skills: {tremor_resistance: 1, evade_extender: 1}, sockets: {1: 2, 2: 1}}
+
+# 鬼蛙Xβ
+a818_0: {skills: {tremor_resistance: 2}, sockets: {1: 1}}
+a818_1: {skills: {stamina_surge: 1, health_boost: 1}, sockets: {1: 2}}
+a818_2: {skills: {minds_eye: 1, constitution: 1}, sockets: {1: 1}}
+a818_3: {skills: {special_ammo_boost: 1, stamina_surge: 1}, sockets: {1: 2, 2: 1}}
+a818_4: {skills: {tremor_resistance: 1, evade_extender: 1}, sockets: {1: 2, 2: 1}}
+
+# 大名盾蟹Xα
+a819_0: {skills: {diversion: 1, guard: 1}, sockets: {1: 2}}
+a819_1: {skills: {guard: 2}}
+a819_2: {skills: {speed_sharpening: 1, guard: 1}, sockets: {1: 3, 2: 1}}
+a819_3: {skills: {defense_boost: 2}}
+a819_4: {skills: {guard: 1, quick_sheath: 1}, sockets: {1: 2, 2: 1, 3: 1}}

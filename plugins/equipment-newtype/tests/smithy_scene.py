@@ -434,7 +434,7 @@ def verify_categories(image, replay, player, file, unpack, capture=None):
         assert "火龙头盔α" in go(LEFT)
         craft("火龙头盔α")
         assert "火龙胸甲α" in go(RIGHT)
-        assert "弱点特效" in g.draw_ui() and "火龙 1/2" in g.draw_ui()
+        assert {"弱点特效", "系列效果", "火龙", "1/2"} <= set(g.draw_ui())
         before = g.get(player + 36), g.ruby()
         go(A, B)
         assert before == (g.get(player + 36), g.ruby())

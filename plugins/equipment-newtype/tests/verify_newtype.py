@@ -106,7 +106,7 @@ class Replay(StrictGame):
                 self.romfs[prefix + "base.ntc"] = compile_pack(FIXTURES / "base.yaml")
                 self.romfs[prefix + "weapons.ntc"] = compile_pack(CONTENT / "weapons.yaml")
             else:
-                packs = ("base", "skills", "weapons") if weapons else ("base", "skills")
+                packs = ("base", "skills", "weapons", "armor") if weapons else ("base", "skills")
                 for name in packs:
                     path = NX / "equipment-newtype" / f"{name}.ntc"
                     self.romfs[prefix + path.name] = path.read_bytes()
@@ -297,7 +297,10 @@ class Replay(StrictGame):
                 row = series + index * 140
                 self.run(ctor, record)
                 self.put(record + 4, row)
-                self.cpu.mem_write(row + 115, bytes([raw[8 + index * 127 + 103]]))
+                src = 8 + index * 127
+                self.cpu.mem_write(row + 10, raw[src + 6:src + 11])
+                self.cpu.mem_write(row + 18, raw[src + 13:src + 15])
+                self.cpu.mem_write(row + 115, raw[src + 103:src + 104])
         source = (ROOT / "plugins/mhgu-sdk-runtime/src/equipment/tables.rs").read_text()
         layout = re.findall(
             r"WeaponTableDesc \{\s*kind: (\d+),\s*s_equip_slot: (\d+),[\s\S]*?base_fns: TableFns \{ stride: (\d+),[^}]*?ctor: (\w+)",
@@ -1734,6 +1737,7 @@ if __name__ == "__main__":
             "styles",
             "wardrobe",
             "armor",
+            "g-armor",
             "ammo",
             "weapons",
             "weapon-pages",
@@ -1782,6 +1786,12 @@ if __name__ == "__main__":
 
         verify_tree(
             image, Replay, PLAYER, FILE, unpack, capture if case == "tree" else None
+        )
+    if case in (None, "g-armor"):
+        from armor_cases import verify_g_armor
+
+        verify_g_armor(
+            image, Replay, PLAYER, FILE, unpack, capture if case == "g-armor" else None
         )
     if case in (None, "smithy"):
         from smithy_scene import verify_categories

@@ -58,34 +58,6 @@ impl Operation {
             _ => false,
         }
     }
-
-    fn intent(
-        self,
-        id: Id,
-        item: &Instance,
-        piece: &Definition,
-        recipes: &[(&String, &Recipe)],
-    ) -> Option<Intent> {
-        let mut offers = recipes
-            .iter()
-            .filter(|(_, r)| self.accepts(&r.product, item, piece));
-        if self == Self::Augment {
-            offers.next()?;
-            return Some(Intent::Go(Modify(id, self)));
-        }
-        if !piece.slot.is_armor() {
-            return None;
-        }
-        // Keep fully upgraded armor visible. A single offer needs no picker.
-        Some(match (offers.next(), offers.next()) {
-            (None, _) => Intent::None,
-            (Some(&(key, _)), None) => Intent::Commit(Command::Forge {
-                recipe: key.clone(),
-                target: Some(id),
-            }),
-            _ => Intent::Go(Modify(id, self)),
-        })
-    }
 }
 
 // GU equipment table kinds, in weapon selection order. Registered weapon
@@ -194,20 +166,59 @@ pub(super) fn modifications<'a>(
     catalog: &'a Catalog,
     operation: Operation,
 ) -> impl Iterator<Item = (Category, Entry)> + 'a {
-    // Discard production and derivation recipes once, before visiting the box.
-    let recipes: Vec<_> = catalog
-        .recipes
-        .iter()
-        .filter(|(_, r)| {
-            matches!(
-                (operation, &r.product),
-                (Operation::UpgradeArmor, Product::UpgradeArmor { .. })
-                    | (Operation::Augment, Product::Augment { .. })
-            )
-        })
-        .collect();
+    // Copies at the same level share the offer, never the target instance.
+    // Keep only levels in the box and scan the recipe table once.
+    enum Upgrade<'a> {
+        Missing,
+        Single(&'a str),
+        Multiple,
+    }
+    let mut upgrades = BTreeMap::new();
+    let mut augments = Vec::new();
+    if operation == Operation::UpgradeArmor {
+        for item in save.instances.values() {
+            if let Some(level) = item.armor_level {
+                upgrades.insert((item.equipment.as_str(), level), Upgrade::Missing);
+            }
+        }
+    }
+    for (key, recipe) in &catalog.recipes {
+        match (operation, &recipe.product) {
+            (Operation::UpgradeArmor, Product::UpgradeArmor { equipment, level }) => {
+                if let Some(offer) = upgrades.get_mut(&(equipment.as_str(), *level)) {
+                    *offer = match offer {
+                        Upgrade::Missing => Upgrade::Single(key),
+                        _ => Upgrade::Multiple,
+                    };
+                }
+            }
+            (Operation::Augment, product @ Product::Augment { .. }) => augments.push(product),
+            _ => {}
+        }
+    }
     owned(save, catalog).filter_map(move |(id, item, piece)| {
-        let intent = operation.intent(id, item, piece, &recipes)?;
+        let intent = match operation {
+            Operation::UpgradeArmor => {
+                if !piece.slot.is_armor() {
+                    return None;
+                }
+                let offer = upgrades.get(&(item.equipment.as_str(), item.armor_level?))?;
+                match offer {
+                    Upgrade::Missing => Intent::None,
+                    Upgrade::Single(key) => Intent::Commit(Command::Forge {
+                        recipe: (*key).into(),
+                        target: Some(id),
+                    }),
+                    Upgrade::Multiple => Intent::Go(Modify(id, operation)),
+                }
+            }
+            Operation::Augment => {
+                if !augments.iter().any(|p| operation.accepts(p, item, piece)) {
+                    return None;
+                }
+                Intent::Go(Modify(id, operation))
+            }
+        };
         if !available(piece) {
             return None;
         }
@@ -308,6 +319,7 @@ pub(super) struct ArmorCell {
 }
 
 pub(super) struct ArmorLine {
+    first: usize,
     pub label: String,
     pub cells: [Option<ArmorCell>; 5],
 }
@@ -324,18 +336,21 @@ impl ArmorGrid {
         let held: alloc::collections::BTreeSet<_> = save
             .instances
             .values()
+            .filter(|item| item.armor_level.is_some())
             .map(|item| item.equipment.as_str())
             .collect();
-        let mut groups = BTreeMap::<(u32, &str), Vec<[Option<ArmorCell>; 5]>>::new();
-        let mut offers = Vec::new();
-        for (key, recipe, equipment, piece) in crafts(catalog) {
+        let mut groups = BTreeMap::<(u32, &str), Vec<[Option<_>; 5]>>::new();
+        let mut count = 0;
+        for (key, _, equipment, piece) in crafts(catalog) {
             if !piece.slot.is_armor() || !available(piece) {
                 continue;
             }
             // Group by stable ID, independent of localized names and set bonuses.
             let group = &catalog.groups[&piece.group];
             let column = piece.slot as usize - Slot::Head as usize;
-            let group = groups.entry((group.order, &piece.group)).or_default();
+            let group = groups
+                .entry((group.order, &piece.group))
+                .or_insert_with(|| Vec::with_capacity(1));
             // Preserve every recipe, including two offers for the same part.
             let line = group
                 .iter()
@@ -344,49 +359,62 @@ impl ArmorGrid {
             if line == group.len() {
                 group.push([None; 5]);
             }
-            group[line][column] = Some(ArmorCell {
-                index: offers.len(),
-                owned: held.contains(equipment),
-                equipped: save
-                    .outfit
-                    .equipped
-                    .get(&piece.slot)
-                    .and_then(|id| save.instances.get(id))
-                    .is_some_and(|item| item.equipment == equipment),
-            });
-            offers.push(offer(&piece.name, key, recipe, None));
+            group[line][column] = Some((key, equipment, piece));
+            count += 1;
         }
-        self.lines = groups
-            .into_iter()
-            .flat_map(|((_, key), lines)| {
-                lines.into_iter().map(move |cells| ArmorLine {
-                    label: catalog.groups[key].name.clone(),
+        // Consecutive offer indices in display order let both input and paint
+        // find a sparse row without a second table of cell positions.
+        let mut offers = Vec::with_capacity(count);
+        self.lines = Vec::with_capacity(groups.len());
+        for ((_, group), lines) in groups {
+            for line in lines {
+                let start = offers.len();
+                let cells = line.map(|entry| {
+                    let (key, equipment, piece) = entry?;
+                    let index = offers.len();
+                    // Only the selected cell displays its price, from the recipe.
+                    offers.push(Entry::plan(
+                        &piece.name,
+                        Command::Forge {
+                            recipe: key.into(),
+                            target: None,
+                        },
+                    ));
+                    Some(ArmorCell {
+                        index,
+                        owned: held.contains(equipment),
+                        equipped: save
+                            .outfit
+                            .equipped
+                            .get(&piece.slot)
+                            .and_then(|id| save.instances.get(id))
+                            .is_some_and(|item| item.equipment == equipment),
+                    })
+                });
+                self.lines.push(ArmorLine {
+                    first: start,
+                    label: catalog.groups[group].name.clone(),
                     cells,
-                })
-            })
-            .collect();
-        if first
-            && let Some(line) = self.lines.first()
-            && let Some((col, cell)) = line
-                .cells
-                .iter()
-                .enumerate()
-                .find_map(|(i, c)| Some((i, c.as_ref()?)))
-        {
-            self.column = col;
-            offers[cell.index].current = true;
+                });
+            }
+        }
+        if first && let Some(row) = offers.first_mut() {
+            row.current = true;
+            self.point(0);
         }
         offers
     }
 
     pub fn position(&self, index: usize) -> Option<(usize, usize)> {
-        self.lines.iter().enumerate().find_map(|(row, line)| {
-            let col = line
-                .cells
-                .iter()
-                .position(|cell| cell.is_some_and(|c| c.index == index))?;
-            Some((row, col))
-        })
+        let row = self
+            .lines
+            .partition_point(|l| l.first <= index)
+            .checked_sub(1)?;
+        let col = self.lines[row]
+            .cells
+            .iter()
+            .position(|cell| cell.is_some_and(|c| c.index == index))?;
+        Some((row, col))
     }
 
     pub fn point(&mut self, index: usize) {
@@ -405,7 +433,12 @@ impl ArmorGrid {
             self.column = next;
             cells[next]?
         } else {
-            let next = circle(row, step, self.lines.len());
+            let key = match key {
+                ZL => LEFT,
+                ZR => RIGHT,
+                _ => key,
+            };
+            let next = list_step(row, key, step, self.lines.len());
             *self.lines[next]
                 .cells
                 .iter()

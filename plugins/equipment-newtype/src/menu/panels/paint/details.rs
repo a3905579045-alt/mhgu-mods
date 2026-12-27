@@ -440,12 +440,10 @@ impl Panels {
                 if ly + 27 > y + h - 9 {
                     break;
                 }
-                let label = format!("{} +{}", skill_name(d.catalog, row.key), row.points);
-                let split = if row.origins.len() > 1 {
-                    w * 55 / 100
-                } else {
-                    w * 3 / 5
-                };
+                let name = skill_name(d.catalog, row.key);
+                let label = format!("{name} +{}", row.points);
+                // Reserve the rank alongside even the longest skill names.
+                let split = (14 * name.chars().count() as i32 + 34).clamp(w * 55 / 100, w * 2 / 3);
                 let mut sources = String::new();
                 for (jewel, count) in row.origins {
                     if !sources.is_empty() {
@@ -482,22 +480,32 @@ impl Panels {
                 .and_then(|s| s.counts.get(key))
                 .copied()
                 .unwrap_or_default();
+            if ly + 66 > y + h {
+                break;
+            }
+            heading(c, x, ly + 8, w, "系列效果");
+            c.label(
+                Rect(x + 105, ly + 8, w - 105, 30),
+                17,
+                PALE,
+                Right,
+                &series.name,
+            );
+            ly += 38;
             for (min, bonus) in &series.bonuses {
-                if ly + 68 > y + h - 9 {
+                if ly + 28 > y + h {
                     break;
                 }
                 let is_met = count >= *min;
                 let color = if is_met { LIME } else { DIM };
-                heading(c, x, ly + 8, w, "系列效果");
+                c.label(Rect(x, ly, w - 48, 28), 18, color, Left, &bonus.name);
                 c.label(
-                    Rect(x + w / 2, ly + 8, w / 2, 30),
+                    Rect(x + w - 48, ly, 48, 28),
                     17,
                     if is_met { MINT } else { PALE },
                     Right,
-                    &format!("{} {count}/{min}", series.name),
+                    &format!("{count}/{min}"),
                 );
-                ly += 38;
-                c.label(Rect(x, ly, w, 28), 18, color, Left, &bonus.name);
                 ly += 28;
                 for text in Canvas::lines(&bonus.description, w, 17) {
                     if ly + 22 > y + h - 7 {

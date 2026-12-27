@@ -63,6 +63,7 @@ impl Panels {
                     .transpose()?;
                 let (prev, next) = match self.view() {
                     Sale => (RIGHT, LEFT),
+                    ForgeArmor if self.armor_grid.lines.len() > PAGE => (ZL, ZR),
                     Tree(_) | ForgeArmor => (UP, DOWN),
                     Categories(_) if self.current.on_right && self.category_rows().len() > PAGE => {
                         (LEFT, RIGHT)

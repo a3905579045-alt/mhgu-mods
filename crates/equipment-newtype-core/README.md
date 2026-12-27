@@ -117,10 +117,10 @@ cargo run --manifest-path crates/equipment-newtype-core/Cargo.toml --example com
 cargo run --manifest-path crates/equipment-newtype-core/Cargo.toml --example compile -- plugins/equipment-newtype/content/weapons.yaml dist/customizations.ntc
 ```
 
-[插件打包脚本](../../plugins/equipment-newtype/package.py)从本地 GU 资源生成 G 位武器清单，与客制一起编进 `weapons.ntc`。打包后单独运行成品测试。它从插件的 `dist` 目录读取三份 NTC，在模拟库存中走完 1,588 条路线的 4,502 步生产和派生，核对阁螳螂大剑三步的素材和费用，确认 19 件赠装全部保留。
+[插件打包脚本](../../plugins/equipment-newtype/package.py)用本地 GU 资源生成 G 位武器和防具清单，分别编入 `weapons.ntc` 和 `armor.ntc`。打包后单独运行成品测试。[武器测试](tests/flow/starter.rs)覆盖 1,588 条路线的 4,502 步生产和派生，并确认 19 件贝鲁纳赠装保留。[防具测试](tests/flow/armor.rs)绑定四份 NTC，逐件验证 2,536 次生产、13,706 步强化和改名后的混穿与换武器。
 
 ```sh
-cargo test --offline --manifest-path crates/equipment-newtype-core/Cargo.toml --test flow starter::packaged_g_rank_routes_preserve_the_bherna_gifts -- --ignored --exact
+cargo test --offline --manifest-path crates/equipment-newtype-core/Cargo.toml --test flow -- --ignored
 ```
 
 | 编号 | 场景 |

@@ -174,6 +174,7 @@ SDK 实例的工房列表预留一行同名强化，另有七个派生目标。�
 | 调用或事件 | 约定 |
 | --- | --- |
 | `register_online` | 为同一提供方启用联机私有配装和一份可选详情。传入 `Listener`、`Profile`、前缀和扩展名。按注册结构的 `size` 读取附加描述符，`EquipmentSessionV3` 函数表和普通 `register` 不变 |
+| `armor::fits_hunter(kind, row)` | 在游戏线程查询本地猎人的防具模型是否存在并适合角色性别。只检查防具部位和模型，不检查武器类型。表未就绪时返回 `None` |
 | `Profile::snapshot` | 当 `LOAD` 或菜单回调更新过投影，回调返回后才采集最终生效的公开字节。同步调用一次 `Sink`，没有详情可不调用。四字节 `tag`、编码和版本由提供方决定，宿主管理长度与发送预算 |
 | `Profile::inspect` | 宿主传入 [`PeerEquipment`](../src/equipment_session.rs)、按键和提供方只读字节。前者包含槽位、猎人名、武器类别、风格编号、狩技槽和 SP 位。原生字段与提供方字节可独立变化，指针只在调用期间有效。返回 `true` 显示自绘页，返回 `false` 沿用 GU。关闭时传空指针。查看不要求本机已有投影 |
 | `Listener::character` | `LOAD` 给出角色槽和八字节身份。身份为零时停用会话。`SNAPSHOT` 时可调用 `stage`，再用 `read_file` 读取 `TEMP` 检查内容。`COMMITTED` 后调用 `finish(slot, true)`，`ABORTED` 时可撤回当前暂存，`INTERRUPTED` 要保留待恢复数据。文件格式、版本、重试和冲突处理由提供方决定 |
