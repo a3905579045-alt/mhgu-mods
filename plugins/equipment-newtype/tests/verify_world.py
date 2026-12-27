@@ -23,7 +23,7 @@ from panel_cases import (
     start_ui,
     step,
 )
-from smithy_scene import GOLD, check_icon, check_offer
+from smithy_scene import GOLD, MASK, check_icon, check_offer
 from verify_newtype import FILE, PLAYER, ROOT, Replay, arm, enter_quest, unpack
 
 
@@ -66,7 +66,8 @@ def production(image):
     material_rows = g.get(g.get(g.get(0x18583A8) + 28) + 108)
     for index, ident in enumerate([339, 586, 303, 344, 1085, 782]):
         g.cpu.mem_write(material_rows + 56 * ident + 14, b"\x63")
-        g.put(g.chest + 26 + 4 * index, ident | 4 << 16)
+        count = 2 if ident == 586 else 4  # Just enough for one Attack Jewel.
+        g.put(g.chest + 26 + 4 * index, ident | count << 16)
     step(g, R, R, R, R)
     rows = choose(g, "生产装饰品")
     assert {
@@ -78,15 +79,23 @@ def production(image):
         "采集与探索",
     } <= set(rows), rows
     assert "装饰品" in rows and "装备" not in rows
-    entries = choose(g, "输出与控制")
-    assert "攻击珠" in entries, entries
+    focus(g, "输出与控制")
+    check_offer(g, "攻击珠", right=True, dark=False, jewel_level=1)
+    check_offer(g, "达人珠", right=True, dark=True, jewel_level=1)
+    g.put(PLAYER + 36, 99)
+    assert "金钱或素材不足" in step(g, A)
     focus(g, "攻击珠")
+    check_offer(g, "攻击珠", right=False, dark=True, jewel_level=1)
+    g.put(PLAYER + 36, before)
+    step(g, DOWN, UP)
+    check_offer(g, "攻击珠", right=False, dark=False, jewel_level=1)
     assert {"攻击 +1", "1 级孔"} <= set(g.draw_ui()), g.draw_ui()
     step(g, A, B)
     assert g.get(PLAYER + 36) == before
     step(g, A, A)
     assert g.get(PLAYER + 36) == before - 100, g.draw_ui()
-    assert [g.run(0x54FE8C, i) for i in (339, 586, 303)] == [3, 2, 3]
+    assert [g.run(0x54FE8C, i) for i in (339, 586, 303)] == [3, 0, 3]
+    check_offer(g, "攻击珠", right=False, dark=True, jewel_level=1)
     g.save()
     save = unpack(g.files[FILE])
     assert save["version"] == 1 and save["decorations"] == {"attack_boost": 1}
@@ -110,10 +119,13 @@ def production(image):
             break
     focus(g, "挑战·体术珠")
     assert {"挑战者 +1", "体术 +1", "4 级孔"} <= set(g.draw_ui())
+    check_offer(g, "挑战·体术珠", right=False, dark=False, jewel_level=4)
+    check_offer(g, "挑战·加护珠", right=False, dark=True, jewel_level=4)
     step(g, A, A)
     assert g.get(PLAYER + 36) == before - 4900
     step(g, B, B, L)
     focus(g, "挑战·体术珠")
+    assert not any(r[:2] == ("path", MASK) for r in g.ui.commands)
     levels = [f"Lv.{i}" for i in range(1, 6)]
 
     def selected(name, lines):

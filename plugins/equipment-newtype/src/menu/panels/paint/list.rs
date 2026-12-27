@@ -61,8 +61,8 @@ impl Panels {
             } else if selected && focused {
                 active(c, r);
             }
-            let offer = craft(row, d.catalog);
-            let available = offer.is_none_or(|(recipe, ..)| ready(recipe));
+            let offer = production(row, d.catalog);
+            let available = offer.is_none_or(&mut ready);
             let color = if row.disabled || !available {
                 DIM
             } else if selected {
@@ -82,7 +82,7 @@ impl Panels {
                 tx += 37;
             }
             if let Some(jewel) = row.jewel.as_ref().and_then(|k| d.jewel(k)) {
-                icons::jewel(c, tx + 22, y + line / 2, 62, None, Some(jewel));
+                icons::loose_jewel(c, tx + 22, y + line / 2, 62, jewel, available);
                 tx += 56;
             } else if matches!(self.view(), Categories(_))
                 && let Intent::Go(Craft(category) | Workshop(category, _) | Tree(category)) =
@@ -95,10 +95,13 @@ impl Panels {
                     selected && focused,
                 );
                 tx += 52;
-            } else if let Some(piece) = row
-                .gear
-                .and_then(|id| d.equipment(id))
-                .or_else(|| offer.map(|(_, _, piece)| piece))
+            } else if let Some(piece) =
+                row.gear
+                    .and_then(|id| d.equipment(id))
+                    .or_else(|| match &offer?.product {
+                        Product::Craft { equipment } => d.catalog.equipment.get(equipment),
+                        _ => None,
+                    })
             {
                 self.icons.item(
                     c,

@@ -262,7 +262,7 @@ impl Panels {
                         c.fill(r, 0xd90e0c08);
                     }
                     let stone = gear.sockets.get(&n).and_then(|k| d.jewel(k));
-                    icons::jewel(c, x + w - 39, sy, 30, Some(cap), stone);
+                    icons::socket(c, x + w - 39, sy, 30, cap, stone);
                 }
             }
             rule(c, x + 12, y + CELL, w - 24);
@@ -318,7 +318,7 @@ impl Panels {
             }
             let color = if selected { self.row_tint() } else { WHITE };
             if let Some(j) = row.jewel.as_ref().and_then(|k| d.jewel(k)) {
-                icons::jewel(c, x + 38, yy + h / 2, 57, None, Some(j));
+                icons::loose_jewel(c, x + 38, yy + h / 2, 57, j, true);
                 c.label(Rect(x + 63, yy, 82, h), 18, color, Left, &row.label);
                 c.label(Rect(x + 150, yy, w - 170, h), 16, color, Right, &row.badge);
                 if row.current {
@@ -424,7 +424,7 @@ impl Panels {
                 } else {
                     c.fill(r, 0xb10e0c08);
                 }
-                icons::jewel(c, xx + space / 2, yy + 26, 59, Some(cap), stone);
+                icons::socket(c, xx + space / 2, yy + 26, 59, cap, stone);
             }
             for i in count..3 {
                 let r = Rect(x + i * (space + 8), ly, space, 53);

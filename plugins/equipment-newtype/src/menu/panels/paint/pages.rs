@@ -105,12 +105,12 @@ impl Panels {
                         .and_then(|preset| preset.sockets.get(&id))
                         .unwrap_or(&gear.sockets);
                     for (j, (hole, cap)) in sockets(p).take(3).enumerate() {
-                        icons::jewel(
+                        icons::socket(
                             c,
                             x + w - 23 - (n - 1 - j as i32) * 24,
                             ly + 20,
                             26,
-                            Some(cap),
+                            cap,
                             gems.get(&hole).and_then(|key| d.jewel(key)),
                         );
                     }

@@ -75,7 +75,7 @@ impl Panels {
             && let Some(gem) = d.jewel(jewel)
         {
             header(c, right, &name, &format!("{} 级孔", gem.level));
-            icons::jewel(c, x + 36, y + 32, 81, None, Some(gem));
+            icons::loose_jewel(c, x + 36, y + 32, 81, gem, self.problem.is_none());
             decorations::effects(c, Rect(x + 91, y, w - 98, 64), d.catalog, gem, &[]);
             y += 77;
         } else {

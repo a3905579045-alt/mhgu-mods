@@ -38,7 +38,7 @@ impl Panels {
         let right = Rect(849, 74, 407, 570);
         panel(c, right);
         header(c, right, "装饰品详情", &format!("{} 级孔", j.level));
-        icons::jewel(c, 908, 179, 96, None, Some(j));
+        icons::loose_jewel(c, 908, 179, 96, j, true);
         c.label(
             Rect(975, 146, 256, 68),
             24,

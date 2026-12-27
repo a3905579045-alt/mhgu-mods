@@ -45,7 +45,7 @@
 
 ## 技能与制珠
 
-在「铁匠工房 → 生产装饰品」按用途选择分类。右栏可用 ZR 浏览和定位。进入清单后按左右翻页，检查技能、费用和持有素材，再按 A 确认。每次生产一颗散珠。用料见[单技能珠](../../docs/design/newtype-world/single.md)和[复合珠](../../docs/design/newtype-world/compound.md)。不消耗成品珠或 Classic 装饰品。
+在「铁匠工房 → 生产装饰品」按用途选择分类。按 ZR 浏览右栏，进入清单后按左右翻页。两处都会用暗色标出暂时无法生产的珠子，仍可选中查看技能、费用和所需素材。按 A 确认，每次生产一颗散珠。用料见[单技能珠](../../docs/design/newtype-world/single.md)和[复合珠](../../docs/design/newtype-world/compound.md)。不消耗成品珠或 Classic 装饰品。
 
 普通孔可装相同或更低孔级的珠子。一颗复合珠占一个 4 级孔，两个技能各自累加、独立封顶。这里只采用普通上限，不开放极意。无孔装备无法镶嵌，库存里的散珠也不会自行生效。
 
@@ -206,7 +206,7 @@ swift plugins/equipment-newtype/tests/render_panels.swift
 
 | 用例 | 验收结果 |
 | --- | --- |
-| [`production`、`party`](tests/verify_world.py) | 19 件贝鲁纳赠装、14 把武器换装、六类制珠、阁螳螂大剑三步扣料、镶嵌、读档及轻重弩六个节点的特殊射击和装填开关。Classic 队友读取单件镶嵌、整套技能和锋利度 |
+| [`production`、`party`](tests/verify_world.py) | 19 件贝鲁纳赠装、14 把武器换装、六类制珠、阁螳螂大剑三步扣料、镶嵌、读档及轻重弩六个节点的特殊射击和装填开关。制珠核对缺钱、缺料和生产后的明暗变化，以及库存原色。Classic 队友读取单件镶嵌、整套技能和锋利度 |
 | [`branch`](tests/verify_world.py) | 碎光击剑的直接生产与破岩爆破大剑分支，核对跨行选择、缺前置武器、取消、扣料、原编号和穿戴状态 |
 | [`notices`、`condition`](tests/world_condition.py) | 无伤与精神抖擞的发动、耗耐宽限、结束与重新发动，同帧多条通知、重复刷新、超时和离场清理。对照原生加成，核对任务切换和换区 |
 | [`gauges`、`shots`](tests/verify_world.py)、[`defense`](tests/world_defense.py)、[`impact`](tests/world_impact.py)、[`movement`](tests/world_movement.py) | 体力上限与血条、受击与回复、弹与瓶、同帧不同猎人的破坏积蓄、耐力和动作 |

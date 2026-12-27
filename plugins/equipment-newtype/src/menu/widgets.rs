@@ -8,6 +8,7 @@ pub(crate) const WHITE: Color = 0xfffaf6ea;
 pub(crate) const GOLD: Color = 0xffeccb8d;
 pub(crate) const PALE: Color = 0xffd6cdb9;
 pub(crate) const DIM: Color = 0xff928c7c;
+pub(crate) const UNAVAILABLE: Color = 0xa0050403;
 pub(crate) const LIME: Color = 0xfff5ffa0;
 pub(crate) const MINT: Color = 0xff91f1d8;
 pub(crate) const RED: Color = 0xffffaf93;

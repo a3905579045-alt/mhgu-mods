@@ -1,5 +1,6 @@
 //! Vector outlines in design coordinates from docs/design/newtype-ui/jewels.js.
 //! The socket recess, inventory jewel and mounted jewel use the same cut.
+use crate::menu::widgets::UNAVAILABLE;
 use equipment_newtype_core::{
     content::Decoration,
     stat::{Ailment, Element},
@@ -104,13 +105,36 @@ impl Glyph<'_> {
     }
 }
 
-pub(super) fn jewel(
+pub(super) fn loose_jewel(
+    c: &mut Canvas,
+    x: i32,
+    y: i32,
+    width: i32,
+    jewel: &Decoration,
+    ready: bool,
+) {
+    jewel_icon(c, x, y, width, None, Some(jewel), ready);
+}
+
+pub(super) fn socket(
+    c: &mut Canvas,
+    x: i32,
+    y: i32,
+    width: i32,
+    level: u16,
+    jewel: Option<&Decoration>,
+) {
+    jewel_icon(c, x, y, width, Some(level), jewel, true);
+}
+
+fn jewel_icon(
     c: &mut Canvas,
     x: i32,
     y: i32,
     width: i32,
     hole: Option<u16>,
     jewel: Option<&Decoration>,
+    ready: bool,
 ) {
     let scale = width as f32 / 64.;
     let mut g = Glyph {
@@ -148,6 +172,9 @@ pub(super) fn jewel(
         for &(path, col) in &faces[1..] {
             cut.shape(path, col, 0, 0.);
         }
+        if !ready {
+            cut.shape(faces[0].0, UNAVAILABLE, 0, 0.);
+        }
     }
     let (pitch, w, h, top) = if hole.is_some() {
         (
@@ -163,6 +190,9 @@ pub(super) fn jewel(
         let x = 28. + (i as f32 - (cap - 1) as f32 * 0.5) * pitch;
         let tri = [g.map(x, top), g.map(x + w, top + h), g.map(x - w, top + h)];
         g.c.path(&tri, if i < level { tint } else { 0xff15120e }, 0., true);
+        if !ready {
+            g.c.path(&tri, UNAVAILABLE, 0., true);
+        }
         g.c.path(&tri, 0xff11100e, scale.max(0.68), true);
     }
 }

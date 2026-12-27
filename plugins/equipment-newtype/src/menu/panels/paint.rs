@@ -67,7 +67,7 @@ impl Data<'_> {
         self.catalog.decorations.get(id)
     }
 }
-fn craft<'a>(row: &Entry, catalog: &'a Catalog) -> Option<(&'a Recipe, &'a str, &'a Definition)> {
+fn production<'a>(row: &Entry, catalog: &'a Catalog) -> Option<&'a Recipe> {
     let Intent::Commit(Command::Forge {
         recipe,
         target: None,
@@ -75,7 +75,11 @@ fn craft<'a>(row: &Entry, catalog: &'a Catalog) -> Option<(&'a Recipe, &'a str, 
     else {
         return None;
     };
-    let offer = catalog.recipes.get(recipe)?;
+    catalog.recipes.get(recipe)
+}
+
+fn craft<'a>(row: &Entry, catalog: &'a Catalog) -> Option<(&'a Recipe, &'a str, &'a Definition)> {
+    let offer = production(row, catalog)?;
     let Product::Craft { equipment } = &offer.product else {
         return None;
     };

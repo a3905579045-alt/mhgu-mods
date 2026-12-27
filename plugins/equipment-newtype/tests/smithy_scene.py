@@ -29,13 +29,29 @@ def check_icon(g, x, y, size, *, dark, marker=None):
         ), (icon, hex(marker))
 
 
-def check_offer(g, name, *, right, dark):
+def check_offer(g, name, *, right, dark, jewel_level=None):
     (row,) = (
         r for r in g.ui.commands
         if r[0] == "text" and r[1] != 0xB0000000 and r[-1] == name and (r[2] > 850) == right
     )
-    assert (row[1] == DIM) == dark, row
-    check_icon(g, row[2] - 52, row[3] + row[4] / 2 - 20, 40, dark=dark)
+    y = row[3] + row[4] / 2
+    (price,) = (
+        r for r in g.ui.commands
+        if r[0] == "text" and r[1] != 0xB0000000 and r[-1].endswith(" z")
+        and (r[2] > 850) == right and abs(r[3] + r[4] / 2 - y) < 1
+    )
+    assert (row[1] == DIM) == (price[1] == DIM) == dark, (row, price)
+    if jewel_level is None:
+        check_icon(g, row[2] - 52, y - 20, 40, dark=dark)
+        return
+    # The jewel and each level mark are masked along their outlines.
+    masks = [
+        len(r[2]) for r in g.ui.commands
+        if r[:2] == ("path", MASK) and row[2] - 56 < r[2][0][0] < row[2]
+        and abs(r[2][0][1] - y) < 30
+    ]
+    assert len(masks) == (1 + jewel_level if dark else 0), (row, masks)
+    assert masks.count(3) == (jewel_level if dark else 0), (row, masks)
 
 
 def verify_smithy_scene(g, visit=None, cancel=None):

@@ -2,6 +2,7 @@
 //! Cache untinted pixels by icon slot. Two models of one weapon can have
 //! different rarities, and neither uses the equipped skin to choose the tint.
 use super::{Category, Slot, host};
+use crate::menu::widgets::UNAVAILABLE;
 use alloc::{collections::BTreeMap, vec::Vec};
 use core::{cell::RefCell, ffi::CStr};
 use equipment_newtype_core::content::Equipment;
@@ -40,7 +41,7 @@ impl Icons {
         self.draw(c, piece.slot, Some(piece), rect, focus);
         if !ready {
             let Rect(x, y, w, h) = rect;
-            c.fill(Rect(x + 2, y + 2, w - 4, h - 4), 0xa0050403);
+            c.fill(Rect(x + 2, y + 2, w - 4, h - 4), UNAVAILABLE);
         }
     }
 

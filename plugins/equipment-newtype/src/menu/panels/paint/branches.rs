@@ -238,7 +238,7 @@ impl Panels {
                         .and_then(|it| it.sockets.get(&id))
                         .and_then(|key| d.jewel(key))
                         .filter(|gem| piece.accepts_jewel(id, cap, gem));
-                    icons::jewel(c, x + w - 121 + j as i32 * 49, y + 23, 43, Some(cap), stone);
+                    icons::socket(c, x + w - 121 + j as i32 * 49, y + 23, 43, cap, stone);
                 }
                 rule(c, x, y + 46, w);
             }

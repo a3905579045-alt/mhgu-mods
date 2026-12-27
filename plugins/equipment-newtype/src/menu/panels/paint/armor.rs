@@ -152,12 +152,12 @@ impl Panels {
         if count > 0 {
             c.label(Rect(x, y, 110, 48), 19, PALE, Left, "镶嵌槽");
             for (i, cap) in holes.enumerate() {
-                icons::jewel(
+                icons::socket(
                     c,
                     x + w - 22 - (count - 1 - i as i32) * 50,
                     y + 24,
                     48,
-                    Some(cap),
+                    cap,
                     None,
                 );
             }

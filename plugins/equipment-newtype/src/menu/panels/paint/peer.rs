@@ -258,7 +258,7 @@ fn piece(
             Stat::SocketLevel(id) => {
                 let key = item.sockets.get(id);
                 let stone = key.and_then(|k| catalog.decorations.get(k));
-                icons::jewel(c, right + 22, py + 21, 47, Some(amount as u16), stone);
+                icons::socket(c, right + 22, py + 21, 47, amount as u16, stone);
                 c.label(
                     Rect(right + 50, py, 47, 43),
                     16,
