@@ -1,0 +1,233 @@
+groups:
+  charm_botanist: {name: 植学护石, order: 960}
+  charm_honey_hunter: {name: 采蜜护石, order: 970}
+  charm_geologist: {name: 地学护石, order: 980}
+  charm_entomologist: {name: 标本护石, order: 990}
+  charm_stealth: {name: 潜伏护石, order: 1000}
+  charm_speed_crawler: {name: 匍匐护石, order: 1010}
+  charm_intimidator: {name: 威吓护石, order: 1020}
+  charm_scenthound: {name: 追踪护石, order: 1030}
+  charm_master_fisher: {name: 野炊护石, order: 1040}
+  charm_master_gatherer: {name: 采集护石, order: 1050}
+
+equipment:
+  charm_botanist_1:
+    group: charm_botanist
+    slot: charm
+    name: 植学护石Ⅰ
+    rarity: 1
+    stats: {skills: {botanist: 1}}
+
+  charm_botanist_2:
+    group: charm_botanist
+    slot: charm
+    name: 植学护石Ⅱ
+    rarity: 2
+    stats: {skills: {botanist: 2}}
+
+  charm_botanist_3:
+    group: charm_botanist
+    slot: charm
+    name: 植学护石Ⅲ
+    rarity: 3
+    stats: {skills: {botanist: 3}}
+
+  charm_botanist_4:
+    group: charm_botanist
+    slot: charm
+    name: 植学护石Ⅳ
+    rarity: 4
+    stats: {skills: {botanist: 4}}
+
+  charm_honey_hunter:
+    group: charm_honey_hunter
+    slot: charm
+    name: 采蜜护石
+    rarity: 3
+    stats: {skills: {botanist: 2, honey_hunter: 1}}
+
+  charm_geologist_1:
+    group: charm_geologist
+    slot: charm
+    name: 地学护石Ⅰ
+    rarity: 1
+    stats: {skills: {geologist: 1}}
+
+  charm_geologist_2:
+    group: charm_geologist
+    slot: charm
+    name: 地学护石Ⅱ
+    rarity: 2
+    stats: {skills: {geologist: 2}}
+
+  charm_geologist_3:
+    group: charm_geologist
+    slot: charm
+    name: 地学护石Ⅲ
+    rarity: 4
+    stats: {skills: {geologist: 3}}
+
+  charm_entomologist_1:
+    group: charm_entomologist
+    slot: charm
+    name: 标本护石Ⅰ
+    rarity: 1
+    stats: {skills: {entomologist: 1}}
+
+  charm_entomologist_2:
+    group: charm_entomologist
+    slot: charm
+    name: 标本护石Ⅱ
+    rarity: 2
+    stats: {skills: {entomologist: 2}}
+
+  charm_entomologist_3:
+    group: charm_entomologist
+    slot: charm
+    name: 标本护石Ⅲ
+    rarity: 4
+    stats: {skills: {entomologist: 3}}
+
+  charm_stealth_1:
+    group: charm_stealth
+    slot: charm
+    name: 潜伏护石Ⅰ
+    rarity: 1
+    stats: {skills: {stealth: 1}}
+
+  charm_stealth_2:
+    group: charm_stealth
+    slot: charm
+    name: 潜伏护石Ⅱ
+    rarity: 2
+    stats: {skills: {stealth: 2}}
+
+  charm_stealth_3:
+    group: charm_stealth
+    slot: charm
+    name: 潜伏护石Ⅲ
+    rarity: 3
+    stats: {skills: {stealth: 3}}
+
+  charm_speed_crawler:
+    group: charm_speed_crawler
+    slot: charm
+    name: 匍匐护石
+    rarity: 4
+    stats: {skills: {stealth: 2, speed_crawler: 1}}
+
+  charm_intimidator_1:
+    group: charm_intimidator
+    slot: charm
+    name: 威吓护石Ⅰ
+    rarity: 1
+    stats: {skills: {intimidator: 1}}
+
+  charm_intimidator_2:
+    group: charm_intimidator
+    slot: charm
+    name: 威吓护石Ⅱ
+    rarity: 2
+    stats: {skills: {intimidator: 2}}
+
+  charm_intimidator_3:
+    group: charm_intimidator
+    slot: charm
+    name: 威吓护石Ⅲ
+    rarity: 3
+    stats: {skills: {intimidator: 3}}
+
+  charm_scenthound:
+    group: charm_scenthound
+    slot: charm
+    name: 追踪护石
+    rarity: 3
+    stats: {skills: {intimidator: 2, scenthound: 1}}
+
+  charm_master_fisher:
+    group: charm_master_fisher
+    slot: charm
+    name: 野炊护石
+    rarity: 1
+    stats: {skills: {master_fisher: 1, bbq_master: 1}}
+
+  charm_master_gatherer:
+    group: charm_master_gatherer
+    slot: charm
+    name: 采集护石
+    rarity: 1
+    stats: {skills: {master_gatherer: 1, carving_pro: 1}}
+
+recipes:
+  make_charm_botanist_1:
+    cost: {money: 300, materials: {339: 1, 272: 3}}
+    product: {kind: craft, equipment: charm_botanist_1}
+  derive_charm_botanist_2:
+    cost: {money: 600, materials: {339: 2, 303: 2}}
+    product: {kind: derive, from: charm_botanist_1, into: charm_botanist_2}
+  derive_charm_botanist_3:
+    cost: {money: 1200, materials: {340: 1, 392: 2}}
+    product: {kind: derive, from: charm_botanist_2, into: charm_botanist_3}
+  derive_charm_botanist_4:
+    cost: {money: 2400, materials: {341: 1, 766: 2}}
+    product: {kind: derive, from: charm_botanist_3, into: charm_botanist_4}
+  derive_charm_honey_hunter:
+    cost: {money: 1200, materials: {339: 2, 645: 1}}
+    product: {kind: derive, from: charm_botanist_2, into: charm_honey_hunter}
+  make_charm_honey_hunter:
+    cost: {money: 2100, materials: {339: 5, 272: 3, 303: 2, 645: 1}}
+    product: {kind: craft, equipment: charm_honey_hunter}
+  make_charm_geologist_1:
+    cost: {money: 300, materials: {339: 1, 410: 2}}
+    product: {kind: craft, equipment: charm_geologist_1}
+  derive_charm_geologist_2:
+    cost: {money: 600, materials: {340: 1, 319: 3}}
+    product: {kind: derive, from: charm_geologist_1, into: charm_geologist_2}
+  derive_charm_geologist_3:
+    cost: {money: 2400, materials: {341: 1, 329: 3}}
+    product: {kind: derive, from: charm_geologist_2, into: charm_geologist_3}
+  make_charm_entomologist_1:
+    cost: {money: 300, materials: {339: 1, 76: 2}}
+    product: {kind: craft, equipment: charm_entomologist_1}
+  derive_charm_entomologist_2:
+    cost: {money: 600, materials: {340: 1, 540: 2}}
+    product: {kind: derive, from: charm_entomologist_1, into: charm_entomologist_2}
+  derive_charm_entomologist_3:
+    cost: {money: 2400, materials: {341: 1, 554: 2}}
+    product: {kind: derive, from: charm_entomologist_2, into: charm_entomologist_3}
+  make_charm_stealth_1:
+    cost: {money: 300, materials: {339: 1, 75: 2}}
+    product: {kind: craft, equipment: charm_stealth_1}
+  derive_charm_stealth_2:
+    cost: {money: 600, materials: {339: 2, 707: 2}}
+    product: {kind: derive, from: charm_stealth_1, into: charm_stealth_2}
+  derive_charm_stealth_3:
+    cost: {money: 1200, materials: {340: 1, 1120: 2}}
+    product: {kind: derive, from: charm_stealth_2, into: charm_stealth_3}
+  derive_charm_speed_crawler:
+    cost: {money: 2400, materials: {339: 2, 805: 2}}
+    product: {kind: derive, from: charm_stealth_2, into: charm_speed_crawler}
+  make_charm_speed_crawler:
+    cost: {money: 3300, materials: {339: 5, 75: 2, 707: 2, 805: 2}}
+    product: {kind: craft, equipment: charm_speed_crawler}
+  make_charm_intimidator_1:
+    cost: {money: 300, materials: {339: 1, 450: 1}}
+    product: {kind: craft, equipment: charm_intimidator_1}
+  derive_charm_intimidator_2:
+    cost: {money: 600, materials: {339: 2, 920: 1}}
+    product: {kind: derive, from: charm_intimidator_1, into: charm_intimidator_2}
+  derive_charm_intimidator_3:
+    cost: {money: 1200, materials: {340: 1, 1375: 2}}
+    product: {kind: derive, from: charm_intimidator_2, into: charm_intimidator_3}
+  derive_charm_scenthound:
+    cost: {money: 1200, materials: {339: 2, 718: 1}}
+    product: {kind: derive, from: charm_intimidator_2, into: charm_scenthound}
+  make_charm_scenthound:
+    cost: {money: 2100, materials: {339: 5, 450: 1, 920: 1, 718: 1}}
+    product: {kind: craft, equipment: charm_scenthound}
+  make_charm_master_fisher:
+    cost: {money: 300, materials: {339: 1, 363: 1, 45: 2}}
+    product: {kind: craft, equipment: charm_master_fisher}
+  make_charm_master_gatherer:
+    cost: {money: 300, materials: {339: 1, 58: 1, 61: 1}}
+    product: {kind: craft, equipment: charm_master_gatherer}

@@ -752,7 +752,7 @@ def showcase(image, replay, capture=None):
     assert "收起来源" in take("system-sources", A)
     assert g.snapshot()[1] == 1 and step(g, B, UP) == switching
     guide = take("controls", Y)
-    assert {"操作说明", "贝鲁纳赠装", "生产武器", "不兼容的客制自动撤销，装不下的珠子退回库存"} <= set(guide)
+    assert {"操作说明", "贝鲁纳赠装", "生产武器", "生产护石", "不兼容的客制自动撤销，装不下的珠子退回库存"} <= set(guide)
     assert step(g, B) == switching
     totals = take("classic", X)
     assert "狩猎风格" not in totals and "火龙焰剑" in totals, totals

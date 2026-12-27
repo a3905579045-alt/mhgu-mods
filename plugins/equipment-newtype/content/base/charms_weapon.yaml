@@ -1,0 +1,344 @@
+groups:
+  charm_focus: {name: 缩短护石, order: 350}
+  charm_power_prolonger: {name: 昂扬护石, order: 360}
+  charm_handicraft: {name: 匠护石, order: 370}
+  charm_speed_sharpening: {name: 研磨护石, order: 380}
+  charm_protective_polish: {name: 刚刃护石, order: 390}
+  charm_horn_maestro: {name: 鼓笛护石, order: 400}
+  charm_artillery: {name: 炮术护石, order: 410}
+  charm_capacity_boost: {name: 增弹护石, order: 420}
+  charm_ammo_up: {name: 解放护石, order: 430}
+  charm_normal_shots: {name: 强弹护石, order: 440}
+  charm_piercing_shots: {name: 贯通护石, order: 450}
+  charm_spread_shots: {name: 散弹护石, order: 460}
+  charm_special_ammo_boost: {name: 特射护石, order: 470}
+  charm_heavy_artillery: {name: 炮手护石, order: 480}
+
+equipment:
+  charm_focus_1:
+    group: charm_focus
+    slot: charm
+    name: 缩短护石Ⅰ
+    rarity: 3
+    stats: {skills: {focus: 1}}
+
+  charm_focus_2:
+    group: charm_focus
+    slot: charm
+    name: 缩短护石Ⅱ
+    rarity: 5
+    stats: {skills: {focus: 2}}
+
+  charm_focus_3:
+    group: charm_focus
+    slot: charm
+    name: 缩短护石Ⅲ
+    rarity: 9
+    stats: {skills: {focus: 3}}
+
+  charm_power_prolonger_1:
+    group: charm_power_prolonger
+    slot: charm
+    name: 昂扬护石Ⅰ
+    rarity: 3
+    stats: {skills: {power_prolonger: 1}}
+
+  charm_power_prolonger_2:
+    group: charm_power_prolonger
+    slot: charm
+    name: 昂扬护石Ⅱ
+    rarity: 6
+    stats: {skills: {power_prolonger: 2}}
+
+  charm_power_prolonger_3:
+    group: charm_power_prolonger
+    slot: charm
+    name: 昂扬护石Ⅲ
+    rarity: 9
+    stats: {skills: {power_prolonger: 3}}
+
+  charm_handicraft_1:
+    group: charm_handicraft
+    slot: charm
+    name: 匠护石Ⅰ
+    rarity: 5
+    stats: {skills: {handicraft: 1}}
+
+  charm_handicraft_2:
+    group: charm_handicraft
+    slot: charm
+    name: 匠护石Ⅱ
+    rarity: 7
+    stats: {skills: {handicraft: 2}}
+
+  charm_handicraft_3:
+    group: charm_handicraft
+    slot: charm
+    name: 匠护石Ⅲ
+    rarity: 10
+    stats: {skills: {handicraft: 3}}
+
+  charm_speed_sharpening_1:
+    group: charm_speed_sharpening
+    slot: charm
+    name: 研磨护石Ⅰ
+    rarity: 1
+    stats: {skills: {speed_sharpening: 1}}
+
+  charm_speed_sharpening_2:
+    group: charm_speed_sharpening
+    slot: charm
+    name: 研磨护石Ⅱ
+    rarity: 3
+    stats: {skills: {speed_sharpening: 2}}
+
+  charm_speed_sharpening_3:
+    group: charm_speed_sharpening
+    slot: charm
+    name: 研磨护石Ⅲ
+    rarity: 5
+    stats: {skills: {speed_sharpening: 3}}
+
+  charm_protective_polish:
+    group: charm_protective_polish
+    slot: charm
+    name: 刚刃护石
+    rarity: 7
+    stats: {skills: {speed_sharpening: 2, protective_polish: 1}}
+
+  charm_horn_maestro_1:
+    group: charm_horn_maestro
+    slot: charm
+    name: 鼓笛护石Ⅰ
+    rarity: 1
+    stats: {skills: {horn_maestro: 1}}
+
+  charm_horn_maestro_2:
+    group: charm_horn_maestro
+    slot: charm
+    name: 鼓笛护石Ⅱ
+    rarity: 5
+    stats: {skills: {horn_maestro: 2}}
+
+  charm_artillery_1:
+    group: charm_artillery
+    slot: charm
+    name: 炮术护石Ⅰ
+    rarity: 2
+    stats: {skills: {artillery: 1}}
+
+  charm_artillery_2:
+    group: charm_artillery
+    slot: charm
+    name: 炮术护石Ⅱ
+    rarity: 5
+    stats: {skills: {artillery: 2}}
+
+  charm_artillery_3:
+    group: charm_artillery
+    slot: charm
+    name: 炮术护石Ⅲ
+    rarity: 9
+    stats: {skills: {artillery: 3}}
+
+  charm_capacity_boost:
+    group: charm_capacity_boost
+    slot: charm
+    name: 增弹护石
+    rarity: 7
+    stats: {skills: {artillery: 2, capacity_boost: 1}}
+
+  charm_ammo_up_1:
+    group: charm_ammo_up
+    slot: charm
+    name: 解放护石Ⅰ
+    rarity: 5
+    stats: {skills: {ammo_up: 1}}
+
+  charm_ammo_up_2:
+    group: charm_ammo_up
+    slot: charm
+    name: 解放护石Ⅱ
+    rarity: 7
+    stats: {skills: {ammo_up: 2}}
+
+  charm_ammo_up_3:
+    group: charm_ammo_up
+    slot: charm
+    name: 解放护石Ⅲ
+    rarity: 10
+    stats: {skills: {ammo_up: 3}}
+
+  charm_normal_shots_1:
+    group: charm_normal_shots
+    slot: charm
+    name: 强弹护石Ⅰ
+    rarity: 6
+    stats: {skills: {normal_shots: 1}}
+
+  charm_normal_shots_2:
+    group: charm_normal_shots
+    slot: charm
+    name: 强弹护石Ⅱ
+    rarity: 9
+    stats: {skills: {normal_shots: 2}}
+
+  charm_piercing_shots_1:
+    group: charm_piercing_shots
+    slot: charm
+    name: 贯通护石Ⅰ
+    rarity: 6
+    stats: {skills: {piercing_shots: 1}}
+
+  charm_piercing_shots_2:
+    group: charm_piercing_shots
+    slot: charm
+    name: 贯通护石Ⅱ
+    rarity: 9
+    stats: {skills: {piercing_shots: 2}}
+
+  charm_spread_shots_1:
+    group: charm_spread_shots
+    slot: charm
+    name: 散弹护石Ⅰ
+    rarity: 6
+    stats: {skills: {spread_shots: 1}}
+
+  charm_spread_shots_2:
+    group: charm_spread_shots
+    slot: charm
+    name: 散弹护石Ⅱ
+    rarity: 9
+    stats: {skills: {spread_shots: 2}}
+
+  charm_special_ammo_boost_1:
+    group: charm_special_ammo_boost
+    slot: charm
+    name: 特射护石Ⅰ
+    rarity: 3
+    stats: {skills: {special_ammo_boost: 1}}
+
+  charm_special_ammo_boost_2:
+    group: charm_special_ammo_boost
+    slot: charm
+    name: 特射护石Ⅱ
+    rarity: 7
+    stats: {skills: {special_ammo_boost: 2}}
+
+  charm_heavy_artillery_1:
+    group: charm_heavy_artillery
+    slot: charm
+    name: 炮手护石Ⅰ
+    rarity: 1
+    stats: {skills: {heavy_artillery: 1}}
+
+  charm_heavy_artillery_2:
+    group: charm_heavy_artillery
+    slot: charm
+    name: 炮手护石Ⅱ
+    rarity: 4
+    stats: {skills: {heavy_artillery: 2}}
+
+recipes:
+  make_charm_focus_1:
+    cost: {money: 1200, materials: {340: 1, 713: 2}}
+    product: {kind: craft, equipment: charm_focus_1}
+  derive_charm_focus_2:
+    cost: {money: 3600, materials: {341: 1, 1376: 3}}
+    product: {kind: derive, from: charm_focus_1, into: charm_focus_2}
+  derive_charm_focus_3:
+    cost: {money: 14400, materials: {343: 2, 1385: 2}}
+    product: {kind: derive, from: charm_focus_2, into: charm_focus_3}
+  make_charm_power_prolonger_1:
+    cost: {money: 1200, materials: {340: 1, 1252: 1}}
+    product: {kind: craft, equipment: charm_power_prolonger_1}
+  derive_charm_power_prolonger_2:
+    cost: {money: 5400, materials: {342: 1, 1253: 2}}
+    product: {kind: derive, from: charm_power_prolonger_1, into: charm_power_prolonger_2}
+  derive_charm_power_prolonger_3:
+    cost: {money: 14400, materials: {343: 2, 1254: 2}}
+    product: {kind: derive, from: charm_power_prolonger_2, into: charm_power_prolonger_3}
+  make_charm_handicraft_1:
+    cost: {money: 3600, materials: {341: 1, 999: 2}}
+    product: {kind: craft, equipment: charm_handicraft_1}
+  derive_charm_handicraft_2:
+    cost: {money: 7200, materials: {342: 2, 1352: 2}}
+    product: {kind: derive, from: charm_handicraft_1, into: charm_handicraft_2}
+  derive_charm_handicraft_3:
+    cost: {money: 21600, materials: {344: 2, 1513: 2, 338: 1}}
+    product: {kind: derive, from: charm_handicraft_2, into: charm_handicraft_3}
+  make_charm_speed_sharpening_1:
+    cost: {money: 300, materials: {339: 1, 320: 3}}
+    product: {kind: craft, equipment: charm_speed_sharpening_1}
+  derive_charm_speed_sharpening_2:
+    cost: {money: 1200, materials: {339: 2, 998: 2}}
+    product: {kind: derive, from: charm_speed_sharpening_1, into: charm_speed_sharpening_2}
+  derive_charm_speed_sharpening_3:
+    cost: {money: 3600, materials: {341: 1, 1404: 2}}
+    product: {kind: derive, from: charm_speed_sharpening_2, into: charm_speed_sharpening_3}
+  derive_charm_protective_polish:
+    cost: {money: 7200, materials: {339: 2, 1366: 2}}
+    product: {kind: derive, from: charm_speed_sharpening_2, into: charm_protective_polish}
+  make_charm_protective_polish:
+    cost: {money: 8700, materials: {339: 5, 320: 3, 998: 2, 1366: 2}}
+    product: {kind: craft, equipment: charm_protective_polish}
+  make_charm_horn_maestro_1:
+    cost: {money: 300, materials: {339: 1, 450: 2, 265: 1}}
+    product: {kind: craft, equipment: charm_horn_maestro_1}
+  derive_charm_horn_maestro_2:
+    cost: {money: 3600, materials: {341: 1, 963: 2}}
+    product: {kind: derive, from: charm_horn_maestro_1, into: charm_horn_maestro_2}
+  make_charm_artillery_1:
+    cost: {money: 600, materials: {340: 1, 460: 2}}
+    product: {kind: craft, equipment: charm_artillery_1}
+  derive_charm_artillery_2:
+    cost: {money: 3600, materials: {340: 2, 1051: 2}}
+    product: {kind: derive, from: charm_artillery_1, into: charm_artillery_2}
+  derive_charm_artillery_3:
+    cost: {money: 14400, materials: {343: 2, 1085: 2}}
+    product: {kind: derive, from: charm_artillery_2, into: charm_artillery_3}
+  derive_charm_capacity_boost:
+    cost: {money: 7200, materials: {340: 2, 1165: 1}}
+    product: {kind: derive, from: charm_artillery_2, into: charm_capacity_boost}
+  make_charm_capacity_boost:
+    cost: {money: 11400, materials: {340: 5, 460: 2, 1051: 2, 1165: 1}}
+    product: {kind: craft, equipment: charm_capacity_boost}
+  make_charm_ammo_up_1:
+    cost: {money: 3600, materials: {341: 1, 546: 2}}
+    product: {kind: craft, equipment: charm_ammo_up_1}
+  derive_charm_ammo_up_2:
+    cost: {money: 7200, materials: {342: 1, 1517: 1}}
+    product: {kind: derive, from: charm_ammo_up_1, into: charm_ammo_up_2}
+  derive_charm_ammo_up_3:
+    cost: {money: 21600, materials: {344: 2, 1707: 2}}
+    product: {kind: derive, from: charm_ammo_up_2, into: charm_ammo_up_3}
+  make_charm_normal_shots_1:
+    cost: {money: 5400, materials: {342: 1, 1470: 2}}
+    product: {kind: craft, equipment: charm_normal_shots_1}
+  derive_charm_normal_shots_2:
+    cost: {money: 14400, materials: {343: 2, 879: 2}}
+    product: {kind: derive, from: charm_normal_shots_1, into: charm_normal_shots_2}
+  make_charm_piercing_shots_1:
+    cost: {money: 5400, materials: {342: 1, 881: 1}}
+    product: {kind: craft, equipment: charm_piercing_shots_1}
+  derive_charm_piercing_shots_2:
+    cost: {money: 14400, materials: {343: 2, 1126: 2}}
+    product: {kind: derive, from: charm_piercing_shots_1, into: charm_piercing_shots_2}
+  make_charm_spread_shots_1:
+    cost: {money: 5400, materials: {342: 1, 1324: 2}}
+    product: {kind: craft, equipment: charm_spread_shots_1}
+  derive_charm_spread_shots_2:
+    cost: {money: 14400, materials: {343: 2, 1419: 2}}
+    product: {kind: derive, from: charm_spread_shots_1, into: charm_spread_shots_2}
+  make_charm_special_ammo_boost_1:
+    cost: {money: 1200, materials: {340: 1, 1130: 2}}
+    product: {kind: craft, equipment: charm_special_ammo_boost_1}
+  derive_charm_special_ammo_boost_2:
+    cost: {money: 7200, materials: {342: 1, 1698: 2}}
+    product: {kind: derive, from: charm_special_ammo_boost_1, into: charm_special_ammo_boost_2}
+  make_charm_heavy_artillery_1:
+    cost: {money: 300, materials: {339: 1, 87: 2, 35: 3}}
+    product: {kind: craft, equipment: charm_heavy_artillery_1}
+  derive_charm_heavy_artillery_2:
+    cost: {money: 2400, materials: {341: 1, 461: 2}}
+    product: {kind: derive, from: charm_heavy_artillery_1, into: charm_heavy_artillery_2}

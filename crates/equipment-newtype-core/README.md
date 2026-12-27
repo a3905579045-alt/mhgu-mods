@@ -101,7 +101,7 @@ definitions:
 
 ## 离线验收
 
-从仓库根目录运行核心测试，或用 `nt03` 等编号筛选[流程用例](tests/flow.rs)。默认测试直接检查[贝鲁纳赠装与客制](tests/flow/starter.rs)、[正式技能、360 条制珠配方和镶嵌](tests/flow/skills.rs)。独立的[测试清单](../../plugins/equipment-newtype/tests/fixtures/)保留测试专用初始装备、装备树和外部特性样例。
+从仓库根目录运行核心测试，或用 `nt03` 等编号筛选[流程用例](tests/flow.rs)。默认测试直接检查[贝鲁纳赠装与客制](tests/flow/starter.rs)、[264 款护石与分支成本](tests/flow/charms.rs)、[正式技能、360 条制珠配方和镶嵌](tests/flow/skills.rs)。独立的[测试清单](../../plugins/equipment-newtype/tests/fixtures/)保留测试专用初始装备、装备树和外部特性样例。
 
 ```sh
 cargo test --offline --manifest-path crates/equipment-newtype-core/Cargo.toml

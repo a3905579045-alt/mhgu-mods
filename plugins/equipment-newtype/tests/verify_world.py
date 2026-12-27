@@ -299,6 +299,55 @@ def branch(image, capture=None):
     print("G-rank great sword: direct #02, missing parent, fork, cancel and derivation #03 passed")
 
 
+def charms(image):
+    """Use only base and skills. Forge the same dual-skill charm both ways."""
+    from inspect_room_profile import Endpoint, roster
+
+    room = Endpoint(image, ["sdk", "plugin"], fixtures=False, weapons=False)
+    g = room.g
+    install_localized_tables(g)
+    g.equip_file("bherna_great_sword")
+    records = g.get(g.get(g.get(0x18583A8) + 28) + 108)
+    cost = {339: 5, 586: 3, 761: 2, 1427: 2}
+    g.put(PLAYER + 36, 2 * 17100)
+    for i, (item, n) in enumerate(cost.items()):
+        g.cpu.mem_write(records + 56 * item + 14, b"\x63")
+        g.put(g.chest + 26 + 4 * i, item | (2 * n) << 16)
+
+    step(g, 0, L, L)
+    first = choose(g, "生产护石")
+    assert {"护石树", "攻击护石Ⅰ", "水光原珠", "狗龙的鳞", "300 z"} <= set(first)
+    assert "攻击护石Ⅰ #02" in step(g, A, A)
+    assert "1 → 2" in step(g, LEFT, A, RIGHT)
+    assert g.snapshot()[9:11] == (2, 63)
+    direct = step(g, A, A, RIGHT, DOWN)
+    assert g.snapshot()[9:11] == (2, 66)
+    assert {"无击护石", "无属性强化", "直接生产", "17100 z"} <= set(direct)
+    assert {"派生  攻击护石Ⅱ #02", "14400 z"} <= set(step(g, ZR))
+    assert "直接生产" in step(g, A, A)
+    assert g.snapshot()[9:11] == (2, 69)
+    assert g.get(PLAYER + 36) == 17100
+    assert {k: g.run(0x54FE8C, k) for k in cost} == cost
+    assert "无击护石 #03" in step(g, A, A)
+    step(g, B)
+    check_icon(g, 423, 235, 42, dark=True, marker=GOLD)
+    assert not g.get(PLAYER + 36) and not any(g.run(0x54FE8C, k) for k in cost)
+    g.save()
+    saved = unpack(g.files[FILE])
+    assert saved["version"] == 1 and saved["equipped"]["charm"] == 2
+    assert saved["instances"][1:] == [
+        {"id": i, "equipment": "charm_non_elemental_boost"} for i in (2, 3)
+    ]
+    g.select()
+    assert g.snapshot()[9:11] == (2, 69)
+    peer = Endpoint(image, ["plugin", "sdk"], fixtures=False, weapons=False)
+    peer.receive(room.send(), transport=True)
+    frame, _ = roster(peer)
+    assert {"攻击", "无属性强化", "69"} <= set(frame())
+    assert "无击护石" in frame(DOWN)
+    print("Charms: craft, equipped fork, equal direct cost, reload and Classic peer passed")
+
+
 def check_bowguns(g):
     # Ahtal-Ka's normal, pierce and pellet shots have a capacity and a special
     # firing mode even while GU's ordinary load flag is clear.
@@ -705,6 +754,7 @@ if __name__ == "__main__":
     checks = {
         "production": production,
         "branch": branch,
+        "charms": charms,
         "party": party,
         "gauges": gauges,
         "notices": notices,

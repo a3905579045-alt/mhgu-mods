@@ -1,9 +1,9 @@
 //! Exercise the released skill pack. Extra sockets exist only on these test hunters.
 use super::*;
-use equipment_newtype_core::{content::Product, pack::Registry, profile::EquipmentSnapshot};
+use equipment_newtype_core::{pack::Registry, profile::EquipmentSnapshot};
 use std::{collections::BTreeSet, sync::OnceLock};
 
-fn skills() -> &'static Pack {
+pub(super) fn pack() -> &'static Pack {
     static PACK: OnceLock<Pack> = OnceLock::new();
     PACK.get_or_init(|| {
         let pack = Pack::compile_file(SKILLS).unwrap();
@@ -15,7 +15,7 @@ fn skills() -> &'static Pack {
 }
 
 fn start_with(weapon: &str, stats: &str) -> (Session, Gu) {
-    let mut source = read_source(STARTER).unwrap();
+    let mut source = read_source(RELEASE_BASE).unwrap();
     let eq = &mut source["definitions"]["equipment"];
     if !weapon.is_empty() {
         let mut def: yaml::Value = yaml::from_str(weapon).unwrap();
@@ -25,31 +25,36 @@ fn start_with(weapon: &str, stats: &str) -> (Session, Gu) {
         eq["bherna_great_sword"] = def;
     }
     eq["bherna_head"]["stats"] = yaml::from_str(stats).unwrap();
+    let (_, s, w) = start_with_base(compile(&source).unwrap());
+    (s, w)
+}
+
+pub(super) fn start_with_base(base: Pack) -> (Arc<Catalog>, Session, Gu) {
     let mut registry = Registry::default();
-    registry.register(compile(&source).unwrap()).unwrap();
-    registry.register(skills().clone()).unwrap();
+    registry.register(base).unwrap();
+    registry.register(pack().clone()).unwrap();
     let c = Arc::new(registry.bind().unwrap());
-    let mut s = Session::open(c, 1, None).unwrap();
+    let mut s = Session::open(c.clone(), 1, None).unwrap();
     s.set_place(Place::Village);
     let mut w = Gu::new();
     run(&mut s, &mut w, Switch(System::Newtype));
-    (s, w)
+    (c, s, w)
 }
 
 #[test]
 fn equipment_can_reference_another_pack_but_typos_fail_at_binding() {
-    let mut source = read_source(STARTER).unwrap();
+    let mut source = read_source(RELEASE_BASE).unwrap();
     let defs = &mut source["definitions"]["equipment"]["bherna_head"];
     defs["stats"]["skills"]["unregistered"] = 1.into();
     let mut registry = Registry::default();
-    registry.register(skills().clone()).unwrap();
+    registry.register(pack().clone()).unwrap();
     registry.register(compile(&source).unwrap()).unwrap();
     assert!(registry.bind().unwrap_err().contains("unregistered"));
 }
 
 #[test]
 fn all_production_recipes_charge_once_and_only_grant_the_matching_jewel() {
-    let c = &skills().definitions;
+    let c = &pack().definitions;
     assert_eq!(
         (c.skills.len(), c.decorations.len(), c.recipes.len()),
         (118, 360, 360)

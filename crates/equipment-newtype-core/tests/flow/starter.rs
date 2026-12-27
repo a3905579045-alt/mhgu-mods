@@ -1,7 +1,6 @@
 use super::*;
 use equipment_newtype_core::{
     character::CAPACITY,
-    content::Product,
     pack::Registry,
     view::tree::{EquipmentTree, Route},
 };
@@ -9,22 +8,16 @@ use equipment_newtype_core::{
 #[test]
 fn bherna_starter_is_granted_once_and_keeps_the_box_separate() {
     let mut registry = Registry::default();
-    for file in [STARTER, CUSTOMIZATIONS] {
+    for file in [RELEASE_BASE, CUSTOMIZATIONS] {
         let pack = Pack::compile_file(file).unwrap();
         assert_eq!(pack.manifest.version, 1);
         let bytes = pack.encode().unwrap();
         assert_eq!(&bytes[..4], b"NTC\x01");
         registry.register(Pack::read(&bytes).unwrap()).unwrap();
     }
+    registry.register(skills::pack().clone()).unwrap();
     let c = Arc::new(registry.bind().unwrap());
-    assert_eq!(c.equipment.len(), 19);
-    assert!(c.equipment.iter().all(|(id, e)| {
-        id.starts_with("bherna_")
-            && e.stats
-                .keys()
-                .all(|stat| !matches!(stat, Stat::SocketLevel(_) | Stat::Skill(_)))
-    }));
-    assert_eq!(c.recipes.len(), 11);
+    let mut augments = 0;
     for recipe in c.recipes.values() {
         let Product::Augment {
             equipment,
@@ -32,8 +25,9 @@ fn bherna_starter_is_granted_once_and_keeps_the_box_separate() {
             ..
         } = &recipe.product
         else {
-            panic!("unexpected starter recipe");
+            continue;
         };
+        augments += 1;
         let matches = c
             .equipment
             .iter()
@@ -46,6 +40,7 @@ fn bherna_starter_is_granted_once_and_keeps_the_box_separate() {
             "bherna_light_bowgun" | "bherna_heavy_bowgun" | "bherna_insect_glaive"
         )));
     }
+    assert_eq!(augments, 11);
     let mut s = Session::open(c.clone(), 1, None).unwrap();
     s.set_place(Place::Village);
     let mut w = Gu::default();
@@ -83,6 +78,16 @@ fn bherna_starter_is_granted_once_and_keeps_the_box_separate() {
     let mut kinds = std::collections::BTreeSet::new();
     for (id, name) in (1..).zip(starter.equipped.iter().chain(&starter.stored)) {
         let def = &c.equipment[name];
+        assert!(
+            name.starts_with("bherna_") && def.slot != Slot::Charm,
+            "{name}"
+        );
+        assert!(
+            def.stats
+                .keys()
+                .all(|stat| !matches!(stat, Stat::SocketLevel(_) | Stat::Skill(_))),
+            "{name}"
+        );
         assert_eq!(saved.instances[&id], Instance::new(id, name, def.slot));
         assert_eq!(saved.outfit.equipped.get(&def.slot) == Some(&id), id <= 6);
         if def.slot == Slot::Weapon {
@@ -108,7 +113,7 @@ fn bherna_starter_is_granted_once_and_keeps_the_box_separate() {
 
 #[test]
 fn starter_rejects_invalid_lists_and_conflicting_packs() {
-    let mut source = read_source(BASE).unwrap();
+    let mut source = read_source(FIXTURE_BASE).unwrap();
     for (starter, error) in [
         ("{equipped: [missing]}", "unknown starter equipment"),
         (
@@ -145,7 +150,7 @@ fn starter_rejects_invalid_lists_and_conflicting_packs() {
         assert!(err.contains(error), "{starter}: {err}");
     }
     let mut registry = Registry::default();
-    let mut pack = Pack::compile_file(BASE).unwrap();
+    let mut pack = Pack::compile_file(FIXTURE_BASE).unwrap();
     assert!(registry.register(pack.clone()).unwrap());
     assert!(!registry.register(pack.clone()).unwrap());
     pack.manifest.namespace = "other".into();
@@ -162,7 +167,7 @@ fn starter_rejects_invalid_lists_and_conflicting_packs() {
 
 #[test]
 fn starter_numbers_items_in_list_order_and_resolves_box_armor_levels() {
-    let mut source = read_source(BASE).unwrap();
+    let mut source = read_source(FIXTURE_BASE).unwrap();
     source["definitions"]["starter"] = yaml::from_str(
         "{equipped: [starter_head, starter_blade], box: [rathalos_head, starter_chest, rathalos_great_sword]}",
     ).unwrap();
@@ -209,9 +214,12 @@ fn packaged_g_rank_routes_preserve_the_bherna_gifts() {
     }
     let c = Arc::new(registry.bind().unwrap());
     assert_eq!((c.skills.len(), c.decorations.len()), (118, 360));
-    assert_eq!(c.equipment.len(), 19 + WEAPONS);
-    assert_eq!(c.recipes.len(), 360 + 11 + WEAPONS + BRANCHES);
-    let tree = EquipmentTree::build(&c, |_| true).unwrap();
+    assert_eq!(c.equipment.len(), 19 + CHARMS + WEAPONS);
+    assert_eq!(
+        c.recipes.len(),
+        360 + 11 + CHARM_RECIPES + WEAPONS + BRANCHES
+    );
+    let tree = EquipmentTree::build(&c, |def| def.slot == Slot::Weapon).unwrap();
     assert_eq!((tree.rows.len(), tree.nodes.len()), (CRAFTS, WEAPONS));
     for (key, money, materials) in [
         // GU weaponCreateW00 row 65, weaponProcessW00 rows 851 and 852.

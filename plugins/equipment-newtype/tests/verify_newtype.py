@@ -695,7 +695,7 @@ def verify_menu(image):
     assert number(16, 164) < height and g.native_calls == before
     highlighted("Classic")
     guide = step(g, Y)
-    assert {"操作说明", "贝鲁纳赠装", "生产武器", "队友装备"} <= set(guide)
+    assert {"操作说明", "贝鲁纳赠装", "生产武器", "生产护石", "队友装备"} <= set(guide)
     assert "不兼容的客制自动撤销，装不下的珠子退回库存" in guide
     assert step(g, L, R, DOWN, A) == guide and g.snapshot()[1] == 0
     assert "切换装备系统" in step(g, B)

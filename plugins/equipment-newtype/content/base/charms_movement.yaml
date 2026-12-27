@@ -1,0 +1,291 @@
+groups:
+  charm_marathon_runner: {name: 强走护石, order: 770}
+  charm_pro_transporter: {name: 搬运护石, order: 780}
+  charm_constitution: {name: 体术护石, order: 790}
+  charm_bow_charge_plus: {name: 强弓护石, order: 800}
+  charm_stamina_surge: {name: 早气护石, order: 810}
+  charm_hunger_resistance: {name: 无食护石, order: 820}
+  charm_evade_window: {name: 回避护石, order: 830}
+  charm_evade_extender: {name: 跳跃护石, order: 840}
+  charm_quick_sheath: {name: 速纳护石, order: 850}
+  charm_master_mounter: {name: 骑乘护石, order: 860}
+  charm_acrobat: {name: 脱险护石, order: 870}
+
+equipment:
+  charm_marathon_runner_1:
+    group: charm_marathon_runner
+    slot: charm
+    name: 强走护石Ⅰ
+    rarity: 1
+    stats: {skills: {marathon_runner: 1}}
+
+  charm_marathon_runner_2:
+    group: charm_marathon_runner
+    slot: charm
+    name: 强走护石Ⅱ
+    rarity: 2
+    stats: {skills: {marathon_runner: 2}}
+
+  charm_marathon_runner_3:
+    group: charm_marathon_runner
+    slot: charm
+    name: 强走护石Ⅲ
+    rarity: 6
+    stats: {skills: {marathon_runner: 3}}
+
+  charm_pro_transporter:
+    group: charm_pro_transporter
+    slot: charm
+    name: 搬运护石
+    rarity: 3
+    stats: {skills: {marathon_runner: 2, pro_transporter: 1}}
+
+  charm_constitution_1:
+    group: charm_constitution
+    slot: charm
+    name: 体术护石Ⅰ
+    rarity: 2
+    stats: {skills: {constitution: 1}}
+
+  charm_constitution_2:
+    group: charm_constitution
+    slot: charm
+    name: 体术护石Ⅱ
+    rarity: 4
+    stats: {skills: {constitution: 2}}
+
+  charm_constitution_3:
+    group: charm_constitution
+    slot: charm
+    name: 体术护石Ⅲ
+    rarity: 6
+    stats: {skills: {constitution: 3}}
+
+  charm_constitution_4:
+    group: charm_constitution
+    slot: charm
+    name: 体术护石Ⅳ
+    rarity: 9
+    stats: {skills: {constitution: 4}}
+
+  charm_bow_charge_plus:
+    group: charm_bow_charge_plus
+    slot: charm
+    name: 强弓护石
+    rarity: 9
+    stats: {skills: {constitution: 2, bow_charge_plus: 1}}
+
+  charm_stamina_surge_1:
+    group: charm_stamina_surge
+    slot: charm
+    name: 早气护石Ⅰ
+    rarity: 2
+    stats: {skills: {stamina_surge: 1}}
+
+  charm_stamina_surge_2:
+    group: charm_stamina_surge
+    slot: charm
+    name: 早气护石Ⅱ
+    rarity: 5
+    stats: {skills: {stamina_surge: 2}}
+
+  charm_stamina_surge_3:
+    group: charm_stamina_surge
+    slot: charm
+    name: 早气护石Ⅲ
+    rarity: 9
+    stats: {skills: {stamina_surge: 3}}
+
+  charm_hunger_resistance_1:
+    group: charm_hunger_resistance
+    slot: charm
+    name: 无食护石Ⅰ
+    rarity: 1
+    stats: {skills: {hunger_resistance: 1}}
+
+  charm_hunger_resistance_2:
+    group: charm_hunger_resistance
+    slot: charm
+    name: 无食护石Ⅱ
+    rarity: 2
+    stats: {skills: {hunger_resistance: 2}}
+
+  charm_hunger_resistance_3:
+    group: charm_hunger_resistance
+    slot: charm
+    name: 无食护石Ⅲ
+    rarity: 5
+    stats: {skills: {hunger_resistance: 3}}
+
+  charm_evade_window_1:
+    group: charm_evade_window
+    slot: charm
+    name: 回避护石Ⅰ
+    rarity: 2
+    stats: {skills: {evade_window: 1}}
+
+  charm_evade_window_2:
+    group: charm_evade_window
+    slot: charm
+    name: 回避护石Ⅱ
+    rarity: 3
+    stats: {skills: {evade_window: 2}}
+
+  charm_evade_window_3:
+    group: charm_evade_window
+    slot: charm
+    name: 回避护石Ⅲ
+    rarity: 5
+    stats: {skills: {evade_window: 3}}
+
+  charm_evade_window_4:
+    group: charm_evade_window
+    slot: charm
+    name: 回避护石Ⅳ
+    rarity: 9
+    stats: {skills: {evade_window: 4}}
+
+  charm_evade_extender_1:
+    group: charm_evade_extender
+    slot: charm
+    name: 跳跃护石Ⅰ
+    rarity: 1
+    stats: {skills: {evade_extender: 1}}
+
+  charm_evade_extender_2:
+    group: charm_evade_extender
+    slot: charm
+    name: 跳跃护石Ⅱ
+    rarity: 3
+    stats: {skills: {evade_extender: 2}}
+
+  charm_evade_extender_3:
+    group: charm_evade_extender
+    slot: charm
+    name: 跳跃护石Ⅲ
+    rarity: 6
+    stats: {skills: {evade_extender: 3}}
+
+  charm_quick_sheath_1:
+    group: charm_quick_sheath
+    slot: charm
+    name: 速纳护石Ⅰ
+    rarity: 1
+    stats: {skills: {quick_sheath: 1}}
+
+  charm_quick_sheath_2:
+    group: charm_quick_sheath
+    slot: charm
+    name: 速纳护石Ⅱ
+    rarity: 4
+    stats: {skills: {quick_sheath: 2}}
+
+  charm_quick_sheath_3:
+    group: charm_quick_sheath
+    slot: charm
+    name: 速纳护石Ⅲ
+    rarity: 6
+    stats: {skills: {quick_sheath: 3}}
+
+  charm_master_mounter:
+    group: charm_master_mounter
+    slot: charm
+    name: 骑乘护石
+    rarity: 4
+    stats: {skills: {master_mounter: 1, cliffhanger: 1}}
+
+  charm_acrobat:
+    group: charm_acrobat
+    slot: charm
+    name: 脱险护石
+    rarity: 2
+    stats: {skills: {acrobat: 1, leap_of_faith: 1}}
+
+recipes:
+  make_charm_marathon_runner_1:
+    cost: {money: 300, materials: {339: 1, 760: 1}}
+    product: {kind: craft, equipment: charm_marathon_runner_1}
+  derive_charm_marathon_runner_2:
+    cost: {money: 600, materials: {339: 2, 845: 1}}
+    product: {kind: derive, from: charm_marathon_runner_1, into: charm_marathon_runner_2}
+  derive_charm_marathon_runner_3:
+    cost: {money: 5400, materials: {342: 1, 1097: 2}}
+    product: {kind: derive, from: charm_marathon_runner_2, into: charm_marathon_runner_3}
+  derive_charm_pro_transporter:
+    cost: {money: 1200, materials: {339: 2, 1300: 2}}
+    product: {kind: derive, from: charm_marathon_runner_2, into: charm_pro_transporter}
+  make_charm_pro_transporter:
+    cost: {money: 2100, materials: {339: 5, 760: 1, 845: 1, 1300: 2}}
+    product: {kind: craft, equipment: charm_pro_transporter}
+  make_charm_constitution_1:
+    cost: {money: 600, materials: {339: 1, 657: 2}}
+    product: {kind: craft, equipment: charm_constitution_1}
+  derive_charm_constitution_2:
+    cost: {money: 2400, materials: {339: 2, 686: 2}}
+    product: {kind: derive, from: charm_constitution_1, into: charm_constitution_2}
+  derive_charm_constitution_3:
+    cost: {money: 5400, materials: {342: 1, 1146: 2}}
+    product: {kind: derive, from: charm_constitution_2, into: charm_constitution_3}
+  derive_charm_constitution_4:
+    cost: {money: 14400, materials: {344: 1, 1492: 2}}
+    product: {kind: derive, from: charm_constitution_3, into: charm_constitution_4}
+  derive_charm_bow_charge_plus:
+    cost: {money: 14400, materials: {339: 2, 1419: 1}}
+    product: {kind: derive, from: charm_constitution_2, into: charm_bow_charge_plus}
+  make_charm_bow_charge_plus:
+    cost: {money: 17400, materials: {339: 5, 657: 2, 686: 2, 1419: 1}}
+    product: {kind: craft, equipment: charm_bow_charge_plus}
+  make_charm_stamina_surge_1:
+    cost: {money: 600, materials: {340: 1, 777: 2}}
+    product: {kind: craft, equipment: charm_stamina_surge_1}
+  derive_charm_stamina_surge_2:
+    cost: {money: 3600, materials: {341: 1, 781: 1}}
+    product: {kind: derive, from: charm_stamina_surge_1, into: charm_stamina_surge_2}
+  derive_charm_stamina_surge_3:
+    cost: {money: 14400, materials: {343: 2, 1249: 2}}
+    product: {kind: derive, from: charm_stamina_surge_2, into: charm_stamina_surge_3}
+  make_charm_hunger_resistance_1:
+    cost: {money: 300, materials: {339: 1, 50: 2}}
+    product: {kind: craft, equipment: charm_hunger_resistance_1}
+  derive_charm_hunger_resistance_2:
+    cost: {money: 600, materials: {340: 1, 545: 2}}
+    product: {kind: derive, from: charm_hunger_resistance_1, into: charm_hunger_resistance_2}
+  derive_charm_hunger_resistance_3:
+    cost: {money: 3600, materials: {341: 1, 859: 2}}
+    product: {kind: derive, from: charm_hunger_resistance_2, into: charm_hunger_resistance_3}
+  make_charm_evade_window_1:
+    cost: {money: 600, materials: {340: 1, 662: 1}}
+    product: {kind: craft, equipment: charm_evade_window_1}
+  derive_charm_evade_window_2:
+    cost: {money: 1200, materials: {340: 2, 1323: 2}}
+    product: {kind: derive, from: charm_evade_window_1, into: charm_evade_window_2}
+  derive_charm_evade_window_3:
+    cost: {money: 3600, materials: {341: 2, 1121: 2}}
+    product: {kind: derive, from: charm_evade_window_2, into: charm_evade_window_3}
+  derive_charm_evade_window_4:
+    cost: {money: 14400, materials: {344: 1, 1325: 2}}
+    product: {kind: derive, from: charm_evade_window_3, into: charm_evade_window_4}
+  make_charm_evade_extender_1:
+    cost: {money: 300, materials: {339: 1, 584: 1}}
+    product: {kind: craft, equipment: charm_evade_extender_1}
+  derive_charm_evade_extender_2:
+    cost: {money: 1200, materials: {340: 2, 1125: 1}}
+    product: {kind: derive, from: charm_evade_extender_1, into: charm_evade_extender_2}
+  derive_charm_evade_extender_3:
+    cost: {money: 5400, materials: {342: 1, 1128: 2}}
+    product: {kind: derive, from: charm_evade_extender_2, into: charm_evade_extender_3}
+  make_charm_quick_sheath_1:
+    cost: {money: 300, materials: {339: 1, 575: 2}}
+    product: {kind: craft, equipment: charm_quick_sheath_1}
+  derive_charm_quick_sheath_2:
+    cost: {money: 2400, materials: {341: 1, 587: 2}}
+    product: {kind: derive, from: charm_quick_sheath_1, into: charm_quick_sheath_2}
+  derive_charm_quick_sheath_3:
+    cost: {money: 5400, materials: {342: 1, 1404: 2}}
+    product: {kind: derive, from: charm_quick_sheath_2, into: charm_quick_sheath_3}
+  make_charm_master_mounter:
+    cost: {money: 2400, materials: {341: 1, 791: 1, 666: 1}}
+    product: {kind: craft, equipment: charm_master_mounter}
+  make_charm_acrobat:
+    cost: {money: 600, materials: {340: 1, 1117: 2, 665: 1}}
+    product: {kind: craft, equipment: charm_acrobat}

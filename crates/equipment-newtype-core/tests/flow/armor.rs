@@ -1,7 +1,5 @@
 use super::*;
-use equipment_newtype_core::{
-    content::Product, loadout::Contributor, pack::Registry, profile::EquipmentSnapshot,
-};
+use equipment_newtype_core::{loadout::Contributor, pack::Registry, profile::EquipmentSnapshot};
 use std::collections::BTreeSet;
 
 // Index once by equipment and source level. Zero denotes a new craft.
@@ -37,7 +35,7 @@ fn packaged_g_rank_armor() {
         assert!(registry.register(pack).unwrap());
     }
     let mut c = Arc::new(registry.bind().unwrap());
-    assert_eq!(c.equipment.len(), 19 + 4502 + 2536);
+    assert_eq!(c.equipment.len(), 19 + CHARMS + 4502 + 2536);
     let mut s = Session::open(c.clone(), 1, None).unwrap();
     s.set_place(Place::Village);
     run(&mut s, &mut Gu::default(), Switch(System::Newtype));
@@ -57,29 +55,6 @@ fn packaged_g_rank_armor() {
         set.name = "系列".into();
     }
     assert_eq!(mixed_outfit(&c, &starter, &routes), original);
-}
-
-fn buy(c: &Catalog, s: &mut Session, w: &mut Gu, key: &str, target: Option<u64>) {
-    let debits = w.debits;
-    let recipe = &c.recipes[key];
-    let cost = &recipe.cost;
-    assert!(cost.money > 0 && !cost.materials.is_empty(), "{key}");
-    w.money = cost.money;
-    w.items = cost.materials.clone();
-    let p = s
-        .preview(smith(key, target), w)
-        .unwrap_or_else(|e| panic!("{key}: {e}"));
-    assert_eq!(p.cost(), cost);
-    assert!(p.returned().is_empty(), "{key}");
-    s.confirm(&p, w).unwrap_or_else(|e| panic!("{key}: {e}"));
-    assert_eq!(w.debits, debits + 1, "{key}");
-    assert_eq!(w.money, 0, "{key}");
-    assert!(w.items.values().all(|&n| n == 0), "{key}");
-    if !matches!(recipe.product, Product::Decorate { .. }) {
-        let (id, panel) = p.item().unwrap();
-        assert_eq!(p.edited(id), s.saved().unwrap().instances.get(&id), "{key}");
-        assert_eq!(panel, s.panel(id).unwrap().as_ref(), "{key}");
-    }
 }
 
 fn resistances(stats: &Stats) -> [i32; 5] {

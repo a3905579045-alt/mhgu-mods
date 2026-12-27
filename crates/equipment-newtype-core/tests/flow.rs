@@ -5,7 +5,7 @@ use equipment_newtype_core::{
     Result,
     battle::{Action, Battle, Cue, Event, Feedback, Kind, Origin},
     character::{Instance, Save, Slot, System},
-    content::{Catalog, Cost},
+    content::{Catalog, Cost, Product},
     loadout::Snapshot,
     pack::{Pack, read_source},
     save,
@@ -16,11 +16,13 @@ use equipment_newtype_core::{
 use serde_yaml_ng as yaml;
 use std::{collections::BTreeMap, sync::Arc};
 
-const BASE: &str = "../../plugins/equipment-newtype/tests/fixtures/base.yaml";
+const FIXTURE_BASE: &str = "../../plugins/equipment-newtype/tests/fixtures/base.yaml";
 const WEAPONS: &str = "../../plugins/equipment-newtype/tests/fixtures/weapons.yaml";
-const STARTER: &str = "../../plugins/equipment-newtype/content/base.yaml";
+const RELEASE_BASE: &str = "../../plugins/equipment-newtype/content/base.yaml";
 const SKILLS: &str = "../../plugins/equipment-newtype/content/skills.yaml";
 const CUSTOMIZATIONS: &str = "../../plugins/equipment-newtype/content/weapons.yaml";
+const CHARMS: usize = 264;
+const CHARM_RECIPES: usize = 284;
 const RUBY: u16 = 1214;
 const ORE: u16 = 318;
 
@@ -29,7 +31,7 @@ fn compile(source: &yaml::Value) -> Result<Pack> {
 }
 
 fn catalog() -> Catalog {
-    let pack = Pack::compile_file(BASE).unwrap();
+    let pack = Pack::compile_file(FIXTURE_BASE).unwrap();
     let compiled = pack.encode().unwrap();
     let loaded = Pack::read(&compiled).unwrap();
     assert_eq!(loaded, pack);
@@ -63,7 +65,7 @@ fn shared_customizations_validate_without_sample_weapons() {
 
 #[test]
 fn equipment_icon_rarity_is_optional_and_survives_pack_roundtrip() {
-    let mut source = read_source(BASE).unwrap();
+    let mut source = read_source(FIXTURE_BASE).unwrap();
     let original = catalog();
     assert_eq!(original.equipment["starter_head"].rarity, None);
     for value in [1, 11, 0, 12] {
@@ -180,6 +182,30 @@ fn make(s: &mut Session, w: &mut Gu, name: &str) -> u64 {
     run(s, w, smith(&format!("make_{name}"), None));
     next
 }
+
+fn buy(c: &Catalog, s: &mut Session, w: &mut Gu, key: &str, target: Option<u64>) {
+    let debits = w.debits;
+    let recipe = &c.recipes[key];
+    let cost = &recipe.cost;
+    assert!(cost.money > 0 && !cost.materials.is_empty(), "{key}");
+    w.money = cost.money;
+    w.items = cost.materials.clone();
+    let p = s
+        .preview(smith(key, target), w)
+        .unwrap_or_else(|e| panic!("{key}: {e}"));
+    assert_eq!(p.cost(), cost);
+    assert!(p.returned().is_empty(), "{key}");
+    s.confirm(&p, w).unwrap_or_else(|e| panic!("{key}: {e}"));
+    assert_eq!(w.debits, debits + 1, "{key}");
+    assert_eq!(w.money, 0, "{key}");
+    assert!(w.items.values().all(|&n| n == 0), "{key}");
+    if !matches!(recipe.product, Product::Decorate { .. }) {
+        let (id, panel) = p.item().unwrap();
+        assert_eq!(p.edited(id), s.saved().unwrap().instances.get(&id), "{key}");
+        assert_eq!(panel, s.panel(id).unwrap().as_ref(), "{key}");
+    }
+}
+
 fn socket(item: u64, socket: u16, name: Option<&str>) -> Command {
     Socket {
         item,
@@ -1584,7 +1610,9 @@ fn content_binary_and_external_schema_binding() {
     assert!(b.register(incompatible).is_err());
     assert_eq!(b.bind().unwrap(), assembled);
     let mut mixed = Registry::default();
-    mixed.register(Pack::compile_file(BASE).unwrap()).unwrap();
+    mixed
+        .register(Pack::compile_file(FIXTURE_BASE).unwrap())
+        .unwrap();
     let mut legacy = complete.clone();
     let mut newer = Catalog {
         templates: std::mem::take(&mut legacy.definitions.templates),
@@ -1642,7 +1670,7 @@ fn content_binary_and_external_schema_binding() {
 fn with_weapons(extra: Option<Pack>) -> Arc<Catalog> {
     let mut registry = equipment_newtype_core::pack::Registry::default();
     for pack in [
-        Pack::compile_file(BASE).unwrap(),
+        Pack::compile_file(FIXTURE_BASE).unwrap(),
         Pack::compile_file(CUSTOMIZATIONS).unwrap(),
         Pack::compile_file(WEAPONS).unwrap(),
     ]
@@ -2377,6 +2405,8 @@ fn room_profile_only_contains_committed_equipment() {
 
 #[path = "flow/armor.rs"]
 mod armor;
+#[path = "flow/charms.rs"]
+mod charms;
 #[path = "flow/skills.rs"]
 mod skills;
 #[path = "flow/starter.rs"]

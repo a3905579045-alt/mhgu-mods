@@ -8,7 +8,8 @@
 
 | 入口 | 入口中的定义 | 同名目录 |
 | --- | --- | --- |
-| [base.yaml](content/base.yaml) | 贝鲁纳赠装的穿戴和入箱顺序 | [14 把武器](content/base/weapons.yaml)和[五件防具](content/base/armor.yaml) |
+| [base.yaml](content/base.yaml) | 贝鲁纳赠装的穿戴和入箱顺序 | [14 把武器](content/base/weapons.yaml)、[五件防具](content/base/armor.yaml)和[六类护石及配方](../../docs/design/newtype-charms/recipes.md) |
+| [armor.yaml](content/armor.yaml) | G 位防具 | [技能、孔位、系列奖励及 NPC 赠装对应配方](content/armor/) |
 | [skills.yaml](content/skills.yaml) | 技能和装饰品 | [技能等级、单技能珠、复合珠及对应生产配方](content/skills/) |
 | [weapons.yaml](content/weapons.yaml) | 两类弩共用的瞄准镜改装 | [轻弩部件](content/weapons/light_bowgun.yaml)、[重弩部件](content/weapons/heavy_bowgun.yaml)、[操虫棍换虫](content/weapons/insect_glaive.yaml) |
 
@@ -16,7 +17,7 @@
 
 新增装备时，可在 [weapons/](content/weapons/) 增加同类武器的定义和配方。文件名只用于组织源码。类型由 `model` 决定，分组由 `group` 决定。同一个包的同一张表内，ID 必须唯一。合并后统一校验引用和派生关系，再生成一份 NTC v1。
 
-独立装备包可以直接写 `stats: {skills: {attack_boost: 2}}`，统一引用技能包中的定义。技能 ID 在登记的内容合并后校验，不需要重复定义技能。下文中的护石、双剑、火龙轻弩和其他数值改造取自[测试清单](tests/fixtures/)，只用于演示格式和回归验证。
+独立装备包可以直接写 `stats: {skills: {attack_boost: 2}}`，统一引用技能包中的定义。技能 ID 在登记的内容合并后校验，不需要重复定义技能。正式护石随 `base.ntc` 编译，技能由 `skills.ntc` 提供。下文中的双剑、火龙轻弩和其他数值改造取自[测试清单](tests/fixtures/)，只用于演示格式和回归验证。
 
 用缩进组织装备和配方，短映射和数组可写在一行。孔位、技能等级和素材编号用数字键，例如 `sockets: {1: 4, 2: 2}`。`path` 中的每一项都是字符串，例如 `[rows, "0"]`。特性 ID 含冒号时可加引号，例如 `"bowgun:ammo"`。用 `#` 写注释。
 
@@ -52,29 +53,31 @@
 - 防具以 `group` 排行，`slot` 排列头、身、腕、腰、脚。只有防具使用 `armor_growth` 和 `upgrade_armor`。例如 `{kind: upgrade_armor, equipment: rathalos_chest, level: 1}` 将这件胸甲从 Lv.1 强化到 Lv.2。套装件数仍取 `series.members`。
 - `augment.group` 是每件装备独立保存的客制栏。例如同一把弩可同时改枪口和瞄准镜。这个字段和装备定义的 `group` 分别管理客制和工房行。
 
-以下片段取自[护石清单](tests/fixtures/base/charms.yaml)，其中的 `attack_boost` 引用[技能清单](tests/fixtures/base/skills.yaml)。
+以下两款取自[输出与控制护石](content/base/charms_offense.yaml)，`attack_boost` 引用[正式技能清单](content/skills/offense.yaml)。
 
 ```yaml
 groups:
-  charm_attack: {name: 攻击护石, order: 10}
+  charm_attack_boost: {name: 攻击护石, order: 10}
 equipment:
-  attack_charm:
-    group: charm_attack
+  charm_attack_boost_1:
+    group: charm_attack_boost
     slot: charm
     name: 攻击护石Ⅰ
+    rarity: 1
     stats: {skills: {attack_boost: 1}}
-  attack_charm_ii:
-    group: charm_attack
+  charm_attack_boost_2:
+    group: charm_attack_boost
     slot: charm
     name: 攻击护石Ⅱ
+    rarity: 4
     stats: {skills: {attack_boost: 2}}
 recipes:
-  make_attack_charm:
-    cost: {money: 300, materials: {318: 3}}
-    product: {kind: craft, equipment: attack_charm}
-  derive_attack_charm_ii:
-    cost: {money: 100, materials: {318: 2}}
-    product: {kind: derive, from: attack_charm, into: attack_charm_ii}
+  make_charm_attack_boost_1:
+    cost: {money: 300, materials: {339: 1, 586: 3}}
+    product: {kind: craft, equipment: charm_attack_boost_1}
+  derive_charm_attack_boost_2:
+    cost: {money: 2400, materials: {339: 2, 761: 2}}
+    product: {kind: derive, from: charm_attack_boost_1, into: charm_attack_boost_2}
 ```
 
 [铁制太刀与钢制太刀](tests/fixtures/weapons/long_sword.yaml)使用同样的结构。两把武器都能直接生产，另有 `{kind: derive, from: iron_ls, into: steel_ls}`。价格、解锁条件和路线只读 Newtype 配方。
