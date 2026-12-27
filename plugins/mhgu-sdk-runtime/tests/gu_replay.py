@@ -319,6 +319,7 @@ class Game:
         self.fs_failures = {}
         self.defer_creates = False
         self.pending_creates = set()
+        self.pending_deletes = set()
 
         def bind(offset, operation, fn, *, require_mount=True):
             def call(*args):
@@ -338,6 +339,7 @@ class Game:
             if path in self.files:
                 return 0x402
             self.files[path] = bytes(size)
+            self.pending_deletes.discard(path)
             if self.defer_creates:
                 self.pending_creates.add(path)
             return 0
@@ -405,12 +407,18 @@ class Game:
 
         def delete(path, *_):
             path = self.string(path)
+            if path not in self.files:
+                return 0x202
+            if path not in self.pending_creates:
+                self.pending_deletes.add(path)
             self.pending_creates.discard(path)
-            return 0 if self.files.pop(path, None) is not None else 0x202
+            del self.files[path]
+            return 0
 
         def rename(src, dest, *_):
             src, dest = self.string(src), self.string(dest)
             # Recomp opens pending files by their guest names, but renames the host path.
+            assert dest not in self.pending_deletes, f"commit would delete {dest} after rename"
             if src not in self.files or src in self.pending_creates:
                 return 0x202
             if dest in self.files:
@@ -427,6 +435,7 @@ class Game:
             if failure := self.fs_failures.pop(("commit", self.commit_attempt), None):
                 return failure
             self.pending_creates.clear()
+            self.pending_deletes.clear()
             return 0
 
         bind(0x13F04A8, "create", create)
@@ -525,6 +534,8 @@ class Game:
         bind(0x13F03E8, "close_dir", close_directory, require_mount=False)
 
     def mount(self, *_):
+        # Forge unmount commits the same savedata mount as GU's async worker.
+        assert self.get(MANAGER + 60) not in (21, 37, 62), "GU is still writing savedata"
         assert not self.io_mount
         if not self.mount_available:
             return 0
@@ -537,6 +548,7 @@ class Game:
         for path in self.pending_creates:
             self.files.pop(path)
         self.pending_creates.clear()
+        self.pending_deletes.clear()
         self.io_mount = False
 
     def mount_equipment(self, native):

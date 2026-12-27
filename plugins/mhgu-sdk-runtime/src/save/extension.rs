@@ -181,10 +181,6 @@ unsafe extern "C" fn resource(
     deliver(fs::read(&path, limit as usize), ctx, sink)
 }
 
-fn commit() -> fs::Result<()> {
-    fs::commit(&CString::new(savedata::mount_point()).unwrap())
-}
-
 unsafe extern "C" fn stage(slot: u32, ptr: *const u8, len: u32) -> bool {
     if ptr.is_null()
         || len == 0
@@ -208,7 +204,7 @@ unsafe extern "C" fn stage(slot: u32, ptr: *const u8, len: u32) -> bool {
         }
         fs::write_in_place(&temp, bytes)?;
         // The owner reads TEMP back and validates its own format before finish.
-        commit()
+        fs::commit()
     })();
     OWNER.with(|o| {
         if let Some(o) = o {
@@ -235,17 +231,16 @@ extern "C" fn finish(slot: u32, success: bool) -> bool {
         let temp = path(slot, api::TEMP)?;
         if !success {
             fs::remove(&temp)?;
-            return commit();
+            return fs::commit();
         }
         let main = path(slot, api::MAIN)?;
         let backup = path(slot, api::BACKUP)?;
         // No equipment file is rotated until both GU and the SDK have succeeded.
         if fs::exists(&main)? {
-            fs::remove(&backup)?;
-            fs::rename(&main, &backup)?;
+            fs::replace(&main, &backup)?;
         }
         fs::rename(&temp, &main)?;
-        commit()
+        fs::commit()
     })();
     if result.is_ok() {
         OWNER.with(|o| {

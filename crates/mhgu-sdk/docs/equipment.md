@@ -177,7 +177,7 @@ SDK 实例的工房列表预留一行同名强化，另有七个派生目标。�
 | `armor::fits_hunter(kind, row)` | 在游戏线程查询本地猎人的防具模型是否存在并适合角色性别。只检查防具部位和模型，不检查武器类型。表未就绪时返回 `None` |
 | `Profile::snapshot` | 当 `LOAD` 或菜单回调更新过投影，回调返回后才采集最终生效的公开字节。同步调用一次 `Sink`，没有详情可不调用。四字节 `tag`、编码和版本由提供方决定，宿主管理长度与发送预算 |
 | `Profile::inspect` | 宿主传入 [`PeerEquipment`](../src/equipment_session.rs)、按键和提供方只读字节。前者包含槽位、猎人名、武器类别、风格编号、狩技槽和 SP 位。原生字段与提供方字节可独立变化，指针只在调用期间有效。返回 `true` 显示自绘页，返回 `false` 沿用 GU。关闭时传空指针。查看不要求本机已有投影 |
-| `Listener::character` | `LOAD` 给出角色槽和八字节身份。身份为零时停用会话。`SNAPSHOT` 时可调用 `stage`，再用 `read_file` 读取 `TEMP` 检查内容。`COMMITTED` 后调用 `finish(slot, true)`，`ABORTED` 时可撤回当前暂存，`INTERRUPTED` 要保留待恢复数据。文件格式、版本、重试和冲突处理由提供方决定 |
+| `Listener::character` | `LOAD` 给出角色槽和八字节身份。身份为零时停用会话。GU 保存成功后、SDK 提交前才发送 `SNAPSHOT`。此时可调用 `stage`，再用 `read_file` 读取 `TEMP` 校验。收到 `COMMITTED` 后调用 `finish(slot, true)`。GU 保存失败只发送 `ABORTED`，SDK 写入失败则发送 `INTERRUPTED`，保留待恢复数据。文件格式、版本、重试和冲突处理由提供方决定 |
 | `Listener::menu` | `ENTRY` 查询原版装备管理菜单的追加项，返回 `DISPLAY` 和一行非空文字启用，返回 `PASS` 保留六项。`OPEN` 和 `ROOT` 进入页面，`INPUT` 收到 GU 按键与场景标志，`CLOSED` 释放临时状态。子页面返回 `DISPLAY` 时提交至多六行 UTF-8 文本和选中行，宿主同步光标、高亮和行首标记。`PASS` 交回 GU，`DISMISS` 关闭页面并消费当前按键 |
 | `enable_menus()` | 已注册的提供方按需启用 `mhgu::EquipmentMenuV3`（`EQM3`）。个人状态、铁匠工房、装备店分别发送 `STATUS`、`SMITHY`、`SHOP`。开始菜单的「装备详情」也发送 `STATUS`，本次打开和后续 `INPUT` 的 flags 含 `EQUIPMENT_DETAILS`，可据此默认选中武器。首次事件不携带进入时的确认键。返回 `OVERLAY` 后由提供方绘制，逐帧收到 `INPUT`，返回 `PASS` 时原生控制器继续处理。鼠标等非手柄输入退出最外层时可返回 `BACK`，由宿主在本次更新中执行一次返回。两个 `STATUS` 入口在原版窗口初始化前请求接管，接管后退出时只调用取消音效和关闭流程。退出和强制关闭释放临时状态 |
 | `equipment_icon(part, registered, rarity)` | 在游戏线程按装备本体查询。原版部件和扩展武器分别传入各自的类型与行号。返回图标槽、相对 `nativeNX` 的 TEX 路径、像素裁剪框、1–11 级稀有度及 ARGB 颜色。省略稀有度时沿用原表或注册值。第 0 行查询部位或武器类型图标。原版与扩展类型均默认使用第 1 档颜色。未注册的扩展类型或无效参数返回 `None` |

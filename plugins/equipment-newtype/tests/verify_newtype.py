@@ -588,11 +588,19 @@ def verify_interruptions(image, files):
     g.check([0, L], "切换装备系统")
     choose(g, "Classic")
     assert not step(g, A)
+    g.save(False)
+    assert g.files == files
+    # Replacing an existing backup must leave the main file intact if
+    # retiring the old backup fails. The same batch can still be retried.
+    g.fs_failures["delete"] = 0xE02
+    g.save()
+    staged = g.files[FILE + ".tmp"]
+    assert g.files == {**files, FILE + ".tmp": staged}
+    assert unpack(staged)["generation"] == 3
     g.fs_failures[("rename", FILE + ".tmp")] = 0x402
     g.save()
     assert FILE not in g.files and g.files[FILE + ".bak"] == files[FILE]
-    staged = g.files[FILE + ".tmp"]
-    assert unpack(staged)["generation"] == 3
+    assert g.files[FILE + ".tmp"] == staged
     g.check([X], "请再次正常保存")
     g.press(B)
     for damaged in [g.files, {**files, FILE: files[FILE][:-1]}]:

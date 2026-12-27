@@ -46,20 +46,14 @@ fn recover(slot: u8, main: &CStr, temp: &CStr, backup: &CStr) -> fs::Result<bool
     };
     if let Some(bytes) = fs::read(backup, LIMIT)? {
         if Save::decode(&bytes, slot).is_some() {
-            if main_exists {
-                fs::remove(main)?;
-            }
-            fs::rename(backup, main)?;
+            fs::replace(backup, main)?;
             return Ok(true);
         }
         let _ = fs::remove(backup);
     }
     if let Some(bytes) = fs::read(temp, LIMIT)? {
         if Save::decode(&bytes, slot).is_some() {
-            if main_exists {
-                fs::remove(main)?;
-            }
-            fs::rename(temp, main)?;
+            fs::replace(temp, main)?;
             return Ok(true);
         }
         fs::remove(temp)?;
@@ -97,8 +91,7 @@ fn load(slot: u8) -> fs::Result<Session> {
         let legacy = (saved.version == 1).then_some(bytes);
         let _ = fs::remove(&temp);
         let _ = fs::remove(&backup);
-        let mount = CString::new(savedata::mount_point()).unwrap();
-        let _ = fs::commit(&mount);
+        let _ = fs::commit();
         return Ok(Session {
             saved,
             persisted: true,
@@ -189,7 +182,6 @@ fn persist(file: &Save, legacy: Option<&[u8]>, migrate_v2: bool) -> fs::Result<(
     let main = path(file.slot, ".json");
     let temp = path(file.slot, ".tmp");
     let backup = path(file.slot, ".bak");
-    let mount = CString::new(savedata::mount_point()).unwrap();
     // Clean up any legacy .tmp/.bak files left by older builds before writing directly.
     let _ = fs::remove(&temp);
     let _ = fs::remove(&backup);
@@ -210,16 +202,16 @@ fn persist(file: &Save, legacy: Option<&[u8]>, migrate_v2: bool) -> fs::Result<(
         if fs::read(&path, LIMIT)?.as_deref() != Some(old) {
             write_checked(&path, old)?;
         }
-        fs::commit(&mount)?;
+        fs::commit()?;
     }
-    let result = write_checked(&main, &bytes).and_then(|_| fs::commit(&mount));
+    let result = write_checked(&main, &bytes).and_then(|_| fs::commit());
     if result.is_err()
         && let Some(old) = before
     {
         // A redirected filesystem may have changed the main file even
         // though GU reported a failed write or commit.
         write_checked(&main, old)?;
-        fs::commit(&mount)?;
+        fs::commit()?;
     }
     result
 }
@@ -263,7 +255,6 @@ fn begin(slot: u8) {
         })
     });
     PENDING.with(|pending| *pending = Some((slot, file)));
-    notify(events::SNAPSHOT, slot);
 }
 
 fn finish(success: bool) {
@@ -274,9 +265,15 @@ fn finish(success: bool) {
         notify(events::ABORTED, slot);
         return;
     }
+    // GU queues system and system_backup on its save worker. Even a Forge
+    // unmount commits the shared savedata mount. Let the provider stage its
+    // file only once both native writes have finished, before SDK persistence.
+    notify(events::SNAPSHOT, slot);
     if let Some(file) = file {
         let (legacy, migrate_v2) = SESSION.with(|s| {
-            let migrate = file.version > VERSION && s.as_ref().is_some_and(|s| s.persisted && s.saved.version == VERSION);
+            let migrate = file.version > VERSION
+                && s.as_ref()
+                    .is_some_and(|s| s.persisted && s.saved.version == VERSION);
             (s.as_mut().and_then(|s| s.legacy.take()), migrate)
         });
         match persist(&file, legacy.as_deref(), migrate_v2) {

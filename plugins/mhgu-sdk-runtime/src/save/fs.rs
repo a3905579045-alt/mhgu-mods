@@ -1,5 +1,5 @@
 //! GU 1.4 nn::fs imports. FileHandle is one ARM word. File offsets are aligned i64s.
-use alloc::{format, string::String, vec, vec::Vec};
+use alloc::{ffi::CString, format, string::String, vec, vec::Vec};
 use core::ffi::{CStr, c_char};
 
 pub(super) type Result<T> = core::result::Result<T, String>;
@@ -75,12 +75,13 @@ pub(crate) fn read(path: &CStr, limit: usize) -> Result<Option<Vec<u8>>> {
     Ok(Some(bytes))
 }
 
-pub(super) fn remove(path: &CStr) -> Result<()> {
+pub(super) fn remove(path: &CStr) -> Result<bool> {
     let code = unsafe { import!(0x13f0424, extern "C" fn(*const c_char) -> u32)(path.as_ptr()) };
     if code & RESULT_MASK == PATH_NOT_FOUND {
-        return Ok(());
+        return Ok(false);
     }
-    check(code, "delete", path)
+    check(code, "delete", path)?;
+    Ok(true)
 }
 
 pub(super) fn write_in_place(path: &CStr, bytes: &[u8]) -> Result<()> {
@@ -123,7 +124,17 @@ pub(super) fn rename(from: &CStr, to: &CStr) -> Result<()> {
     check(code, "rename", from)
 }
 
-pub(crate) fn commit(mount: &CStr) -> Result<()> {
+pub(super) fn replace(from: &CStr, to: &CStr) -> Result<()> {
+    // Recomp defers deletion until commit, but renames immediately. A pending
+    // deletion would remove the replacement when we next commit savedata.
+    if remove(to)? {
+        commit()?;
+    }
+    rename(from, to)
+}
+
+pub(super) fn commit() -> Result<()> {
+    let mount = CString::new(forge::fs::savedata::mount_point()).unwrap();
     let code = unsafe { import!(0x13f0db4, extern "C" fn(*const c_char) -> u32)(mount.as_ptr()) };
     if code != 0 && (code & 0x1ff) == 2 {
         let desc = (code >> 9) & 0x1fff;
@@ -133,7 +144,7 @@ pub(crate) fn commit(mount: &CStr) -> Result<()> {
             return Ok(());
         }
     }
-    check(code, "commit", mount)
+    check(code, "commit", &mount)
 }
 
 pub(crate) fn romfs_mount() -> &'static str {
@@ -204,9 +215,8 @@ pub(crate) fn list_dir(path: &CStr) -> Result<Option<Vec<DirEntry>>> {
         return Ok(None);
     };
     let mut count = 0i64;
-    let code = unsafe {
-        import!(0x13f0484, extern "C" fn(&mut i64, u32) -> u32)(&mut count, dir.0)
-    };
+    let code =
+        unsafe { import!(0x13f0484, extern "C" fn(&mut i64, u32) -> u32)(&mut count, dir.0) };
     check(code, "dir_count", path)?;
     if count <= 0 {
         return Ok(Some(Vec::new()));

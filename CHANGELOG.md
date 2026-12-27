@@ -4,6 +4,7 @@
 
 ## 2026-12-27
 
+- 修复 [Newtype](plugins/equipment-newtype/README.md#保存与恢复) 有未保存改动时任务结算可能闪退、连续保存可能丢失上一份备份的问题。请更新 `mhgu-sdk.nro`，存档仍为 v1。
 - [Newtype 武器树](docs/design/newtype-weapons.md#分支派生)新增 790 条跨路线派生，保留全部 1,588 个直接生产入口。选中分支首件后按 ZL / ZR 切换来源。暂时无法制作的装备和装饰品显示为暗色。
 - [Newtype](plugins/equipment-newtype/README.md#防具生产)新增 2,536 件 G 位防具，全部可直接生产并强化。原版 NPC 赠装保留在 Classic 装备箱。α、β 可混穿，切换武器时保留防具和珠子。
 
