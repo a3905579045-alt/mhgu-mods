@@ -277,6 +277,8 @@ impl Snapshot {
                 all.extend(&binding.effect.modifiers);
             }
         }
+        let weapon = &catalog.equipment[&result.definitions[&Slot::Weapon]];
+        crate::feature::check_outputs(&weapon.features, all.iter().copied())?;
         if catalog.apply(&mut result.stats, &mut result.weapon_features, all, true)?
             && let Some(&model) = result.equipment_models.get(&Slot::Weapon)
         {

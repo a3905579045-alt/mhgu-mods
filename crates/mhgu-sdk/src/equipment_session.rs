@@ -103,6 +103,7 @@ pub struct Part {
 }
 
 /// Optional content-owned key/value. Zero is reserved for an unused key.
+/// Registered weapons can share bytes via [`crate::weapon::customization::PROJECTION_KEYS`].
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
 #[repr(C)]
 pub struct Parameter {

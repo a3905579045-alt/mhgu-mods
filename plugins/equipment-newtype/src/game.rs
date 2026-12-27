@@ -79,6 +79,14 @@ pub fn fits_hunter(model: Model) -> bool {
     mhgu_sdk::armor::fits_hunter(model.kind, model.row).unwrap_or(true)
 }
 
+pub fn registered_slots(model: Model) -> Option<u8> {
+    host::registered(
+        model.kind,
+        model.row,
+        model.variant.unwrap_or_default().into(),
+    )
+}
+
 fn view(snapshot: &Snapshot) -> Result<host::Loadout> {
     let number = |stat| {
         i16::try_from(snapshot.stats.get(&stat).copied().unwrap_or(0))
@@ -119,8 +127,7 @@ fn view(snapshot: &Snapshot) -> Result<host::Loadout> {
             }
             // The SDK supplies the model and controller. Stats come from the
             // node's own resolved data, never from Classic progression.
-            if host::registered(model.kind, model.row, 0).is_none()
-                || (skin != 0 && host::registered(model.kind, skin, 0).is_none())
+            if registered_slots(model).is_none() || (skin != 0 && registered_slots(look).is_none())
             {
                 return Err("请启用对应扩展武器插件".into());
             }
@@ -128,6 +135,7 @@ fn view(snapshot: &Snapshot) -> Result<host::Loadout> {
             loadout.weapon.registered_kind = model.kind;
             loadout.weapon.registered_id = model.row;
             loadout.weapon.registered_look = skin;
+            loadout.weapon.upgrade = model.variant.unwrap_or_default().into();
         } else {
             loadout.parts[i] = host::Part {
                 kind: model.kind,
@@ -292,8 +300,7 @@ impl World for Game {
         style: u16,
     ) -> Result<u8> {
         if model.registered {
-            host::registered(model.kind, model.row, 0)
-                .ok_or_else(|| "请启用对应扩展武器插件".into())
+            registered_slots(model).ok_or_else(|| "请启用对应扩展武器插件".into())
         } else {
             Ok(style_limit(model.kind, style)?.slots)
         }

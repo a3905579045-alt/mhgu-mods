@@ -6,7 +6,12 @@
 
 **游戏内已接入装备管理、人物状态、装备详情、铁匠工房和装备商店。** 同一名猎人保留一份任务进度和素材库存，分别拥有 Classic（经典）和 Newtype 两套装备。选择「道具箱 → 装备管理 → 切换装备系统」进入[切换菜单](#在装备箱切换系统)。Classic 下保留 X 快捷键。随包内容、构建、按键和回放见[插件说明](../../plugins/equipment-newtype/README.md)。
 
-随包提供贝鲁纳赠装、[14 类 G 位武器](newtype-weapons.md)、[2,536 件 G 位防具](newtype-armor.md)、[264 款护石](newtype-charms.md)、[通用技能和装饰品](newtype-world/README.md)，以及轻重弩改装与操虫棍换虫配方。G 位武器有 1,588 条路线和 4,502 个节点。每条路线首件均可直接生产，其中 790 件也可由其他路线首件[分支派生](newtype-weapons.md#分支派生)。孔数取自 GU，孔级按目标节点结算。穿龙棍、磁斩锤和爆速斧只登记 Classic 内容。下文中的套装与扩展参数示例可在[测试清单](../../plugins/equipment-newtype/tests/fixtures/)中查看。
+随包提供贝鲁纳赠装、[14 类 G 位武器](newtype-weapons.md)、[2,536 件 G 位防具](newtype-armor.md)、[264 款护石](newtype-charms.md)、[通用技能和装饰品](newtype-world/README.md)，以及轻重弩改装与操虫棍换虫配方。G 位武器有 1,588 条路线和 4,502 个节点。每条路线首件均可直接生产，其中 790 件也可由其他路线首件[分支派生](newtype-weapons.md#分支派生)。孔数取自 GU，孔级按目标节点结算。下文中的套装与扩展参数示例可在[测试清单](../../plugins/equipment-newtype/tests/fixtures/)中查看。
+
+可选武器随所属插件登记，从下位直接生产首件，逐件派生至 G 位。各路线均有 8 个节点，单独计算，不计入主包的 14 类 G 位武器。
+
+- [穿龙棍](../../plugins/tonfa/README.md#newtype-生产与派生)和[磁斩锤](../../plugins/magnet-spike/README.md#newtype-生产与派生)各提供一条试作型路线，复用内建斩味和普通孔位。死兆･加利、幻影神威与爆速斧仍只登记 Classic 内容。
+- [褪色者](../../plugins/tarnished/README.md#newtype-生产与派生)提供三条路线，另有战灰与质变。
 
 工房里的武器与护石共用[派生树](mhgu-ui.md#武器树与护石树)。护石从下位起即可生产，取得进度取决于[配方用料](newtype-charms/recipes.md)。直接生产新建实例，派生保留原编号并切换到目标定义。只有防具保留强化等级。[生产防具](mhgu-ui.md#防具生产)按分组和部位排列，2,536 件 G 位防具均可直接生产。原版 NPC 赠装始终进入 Classic 装备箱，对应 Newtype 款有独立的生产配方。客制配方单列在「装备客制」。
 
@@ -236,6 +241,7 @@ rathalos_chest:
 | 铳枪、斩斧、盾斧 | `gunlance:shelling`、`switch_axe:phial`、`charge_blade:phial` | 各自的炮击类型、等级或瓶种 |
 | 狩猎笛、操虫棍 | `hunting_horn:melody`、`insect_glaive:kinsect` | 音色与旋律组合、猎虫配置 |
 | 扩展武器测试数据 | `tonfa:ex`、`magnet_spike:magnetism`、`accel_axe:booster` | 测试特性模板、类型限制和实例参数的隔离 |
+| [褪色者](../../plugins/tarnished/docs/implementation.md#newtype-v1) | `tarnished:weapon`、`tarnished:bleed` | 由插件提供战灰和质变。出血只绑定尸山血海 |
 
 [内建特性](../../plugins/equipment-newtype/weapons.md#内建特性模块)按功能组织。[核心](../../crates/equipment-newtype-core/src/weapon/mod.rs)将本体和当前客制结算为 `Weapon`，其中 `WeaponKind` 区分各类专属数据。以瓶种为例，同样的 `type` 值 0 在斩斧上是强击瓶，在盾斧上是榴弹瓶。[插件](../../plugins/equipment-newtype/src/features/phial.rs)直接用结算后的瓶种绘制和比较，写入 GU 时才转换为原生字段。结算结果只用于运行时，角色档仍保存实例和修改记录。
 
@@ -243,17 +249,17 @@ rathalos_chest:
 
 1. 原版武器直接引用[内建特性](../../plugins/equipment-newtype/weapons.md)。同一件装备可以组合本类可用的多个特性。不同来源的武器类型编号可重叠，`model.registered` 区分注册类型和 GU 类别。
 2. 扩展插件可在 SDK 注册成功后通过[装备内容 API](../../crates/equipment-newtype-api/README.md)登记装备节点、分组、配方和自定义模板。接口支持先于或晚于 Newtype 启动。缺少内容时保留存档中的实例与客制。
-3. 结算顺序为节点基础值、实例修改和各组客制、配装与技能。存档中的 `tuning` 以组名保存有效操作，清空一组时不改动其他组。配方省略 `group` 时使用 `default` 组。预览使用同一结算函数，确认后才提交。
-4. `templates` 的键用作特性 ID。装备在 `features` 的同名对象中直接填写字段。模板和特性默认 v1。模板用 `registered_kind` 限定所属类型。插件为顶层整数字段声明四字节 `parameter` 与显示名 `label`，角色绑定时由插件读取参数并执行自身规则。GU SDK 只传递键值并提供原生入口。
+3. [单件结算](../../plugins/equipment-newtype/weapons.md#按实例客制)从当前节点的基础值开始，依次应用实例修改和各组客制。每个特性读取自身参数，核心一次合并各特性产生的属性修改，随后结算配装与技能。存档中的 `tuning` 以组名保存有效操作，清空一组时不改动其他组。配方省略 `group` 时使用 `default` 组。预览使用同一结算函数，确认后才提交。
+4. `templates` 的键用作特性 ID。装备在 `features` 的同名对象中直接填写字段。模板和特性默认 v1。模板用 `registered_kind` 限定所属类型。插件可为顶层整数、布尔或枚举字段声明四字节 `parameter` 与显示名 `label`，角色绑定时由插件读取参数并执行自身规则。GU SDK 只传递键值并提供原生入口。
 5. 内建面板用当前候选的结算值生成摘要与专页。弹表和扩展模板的嵌套值按字段路径比较。插件可以[登记专用面板](../../crates/equipment-newtype-api/README.md#武器专用面板)。
 
 ### 特性字段与修改权限
 
 [字段模板](../../crates/equipment-newtype-core/src/feature.rs)支持 `int`、`float`、`bool`、`string`、`enum`、`object`、`array` 和 `map`。缺省字段使用 `default`，没有默认值的必填字段必须提供。校验器可按字符串的 `ref` 和映射的 `key` 检查引用。整项特性校验通过后才写入默认值。
 
-数值字段的 `operations` 填写[操作名称](#实例属性操作)，省略或留空即只读。拼错名称会在读取模板时报错。内建特性开放的字段允许 `Add` 和 `Override`。
+数值字段的 `operations` 填写[操作名称](#实例属性操作)，省略或留空即只读。拼错名称会在读取模板时报错。内建特性开放的整数字段允许 `Add` 和 `Override`。枚举只允许 `Override`，操作值是从 0 开始的选项下标。面板和队友快照保留枚举名称。
 
-`float` 支持小数、默认值和范围校验。客制与技能只能修改 `i32` 范围内的整数值。以 `1.5` 为目标值会报错，向整数目标应用 `Multiply` 时仍可使用 `1.5` 作为倍率。
+`float` 支持小数、默认值和范围校验。客制与技能的数值操作只写入 `i32` 范围内的整数值。以 `1.5` 为目标值会报错，向整数目标应用 `Multiply` 时仍可使用 `1.5` 作为倍率。
 
 `path` 中每段都是字符串。对象和映射按原键查找，数组按从 0 开始的下标查找。同一阶段对一个字段的操作合并后检查最终值，武器仍需通过各特性之间的组合校验。
 

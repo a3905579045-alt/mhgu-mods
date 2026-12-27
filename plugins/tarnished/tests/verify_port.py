@@ -3801,7 +3801,7 @@ def verify_rivers(elf, arc):
     for skill in (0, 1, 50, 99, 200):
         assert (g.run(skill_fn, skill) & 0xFF) == 0xFF, skill  # i8(-1)
 
-    # Verify panel details show weapon category Katana and level-scaled bleed base (Lv.1 -> 10, Lv.8 -> 32).
+    # Verify panel details show weapon category Katana and Classic bleed base (Lv.1 -> 10, Lv.8 -> 34).
     g.put(0x1899220, g.alloc(64))
     g.put(0x1899458, g.alloc(64))
     mgr = g.get(0x1885B58) or g.alloc(40032)

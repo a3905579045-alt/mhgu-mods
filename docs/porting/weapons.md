@@ -87,7 +87,7 @@ python3 plugins/great-sword-extreme/tests/verify_assets.py
 | 表现与清理 | 按事件或原版条件触发声音、粒子、镜头、震动。状态退出、切装、任务结束时清理循环对象 | 触发次数、挂点、持续时间、残留 |
 | 联机 | 通过 `remote::bind_playback` 等服务同步实际接受的动作，按名册槽和装备确认身份 | 发送与接收片段、命中结算端、进出区与换人后的状态 |
 
-具体接口与 GU 入口见[交接和命中](../reference/weapon-runtime.md#注册与动作交接)、[联机与资源](../../plugins/mhgu-sdk-runtime/docs/network.md)。在本插件 `src/manual.txt` 只写玩家要用的操作与提示，[分页和按键格式](../../plugins/mhgu-sdk-runtime/docs/styles.md#武器风格)由运行时统一解析。
+具体接口与 GU 入口见[交接和命中](../reference/weapon-runtime.md#注册与动作交接)、[联机与资源](../../plugins/mhgu-sdk-runtime/docs/network.md)。武器插件的 `src/manual.txt` 只列招式、按键、派生和必要的出招条件。[分页和按键格式](../../plugins/mhgu-sdk-runtime/docs/styles.md#武器风格)由运行时统一解析。装备获取、强化、客制和机制说明写在插件 README。
 
 ## 5. 按功能验收
 

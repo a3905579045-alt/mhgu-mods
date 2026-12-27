@@ -2,8 +2,15 @@
 
 > 升级整合包时请先退出游戏并整目录替换对应模组，联机各端保持同版。安装与核对步骤见[构建与安装](docs/build.md#安装和确认)。
 
+## 2026-12-28
+
+- 整合包加入 [Newtype 装备系统](plugins/equipment-newtype/README.md#切换与操作)。首次加载默认使用 Classic，可在「道具箱 → 装备管理 → 切换装备系统」切换。两套系统可混队，装备分别保存，金钱和普通素材共用。
+- 精简猎人笔记和暂停菜单中的武器手册，只保留招式、按键、派生和出招条件。
+
 ## 2026-12-27
 
+- [试作型穿龙棍](plugins/tonfa/README.md#newtype-生产与派生)和[试作型磁斩锤－α](plugins/magnet-spike/README.md#newtype-生产与派生)接入 Newtype。更新对应武器插件后，可在工房用下位素材生产 Ⅰ，再逐步派生至 Ⅷ。Classic 的取得与强化方式不变。
+- [褪色者](plugins/tarnished/README.md#newtype-生产与派生)接入 Newtype。碎星大剑、遗迹大剑、尸山血海各有 8 个派生树节点，可独立更换战灰和质变。Newtype 尸山血海的出血基础值随质变后武器攻击力变化。请配套更新 SDK、Newtype 和褪色者。
 - [Newtype 护石](docs/design/newtype-charms.md)新增 264 款，从下位起可用素材生产。20 款双技能分支既能直接生产，也能从已有护石派生。
 - 修复 [Newtype](plugins/equipment-newtype/README.md#保存与恢复) 有未保存改动时任务结算可能闪退、连续保存可能丢失上一份备份的问题。请更新 `mhgu-sdk.nro`，存档仍为 v1。
 - [Newtype 武器树](docs/design/newtype-weapons.md#分支派生)新增 790 条跨路线派生，保留全部 1,588 个直接生产入口。选中分支首件后按 ZL / ZR 切换来源。暂时无法制作的装备和装饰品显示为暗色。

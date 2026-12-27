@@ -152,6 +152,15 @@ impl<'a> Hunter<'a> {
         Some(equipment.get(Field::at(1236)))
     }
 
+    /// GU's weapon record attack, including modifications but no hunter bonuses.
+    /// The same getter reads a private row or the registered weapon of a peer.
+    pub fn weapon_attack(self) -> Option<i16> {
+        let equipment = unsafe { Object::at(self.0.object().get(EQUIPMENT_PTR)) }?;
+        let attack: unsafe extern "C" fn(u32) -> i32 =
+            unsafe { core::mem::transmute(entry(0xdb7e0)) };
+        Some(unsafe { attack(equipment.addr() + 24) } as i16)
+    }
+
     /// Current primary attack including active modifiers. GU 169548 reads
     /// the same signed field as E173C(equipment + 4, 0) for melee hits.
     pub fn attack_power(self) -> Option<i16> {

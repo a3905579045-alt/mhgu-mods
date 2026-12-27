@@ -4,7 +4,11 @@
 
 支持 [Classic 与 Newtype 混队](../../docs/design/equipment-newtype-network.md)。Classic 和 Newtype 共用猎人进度、金钱和普通素材，分别保存装备、珠子、幻化、风格、狩技和组合。首次加载默认 Classic。
 
-随包提供[贝鲁纳赠装和 14 类 G 位武器](../../docs/design/newtype-weapons.md)，共 **1,588 条路线、4,502 个 G 位节点**。另有 [2,536 件 G 位防具](../../docs/design/newtype-armor.md)、[264 款护石](../../docs/design/newtype-charms.md)和[《世界》《冰原》的 118 项技能与 360 颗装饰品](../../docs/design/newtype-world/README.md)。有孔的武器和防具都可以镶珠。工房可改装轻重弩、更换普通猎虫。穿龙棍、磁斩锤和爆速斧只向 Classic 登记。
+随包提供[贝鲁纳赠装和 14 类 G 位武器](../../docs/design/newtype-weapons.md)，共 **1,588 条路线、4,502 个 G 位节点**。另有 [2,536 件 G 位防具](../../docs/design/newtype-armor.md)、[264 款护石](../../docs/design/newtype-charms.md)和[《世界》《冰原》的 118 项技能与 360 颗装饰品](../../docs/design/newtype-world/README.md)。有孔的武器和防具都可以镶珠。工房可改装轻重弩、更换普通猎虫。
+
+[穿龙棍](../tonfa/README.md#newtype-生产与派生)和[磁斩锤](../magnet-spike/README.md#newtype-生产与派生)各自提供一条试作型路线。安装相应武器插件后，在「铁匠工房 → 生产武器」用下位素材制作 Ⅰ，沿树派生至 Ⅷ。死兆･加利、幻影神威和爆速斧仍只在 Classic 提供。
+
+同时安装[褪色者](../tarnished/README.md#newtype-生产与派生)后，工房增加一类武器。碎星大剑、遗迹大剑和尸山血海各有 8 个节点，Ⅰ 从下位素材直接生产，Ⅱ 至 Ⅷ 依次派生。个人能力值和队友装备的专页共用同一套显示。
 
 ## 切换与操作
 
@@ -113,6 +117,7 @@
 | [轻弩](content/weapons/light_bowgun.yaml) | 消音器、长枪管二选一，瞄准镜独立安装或拆卸 |
 | [重弩](content/weapons/heavy_bowgun.yaml) | 盾牌、动力枪管二选一，瞄准镜独立安装或拆卸 |
 | [操虫棍](content/weapons/insect_glaive.yaml) | 普通猎虫可换为原初锹形虫或短角独角仙，保留等级、力量、耐力、速度及属性。撤销后恢复原来的种类。专属猎虫不可更换 |
+| [褪色者](../tarnished/README.md#newtype-客制)（可选） | 战灰和质变独立切换。派生后按目标节点重新计算，装不下的珠子自动退回 |
 
 弹表、速射、蹲射、箭种、瓶和其他武器特性由装备定义提供。详见[配置说明](weapons.md)。
 
@@ -142,7 +147,7 @@ python3 plugins/equipment-newtype/package.py
 
 装备与装饰品共用[结构化基础属性](../../docs/design/equipment-newtype.md#统一属性)。例如 `stats: {skills: {guard: 1}, sockets: {1: 2}}` 表示装备提供 1 级防御性能和一个 2 级孔。普通孔默认 1–4 级。强化和客制用 `stat: {socket: 1}` 指向 1 号孔，用 `stat: {skill: guard}` 指向防御性能。
 
-[YAML 清单](weapons.md#yaml-清单)只在宿主编译。修改随包定义后重建 Newtype 即可。使用旧开发版的磁斩锤、穿龙棍或爆速斧时，同步替换为当前版本，避免旧 NRO 继续登记示例数据。
+[YAML 清单](weapons.md#yaml-清单)只在宿主编译。修改随包定义后重建 Newtype 即可。穿龙棍、磁斩锤和褪色者的清单分别编入对应武器插件，修改后重建相应插件。
 
 界面通过 Forge 的 ImGui 绘制。插件内嵌思源黑体简体中文子集 Newtype Sans SC，许可和重建方式见 [OFL 1.1](fonts/OFL.txt) 和 [generate.py](fonts/generate.py)。设计稿的背景图仅用于设计对照，成品使用 GU 的试穿模型。
 
@@ -166,6 +171,7 @@ python3 plugins/equipment-newtype/package.py
 - [菜单控制器](src/menu/panels.rs)管理一次打开和关闭。手柄和[鼠标](src/menu/panels/pointer.rs)共用[导航](src/menu/panels/navigation.rs)，[确认框](src/menu/panels/transactions.rs)绑定当前会话版本。生产后立即穿戴会创建新的免费换装请求，默认选「否」。
 - [试穿](src/menu/panels/fitting.rs)、[命名](src/menu/panels/naming.rs)和[绘制](src/menu/panels/paint.rs)分开维护。预览变化时计算一次属性差异，绘制和翻页共用结果。渲染线程只消费已生成的画面。
 - [GU 接入](src/game.rs)提交私有配装，[战斗](src/combat.rs)处理技能和表现，[存档](src/storage.rs)验证独立文件。装备定义、库存与配方由[核心库](../../crates/equipment-newtype-core/README.md)处理。
+- [特性定义](../../crates/equipment-newtype-core/src/feature.rs)保留在装备目录中。插件通过[特性参数](weapons.md#按实例客制)选择动作、视图或属性修改。面板和联机快照只带当前参数。
 - [公开配装](../../crates/equipment-newtype-core/src/profile.rs)只从已提交结果取值。[队友页](src/menu/panels/paint/peer.rs)与人物状态、装备箱共用[能力值](src/menu/panels/paint/status.rs)和[风格与狩技](src/menu/panels/paint/hunting.rs)，复用本机技能和武器专页。GU 收发、槽位和出发交接由 [SDK](../mhgu-sdk-runtime/docs/network.md#私有配装与队友详情)负责。
 - [技能模块](src/skills/mod.rs)集中处理条件、防御、命中、机动、道具与武器效果。[武器相关结算](../../crates/equipment-newtype-core/src/loadout/weapon.rs)与配装预览、队友快照共用。新武器和风格如有独立蓄力、槽积累或强化计时，可读取 [SDK 的武器调整量](../../crates/mhgu-sdk/docs/equipment.md#私有配装参数)。
 
@@ -188,9 +194,9 @@ python3 plugins/equipment-newtype/tests/verify_coexistence.py
 python3 -B plugins/equipment-newtype/tests/inspect_room_profile.py
 ```
 
-如已构建[褪色者](../tarnished/README.md)，运行 `python3 plugins/equipment-newtype/tests/verify_coexistence.py --tarnished`，额外核对带战灰的 Classic 武器在切换、保存和恢复后的 V3 实例参数。褪色者仍使用 Classic 装备。
+如已构建[褪色者](../tarnished/README.md)，运行 `python3 plugins/equipment-newtype/tests/verify_coexistence.py --tarnished`，额外核对带战灰的 Classic 武器在切换、保存和恢复后的 V3 实例参数。运行 `python3 plugins/tarnished/tests/verify_newtype_weapons.py` 核对独立派生、战灰与质变、退珠、混队、魔力积累和出血。
 
-如已构建六种极之型和三种扩展武器，给该脚本加 `--all-weapons`，按文件名、SDK 最先和 SDK 最后三种顺序检查首次切换、19 件赠装、14 类工房入口、三类客制和读档。可与 `--tarnished` 同用，覆盖共 12 个 NRO。
+如已构建六种极之型和三种扩展武器，运行 `python3 plugins/equipment-newtype/tests/verify_coexistence.py --all-weapons`。回放检查两条试作型路线的生产、派生、扣费、混队与读档，并按文件名、SDK 最先和 SDK 最后三种顺序检查 19 件赠装、14 类原版武器和 2 类试作型入口，以及三类原版客制。加上 `--tarnished` 时共加载 12 个 NRO，并检查褪色者分类和三个直产入口。
 
 调试时用 `--case` 只运行受影响的流程，例如 `python3 plugins/equipment-newtype/tests/verify_newtype.py --case panels`。在 macOS 上如需对照排版，可选用 [AppKit 绘图脚本](tests/render_panels.swift)。它按成品的 ImGui 调用生成 PNG，使用随插件提供的字体和设计稿背景，输出到 `dist/newtype-replay/`。原生人物模型和实际字体栅格化仍需在游戏中观察。
 

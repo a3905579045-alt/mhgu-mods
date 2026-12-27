@@ -8,4 +8,6 @@ fn main() {
     println!("cargo:rustc-link-arg=-T{dir}/link/switch32.ld");
     println!("cargo:rustc-link-arg=--build-id=sha1");
     println!("cargo:rerun-if-changed=link/switch32.ld");
+    println!("cargo:rerun-if-changed=newtype.yaml");
+    equipment_newtype_api::build_pack("newtype.yaml");
 }

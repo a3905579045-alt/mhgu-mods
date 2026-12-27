@@ -71,8 +71,7 @@ impl Setup {
         let mut styles = Vec::new();
         let kind = if weapon.registered {
             let mut limit = host::art_limit(0);
-            limit.slots =
-                host::registered(weapon.kind, weapon.row, 0).ok_or("请启用对应扩展武器插件")?;
+            limit.slots = crate::game::registered_slots(*weapon).ok_or("请启用对应扩展武器插件")?;
             styles.push(StyleInfo {
                 id: 0,
                 name: DEDICATED.into(),

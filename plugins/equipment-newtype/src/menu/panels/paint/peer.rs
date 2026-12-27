@@ -1,13 +1,15 @@
 //! One read-only selection. GU owns the roster and the lifetime of the selected player.
 use super::*;
 use crate::features;
-use equipment_newtype_core::{profile::EquipmentSnapshot, weapon::Weapon};
+use equipment_newtype_api::panel as region;
+use equipment_newtype_core::{content::Model, profile::EquipmentSnapshot, weapon::Weapon};
+use extensions::WeaponView;
 
 pub(in crate::menu::panels) struct Peer {
     member: host::PeerEquipment,
     bytes: Vec<u8>,
     snapshot: Option<EquipmentSnapshot>,
-    weapon: Option<Weapon>,
+    weapon: Option<(Model, Weapon)>,
     skills: Vec<skills::SkillRow>,
     part: usize,
     page: usize,
@@ -37,8 +39,8 @@ impl Panels {
             .as_ref()
             .is_none_or(|p| p.member.slot != member.slot || p.bytes != bytes);
         if changed {
-            let snapshot = EquipmentSnapshot::decode(bytes);
-            let weapon = snapshot.as_ref().and_then(|s| s.weapon(catalog));
+            let mut snapshot = EquipmentSnapshot::decode(bytes);
+            let weapon = snapshot.as_mut().and_then(|s| s.resolve_weapon(catalog));
             let skills = snapshot
                 .as_ref()
                 .map(|s| skills::peer_rows(catalog, s))
@@ -67,11 +69,18 @@ impl Panels {
             return true;
         }
         peer.member = *member;
-        let pages = peer
-            .weapon
-            .as_ref()
-            .map_or(features::Pages::None, features::Pages::new);
-        let count = pages.len() + 2;
+        let view = peer.weapon.as_ref().map(|(model, weapon)| {
+            let item = &s.equipment[&Slot::Weapon];
+            WeaponView {
+                model: *model,
+                weapon,
+                stats: &item.stats,
+                features: &item.features,
+                providers: &self.extensions,
+            }
+        });
+        let (pages, weapon_count) = view.map_or((features::Pages::None, 0), WeaponView::pages);
+        let count = 2 + weapon_count;
         if !changed && input != 0 {
             let step = if keys & (UP | LEFT | ZL) != 0 { -1 } else { 1 };
             if keys & (UP | DOWN) != 0 {
@@ -124,16 +133,13 @@ impl Panels {
         panel(&mut c, CENTER);
         let counter = format!("< {}/{} >", peer.page + 1, count);
         match peer.page {
-            0 => overview(&mut c, s, peer.weapon.as_ref(), member, &counter),
-            1 => piece(
-                &mut c,
-                s,
-                catalog,
-                peer.part,
-                peer.weapon.as_ref(),
-                &counter,
-            ),
-            page => pages.draw(&mut c, CENTER, page - 2, &counter),
+            0 => overview(&mut c, s, view, member, &counter),
+            1 => piece(&mut c, s, catalog, peer.part, view, &counter),
+            page => {
+                if let Some(view) = view {
+                    view.draw_page(&pages, &mut c, CENTER, page - 2, &counter);
+                }
+            }
         }
         Self::skill_list(
             &mut c,
@@ -162,22 +168,17 @@ impl Panels {
     }
 }
 
-fn weapon_summary(c: &mut Canvas, s: &EquipmentSnapshot, weapon: Option<&Weapon>, r: Rect) {
-    let Some(weapon) = weapon else { return };
+fn weapon_summary(c: &mut Canvas, s: &EquipmentSnapshot, view: Option<WeaponView<'_>>, r: Rect) {
+    let Some(view) = view else { return };
     let Rect(x, _, w, h) = r;
-    let top = sharpness::draw_edge(c, weapon.sharpness, s.sharpness_limit, r);
-    features::summary(
-        c,
-        weapon,
-        equipment_newtype_api::panel::STATS,
-        Rect(x, top, w, h),
-    );
+    let top = sharpness::draw_edge(c, view.weapon.sharpness, s.sharpness_limit, r);
+    view.summary(c, region::STATS, Rect(x, top, w, h));
 }
 
 fn overview(
     c: &mut Canvas,
     s: &EquipmentSnapshot,
-    weapon: Option<&Weapon>,
+    view: Option<WeaponView<'_>>,
     member: &host::PeerEquipment,
     counter: &str,
 ) {
@@ -186,8 +187,8 @@ fn overview(
         CENTER,
         counter,
         &s.stats,
-        weapon.and_then(|w| w.offhand.as_ref()),
-        |c, r| weapon_summary(c, s, weapon, r),
+        view.and_then(|v| v.weapon.offhand.as_ref()),
+        |c, r| weapon_summary(c, s, view, r),
     );
     hunting::summary(
         c,
@@ -205,7 +206,7 @@ fn piece(
     s: &EquipmentSnapshot,
     catalog: &Catalog,
     part: usize,
-    weapon: Option<&Weapon>,
+    view: Option<WeaponView<'_>>,
     counter: &str,
 ) {
     let slot = SLOTS[part];
@@ -233,9 +234,9 @@ fn piece(
     let col = w / 2 - 14;
     let right = x + w - col;
     if slot == Slot::Weapon {
-        let offhand = weapon.and_then(|w| s.piece_offhand(w));
+        let offhand = view.and_then(|v| s.piece_offhand(v.weapon));
         let y = details::attack(c, &item.stats, offhand.as_ref(), Rect(x, top, col, 35));
-        weapon_summary(c, s, weapon, Rect(x, y, col, 35));
+        weapon_summary(c, s, view, Rect(x, y, col, 35));
     } else if slot.is_armor() {
         Panels::defense(c, &item.stats, x, top, col);
     }

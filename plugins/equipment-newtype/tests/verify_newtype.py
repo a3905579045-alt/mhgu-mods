@@ -385,9 +385,11 @@ class Replay(StrictGame):
             self.stub(addr, lambda *_: 0)
 
     def equip_file(
-        self, name, *, look=None, tuning=None, extra=(), armor=(), style=0, arts=(), sp=0
+        self, name, *, look=None, tuning=None, sockets=None, extra=(), armor=(), style=0, arts=(), sp=0
     ):
         weapon = dict(id=1, equipment=name, tuning=tuning or {})
+        if sockets:
+            weapon["sockets"] = sockets
         if look:
             weapon["weapon_appearance"] = look
         data = dict(

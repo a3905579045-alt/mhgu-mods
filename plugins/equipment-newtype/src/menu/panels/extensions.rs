@@ -3,6 +3,12 @@ use super::*;
 use alloc::collections::BTreeMap;
 use core::ffi::c_void;
 use equipment_newtype_api::panel::{self, Draw, Region};
+use equipment_newtype_core::{
+    content::{Model, Table},
+    feature::Feature,
+    stat::Stats,
+    weapon::Weapon,
+};
 use mhgu_ui::canvas::{Align, Rect};
 
 pub(super) type Registry = BTreeMap<String, Extension>;
@@ -40,14 +46,33 @@ impl Panels {
         );
         true
     }
+}
 
-    pub(super) fn panels_for<'a>(
-        &'a self,
-        s: &'a Snapshot,
-        position: u32,
-    ) -> impl Iterator<Item = &'a Extension> {
-        self.extensions.iter().filter_map(move |(key, p)| {
-            (p.positions & position != 0 && s.weapon_features.contains_key(key)).then_some(p)
+// The same region reads a local fitting or the received weapon. A teammate
+// never falls back to our active hunter's weapon, parameters or stats.
+#[derive(Clone, Copy)]
+pub(super) struct WeaponView<'a> {
+    pub model: Model,
+    pub weapon: &'a Weapon,
+    pub stats: &'a Stats,
+    pub features: &'a Table<Feature>,
+    pub providers: &'a Registry,
+}
+
+impl<'a> WeaponView<'a> {
+    pub fn local(s: &'a Snapshot, providers: &'a Registry) -> Option<Self> {
+        Some(Self {
+            model: *s.equipment_models.get(&Slot::Weapon)?,
+            weapon: &s.weapon,
+            stats: &s.weapon_stats,
+            features: &s.weapon_features,
+            providers,
+        })
+    }
+
+    pub fn panels(self, position: u32) -> impl Iterator<Item = &'a Extension> {
+        self.providers.iter().filter_map(move |(key, p)| {
+            (p.positions & position != 0 && self.features.contains_key(key)).then_some(p)
         })
     }
 }
@@ -55,7 +80,7 @@ impl Panels {
 struct Context<'a> {
     canvas: &'a mut Canvas,
     bounds: Rect,
-    snapshot: &'a Snapshot,
+    weapon: &'a Weapon,
 }
 
 unsafe extern "C" fn read(ctx: *mut c_void, key: u32, out: *mut i32) -> bool {
@@ -64,7 +89,7 @@ unsafe extern "C" fn read(ctx: *mut c_void, key: u32, out: *mut i32) -> bool {
     let Ok(tag) = core::str::from_utf8(&bytes) else {
         return false;
     };
-    let Some(value) = c.snapshot.weapon.parameters.get(tag) else {
+    let Some(value) = c.weapon.parameters.get(tag) else {
         return false;
     };
     unsafe { out.write(*value) };
@@ -99,14 +124,21 @@ unsafe extern "C" fn emit(
 }
 
 impl Extension {
-    pub(super) fn draw(&self, canvas: &mut Canvas, s: &Snapshot, position: u32, bounds: Rect) {
-        let Some(model) = s.equipment_models.get(&Slot::Weapon) else {
+    pub(super) fn draw(
+        &self,
+        canvas: &mut Canvas,
+        view: WeaponView<'_>,
+        position: u32,
+        bounds: Rect,
+    ) {
+        let model = view.model;
+        let Ok(attack) = i16::try_from(*view.stats.get(&Stat::Attack).unwrap_or(&0)) else {
             return;
         };
         let mut context = Context {
             canvas,
             bounds,
-            snapshot: s,
+            weapon: view.weapon,
         };
         // The borrowed context and both function pointers live through this
         // synchronous call only. Canvas owns the resulting strings.
@@ -117,8 +149,8 @@ impl Extension {
                 read,
                 position,
                 [bounds.2, bounds.3],
-                [model.kind, model.row],
-                model.registered,
+                (model.kind, model.row, model.registered),
+                attack,
             )
         };
         (self.draw)(&mut area);

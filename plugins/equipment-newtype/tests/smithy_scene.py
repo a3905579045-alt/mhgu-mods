@@ -301,17 +301,22 @@ def verify_categories(image, replay, player, file, unpack, capture=None):
         start_ui,
         step,
     )
-    from pack_source import definitions
+    from pack_source import CONTENT, EXTENSIONS, definitions, read_pack
 
-    g = replay(image, ["sdk", "plugin", "tonfa", "magnet-spike", "accel-axe"])
+    g = replay(image, ["sdk", "plugin", *EXTENSIONS])
     install_localized_tables(g)
     start_ui(g)
     assert "装备详情" in step(g, X, DOWN, A, A)
     assert not step(g, B)
     expected = defaultdict(list)
     groups = defaultdict(dict)
-    for source in ("base", "weapons", "extended"):
-        pack = definitions(source)
+    # The replay adds its fixtures alongside the packs embedded in the weapon NROs.
+    packs = [definitions(source) for source in ("base", "weapons", "extended")]
+    for slug in EXTENSIONS:
+        source = CONTENT.parents[1] / slug / "newtype.yaml"
+        if source.is_file():
+            packs.append(read_pack(source)["definitions"])
+    for pack in packs:
         for piece in pack["equipment"].values():
             if piece["slot"] == "weapon":
                 model = piece["model"]

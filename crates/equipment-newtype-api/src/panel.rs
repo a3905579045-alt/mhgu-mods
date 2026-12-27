@@ -34,11 +34,21 @@ pub struct Region<'a> {
     pub kind: u16,
     pub row: u16,
     pub registered: u8,
+    /// This weapon's attack after customization, before hunter bonuses.
+    pub weapon_attack: i16,
     context: *mut c_void,
     emit: Emit,
     read: Read,
     lifetime: PhantomData<&'a mut ()>,
 }
+
+// The attack fits in v1's padding before the ARM32 callback context.
+#[cfg(target_arch = "arm")]
+const _: () = {
+    assert!(core::mem::offset_of!(Region<'static>, context) == 20);
+    assert!(core::mem::offset_of!(Region<'static>, read) == 28);
+    assert!(size_of::<Region<'static>>() == 32);
+};
 
 impl<'a> Region<'a> {
     /// # Safety
@@ -51,8 +61,8 @@ impl<'a> Region<'a> {
         read: Read,
         position: u32,
         size: [i32; 2],
-        model: [u16; 2],
-        registered: bool,
+        (kind, row, registered): (u16, u16, bool),
+        weapon_attack: i16,
     ) -> Self {
         Self {
             context: core::ptr::from_mut(context).cast(),
@@ -61,9 +71,10 @@ impl<'a> Region<'a> {
             position,
             width: size[0],
             height: size[1],
-            kind: model[0],
-            row: model[1],
+            kind,
+            row,
             registered: registered as u8,
+            weapon_attack,
             lifetime: PhantomData,
         }
     }

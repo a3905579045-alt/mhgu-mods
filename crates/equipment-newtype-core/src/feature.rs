@@ -1,11 +1,11 @@
-//! Feature schemas validate content and control which fields a modifier may edit.
+//! Feature parameters, their schemas and the effects compiled by their owner.
 use crate::{
     Result,
-    stat::{Operation, OperationKind},
+    stat::{FeatureStatKey, Modifier, Operation, OperationKind, Stat},
 };
 use alloc::{boxed::Box, collections::BTreeMap, format, string::String, vec::Vec};
 use core::fmt::{Arguments, Display};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, de::Error};
 use serde_json::{Map, Value};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -19,12 +19,131 @@ pub struct FeatureTemplate {
     pub fields: BTreeMap<String, Field>,
 }
 
+/// Only the resolved parameters belong in panels, caches and room snapshots.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Feature {
     #[serde(default = "v1")]
     pub version: u32,
     #[serde(flatten)]
     pub data: Value,
+}
+
+type Variants = BTreeMap<Vec<String>, BTreeMap<i32, Vec<Modifier>>>;
+
+fn read_variants<'de, D: Deserializer<'de>>(input: D) -> core::result::Result<Variants, D::Error> {
+    if input.is_human_readable() {
+        return Err(D::Error::custom("feature variants are compiler output"));
+    }
+    Variants::deserialize(input)
+}
+
+/// The definition stays in the catalog. A content plugin can compile the
+/// effects of a local parameter for this particular equipment node.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct FeatureDefinition {
+    #[serde(default = "v1")]
+    pub version: u32,
+    #[serde(flatten)]
+    pub data: Value,
+    #[serde(
+        default,
+        rename = "$variants",
+        deserialize_with = "read_variants",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    variants: Variants,
+}
+
+impl FeatureDefinition {
+    pub fn new(data: Value) -> Self {
+        Self {
+            version: 1,
+            data,
+            variants: BTreeMap::new(),
+        }
+    }
+
+    pub(crate) fn params(&self) -> Feature {
+        Feature {
+            version: self.version,
+            data: self.data.clone(),
+        }
+    }
+
+    /// A build script supplies the results of its own calculation. The input
+    /// path is relative to this feature and never names another feature.
+    #[cfg(feature = "compiler")]
+    pub fn bind(&mut self, path: &[&str], value: i32, modifiers: Vec<Modifier>) -> Result<()> {
+        use alloc::collections::btree_map::Entry;
+
+        let key = path.iter().map(|s| String::from(*s)).collect();
+        let Entry::Vacant(case) = self.variants.entry(key).or_default().entry(value) else {
+            return Err(format!("duplicate feature choice {path:?} = {value}"));
+        };
+        case.insert(modifiers);
+        Ok(())
+    }
+
+    pub(crate) fn resolve<'a>(
+        &'a self,
+        params: &Feature,
+        template: &FeatureTemplate,
+        out: &mut Vec<&'a Modifier>,
+    ) -> Result<()> {
+        for (path, cases) in &self.variants {
+            let field = template.field(path)?;
+            let value = params
+                .get(path)
+                .and_then(|v| field.integer(v))
+                .ok_or_else(|| format!("invalid feature parameter {path:?}"))?;
+            if let Some(modifiers) = cases.get(&value) {
+                out.extend(modifiers);
+            }
+        }
+        Ok(())
+    }
+
+    /// Validate every compiled outcome, including ones without a local recipe.
+    pub(crate) fn check_variants(
+        &self,
+        name: &str,
+        features: &BTreeMap<String, Self>,
+        mut check: impl FnMut(Modifier) -> Result<()>,
+    ) -> Result<()> {
+        for (path, cases) in &self.variants {
+            for (&value, modifiers) in cases {
+                check_outputs(features, modifiers)?;
+                check(Modifier {
+                    stat: Stat::Feature(FeatureStatKey {
+                        feature: name.into(),
+                        path: path.clone(),
+                    }),
+                    operations: alloc::vec![Operation::Override(value)],
+                })?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Once a choice has determined the item's stats and sockets, a later
+/// modifier must not replace the choice while leaving those results intact.
+pub(crate) fn check_outputs<'a>(
+    features: &BTreeMap<String, FeatureDefinition>,
+    modifiers: impl IntoIterator<Item = &'a Modifier>,
+) -> Result<()> {
+    for modifier in modifiers {
+        if let Stat::Feature(key) = &modifier.stat
+            && features
+                .get(&key.feature)
+                .is_some_and(|f| f.variants.contains_key(&key.path))
+        {
+            return Err(format!(
+                "cannot overwrite resolved feature parameter {key:?}"
+            ));
+        }
+    }
+    Ok(())
 }
 
 // Both lookups walk literal keys. Only an array interprets a segment as an index.
@@ -38,12 +157,18 @@ macro_rules! at_path {
     };
 }
 
+impl FeatureDefinition {
+    pub(crate) fn has(&self, path: &[String]) -> bool {
+        at_path!(&self.data, path, get).is_some()
+    }
+}
+
 impl Feature {
     pub(crate) fn get(&self, path: &[String]) -> Option<&Value> {
         at_path!(&self.data, path, get)
     }
 
-    /// The complete template was checked at binding. Modifiers only replace numeric leaves.
+    /// The complete template was checked at binding. Only writable leaves can change.
     pub(crate) fn set(&mut self, path: &[String], field: &Field, value: i32) -> Result<()> {
         let node = at_path!(&mut self.data, path, get_mut).ok_or("missing field")?;
         *node = field.number(value, path)?;
@@ -59,7 +184,7 @@ fn v1() -> u32 {
 pub struct Field {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
-    /// Optional four-byte tag exported by this top-level integer to the owning weapon.
+    /// Four-byte tag for a top-level integer, boolean or enum index.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parameter: Option<String>,
     #[serde(flatten)]
@@ -123,7 +248,42 @@ fn is_false(value: &bool) -> bool {
 }
 
 impl Field {
+    // Enum names have to round-trip through their numeric option IDs, even
+    // when the parameter is inside an object, an array or a map.
+    fn unambiguous_choices(&self) -> bool {
+        match &self.kind {
+            FieldKind::Enum { values } => values
+                .iter()
+                .enumerate()
+                .all(|(i, v)| !values[..i].contains(v)),
+            FieldKind::Object { fields } => fields.values().all(Self::unambiguous_choices),
+            FieldKind::Array { items, .. } => items.unambiguous_choices(),
+            FieldKind::Map { value, .. } => value.unambiguous_choices(),
+            _ => true,
+        }
+    }
+
+    // Keep the readable enum value in panels and snapshots. Numeric modifiers
+    // and the weapon parameter ABI use the same zero-based choice index.
+    pub(crate) fn integer(&self, value: &Value) -> Option<i32> {
+        match &self.kind {
+            FieldKind::Bool => value.as_bool().map(i32::from),
+            FieldKind::Enum { values } => {
+                let name = value.as_str()?;
+                values.iter().position(|v| v == name)?.try_into().ok()
+            }
+            _ => value.as_i64()?.try_into().ok(),
+        }
+    }
+
     pub(crate) fn number(&self, n: i32, path: &[String]) -> Result<Value> {
+        if let FieldKind::Enum { values } = &self.kind {
+            return values
+                .get(n as usize)
+                .cloned()
+                .map(Value::String)
+                .ok_or_else(|| format!("{path:?}: invalid enum index {n}"));
+        }
         let mut value = Value::from(n);
         validate_field(self, &mut value, format_args!("{path:?}"), &mut |_, _| true)?;
         Ok(value)
@@ -137,12 +297,43 @@ impl Field {
     }
 
     pub fn allows(&self, operation: OperationKind) -> bool {
-        matches!(self.kind, FieldKind::Int { .. } | FieldKind::Float { .. })
-            && self.operations.contains(&operation)
+        self.operations.contains(&operation)
+            && match self.kind {
+                FieldKind::Int { .. } | FieldKind::Float { .. } => true,
+                FieldKind::Enum { .. } => operation == OperationKind::Override,
+                _ => false,
+            }
     }
 }
 
 impl FeatureTemplate {
+    pub(crate) fn check(&self, name: &str) -> Result<()> {
+        if !name.contains(':')
+            || self.version == 0
+            || self.fields.contains_key("version")
+            || self.fields.contains_key("$variants")
+        {
+            return Err(format!("invalid feature template {name}"));
+        }
+        for (key, field) in &self.fields {
+            if let Some(tag) = &field.parameter
+                && (self.registered_kind.is_none()
+                    || tag.len() != 4
+                    || !tag.bytes().all(|b| b.is_ascii_graphic())
+                    || !matches!(
+                        field.kind,
+                        FieldKind::Int { .. } | FieldKind::Bool | FieldKind::Enum { .. }
+                    ))
+            {
+                return Err(format!("{name}.{key}: invalid registered weapon parameter"));
+            }
+            if !field.unambiguous_choices() {
+                return Err(format!("{name}.{key}: duplicate enum value"));
+            }
+        }
+        Ok(())
+    }
+
     pub(crate) fn writable_field(
         &self,
         path: &[String],
@@ -213,14 +404,21 @@ impl FeatureTemplate {
             ));
         }
 
+        self.validate_data(&mut feature.data, &mut check_ref)
+    }
+
+    pub(crate) fn validate_data(
+        &self,
+        data: &mut Value,
+        check_ref: RefValidator<'_>,
+    ) -> Result<()> {
         // Commit defaults only after the complete value, including references, is valid.
-        let mut root = feature
-            .data
+        let mut root = data
             .as_object()
             .ok_or("feature data must be a JSON object")?
             .clone();
-        validate_object(&self.fields, &mut root, format_args!(""), &mut check_ref)?;
-        feature.data = Value::Object(root);
+        validate_object(&self.fields, &mut root, format_args!(""), check_ref)?;
+        *data = Value::Object(root);
         Ok(())
     }
 }

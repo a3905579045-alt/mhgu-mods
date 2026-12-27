@@ -2191,6 +2191,183 @@ definitions:
 }
 
 #[test]
+fn a_feature_choice_follows_the_item_but_uses_the_destination_node() {
+    use equipment_newtype_core::{profile::EquipmentSnapshot, stat::FeatureStatKey};
+
+    let source = r#"
+manifest: {namespace: test-choices, version: 1}
+definitions:
+  templates:
+    "tools:mode":
+      registered_kind: 17
+      fields:
+        active: {type: bool, parameter: FLAG, default: true}
+        mode: {type: enum, parameter: MODE, values: [plain, tuned], default: plain, operations: [Override]}
+  groups:
+    tools: {name: Tools}
+  equipment:
+    small:
+      slot: weapon
+      group: tools
+      name: Small
+      model: {registered: true, kind: 17, row: 1234}
+      stats: {attack: 80}
+      features: {"tools:mode": {}, "melee:sharpness": {level: 3}}
+    large:
+      slot: weapon
+      group: tools
+      name: Large
+      model: {registered: true, kind: 17, row: 1234, variant: 1}
+      stats: {attack: 120}
+      features: {"tools:mode": {}, "melee:sharpness": {level: 5}}
+  recipes:
+    make_small: {product: {kind: craft, equipment: small}}
+    grow: {product: {kind: derive, from: small, into: large}}
+    tune:
+      product:
+        kind: augment
+        equipment: {feature: "tools:mode"}
+        modifiers: [{stat: {feature: "tools:mode", path: [mode]}, operations: [{op: Override, value: 1}]}]
+    reset_mode:
+      product: {kind: augment, equipment: {feature: "tools:mode"}, modifiers: []}
+"#;
+    let change = |stat, value| Modifier {
+        stat,
+        operations: vec![Operation::Override(value)],
+    };
+    let mode = Stat::Feature(FeatureStatKey {
+        feature: "tools:mode".into(),
+        path: vec!["mode".into()],
+    });
+    let mut pack = Pack::compile(source.as_bytes()).unwrap();
+    for (id, attack, socket) in [("small", 95, 2), ("large", 140, 1)] {
+        let features = &mut pack.definitions.equipment.get_mut(id).unwrap().features;
+        let feature = features.get_mut("tools:mode").unwrap();
+        feature
+            .bind(
+                &["mode"],
+                1,
+                vec![
+                    change(Stat::Attack, attack),
+                    change(Stat::SocketLevel(1), socket),
+                ],
+            )
+            .unwrap();
+        assert!(feature.bind(&["mode"], 1, vec![]).is_err());
+    }
+    let catalog = with_weapons(Some(pack));
+    let mut s = Session::open(catalog.clone(), 123456, None).unwrap();
+    let mut g = Gu::new();
+    s.set_place(Place::Village);
+    run(&mut s, &mut g, Switch(System::Newtype));
+    let id = make(&mut s, &mut g, "small");
+    run(&mut s, &mut g, Equip(id));
+    let plain = s.snapshot().unwrap();
+    assert_eq!(plain.weapon.parameters["MODE"], 0);
+    assert_eq!(plain.weapon.parameters["FLAG"], 1);
+    assert_eq!(plain.weapon_stats[&Stat::Attack], 80);
+    let forge = |key| smith(key, Some(id));
+    run(&mut s, &mut g, forge("tune"));
+    assert_eq!(s.snapshot().unwrap().weapon_stats[&Stat::Attack], 95);
+    run(&mut s, &mut g, smith("make_guard", None));
+    run(&mut s, &mut g, socket(id, 1, Some("guard")));
+    let next = s.preview(forge("grow"), &g).unwrap();
+    assert_eq!(next.returned(), &[(id, 1, "guard".into())]);
+    assert_eq!(next.removed_tuning(), 0);
+    s.confirm(&next, &mut g).unwrap();
+    let grown = s.snapshot().unwrap();
+    assert_eq!(grown.equipment_models[&Slot::Weapon].variant, Some(1));
+    assert_eq!(grown.weapon.parameters["MODE"], 1);
+    assert_eq!(grown.weapon_features["tools:mode"].data["mode"], "tuned");
+    assert_eq!(grown.weapon_stats[&Stat::Attack], 140);
+    assert_eq!(s.saved().unwrap().decorations["guard"], 1);
+
+    // The peer receives just the active parameters, never the other choices.
+    let snapshot = EquipmentSnapshot::capture(&mut s).unwrap();
+    let mut peer = EquipmentSnapshot::decode(&snapshot.encode().unwrap()).unwrap();
+    let params = &peer.equipment[&Slot::Weapon].features["tools:mode"];
+    assert_eq!(
+        serde_json::to_value(params).unwrap(),
+        serde_json::json!({
+            "version": 1, "mode": "tuned", "active": true
+        })
+    );
+    // An incompatible optional feature must not leave a page without parameters.
+    let item = peer.equipment.get_mut(&Slot::Weapon).unwrap();
+    item.features.get_mut("tools:mode").unwrap().version += 1;
+    let (model, weapon) = peer.resolve_weapon(&catalog).unwrap();
+    assert_eq!(model.variant, Some(1));
+    assert!(weapon.parameters.is_empty());
+    let item = &peer.equipment[&Slot::Weapon];
+    assert!(!item.features.contains_key("tools:mode"));
+    assert_eq!(item.stats[&Stat::Attack], 140);
+
+    run(&mut s, &mut g, forge("reset_mode"));
+    assert_eq!(s.snapshot().unwrap().weapon_stats[&Stat::Attack], 120);
+    assert_eq!(s.panel(id).unwrap().socket(1), None);
+
+    // A skill cannot switch the selected mode after the item has settled its sockets.
+    let mut conflict = (*catalog).clone();
+    conflict
+        .equipment
+        .get_mut("small")
+        .unwrap()
+        .stats
+        .insert(Stat::Skill("guard".into()), 1);
+    conflict
+        .skills
+        .get_mut("guard")
+        .unwrap()
+        .levels
+        .get_mut(&1)
+        .unwrap()
+        .modifiers = vec![change(mode.clone(), 1)];
+    let mut session = Session::open(Arc::new(conflict), 123456, None).unwrap();
+    session.set_place(Place::Village);
+    run(&mut session, &mut g, Switch(System::Newtype));
+    let id = make(&mut session, &mut g, "small");
+    assert!(
+        matches!(session.preview(Equip(id), &g), Err(e) if e.contains("resolved feature parameter"))
+    );
+
+    for (from, to) in [
+        (
+            "registered: true, kind: 17, row: 1234, variant: 1",
+            "kind: 7, row: 1, variant: 1",
+        ),
+        ("operations: [Override]", "operations: [Add]"),
+        ("[plain, tuned]", "[plain, plain]"),
+        ("active: {type: bool", "$variants: {type: bool"),
+        (r#""tools:mode": {}"#, r#""tools:mode": {$variants: {}}"#),
+    ] {
+        assert!(
+            Pack::compile(source.replace(from, to).as_bytes()).is_err(),
+            "{to}"
+        );
+    }
+    for (value, modifier) in [
+        (2, change(Stat::Attack, 95)),
+        (1, change(mode.clone(), 0)),
+        (1, change(Stat::Attack, 40000)),
+        (1, change(Stat::SocketLevel(1), 5)),
+    ] {
+        let mut pack = Pack::compile(source.as_bytes()).unwrap();
+        let features = &mut pack
+            .definitions
+            .equipment
+            .get_mut("small")
+            .unwrap()
+            .features;
+        features
+            .get_mut("tools:mode")
+            .unwrap()
+            .bind(&["mode"], value, vec![modifier])
+            .unwrap();
+        assert!(Pack::read(&pack.encode().unwrap()).is_err());
+    }
+}
+
+#[test]
 fn offhand_tuning_follows_the_attribute_across_dual_blade_nodes() {
     use serde_json::json;
 
@@ -2362,19 +2539,19 @@ fn room_profile_only_contains_committed_equipment() {
     run(&mut s, &mut w, smith("internal_6", Some(weapon)));
     let six = publish(&mut s);
     for (bytes, expected) in [(&four, 4), (&six, 6)] {
-        let snap = EquipmentSnapshot::decode(bytes).unwrap();
+        let mut snap = EquipmentSnapshot::decode(bytes).unwrap();
         assert_eq!(
             snap,
             EquipmentSnapshot::decode(&snap.encode().unwrap()).unwrap()
         );
         assert_eq!(snap.equipment[&Slot::Head].armor_level, Some(1));
         assert_eq!(snap.equipment[&Slot::Weapon].armor_level, None);
-        let weapon = snap.weapon(&catalog).unwrap();
+        let (_, weapon) = snap.resolve_weapon(&catalog).unwrap();
         let gun = weapon.bowgun().unwrap();
         assert!(gun.scope);
         assert_eq!(gun.barrel, Barrel::Shield);
         assert_eq!(gun.internal[0].unwrap().capacity, expected);
-        assert!(snap.weapon(&Catalog::default()).is_none());
+        assert!(snap.resolve_weapon(&Catalog::default()).is_none());
     }
     let mut invalid = six.clone();
     *invalid.last_mut().unwrap() ^= 1;
@@ -2387,7 +2564,7 @@ fn room_profile_only_contains_committed_equipment() {
     let mut snap = EquipmentSnapshot::decode(&six).unwrap();
     let item = snap.equipment.get_mut(&Slot::Weapon).unwrap();
     item.features.get_mut("bowgun:ammo").unwrap().version += 1;
-    assert!(snap.weapon(&catalog).is_none());
+    assert!(snap.resolve_weapon(&catalog).is_none());
     assert_eq!(snap.stats, s.snapshot().unwrap().stats);
     snap.equipment.get_mut(&Slot::Head).unwrap().armor_level = None;
     assert!(EquipmentSnapshot::decode(&snap.encode().unwrap()).is_none());

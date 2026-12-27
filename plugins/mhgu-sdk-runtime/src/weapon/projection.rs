@@ -1,12 +1,13 @@
 //! Optional GU box page and private cEquip overrides. No changes to the save's seven slots.
 use super::{gu, inventory, profile::public, quest_equipment, read, set, style};
-use crate::equipment::private_weapon;
+use crate::equipment::{inventory::WeaponParameters, private_weapon};
 use crate::save::extension;
 use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use mhgu_sdk::{
     equipment::modifiers::Modifiers,
     equipment_session::{self as api, Loadout},
     sync::Shared,
+    weapon::customization::{CustomParams, PROJECTION_KEYS},
 };
 
 mod battle;
@@ -271,6 +272,21 @@ unsafe extern "C" fn style_record(kind: u16, index: u32, out: *mut api::StyleRec
     true
 }
 
+// A registered weapon can opt individual, byte-sized parameters into its
+// existing customization payload. Other tags stay private to the projection.
+fn custom_params(weapon: &api::WeaponData) -> Option<CustomParams> {
+    let mut bytes = CustomParams::default();
+    for p in weapon.parameters.iter().filter(|p| p.key != 0) {
+        if let Some(i) = PROJECTION_KEYS
+            .iter()
+            .position(|key| *key == p.key.to_le_bytes())
+        {
+            bytes[i] = u8::try_from(p.value).ok()?;
+        }
+    }
+    Some(bytes)
+}
+
 fn valid(projected: &Projected) -> bool {
     let loadout = &projected.view;
     let tables = global(0x1856b18);
@@ -318,6 +334,7 @@ fn valid(projected: &Projected) -> bool {
     if w.registered_kind != 0 {
         let slots = registered(w.registered_kind, w.registered_id, w.upgrade);
         if slots > 3
+            || custom_params(w).is_none()
             || kind != 7
             || loadout.style != 0
             || loadout.appearances[0] != 0
@@ -480,10 +497,15 @@ pub(super) unsafe fn fill(dest: u32, projected: &Projected) -> bool {
     let display = if w.registered_kind == 0 {
         None
     } else {
-        let Some(weapon) = super::records::DisplayEquipment::registered(w.registered_id, w.upgrade)
-        else {
+        let (Some(mut weapon), Some(params)) = (
+            super::records::DisplayEquipment::registered(w.registered_id, w.upgrade),
+            custom_params(w),
+        ) else {
             return false;
         };
+        if params != CustomParams::default() {
+            weapon.parameters = Some(WeaponParameters::Custom(params));
+        }
         Some(weapon)
     };
     if !private_weapon::bind(dest, projected) {

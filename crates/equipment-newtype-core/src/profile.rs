@@ -2,7 +2,7 @@
 //! The SDK owns the tagged envelope, GU fields, sender identity and lifetime.
 use crate::{
     character::{Slot, Sockets},
-    content::{Catalog, Table, base_stats},
+    content::{Catalog, Model, Table, base_stats},
     feature::Feature,
     frame,
     session::Session,
@@ -128,21 +128,22 @@ impl EquipmentSnapshot {
         Some(off)
     }
 
-    /// Use local templates to interpret the transmitted result. Never apply local
-    /// gear stats, modifiers, skills or effects to a peer.
-    pub fn weapon(&self, catalog: &Catalog) -> Option<Weapon> {
-        let item = self.equipment.get(&Slot::Weapon)?;
+    /// Normalize the received copy once. Page selection and weapon parameters
+    /// must use the same validated features and the sender's original stats.
+    pub fn resolve_weapon(&mut self, catalog: &Catalog) -> Option<(Model, Weapon)> {
+        let item = self.equipment.get_mut(&Slot::Weapon)?;
         let definition = catalog.equipment.get(&item.equipment)?;
         if definition.slot != Slot::Weapon {
             return None;
         }
-        let mut features = item.features.clone();
-        features.retain(|key, feature| {
+        let model = definition.model?;
+        item.features.retain(|key, feature| {
             catalog
                 .templates
                 .get(key)
                 .is_some_and(|t| t.validate(feature).is_ok())
         });
-        Weapon::resolve(definition.model?, &features, &catalog.templates).ok()
+        let weapon = Weapon::resolve(model, &item.features, &catalog.templates).ok()?;
+        Some((model, weapon))
     }
 }

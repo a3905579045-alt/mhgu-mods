@@ -197,6 +197,10 @@ SDK 实例的工房列表预留一行同名强化，另有七个派生目标。�
 
 `Loadout.parts` 保存七个实际部位，`appearances` 只存同类外观 ID，零表示沿用本体。武器的 `WeaponData.level` 是独立的 [NativeWeaponLevel](../src/weapon/native.rs)。传入枪管改造前的武器攻击，配装总攻击已经计入枪管。可选 `sharpness` 填七色累计终点，末项 450，全零使用等级行的 `kire_type`。改造旗标、猎虫、二名与特殊能力也由实际武器提交。
 
+私有独立武器用 `WeaponData.upgrade` 标识注册表的零基源行。提供方使用 [`customization::PROJECTION_KEYS`](../src/weapon/customization.rs) 按 `CustomParams` 下标取键（`WCP0` 至 `WCP7`），在 `parameters` 中填写对应字节的值，范围为 0–255。仅影响该投影、任务副本和现有 WCM2 联机资料。`params_for_instance` 仍读取装备箱实例。其他键继续使用 `parameter` 本机查询。
+
+[`Hunter::weapon_attack()`](../src/hunter.rs) 从当前 `cEquip + 24` 的武器记录调用 GU `0xDB7E0`，返回武器自身的攻击力。需要计入猎人增益时用 `Hunter::attack_power()`。
+
 `Loadout.skills` 对应 GU 装备表的 20 个原生技能编号位，0 表示空位。提供方自行结算的属性和通过 `Modifiers` 提交的参数不占这些位置。
 
 `Loadout.events` 可按需启用以下能力。

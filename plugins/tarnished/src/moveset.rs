@@ -48,7 +48,7 @@ pub struct Timeline {
 pub struct Hit {
     pub frames: (u16, u16),
     pub group: u8,
-    /// Hemorrhage buildup MV in percent of `floor(level_base_attack / 10)` (`0` = no bleed).
+    /// Hemorrhage buildup as a percentage of the weapon's bleed base (zero disables it).
     pub bleed: u16,
     pub damage: Damage,
 }

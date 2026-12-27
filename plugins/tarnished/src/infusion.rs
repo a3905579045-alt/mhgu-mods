@@ -1,5 +1,5 @@
 //! Tarnished weapon infusions (质变): physical, Magic (art gauge boost), and MHGU native elements/statuses.
-use crate::ash::WeaponCategory;
+use crate::armament::{INFUSION_BYTE, WeaponCategory};
 use core::ffi::CStr;
 use mhgu_sdk::weapon::{
     Element,
@@ -24,7 +24,7 @@ pub const BLAST_ID: u8 = 13;
 #[derive(Clone, Copy)]
 pub struct Infusion {
     pub id: u8,
-    pub name: &'static CStr,
+    pub name: &'static str,
     pub option_label: &'static CStr,
     /// Attack multiplier in percent (100 = unchanged). Rounded to nearest 5.
     pub attack_pct: u16,
@@ -42,7 +42,7 @@ pub struct Infusion {
 
 pub static STANDARD: Infusion = Infusion {
     id: STANDARD_ID,
-    name: c"标准",
+    name: "标准",
     option_label: c"解除质变（标准）",
     attack_pct: 100,
     affinity_delta: 0,
@@ -57,7 +57,7 @@ pub static STANDARD: Infusion = Infusion {
 pub static INFUSIONS: &[Infusion] = &[
     Infusion {
         id: HEAVY_ID,
-        name: c"厚重",
+        name: "厚重",
         option_label: c"质变：厚重",
         attack_pct: 115,
         affinity_delta: -10,
@@ -70,7 +70,7 @@ pub static INFUSIONS: &[Infusion] = &[
     },
     Infusion {
         id: KEEN_ID,
-        name: c"锋利",
+        name: "锋利",
         option_label: c"质变：锋利",
         attack_pct: 88,
         affinity_delta: 30,
@@ -83,7 +83,7 @@ pub static INFUSIONS: &[Infusion] = &[
     },
     Infusion {
         id: QUALITY_ID,
-        name: c"优质",
+        name: "优质",
         option_label: c"质变：优质",
         attack_pct: 93,
         affinity_delta: 10,
@@ -96,7 +96,7 @@ pub static INFUSIONS: &[Infusion] = &[
     },
     Infusion {
         id: MAGIC_ID,
-        name: c"魔力",
+        name: "魔力",
         option_label: c"质变：魔力",
         attack_pct: 97,
         affinity_delta: 5,
@@ -109,7 +109,7 @@ pub static INFUSIONS: &[Infusion] = &[
     },
     Infusion {
         id: FIRE_ID,
-        name: c"火",
+        name: "火",
         option_label: c"质变：火",
         attack_pct: 90,
         affinity_delta: 0,
@@ -122,7 +122,7 @@ pub static INFUSIONS: &[Infusion] = &[
     },
     Infusion {
         id: WATER_ID,
-        name: c"水",
+        name: "水",
         option_label: c"质变：水",
         attack_pct: 90,
         affinity_delta: 0,
@@ -135,7 +135,7 @@ pub static INFUSIONS: &[Infusion] = &[
     },
     Infusion {
         id: THUNDER_ID,
-        name: c"雷",
+        name: "雷",
         option_label: c"质变：雷",
         attack_pct: 90,
         affinity_delta: 0,
@@ -148,7 +148,7 @@ pub static INFUSIONS: &[Infusion] = &[
     },
     Infusion {
         id: ICE_ID,
-        name: c"冰",
+        name: "冰",
         option_label: c"质变：冰",
         attack_pct: 90,
         affinity_delta: 0,
@@ -161,7 +161,7 @@ pub static INFUSIONS: &[Infusion] = &[
     },
     Infusion {
         id: DRAGON_ID,
-        name: c"龙",
+        name: "龙",
         option_label: c"质变：龙",
         attack_pct: 90,
         affinity_delta: 0,
@@ -174,7 +174,7 @@ pub static INFUSIONS: &[Infusion] = &[
     },
     Infusion {
         id: POISON_ID,
-        name: c"毒",
+        name: "毒",
         option_label: c"质变：毒",
         attack_pct: 90,
         affinity_delta: 0,
@@ -187,7 +187,7 @@ pub static INFUSIONS: &[Infusion] = &[
     },
     Infusion {
         id: PARALYSIS_ID,
-        name: c"麻痹",
+        name: "麻痹",
         option_label: c"质变：麻痹",
         attack_pct: 85,
         affinity_delta: 0,
@@ -200,7 +200,7 @@ pub static INFUSIONS: &[Infusion] = &[
     },
     Infusion {
         id: SLEEP_ID,
-        name: c"睡眠",
+        name: "睡眠",
         option_label: c"质变：睡眠",
         attack_pct: 85,
         affinity_delta: 0,
@@ -213,7 +213,7 @@ pub static INFUSIONS: &[Infusion] = &[
     },
     Infusion {
         id: BLAST_ID,
-        name: c"爆破",
+        name: "爆破",
         option_label: c"质变：爆破",
         attack_pct: 90,
         affinity_delta: 0,
@@ -226,21 +226,20 @@ pub static INFUSIONS: &[Infusion] = &[
     },
 ];
 
-pub const fn decode_id(params: CustomParams) -> u8 {
-    params[2]
-}
-
 pub const fn with_infusion(mut params: CustomParams, id: u8) -> CustomParams {
-    params[2] = id;
+    params[INFUSION_BYTE] = id;
     params
 }
 
 pub fn resolve(params: CustomParams) -> &'static Infusion {
-    let id = decode_id(params);
-    if id == STANDARD_ID {
-        return &STANDARD;
-    }
-    INFUSIONS.iter().find(|inf| inf.id == id).unwrap_or(&STANDARD)
+    by_id(params[INFUSION_BYTE])
+}
+
+pub fn by_id(id: u8) -> &'static Infusion {
+    INFUSIONS
+        .iter()
+        .find(|inf| inf.id == id)
+        .unwrap_or(&STANDARD)
 }
 
 fn is_heavy_category(category: WeaponCategory) -> bool {
@@ -257,8 +256,14 @@ fn is_heavy_category(category: WeaponCategory) -> bool {
     )
 }
 
-fn round_to_5(value: i32) -> i16 {
-    ((((value.max(0)) + 2) / 5) * 5).min(i16::MAX as i32) as i16
+impl Infusion {
+    pub fn attack(&self, base: i16) -> i16 {
+        if self.id == STANDARD_ID {
+            return base;
+        }
+        let scaled = (i32::from(base.max(0)) * i32::from(self.attack_pct) + 50) / 100;
+        (((scaled + 2) / 5) * 5).min(i32::from(i16::MAX)) as i16
+    }
 }
 
 pub fn apply(category: WeaponCategory, infusion: &Infusion, stats: &mut EffectiveWeaponStats) {
@@ -266,10 +271,9 @@ pub fn apply(category: WeaponCategory, infusion: &Infusion, stats: &mut Effectiv
         return;
     }
     let base_attack = i32::from(stats.attack.max(0));
-    let scaled_attack = (base_attack * i32::from(infusion.attack_pct) + 50) / 100;
-    stats.attack = round_to_5(scaled_attack);
-    stats.affinity = (i16::from(stats.affinity) + i16::from(infusion.affinity_delta))
-        .clamp(-100, 100) as i8;
+    stats.attack = infusion.attack(stats.attack);
+    stats.affinity =
+        (i16::from(stats.affinity) + i16::from(infusion.affinity_delta)).clamp(-100, 100) as i8;
     stats.sharpness_level =
         (i16::from(stats.sharpness_level) + i16::from(infusion.sharpness_delta)).clamp(0, 12) as u8;
     stats.slots = (i16::from(stats.slots) + i16::from(infusion.slots_delta)).clamp(0, 3) as u8;

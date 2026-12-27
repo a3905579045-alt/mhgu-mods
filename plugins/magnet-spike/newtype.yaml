@@ -1,0 +1,103 @@
+manifest: {namespace: magnet-spike, version: 1}
+definitions:
+  groups:
+    magnet_spike_trial: {name: 试作型磁斩锤－α, order: 4097}
+
+  equipment:
+    magnet_spike_trial_1:
+      group: magnet_spike_trial
+      slot: weapon
+      name: 试作型磁斩锤－αⅠ
+      rarity: 1
+      model: {registered: true, kind: 16, row: 4097}
+      stats: {attack: 100}
+      features: {"melee:sharpness": {curve: 12, level: 0}}
+
+    magnet_spike_trial_2:
+      group: magnet_spike_trial
+      slot: weapon
+      name: 试作型磁斩锤－αⅡ
+      rarity: 2
+      model: {registered: true, kind: 16, row: 4097, variant: 1}
+      stats: {attack: 110}
+      features: {"melee:sharpness": {curve: 17, level: 5}}
+
+    magnet_spike_trial_3:
+      group: magnet_spike_trial
+      slot: weapon
+      name: 试作型磁斩锤－αⅢ
+      rarity: 3
+      model: {registered: true, kind: 16, row: 4097, variant: 2}
+      stats: {attack: 140, sockets: {1: 1}}
+      features: {"melee:sharpness": {curve: 13, level: 7}}
+
+    magnet_spike_trial_4:
+      group: magnet_spike_trial
+      slot: weapon
+      name: 试作型磁斩锤－αⅣ
+      rarity: 5
+      model: {registered: true, kind: 16, row: 4097, variant: 3}
+      stats: {attack: 170, sockets: {1: 2}}
+      features: {"melee:sharpness": {curve: 16, level: 9}}
+
+    magnet_spike_trial_5:
+      group: magnet_spike_trial
+      slot: weapon
+      name: 试作型磁斩锤－αⅤ
+      rarity: 7
+      model: {registered: true, kind: 16, row: 4097, variant: 4}
+      stats: {attack: 210, sockets: {1: 2}}
+      features: {"melee:sharpness": {curve: 18, level: 9}}
+
+    magnet_spike_trial_6:
+      group: magnet_spike_trial
+      slot: weapon
+      name: 试作型磁斩锤－αⅥ
+      rarity: 8
+      model: {registered: true, kind: 16, row: 4097, variant: 5}
+      stats: {attack: 245, sockets: {1: 2, 2: 1}}
+      features: {"melee:sharpness": {curve: 68, level: 9}}
+
+    magnet_spike_trial_7:
+      group: magnet_spike_trial
+      slot: weapon
+      name: 试作型磁斩锤－αⅦ
+      rarity: 9
+      model: {registered: true, kind: 16, row: 4097, variant: 6}
+      stats: {attack: 280, sockets: {1: 3, 2: 1}}
+      features: {"melee:sharpness": {curve: 14, level: 10}}
+
+    magnet_spike_trial_8:
+      group: magnet_spike_trial
+      slot: weapon
+      name: 试作型磁斩锤－αⅧ
+      rarity: 10
+      model: {registered: true, kind: 16, row: 4097, variant: 7}
+      stats: {attack: 320, sockets: {1: 4, 2: 2, 3: 1}}
+      features: {"melee:sharpness": {curve: 129, level: 10}}
+
+  recipes:
+    make_magnet_spike_trial_1:
+      cost: {money: 1500, materials: {318: 5, 321: 3, 324: 1}}
+      product: {kind: craft, equipment: magnet_spike_trial_1}
+    derive_magnet_spike_trial_2:
+      cost: {money: 2400, materials: {323: 3, 320: 4, 463: 2}}
+      product: {kind: derive, from: magnet_spike_trial_1, into: magnet_spike_trial_2}
+    derive_magnet_spike_trial_3:
+      cost: {money: 5400, materials: {325: 4, 1241: 2, 1252: 2}}
+      product: {kind: derive, from: magnet_spike_trial_2, into: magnet_spike_trial_3}
+    derive_magnet_spike_trial_4:
+      cost: {money: 12000, materials: {334: 3, 332: 2, 464: 2, 329: 4}}
+      product: {kind: derive, from: magnet_spike_trial_3, into: magnet_spike_trial_4}
+    derive_magnet_spike_trial_5:
+      cost: {money: 24000, materials: {1540: 3, 1253: 3, 1258: 2, 440: 1}}
+      product: {kind: derive, from: magnet_spike_trial_4, into: magnet_spike_trial_5}
+    derive_magnet_spike_trial_6:
+      cost: {money: 36000, materials: {330: 5, 333: 2, 916: 3, 416: 2}}
+      product: {kind: derive, from: magnet_spike_trial_5, into: magnet_spike_trial_6}
+    derive_magnet_spike_trial_7:
+      cost: {money: 54000, materials: {331: 4, 338: 2, 1254: 3, 1243: 4}}
+      product: {kind: derive, from: magnet_spike_trial_6, into: magnet_spike_trial_7}
+    derive_magnet_spike_trial_8:
+      cost: {money: 75000, materials: {1538: 4, 1545: 2, 1259: 2, 444: 1}}
+      product: {kind: derive, from: magnet_spike_trial_7, into: magnet_spike_trial_8}

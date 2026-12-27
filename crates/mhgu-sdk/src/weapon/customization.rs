@@ -6,6 +6,12 @@ use core::ffi::c_char;
 pub const MAX_PARAMS: usize = 8;
 pub type CustomParams = [u8; MAX_PARAMS];
 
+/// A private weapon projection can publish individual bytes to the actor and party.
+/// Index this table with the same offsets used in `CustomParams`.
+pub const PROJECTION_KEYS: [[u8; 4]; MAX_PARAMS] = [
+    *b"WCP0", *b"WCP1", *b"WCP2", *b"WCP3", *b"WCP4", *b"WCP5", *b"WCP6", *b"WCP7",
+];
+
 /// Maximum number of smithy customization rows queried per independent weapon.
 pub const MAX_OPTIONS: usize = 32;
 

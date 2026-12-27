@@ -1,7 +1,7 @@
 //! 尸山血海的双手共持刀招式、1.0x 原速动作与战技「尸横遍野」（三段血刃连斩）。
-//! 伤害为纯物理斩击，所有命中均按武器基础攻击力 / 10 累积出血异常。
+//! 刀刃与血刃共用出血基础值，各段积蓄倍率由命中数据提供。
 use crate::{
-    ash::{LIONS_CLAW_ID, WeaponCategory},
+    armament::{self, LIONS_CLAW_ID},
     equipment::Set,
     media::Media,
     moveset::{Charge, Cue, Damage, Graph, Hit, Key::*, Links, Move, Timeline, Transfer},
@@ -42,9 +42,7 @@ const fn arc(frames: (u16, u16), motion: u16, bleed: u16) -> Hit {
 }
 
 pub static SET: Set = Set {
-    name: c"rivers",
-    category: WeaponCategory::Katana,
-    bleed: true,
+    armament: &armament::RIVERS,
     graph: Graph {
         idle: IDLE,
         walk: WALK,

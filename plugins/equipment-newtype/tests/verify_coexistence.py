@@ -4,8 +4,8 @@ import argparse
 import json
 
 from verify_newtype import (
-    A, B, DOWN, FILE, L, RIGHT, ROOT, SDK_FILE, X, Replay, choose, enter_quest, start_ui,
-    step, unpack,
+    A, B, DOWN, FILE, L, PLAYER, RIGHT, ROOT, SDK_FILE, X, Replay, choose, enter_quest,
+    focus, start_ui, step, unpack,
 )
 from verify_hunter_party import Party, vts
 from verify_style import api_for, character_save
@@ -122,6 +122,70 @@ def verify_tarnished(image):
     print("Tarnished: V3 skill retained across private switch, save and return")
 
 
+def verify_trials(image):
+    """Forge each shipped trial with its plugin alone and show it to a Classic peer."""
+    from inspect_room_profile import Endpoint, roster
+    from pack_source import read_pack
+    from panel_cases import LEFT, install_localized_tables
+
+    rx = Endpoint(image, ["tonfa", "magnet-spike", "sdk", "plugin"], fixtures=False, weapons=False)
+    frame, _ = roster(rx)
+    for slug, label, row in (("tonfa", "穿龙棍", 4353), ("magnet-spike", "磁斩锤", 4097)):
+        folder = ROOT / "plugins" / slug
+        weapons = json.loads((folder / "equipment.json").read_bytes())["equipments"]
+        levels = next(w["levels"] for w in weapons if w["id"] == row)
+        pack = read_pack(folder / "newtype.yaml")["definitions"]
+        nodes = sorted(pack["equipment"].items(), key=lambda pair: pair[1]["model"].get("variant", 0))
+        costs = {}
+        for recipe in pack["recipes"].values():
+            product = recipe["product"]
+            costs[product.get("equipment") or product["into"]] = recipe["cost"]
+        assert len(nodes) == len(costs) == len(levels) == 8
+
+        tx = Endpoint(image, ["sdk", "plugin", slug], fixtures=False, weapons=False)
+        g = tx.g
+        install_localized_tables(g)
+        g.equip_file("bherna_great_sword")
+        records = g.get(g.get(g.get(0x18583A8) + 28) + 108)
+        balance = sum(cost["money"] for cost in costs.values())
+        g.put(PLAYER + 36, balance)
+        step(g, 0, L, L)
+        for i, ((key, node), level) in enumerate(zip(nodes, levels)):
+            cost = costs[key]
+            assert node["model"]["row"] == row
+            assert len(node["stats"].get("sockets", {})) == level["slots"]
+            assert node["features"]["melee:sharpness"]["curve"] == level["sharpness_type"]
+            for j, (item, qty) in enumerate(cost["materials"].items()):
+                g.cpu.mem_write(records + 56 * item + 14, b"\x63")
+                g.put(g.chest + 26 + j * 4, item | qty << 16)
+            if i < 2:
+                rows = choose(g, "生产武器", label)
+            if i:
+                rows = step(g, RIGHT)
+            assert node["name"] in rows and str(level["attack"]) in rows, rows
+            step(g, A, A)
+            balance -= cost["money"]
+            assert g.get(PLAYER + 36) == balance
+            assert all(not g.run(0x54FE8C, item) for item in cost["materials"])
+            if not i:
+                step(g, LEFT, A, B, B)  # Equip immediately and reopen the tree.
+            record = g.get(g.actor + 5060) + 24
+            assert g.run(0xDB7E0, record) == g.snapshot()[-3] == level["attack"]
+            assert g.run(0xDB900, record) == level["sharpness_level"]
+            rx.receive(tx.send(), transport=True)
+            assert rx.g.run(0xDB028, rx.room() + 24) == i + 1
+            assert rx.g.run(0xDB7E0, rx.room() + 24) == level["attack"]
+        g.save()
+        saved = unpack(g.files[FILE])
+        assert saved["version"] == 1 and saved["next_id"] == 3
+        assert saved["instances"][1] == dict(id=2, equipment=key)
+        g.select()
+        assert g.snapshot()[-3] == level["attack"] and rx.g.snapshot()[1] == 0
+        assert node["name"] in frame()
+        assert {"Lv.4", "Lv.2", "Lv.1"} <= set(frame(LEFT))
+        print(label, "direct forge, seven derivations, costs, Classic peer and v1 reload passed")
+
+
 def verify_load_orders(image, tarnished):
     from verify_weapon_styles import CASES
 
@@ -141,15 +205,27 @@ def verify_load_orders(image, tarnished):
         initial = g.snapshot()[3:]
         assert initial == (1, 2, 3, 4, 5, 6, 0, 60, 10, 0)
         step(g, L, L)
-        first = choose(g, "生产武器")
-        second = step(g, RIGHT)
-        assert "< 2/2 >" in second, second
+        categories = set(choose(g, "生产武器"))
+        categories.update(step(g, RIGHT))
+        categories.update(step(g, RIGHT))
         assert {
             "大剑", "太刀", "片手剑", "双剑", "大锤", "狩猎笛", "长枪",
             "铳枪", "斩斧", "盾斧", "操虫棍", "轻弩", "重弩", "弓",
-        } <= set(first + second)
+            "磁斩锤", "穿龙棍",
+        } <= categories, categories
+        assert "爆速斧" not in categories
+        for kind, first in (("磁斩锤", "试作型磁斩锤－αⅠ"), ("穿龙棍", "试作型穿龙棍Ⅰ")):
+            focus(g, kind)
+            offers = g.draw_ui()
+            assert first in offers and not any("死兆" in t or "幻影神威" in t for t in offers), offers
+        assert ("褪色者" in categories) == tarnished
+        if tarnished:
+            focus(g, "褪色者")
+            assert {"碎星大剑Ⅰ", "遗迹大剑Ⅰ", "尸山血海Ⅰ"} <= set(g.draw_ui())
         step(g, B)
-        assert {"操虫棍", "轻弩", "重弩"} <= set(choose(g, "装备客制"))
+        tuning = set(choose(g, "装备客制"))
+        assert {"操虫棍", "轻弩", "重弩"} <= tuning
+        assert tuning.isdisjoint({"磁斩锤", "穿龙棍", "爆速斧"})
         step(g, B, B)
         g.save()
         saved = unpack(g.files[FILE])
@@ -171,4 +247,5 @@ if __name__ == "__main__":
     if args.tarnished:
         verify_tarnished(image)
     if args.all_weapons:
+        verify_trials(image)
         verify_load_orders(image, args.tarnished)

@@ -10,7 +10,7 @@ pub(super) fn available(piece: &Definition) -> bool {
         if piece.slot.is_armor() {
             crate::game::fits_hunter(m)
         } else {
-            !m.registered || host::registered(m.kind, m.row, 0).is_some()
+            !m.registered || crate::game::registered_slots(m).is_some()
         }
     })
 }

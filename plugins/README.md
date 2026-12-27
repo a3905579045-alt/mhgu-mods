@@ -33,7 +33,7 @@
 | [磁斩锤](magnet-spike/README.md) | 13 · `w13.mot`、`w13w.mot` | 16 | 16 | [战斗入口](magnet-spike/docs/battle.md) · [验收](magnet-spike/docs/validation.md) · [故障](magnet-spike/docs/troubleshooting.md) |
 | [穿龙棍](tonfa/README.md) | 11 · `w11goku.mot` | 17 | 17 | [空中派生与龙气](tonfa/docs/implementation.md) · [故障](tonfa/docs/troubleshooting.md) |
 | [爆速斧](accel-axe/README.md) | MHXR · `mot_w15`、`mot_wg15` | 18 | 18 | [接入与验收](accel-axe/docs/implementation.md) · [动作值](accel-axe/docs/moves.md) |
-| [褪色者](tarnished/README.md) | 碎星大剑、遗迹大剑 · 本篇玩家动作、重力波与战灰 | 100 | 100 | [装备词条与派生](tarnished/docs/implementation.md) |
+| [褪色者](tarnished/README.md) | 碎星大剑、遗迹大剑、尸山血海 · Classic 与 [Newtype](tarnished/README.md#newtype-生产与派生) | 100 | 100 | [装备词条与派生](tarnished/docs/implementation.md) |
 
 爆速斧使用独立的 [MHXR 装备控制器组](../crates/mhxr-sdk/README.md)，和八把边境武器共用同一份 GU 运行时。
 
@@ -43,7 +43,7 @@
 
 六种极之型、磁斩锤、穿龙棍和爆速斧在斜坡上冲刺和刹停时保持直立，转入攻击后按原有招式规则随坡调整。见[坡面姿态回放](mhgu-sdk-runtime/tests/verify_slope.py)。
 
-磁斩锤、穿龙棍、爆速斧和褪色者使用独立装备。先通过商店或工房取得武器，再在「装备管理」中换装。存档与换装问题见[运行时说明](mhgu-sdk-runtime/docs/equipment.md#角色存档)。
+Classic 中的磁斩锤、穿龙棍、爆速斧和褪色者使用独立装备。先通过商店或工房取得武器，再在「装备管理」中换装。Newtype 工房可生产和派生[试作型磁斩锤－α](magnet-spike/README.md#newtype-生产与派生)、[试作型穿龙棍](tonfa/README.md#newtype-生产与派生)与[褪色者的三把武器](tarnished/README.md#newtype-生产与派生)。存档与换装问题见[运行时说明](mhgu-sdk-runtime/docs/equipment.md#角色存档)。
 
 ## 怪物与地图
 

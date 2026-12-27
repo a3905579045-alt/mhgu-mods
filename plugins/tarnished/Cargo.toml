@@ -10,7 +10,14 @@ crate-type = ["cdylib"]
 doctest = false
 
 [dependencies]
+equipment-newtype-api = { path = "../../crates/equipment-newtype-api" }
 mhgu-forge = "1.5.0"
 mhgu-sdk = { path = "../../crates/mhgu-sdk" }
 mhgu-utilities-api = { path = "../../crates/mhgu-utilities-api" }
 libm = "0.2"
+
+[build-dependencies]
+equipment-newtype-core = { path = "../../crates/equipment-newtype-core" }
+mhgu-sdk = { path = "../../crates/mhgu-sdk" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

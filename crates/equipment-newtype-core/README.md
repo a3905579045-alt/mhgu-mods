@@ -11,6 +11,7 @@
 - 装备与装饰品的 [`stats` 读写](src/content/base_stats.rs)共用[清单格式](../../docs/design/equipment-newtype.md#统一属性)，编译后统一为 `Stats`。普通孔按稳定编号填写 1–4 级，特殊范围、类别限制和预留孔使用 [`socket_rules`](../../docs/design/equipment-newtype.md#装饰品孔位)。[基础属性测试](tests/base_stats.rs)覆盖 YAML 清单编译、NTC v1 往返、孔位强化与客制。
 - [武器结算](src/weapon/mod.rs)只读取本体及当前候选的特性。每个功能模块定义 ID、字段范围、默认值、组合校验和结算类型。[模板入口](src/weapon/schema.rs)按 ID 选择适用的武器和字段，只为清单用到的内建特性建立模板。
 - `Weapon` 分开保存固有效果、锋利度、副手属性和扩展参数。`WeaponKind` 表示当前武器的专属数据，炮击、斧瓶、旋律、猎虫、弓和弩炮各有自己的字段。主手属性仍来自 `Stats`。例如[弩炮](src/weapon/bowgun.rs)用空槽、已配置但未解锁、可用三种状态保留弹仓信息。显示与 GU 写入见[插件的同名模块](../../plugins/equipment-newtype/src/features/bowgun.rs)，字段与客制示例见[武器配置](../../plugins/equipment-newtype/weapons.md)。
+- [单件结算](src/content.rs)先应用实例操作和客制。各[特性](src/feature.rs)读取自己的当前参数，需要改动面板时返回 `Modifier`，由核心合并结算。编译结果留在装备目录，单件面板与联机快照只携带当前参数和结算值。枚举的 `Override` 使用零基下标，快照保留名称。注册武器的 `model.variant` 仅指定 SDK 源行。
 - [数值](src/stat.rs)按阶段分组。先加算，合并有理数倍率后向零取整，再加算。显式覆盖和删除互斥，技能和孔位只允许合法操作。具体顺序与改版示例见[流程测试](tests/flow.rs)。
 - [配装](src/loadout.rs)只计算穿戴实例及请求查看的面板。每个会话缓存至多 128 个单件面板，按实例 ID、定义、防具强化等级、实际词条和 `tuning` 区分。所有客制按组名保存有效操作，省略组名时归入 `default`。撤销时仅移除对应键。单件面板缓存结算后的武器，整套配装有技能或效果改动武器特性时才重新解析。镶嵌和幻化独立处理。[战斗](src/battle.rs)预先计算持刀与收刀属性，按事件索引派发。
 - [角色会话](src/session.rs)的预览只保存本次修改。确认时核对会话令牌、场景、进度和库存。由 `World` 负责 GU 模型、狩技、扣料和失败恢复。取消、切换角色或场景变更会使旧令牌失效。

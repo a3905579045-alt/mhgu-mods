@@ -9,16 +9,24 @@
 ```json
 {
   "traits": [
-    { "template": "tarnished:moveset", "params": { "set": "starscourge", "category": "colossal_sword" } }
+    { "template": "tarnished:moveset", "params": { "set": "starscourge" } }
   ]
 }
 ```
 
-遗迹大剑（`"set": "ruins"`, `"category": "colossal_sword"`）与尸山血海（`"set": "rivers"`, `"category": "katana"`）在同一武器类型下分别绑定动作集。遗迹大剑省略 `offhand_model`，尸山血海用这个位置加载刀鞘。
+遗迹大剑用 `"set": "ruins"`，尸山血海用 `"set": "rivers"`。[动作集资料](../src/armament.rs)集中定义默认武器类别、专属战技名和出血归属。Classic 和 Newtype 都按这份资料识别武器，只有需要覆盖默认类别的装备才填写 `category`。遗迹大剑省略 `offhand_model`，尸山血海用这个位置加载刀鞘。
 
 [装备绑定](../src/equipment.rs)先登记词条模板，再登记武器。模板按 `set` 解析到常驻动作集，并按可选 `category`（省略时取动作集默认类型）解析 `WeaponCategory`，未知名称返回空句柄。战斗读实际武器槽，模型挂点读展示槽。两者都核对武器类型，再用完整装备目标查词条。没有匹配词条时不接受私有动作。换到另一个装备 ID 会清除预输入、命中和特效，即使两把武器共用动作集。
 
-[战灰、质变与面板提供者](../src/ash.rs)及[质变表](../src/infusion.rs)通过 `mhgu_sdk::weapon::customization::bind` 注册到 `mhgu::WeaponCustomizationV2`（`WCM2`）。逐实例 8 字节 `WeaponParameters::Custom` 按 `[ash_lo, ash_hi, infusion_id, 0, 0, 0, 0, 0]` 编码战灰编号（小端 `u16`）与质变编号（`u8`，`0` 为标准、`1..=13` 依次为厚重/锋利/优质/魔力/火/水/雷/冰/龙/毒/麻痹/睡眠/爆破），两者正交存储并随角色存档 V3 及联机房间包 `WCM2` 载荷同步。`resolve_stats` 按武器类别和当前质变覆写攻击（5 的倍数取整）、会心、斩味等级、孔数与 GU 原生主属性/异常；武器详情页第 1 页（组 2 控件 39/40 与 50/51）使用四槽环形缓冲输出 `武器类型`（质变后合并为 `<类型>｜质变：<名>`）与 `战灰`，确保主/对比双栏查询互不覆盖并正确高亮，第 5 页说明列出武器类型、质变（魔力附注狩技积攒 ×1.2）、尸山血海固有出血基础值（取原始标准等级攻击 `/ 10`）与战灰。工房「装备强化」通过 `CustomizationOption::section` 声明「战灰」和「质变」两组，与「强化武器」并列。战灰组只列出兼容选项，已绑定时可卸下。质变组单独分页展示 13 项非标准质变，已质变时追加「解除质变（标准）」。降孔导致已镶嵌珠子超槽时由运行时自动校验道具箱空位并在确认后退珠。魔力质变（ID `4`）通过 `tarnished:moveset` 词条的 `on_art_gauge` 回调在 `params_for_actor` 命中魔力质变时将命中与炼金狩技槽倍率乘以 `1.2`。
+[战灰、质变与面板提供者](../src/ash.rs)及[质变表](../src/infusion.rs)通过 `mhgu_sdk::weapon::customization::bind` 注册到 `mhgu::WeaponCustomizationV2`（`WCM2`）。Classic 逐实例 8 字节 `WeaponParameters::Custom` 按 `[ash_lo, ash_hi, infusion_id, 0, 0, 0, 0, 0]` 编码战灰编号（小端 `u16`）与质变编号（`u8`，`0` 为标准、`1..=13` 依次为厚重/锋利/优质/魔力/火/水/雷/冰/龙/毒/麻痹/睡眠/爆破），两者正交存储并随角色存档 V3 及联机房间包 `WCM2` 载荷同步。`resolve_stats` 按武器类别和当前质变覆写攻击（5 的倍数取整）、会心、斩味等级、孔数与 GU 原生主属性/异常；武器详情页第 1 页（组 2 控件 39/40 与 50/51）使用四槽环形缓冲输出 `武器类型`（质变后合并为 `<类型>｜质变：<名>`）与 `战灰`，确保主/对比双栏查询互不覆盖并正确高亮，第 5 页说明列出武器类型、质变（魔力附注狩技积攒 ×1.2）、尸山血海固有出血基础值（取原始标准等级攻击 `/ 10`）与战灰。工房「装备强化」通过 `CustomizationOption::section` 声明「战灰」和「质变」两组，与「强化武器」并列。战灰组只列出兼容选项，已绑定时可卸下。质变组单独分页展示 13 项非标准质变，已质变时追加「解除质变（标准）」。降孔导致已镶嵌珠子超槽时由运行时自动校验道具箱空位并在确认后退珠。魔力质变（ID `4`）通过 `tarnished:moveset` 词条的 `on_art_gauge` 回调在 `params_for_actor` 命中魔力质变时将命中与炼金狩技槽倍率乘以 `1.2`。
+
+### Newtype v1
+
+[构建脚本](../build/newtype.rs)从 [SDK 装备表](../equipment.json)取名称、装备编号、武器类型、八行标准攻击、斩味和孔数，从 [YAML](../newtype.yaml)取直接生产与派生配方。武器特性和客制模板随清单编译生成。三个分组各有八个独立节点。节点 ID 为 `er_<装备编号>_<序号>`，对应的 `model.variant` 为 SDK 的零基行号。它只用于选取注册武器的源行和同步身份。游戏读入嵌在插件里的 NTC v1，实例只记当前节点和客制选择，不保存武器等级。
+
+- 两个工房共用[战灰](../src/armament.rs)和[质变](../src/infusion.rs)规则。构建时，`weapon_feature` 逐节点调用 `infusion::apply`，把属性、孔位和斩味变更绑定到 `tarnished:weapon` 自己的 `infusion` 参数。战灰参数只选择动作。实例在 `er_ash` 和 `er_infusion` 中分别保存选择，派生后采用目标节点的效果。缩孔退珠由 Newtype 的交易预览和确认处理。
+- `tarnished:weapon` 把战灰与质变的枚举下标导出为 `WCP0`、`WCP2`。目前战灰只有 0 和 1，高字节保持 0。只有尸山血海的八个节点带 `tarnished:bleed`，导出布尔量 `WCP3`。[共用字节下标](../src/armament.rs)按 SDK 的 `PROJECTION_KEYS` 映射到参数键。武器参数随 WCM2 进入房间和任务副本，不改 Classic 箱内实例。动作、战灰、魔力质变与血爆复用现有入口。
+- [专属页](../src/newtype.rs)用当前候选或队友的单件属性及参数显示战技、战灰、质变和出血。只在 Newtype 提供者就绪时注册，缺少该插件时 Classic 仍可单独使用。
 
 [战斗输入](../src/controls.rs)只在当前武器绑定有效战灰时接管 ZR（`PadButton::Zr`，`0x800`）。收刀、持刀及连段派生均读取新按下的 ZR，保留 ZL 与道具栏优先级。特殊攻击键的两种布局均交给 GU。远端队友按收到的动作编号回放。
 
@@ -199,7 +207,7 @@ GU `9DB54` 按选中部位的眩晕系数处理 5 或 25 点基础积蓄。头�
 
 - **血刃判定**：尸横遍野的延伸血刃（`Damage::BloodArc`）经 [shock::spawn_strike](../src/shock.rs) 使用 `HitPolicy::world_strike` 与 `PartPriority::BestCut` 在猎人前方 `(0, 85, 145)` 处以半径 `144.69` 展开纯物理斩击球（HTS 组 1），与近身刀刃胶囊（组 0）拥有独立命中序号；两者均把 `Hit::bleed` 写入 `HitPolicy::group(group, bleed)` 的 `tag` 字段（碎星/遗迹为 `0`），使刀刃与血刃统一走斩击肉质、斩味、会心和出血通道。
 - **出血结算**（[bleed.rs](../src/bleed.rs)，完全位于 `plugins/tarnished` 内，不侵入 `mhgu-sdk`）：
-  - 在 `HitHooks::on_part`（仅 `contact.owned && contact.tag > 0`）读取攻击者当前装备等级基础攻击力 `EquipmentManager::weapons().level(id, level - 1).attack / 10`，并套用与 GU `0xe690c`、`0x176ad0` 一致的技能倍率：状态异常攻击 +2（技能 `78/270/288` → `1.20`）、+1（`79` → `1.10`）、-1（`80` → `0.90`）、猫饭特殊攻击术（`has_food_skill(6)` → `×1.125`），合并封顶 `1.25`；会心且带特殊会心（`148` && `affinity > 1.0`）独立 `×1.20`。`Rules::skill_applicable` 将技能 `78/79/80/148/270/288` 标记为生效。
+  - 在 `HitHooks::on_part`（仅 `contact.owned && contact.tag > 0`）按攻击者的装备计算出血基础值。Classic 读取标准行，Newtype 通过 `Hunter::weapon_attack()` 读质变后的武器攻击，均除以 10 向下取整。爆发另用 `Hunter::attack_power()`，包含猎人加成。Newtype 积蓄只取 `出血基础值 × contact.tag / 100` 的整数部分。Classic 积蓄继续套用与 GU `0xe690c`、`0x176ad0` 一致的技能倍率：状态异常攻击 +2（技能 `78/270/288` → `1.20`）、+1（`79` → `1.10`）、-1（`80` → `0.90`）、猫饭特殊攻击术（`has_food_skill(6)` → `×1.125`），合并封顶 `1.25`；会心且带特殊会心（`148` && `affinity > 1.0`）独立 `×1.20`。`Rules::skill_applicable` 将技能 `78/79/80/148/270/288` 标记为生效。
   - 按 `MonsterSpawn` 维护 10 槽状态：大怪阈值 `300 / +150 / cap 1200`，小怪（`kind & 0x1000 != 0`）减半 `150 / +75 / cap 600`；宽限 270 帧（4.5s）后按 `10/60` 每帧衰减；触发后进入 30 帧（0.5s）保护锁定。
   - `HitHooks::finish_pass` 在怪物控制端按 `floor(attack_power * 55 / 100) + min(floor(max_health * 25 / 1000), 350)` 构造 `DirectHit::new(...).mark_hit()`（来源 `DamageSource::new(b"ELDR", 1)`）并调用 `apply()`，由 GU `9D6F8`/`97DDC` 结算防御率、部位硬直与伤害事件，同时在命中点播放血爆 FXR（路由 2）与 `cs_main` 音效（槽 15），并通过 `remote::send_monster_state`（`SMST`）广播。非控制端在 `bleed::receive` 去重后同步累计触发次数、播放特效/音效并调用 `DirectHit::preview()` 显示防御率换算后的预估伤害。
   - 插件入口通过 `mhgu_utilities_api::damage_numbers::when_ready` 为 `(ELDR, 1)` 注册深红 `[220, 32, 52]`、120% 缩放、隐藏会心标与 `"出血"` 标签；未安装 `mhgu-utilities` 时无副作用。
@@ -268,7 +276,9 @@ GU `9DB54` 按选中部位的眩晕系数处理 5 或 25 点基础积蓄。头�
 ELDENRING_DAT="$(realpath "$ELDENRING_DAT")" cargo test --release --locked --manifest-path plugins/tarnished/assets/Cargo.toml retail_data3_player_paths -- --ignored
 ```
 
-按[构建说明](../README.md#构建与验收)生成成品。ARM 回放（`.venv/bin/python3 plugins/tarnished/tests/verify_port.py`）使用 `research/mhgu/main.elf`、SDK 和插件成品，核对：
+按[构建说明](../README.md#构建与验收)生成成品。装有 Newtype 时运行 [Newtype 回放](../tests/verify_newtype_weapons.py)，核对连续派生、客制和退珠、v1 读档、混队专页、出发后参数、魔力积累及出血。回放还检查三个动作集的 R 战技、ZR 战灰和卸下战灰后的原生按键。总攻 500、目标最大体力 8,000 时，尸山血海Ⅷ 标准、厚重、锋利在 100% 倍率下分别第 9、8、10 击触发，防御结算前伤害均为 475。
+
+原有 ARM 回放（`.venv/bin/python3 plugins/tarnished/tests/verify_port.py`）使用 `research/mhgu/main.elf`、SDK 和插件成品，核对：
 
 - 碎星双剑、遗迹单剑与尸山血海的网格/贴图尺寸、38+36+40 段男女动作槽、105 个 GU 粒子层（含地面高度与探地回退、环面方向和尺寸、剑身发光时长、双层穹顶、飞石和岩刺、紫电柱分格、血刃与出血爆发层及全部粒子网格的绑定栈恢复）与三套 `cs_main` 音库波形。
 - 三把武器的 ZR 战灰操作与旧特殊攻击键放行、九个耗耐动作在 30/60 Hz 下的扣费及 GU 自然回复、收招和中断后的恢复。
@@ -276,7 +286,7 @@ ELDENRING_DAT="$(realpath "$ELDENRING_DAT")" cargo test --release --locked --man
 - 三把武器的成品顶点与 HTS 覆盖、30/60 Hz 跨帧斩击、双剑同帧与错帧命中、尸横遍野六挥、超出刃长的空挥、停帧和命中去重。
 - 碎星大剑全套战斗：五招下砸的贴身命中、转向、左右手隔离与判定边界，持刀/收刀挂点、步幅与镜头相对 360° 翻滚、普通抗硬直与预输入边界、蓄力临界、30/60 Hz 唤星防御、追击第 59/62/64 帧的双剑判定、砸地声与冲击波时序，七层发射延迟、三份判定入队顺序与去重、冲击波位置与 `BestStun` 优先、大小怪物上下坡与跨坡顶吸引、跨帧移动、地形与控制权过滤、三种朝向下的环面法线与穹顶朝向、队友回放。
 - 遗迹大剑全套战斗：单剑持刀/收刀与拔刀攻击挂点、成品模型顶点与 HTS 覆盖、九招 30/60 Hz 跨帧判定与重复命中拦截、双手轻三段/重攻击/蹲刺/冲刺横扫、蓄力重攻击（七档距离验证贴身补判和独立命中，满蓄 43 帧，剑身 66 + 3 段贴地重力波 20% 固定伤害/15 眩晕）、崩坏波（150 耐力、无强霸体与无防御、下劈跨帧命中与中断、剑身 41 + 7 段贴地重力波 60% 固定伤害/25 眩晕、GU `16B15C` 单目标序号去重、释放后中断仍继续推进、上坡命中固定目标、跨坡顶下行、遇墙体或采样到断崖和缺口提前终止、八档攻击力缩放）、绑定狮子斩（槽 15/16、强霸体 `[0,77)`）及远端队友回放。
-- 尸山血海与出血系统：左腰刀鞘和右腕交接、1.1 倍持刀行走、1.0 倍原速双手轻三段/蹲刺/冲刺/重攻击/蓄力重攻击、尸横遍野三段连斩（90+110+80 耐力、刀刃 + `world_strike` `BestCut` 血刃双判定、血刃 FXR）、绑定狮子斩（槽 17/18、95 动作值、出血 130%、强霸体 `[0,97)`）、出血积蓄（等级攻击力 `/10` 成长、特攻 +1/+2/-1、猫饭特攻术合并 1.25 封顶、特殊会心独立 1.20、大怪 300/+150/1200 与小怪 150/+75/600 阈值、4.5s 宽限 + 10/s 衰减、0.5s 触发锁定、爆发公式 `floor(atk*0.55) + min(floor(max_hp*0.025), 350)`、防御率结算、非控制端 `SMST` 同步与 `preview` 展示、非出血武器零干扰）、技能生效回调 `skill_applicable`、详情页出血基础值显示及 `mhgu::DamageNumbersV1` 深红样式注册。
+- 尸山血海与出血系统：左腰刀鞘和右腕交接、1.1 倍持刀行走、1.0 倍原速双手轻三段/蹲刺/冲刺/重攻击/蓄力重攻击、尸横遍野三段连斩（90+110+80 耐力、刀刃 + `world_strike` `BestCut` 血刃双判定、血刃 FXR）、绑定狮子斩（槽 17/18、95 动作值、出血 130%、强霸体 `[0,97)`）、出血积蓄（Classic 按标准攻击力 `/10` 成长、特攻 +1/+2/-1、猫饭特攻术合并 1.25 封顶、特殊会心独立 1.20、大怪 300/+150/1200 与小怪 150/+75/600 阈值、4.5s 宽限 + 10/s 衰减、0.5s 触发锁定、爆发公式 `floor(atk*0.55) + min(floor(max_hp*0.025), 350)`、防御率结算、非控制端 `SMST` 同步与 `preview` 展示、非出血武器零干扰）、技能生效回调 `skill_applicable`、详情页出血基础值显示及 `mhgu::DamageNumbersV1` 深红样式注册。
 - 公共与扩展系统：两种加载顺序、四页手册、武器类型与详情面板、工房三武器列表与单/双剑预览、装备强化分组与跨页返回、战灰与 14 种质变正交切换（含 `WCM2` 全部数值/斩味/孔数/属性异常校验、满级入口、不兼容战灰过滤、降孔超槽返珠与箱满拦截、魔力质变狩技/炼金槽 `×1.2`、尸山血海质变保留固有出血、V2↔V3 存档往返及联机 `WCM2` 房间包收发与防篡改回退）、同类型热切换装与失效输入清理。
 
 已构建其余武器时可运行 `python3 plugins/tarnished/tests/verify_port.py --all-weapons`。额外检查多控制器混合加载和临时合包的归档顺序，不替换已有整合包。

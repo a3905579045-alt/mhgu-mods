@@ -102,10 +102,9 @@ fn validate_features(
             let Some(tag) = &config.parameter else {
                 continue;
             };
-            let value = feature.data[field]
-                .as_i64()
-                .and_then(|n| i32::try_from(n).ok())
-                .ok_or_else(|| format!("{key}.{field}: expected i32"))?;
+            let value = config
+                .integer(&feature.data[field])
+                .ok_or_else(|| format!("{key}.{field}: invalid weapon parameter"))?;
             if result.insert(tag.clone(), value).is_some() || result.len() > 8 {
                 return Err(format!("{key}: duplicate or excess parameter {tag}"));
             }

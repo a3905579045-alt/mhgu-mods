@@ -3,7 +3,7 @@ use crate::{
     Result,
     battle::{Effect, Source},
     character::{CAPACITY, Id, Instance, Slot},
-    feature::{Feature, FeatureTemplate},
+    feature::{Feature, FeatureDefinition, FeatureTemplate},
     stat::{Modifier, Operation, Stat, Stats, settle},
 };
 use alloc::{
@@ -26,6 +26,9 @@ pub struct Model {
     /// SDK weapon type and equipment ID, in a namespace separate from GU categories.
     #[serde(default)]
     pub registered: bool,
+    /// Source row within a registered SDK weapon, independent of the instance.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub variant: Option<u8>,
 }
 
 impl Model {
@@ -61,7 +64,7 @@ pub struct Equipment {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub socket_rules: BTreeMap<u16, SocketRule>,
     #[serde(default)]
-    pub features: Table<Feature>,
+    pub features: Table<FeatureDefinition>,
     #[serde(default)]
     pub effects: Vec<Effect>,
 }
@@ -215,7 +218,7 @@ impl Target {
                         Stat::Feature(path) => def
                             .features
                             .get(&path.feature)
-                            .is_some_and(|f| f.get(&path.path).is_some()),
+                            .is_some_and(|f| f.has(&path.path)),
                         _ => true,
                     })
                     && kind.is_none_or(|k| def.model.is_some_and(|model| model.kind == k))
@@ -367,10 +370,9 @@ impl Catalog {
                     }
                     return Err(format!("missing field {:?}", key.path));
                 };
-                let n = value
-                    .as_i64()
-                    .and_then(|v| i32::try_from(v).ok())
-                    .ok_or("expected integer field")?;
+                let n = field
+                    .integer(value)
+                    .ok_or("expected integer or enum field")?;
                 stats.insert(m.stat.clone(), n);
                 edits.insert(&m.stat, (key, field));
             }
@@ -435,16 +437,15 @@ impl Catalog {
 
     fn resolve_panel(&self, item: &Instance, linked: bool) -> Result<Panel> {
         let definition = self.definition(item)?;
+        let mut features = Table::new();
         for (name, feature) in &definition.features {
-            if self.template(name)?.version != feature.version {
-                return Err(format!("特性模板版本不符 {name}"));
-            }
+            features.insert(name.clone(), feature.params());
         }
         let mut panel = Panel {
             weapon: None,
             attack_bonus: 0,
             stats: definition.stats.clone(),
-            features: definition.features.clone(),
+            features,
         };
         if let Some(level @ 2..) = item.armor_level {
             let growth = definition
@@ -462,6 +463,18 @@ impl Catalog {
             }
         }
         self.apply(&mut panel.stats, &mut panel.features, all, false)?;
+        // Evaluate every feature before applying any of their outputs.
+        let mut selected = Vec::new();
+        for (name, feature) in &definition.features {
+            let template = self.template(name)?;
+            if template.version != feature.version {
+                return Err(format!("特性模板版本不符 {name}"));
+            }
+            feature.resolve(&panel.features[name], template, &mut selected)?;
+        }
+        if !selected.is_empty() {
+            self.apply(&mut panel.stats, &mut panel.features, selected, false)?;
+        }
         self.validate_stats(definition, &panel.stats, linked)?;
         if definition.slot == Slot::Weapon
             && let Some(model) = definition.model
@@ -570,22 +583,7 @@ impl Catalog {
     pub(crate) fn validate_definitions(&mut self, linked: bool) -> Result<()> {
         self.validate_migrations()?;
         for (name, template) in &self.templates {
-            if !name.contains(':')
-                || template.version == 0
-                || template.fields.contains_key("version")
-            {
-                return Err(format!("invalid feature template {name}"));
-            }
-            for (key, field) in &template.fields {
-                if let Some(tag) = &field.parameter
-                    && (template.registered_kind.is_none()
-                        || tag.len() != 4
-                        || !tag.bytes().all(|b| b.is_ascii_graphic())
-                        || !matches!(field.kind, crate::feature::FieldKind::Int { .. }))
-                {
-                    return Err(format!("{name}.{key}: invalid registered weapon parameter"));
-                }
-            }
+            template.check(name)?;
         }
         if let Some(starter) = &self.starter {
             starter.validate(&self.equipment)?;
@@ -601,11 +599,13 @@ impl Catalog {
             if def.rarity.is_some_and(|n| !(1..=11).contains(&n)) {
                 return Err(format!("{id}: equipment rarity must be 1..=11"));
             }
-            if def
-                .model
-                .is_some_and(|m| m.registered && def.slot != Slot::Weapon)
-            {
-                return Err(format!("{id}: invalid model slot"));
+            if let Some(model) = def.model {
+                if model.registered && def.slot != Slot::Weapon {
+                    return Err(format!("{id}: invalid model slot"));
+                }
+                if model.variant.is_some() && !model.registered {
+                    return Err(format!("{id}: variant requires a registered weapon"));
+                }
             }
             for (name, feature) in &mut def.features {
                 if (def.slot != Slot::Weapon || def.model.is_none()) && crate::weapon::builtin(name)
@@ -626,7 +626,7 @@ impl Catalog {
                         return Err(format!("{id}: wrong weapon type for {name}"));
                     }
                     template
-                        .validate(feature)
+                        .validate_data(&mut feature.data, &mut |_, _| true)
                         .map_err(|e| format!("{id}.{name}: {e}"))?;
                 }
             }
@@ -663,6 +663,14 @@ impl Catalog {
                 }
                 self.resolve_panel(&item, linked)
                     .map_err(|e| format!("{id}: {e}"))?;
+            }
+            for (name, feature) in &def.features {
+                feature
+                    .check_variants(name, &def.features, |choice| {
+                        item.modifiers = alloc::vec![choice];
+                        self.resolve_panel(&item, linked).map(|_| ())
+                    })
+                    .map_err(|e| format!("{id}.{name}: {e}"))?;
             }
         }
         for (id, j) in &self.decorations {
