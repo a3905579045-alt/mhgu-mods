@@ -63,12 +63,6 @@ impl Data<'_> {
     fn worn(&self, slot: Slot) -> Option<&Definition> {
         self.equipment(*self.save()?.outfit.equipped.get(&slot)?)
     }
-    fn listed(&self, row: &Entry) -> Option<&Definition> {
-        if let Some(id) = row.gear {
-            return self.equipment(id);
-        }
-        craft(row, self.catalog).map(|(_, _, piece)| piece)
-    }
     fn jewel(&self, id: &str) -> Option<&Decoration> {
         self.catalog.decorations.get(id)
     }
@@ -166,12 +160,14 @@ fn smithy_skills(
     y
 }
 
-fn affordability() -> impl FnMut(&Recipe) -> bool {
-    let balance = host::balance();
-    let rank = host::progress();
+fn affordability(d: &Data) -> impl FnMut(&Recipe) -> bool {
+    let room = d.save().is_some_and(Save::has_equipment_space);
+    let mut wallet = None;
     let mut stock = BTreeMap::new();
     move |recipe| {
-        recipe.rank <= rank
+        let (balance, rank) = *wallet.get_or_insert_with(|| (host::balance(), host::progress()));
+        (room || !matches!(recipe.product, Product::Craft { .. }))
+            && recipe.rank <= rank
             && recipe.cost.money <= balance
             && recipe
                 .cost
@@ -517,7 +513,7 @@ impl Panels {
         c.hits.modal();
         c.fill(Rect(0, 60, 1280, 602), 0x8e090806);
         panel(c, Rect(366, 244, 548, 222));
-        c.label(Rect(391, 263, 498, 46), 24, GOLD, Center, title);
+        c.label(Rect(391, 263, 498, 46), 22, GOLD, Center, title);
         rule(c, 389, 317, 502);
         let lines = message.lines();
         let height = if lines.clone().count() > 1 { 28 } else { 60 };

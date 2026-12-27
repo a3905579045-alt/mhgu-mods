@@ -117,7 +117,7 @@ cargo run --manifest-path crates/equipment-newtype-core/Cargo.toml --example com
 cargo run --manifest-path crates/equipment-newtype-core/Cargo.toml --example compile -- plugins/equipment-newtype/content/weapons.yaml dist/customizations.ntc
 ```
 
-[插件打包脚本](../../plugins/equipment-newtype/package.py)用本地 GU 资源生成 G 位武器和防具清单，分别编入 `weapons.ntc` 和 `armor.ntc`。打包后单独运行成品测试。[武器测试](tests/flow/starter.rs)覆盖 1,588 条路线的 4,502 步生产和派生，并确认 19 件贝鲁纳赠装保留。[防具测试](tests/flow/armor.rs)绑定四份 NTC，逐件验证 2,536 次生产、13,706 步强化和改名后的混穿与换武器。
+[插件打包脚本](../../plugins/equipment-newtype/package.py)用本地 GU 资源生成 G 位武器和防具清单，分别编入 `weapons.ntc` 和 `armor.ntc`。打包后单独运行成品测试。[武器测试](tests/flow/starter.rs)覆盖 1,588 个直接生产入口、2,914 步同线派生和 790 条分支，核对装备编号、预览、扣费及 19 件贝鲁纳赠装。[防具测试](tests/flow/armor.rs)绑定四份 NTC，逐件验证 2,536 次生产、13,706 步强化和改名后的混穿与换武器。
 
 ```sh
 cargo test --offline --manifest-path crates/equipment-newtype-core/Cargo.toml --test flow -- --ignored

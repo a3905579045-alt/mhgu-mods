@@ -412,7 +412,11 @@ impl Panels {
                     .armor_grid
                     .build(catalog, save.ok_or("装备不可用")?, first);
             }
-            Craft(category) => rows = workshop::products(catalog, category).collect(),
+            Craft(category) => {
+                rows = workshop::products(catalog, |piece| Category::of(piece) == category)
+                    .map(|(_, entry)| entry)
+                    .collect();
+            }
             MakeJewels(index) => rows = workshop::jewels(catalog, index),
             Modify(id, operation) => rows = workshop::offers(session, catalog, id, operation)?,
             Traits(id) => rows = workshop::traits(session, catalog, id)?,

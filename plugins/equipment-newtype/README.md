@@ -81,10 +81,11 @@
 
 ## 武器树与护石树
 
-在「铁匠工房 → 生产武器」选择武器类型。每条 G 位路线的首件均可直接生产，无需贝鲁纳赠装或下位、上位武器。后续按连线派生。每步只需 GU 原配方中的 1–4 种指定素材和金钱，省去素材类别点数。武器和护石共用派生树，没有强化等级。
+在「铁匠工房 → 生产武器」选择武器类型。每条 G 位路线的首件均可直接生产，其中 790 件还可以从其他路线的首件[分支派生](../../docs/design/newtype-weapons.md#分支派生)。例如选中碎光击剑，按 ZL / ZR 可以在直接生产和使用破岩爆破大剑派生之间切换。派生收取指定素材和金钱，无需素材类别点数。武器和护石共用派生树，没有强化等级。
 
 - 孔数沿用各节点的 GU 原值，孔级按[路线位置](../../docs/design/newtype-weapons.md#孔位怎么定)分配。例如阁螳螂大剑从 ②①① 派生到 ③②①，终点为 ④②①。
-- 左右沿连线移动，优先留在同一行。上下换组，移到边缘时自动滚动。青色菱形表示持有，金色表示已装备。X 查看完整试穿结果。
+- 左右沿连线移动，优先留在同一行。上下换组，移到边缘时自动滚动。按左可回到前置节点。即使两把武器同名，也只有连线起点那一件能用于该分支。
+- 暗色图标表示暂时无法制作，仍可查看详情并按 X 试穿。武器树上只要有一种取得方式可用，图标就会亮起。分类右栏与装备商店按直接生产条件显示。青色菱形表示持有，金色表示已装备。
 - 同一节点可有直接生产和一条或多条派生路线。默认优先直接生产。按 ZL / ZR 切换路线和来源编号。缺少前置装备时仍能查看属性及所需素材。
 - 直接生产会增加一件。派生只修改选中的那一件，保留实例编号、武器外观和仍适用的客制。不兼容的客制按组自动撤销，装不下的珠子退回库存。右栏和确认框会列出[撤销的组数和退珠数量](weapons.md#装备分组与派生配方)。
 - 按 A 确认后一起生效，只付派生配方的费用和素材。按 B 取消或交易失败时，原有客制、镶嵌与库存都不变。
@@ -168,7 +169,7 @@ python3 plugins/equipment-newtype/package.py
 
 先在仓库根目录运行 `uv sync --frozen` 并激活 `.venv`。成品回放需要本地 `research/mhgu/main.elf`、本地 GU 资源 `$MHGU_ROMFS`（默认 `game_resources/mhgu`，使用 `nativeNX/table`、`nativeNX/eng/GUI/04_lobby/common/menu_left.gui`、`nativeNX/eng/GUI/99_texture/HD_cmn_icon_GSM_NOMIP.tex` 和 `nativeNX/chS/table/` 下的 `Lb_ItemBoxMsg_chS.gmd`、`itemData_chS.gmd`、`weapon00MsgData_chS.gmd`、`weapon00MsgData.w00m`）、Unicorn、`zstd` 命令和上述两个成品。风格回放还会读取 `table/hunterArtsData.hta` 和 `chS/table/hunterArtsData_chS.gmd`，需要六个极之型插件的成品。[个人状态](tests/status_scene.py)和[队友装备](tests/inspect_room_profile.py)回放也用到这两张狩技表。队友装备另需极之型大剑和磁斩锤的成品。完整回放还需要三种扩展武器的成品。使用合成猎人和内存文件系统，不读取本机玩家存档。
 
-[混装回放](tests/verify_coexistence.py)直接使用随包的四份 NTC。[技能回放](tests/verify_world.py)的 `production` 使用正式四包，其他专项按需登记测试装备。[交互回放](tests/verify_newtype.py)的 `g-armor` 使用正式四包。其他场景用[小型测试清单](tests/fixtures/)和正式改装配方复测树、镶嵌与自定义效果。测试清单不进入发布包。可指定 `verify_world.py production notices` 核对赠装、阁螳螂大剑生产派生、制珠和提示，或用 `verify_world.py party sharing weapon` 核对出发配装、广域化和旋律。
+[混装回放](tests/verify_coexistence.py)、[技能回放](tests/verify_world.py)的 `production`、`branch` 和[交互回放](tests/verify_newtype.py)的 `g-armor` 使用正式四包。其他场景用[小型测试清单](tests/fixtures/)和正式改装配方复测树、镶嵌与自定义效果。测试清单不进入发布包。可指定 `verify_world.py production branch` 核对赠装、阁螳螂大剑同线派生、碎龙大剑分支与制珠，或用 `verify_world.py party sharing weapon` 核对出发配装、广域化和旋律。
 
 ```sh
 python3 plugins/equipment-newtype/tests/test_gu_weapons.py
@@ -206,6 +207,7 @@ swift plugins/equipment-newtype/tests/render_panels.swift
 | 用例 | 验收结果 |
 | --- | --- |
 | [`production`、`party`](tests/verify_world.py) | 19 件贝鲁纳赠装、14 把武器换装、六类制珠、阁螳螂大剑三步扣料、镶嵌、读档及轻重弩六个节点的特殊射击和装填开关。Classic 队友读取单件镶嵌、整套技能和锋利度 |
+| [`branch`](tests/verify_world.py) | 碎光击剑的直接生产与破岩爆破大剑分支，核对跨行选择、缺前置武器、取消、扣料、原编号和穿戴状态 |
 | [`notices`、`condition`](tests/world_condition.py) | 无伤与精神抖擞的发动、耗耐宽限、结束与重新发动，同帧多条通知、重复刷新、超时和离场清理。对照原生加成，核对任务切换和换区 |
 | [`gauges`、`shots`](tests/verify_world.py)、[`defense`](tests/world_defense.py)、[`impact`](tests/world_impact.py)、[`movement`](tests/world_movement.py) | 体力上限与血条、受击与回复、弹与瓶、同帧不同猎人的破坏积蓄、耐力和动作 |
 | [`utility`](tests/world_utility.py)、[`sharing`](tests/world_sharing.py)、[`weapon`](tests/world_weapon.py) | 道具、采集和武器效果。两端按出发时的广域化和吹笛名人等级计算，对照 Classic、换装、断线与失效绑定 |

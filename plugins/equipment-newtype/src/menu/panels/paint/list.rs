@@ -42,6 +42,7 @@ impl Panels {
         let tuning = matches!(self.view(), Modify(_, Operation::Augment));
         let line = if tuning { 53 } else { (h - 62) / PAGE as i32 };
         let first = index / PAGE * PAGE;
+        let mut ready = affordability(d);
         for (j, row) in rows.iter().enumerate().skip(first).take(PAGE) {
             let y = y + 56 + (j - first) as i32 * line;
             let selected = j == index && (focused || !matches!(role, List::Secondary));
@@ -60,7 +61,9 @@ impl Panels {
             } else if selected && focused {
                 active(c, r);
             }
-            let color = if row.disabled {
+            let offer = craft(row, d.catalog);
+            let available = offer.is_none_or(|(recipe, ..)| ready(recipe));
+            let color = if row.disabled || !available {
                 DIM
             } else if selected {
                 if focused { LIME } else { GOLD }
@@ -92,13 +95,17 @@ impl Panels {
                     selected && focused,
                 );
                 tx += 52;
-            } else if let Some(piece) = d.listed(row) {
-                self.icons.draw(
+            } else if let Some(piece) = row
+                .gear
+                .and_then(|id| d.equipment(id))
+                .or_else(|| offer.map(|(_, _, piece)| piece))
+            {
+                self.icons.item(
                     c,
-                    piece.slot,
-                    Some(piece),
+                    piece,
                     Rect(tx, y + line / 2 - 20, 40, 40),
                     selected && focused,
+                    available,
                 );
                 tx += 52;
             }
@@ -151,7 +158,13 @@ impl Panels {
                 c.label(
                     Rect(x + w - gap - 22, y, gap, line),
                     17,
-                    if row.current { MINT } else { PALE },
+                    if !available {
+                        DIM
+                    } else if row.current {
+                        MINT
+                    } else {
+                        PALE
+                    },
                     Right,
                     badge,
                 );

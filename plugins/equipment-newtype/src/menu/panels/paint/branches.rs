@@ -110,12 +110,12 @@ impl Panels {
         }
         let mut cur = self.current.index;
         let mut from = tree.selected(selected).and_then(|(r, _)| r.from);
-        while let Some(i) = from.or_else(|| graph.nodes[cur].routes.iter().find_map(|r| r.from)) {
+        while let Some(i) = from {
             connect(c, xy(&graph.nodes[i]), xy(&graph.nodes[cur]), bounds, true);
             cur = i;
-            from = None;
+            from = graph.nodes[cur].routes.iter().find_map(|r| r.from);
         }
-        let mut ready_to_make = affordability();
+        let mut ready_to_make = affordability(d);
         for (_, lane) in lanes {
             for &i in lane {
                 let node = &graph.nodes[i];
@@ -142,10 +142,7 @@ impl Panels {
                     c.fill(Rect(x - 26, y - 26, 52, 52), 0x7ca8b944);
                     c.border(Rect(x - 24, y - 24, 48, 48), LIME, 2.);
                 }
-                self.icons.draw(c, slot, Some(piece), rect, current);
-                if !ready && held.is_empty() {
-                    c.fill(Rect(x - 19, y - 19, 38, 38), 0xa0050403);
-                }
+                self.icons.item(c, piece, rect, current, ready);
                 if !held.is_empty() {
                     marker(
                         c,
@@ -239,7 +236,8 @@ impl Panels {
                 for (j, (id, cap)) in holes.take(3).enumerate() {
                     let stone = item
                         .and_then(|it| it.sockets.get(&id))
-                        .and_then(|key| d.jewel(key));
+                        .and_then(|key| d.jewel(key))
+                        .filter(|gem| piece.accepts_jewel(id, cap, gem));
                     icons::jewel(c, x + w - 121 + j as i32 * 49, y + 23, 43, Some(cap), stone);
                 }
                 rule(c, x, y + 46, w);
@@ -278,15 +276,16 @@ impl Panels {
             None => ("起始装备".into(), PALE),
         };
         c.fill(Rect(x, source_y, w, 44), 0xba0c0b07);
-        if tree.has_options() {
+        let switchable = tree.has_options() && !self.stats;
+        if switchable {
             keycap(c, x + 5, source_y + 8, ZL);
             keycap(c, x + w - 37, source_y + 8, ZR);
         }
-        let inset = if tree.has_options() { 40 } else { 7 };
+        let inset = if switchable { 40 } else { 7 };
         c.label(
             Rect(x + inset, source_y, w - 2 * inset, 44),
             19,
-            color,
+            if self.problem.is_some() { DIM } else { color },
             Center,
             &label,
         );

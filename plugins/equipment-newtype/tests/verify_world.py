@@ -23,7 +23,20 @@ from panel_cases import (
     start_ui,
     step,
 )
+from smithy_scene import GOLD, check_icon, check_offer
 from verify_newtype import FILE, PLAYER, ROOT, Replay, arm, enter_quest, unpack
+
+
+def great_sword(g, name):
+    categories = choose(g, "生产武器")
+    assert {"大剑", "×135"} <= set(categories), categories
+    focus(g, "大剑")
+    first = rows = step(g, ZR)
+    while name not in rows:
+        rows = step(g, RIGHT)
+        assert rows != first, (name, rows)
+    check_offer(g, name, right=True, dark=False)
+    return choose(g, name)
 
 
 def production(image):
@@ -134,16 +147,8 @@ def production(image):
         g.cpu.mem_write(material_rows + 56 * ident + 14, b"\x63")
         g.put(g.chest + 26 + 4 * index, ident | n << 16)
 
-    categories = choose(g, "生产武器")
-    assert {"大剑", "×135"} <= set(categories), categories
     root = route[0][0]
-    rows = step(g, ZR)
-    for _ in range(19):
-        if root in rows:
-            break
-        rows = step(g, RIGHT)
-    assert root in rows, rows
-    rows = choose(g, root)
+    rows = great_sword(g, root)
     assert {"武器树 · 大剑", "直接生产", "阁螳螂的金壳"} <= set(rows), rows
     for level, (name, price, cost) in enumerate(route, 1):
         if level > 1:
@@ -214,6 +219,72 @@ def production(image):
     assert room.receive(restored, slot=2) == native
     print("G-rank #20 craft, both derivations, jewel fit, Classic roster and v1 reload passed")
     check_bowguns(g)
+
+
+def branch(image, capture=None):
+    """Replay both ways to obtain the first Lightbreak great sword."""
+    g = Replay(image, ["sdk", "plugin"], fixtures=False)
+    install_localized_tables(g)
+    g.equip_file("bherna_great_sword")
+    start_ui(g)
+
+    # weaponProcessW00 rows 290 and 898. Stock one parent and two children.
+    parent, child = "g_0_40_4", "g_0_122_1"
+    base = {1841: 1, 1075: 4, 1085: 2, 1081: 4}
+    cost = {1079: 2, 1082: 6, 1072: 2}
+    stock = base | {k: 2 * n for k, n in cost.items()}
+    g.put(PLAYER + 36, 64500 + 2 * 56000)
+    records = g.get(g.get(g.get(0x18583A8) + 28) + 108)
+    for i, (item, n) in enumerate(stock.items()):
+        g.cpu.mem_write(records + 56 * item + 14, b"\x63")
+        g.put(g.chest + 26 + 4 * i, item | n << 16)
+
+    def check(balance, remaining, *weapons):
+        assert g.get(PLAYER + 36) == balance
+        have = {k: g.run(0x54FE8C, k) for k in stock}
+        assert have == {k: remaining.get(k, 0) for k in stock}, have
+        g.save()
+        save = unpack(g.files[FILE])
+        items = [(w["id"], w["equipment"]) for w in save["instances"]]
+        assert items == list(enumerate(("bherna_great_sword", *weapons), 1)), items
+        assert save["next_id"] == len(weapons) + 2
+        active = g.snapshot()
+        assert active[3] == save["equipped"]["weapon"]
+        return active[3], active[-3]
+
+    step(g, 0, L, L)
+    direct = great_sword(g, "碎光击剑")
+    assert {"武器树 · 大剑", "250", "直接生产", "56000 z", "ZL", "ZR"} <= set(direct), direct
+    assert direct[direct.index("爆碎大剑") + 1] == "碎光击剑", direct
+    missing = step(g, ZR)
+    assert "需要  破岩爆破大剑" in missing and "A" not in missing, missing
+    # Direct production still lights the node when its parent is missing.
+    check_icon(g, 739, 567, 42, dark=False)
+    assert step(g, A) == missing and step(g, ZL) == direct
+    check(176500, stock)
+    assert "碎光击剑 #02" in step(g, A, A)
+    rows = step(g, B, LEFT)
+    assert {"破岩爆破大剑", "270", "直接生产", "64500 z"} <= set(rows), rows
+    check(120500, base | cost, child)
+    assert "破岩爆破大剑 #03" in step(g, A, A)
+    step(g, LEFT, A)
+    assert "290" in step(g, RIGHT)  # Same row first, then down to the fork.
+    direct = step(g, DOWN)
+    assert {"碎光击剑", "250", "直接生产"} <= set(direct), direct
+    assert step(g, B, A) == direct  # Category entry still prefers craft with #03 owned.
+    offer = step(g, ZR)
+    assert {"派生  破岩爆破大剑 #03", "碎龙的弹头壳", "6 / 6"} <= set(offer), offer
+    assert offer[offer.index("费用") + 1] == "56000 z", offer
+    if capture:
+        capture("branch", g.ui.commands)
+    assert step(g, ZL) == direct and step(g, ZR) == offer
+    assert "派生 #03  破岩爆破大剑 → 碎光击剑" in step(g, A)
+    assert step(g, B) == offer
+    assert check(56000, cost, child, parent) == (3, 270)
+    assert "是否立即穿戴？" not in step(g, A, A)
+    check_icon(g, 739, 567, 42, dark=True, marker=GOLD)
+    assert check(0, {}, child, child) == (3, 250)
+    print("G-rank great sword: direct #02, missing parent, fork, cancel and derivation #03 passed")
 
 
 def check_bowguns(g):
@@ -621,6 +692,7 @@ if __name__ == "__main__":
 
     checks = {
         "production": production,
+        "branch": branch,
         "party": party,
         "gauges": gauges,
         "notices": notices,

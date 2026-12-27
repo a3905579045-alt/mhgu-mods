@@ -19,7 +19,7 @@ impl Draft<'_> {
         let mut previous_panel = None;
         let next = match (&recipe.product, target) {
             (Product::Craft { equipment }, None) => {
-                if self.save.instances.len() >= CAPACITY || self.save.next_id == Id::MAX {
+                if !self.save.has_equipment_space() {
                     return Err("装备箱已满".into());
                 }
                 let slot = self

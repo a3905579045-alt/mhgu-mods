@@ -1,6 +1,9 @@
 use super::*;
 use equipment_newtype_core::{
-    character::CAPACITY, content::Product, pack::Registry, view::tree::EquipmentTree,
+    character::CAPACITY,
+    content::Product,
+    pack::Registry,
+    view::tree::{EquipmentTree, Route},
 };
 
 #[test]
@@ -190,6 +193,10 @@ fn starter_numbers_items_in_list_order_and_resolves_box_armor_levels() {
 #[test]
 #[ignore = "requires the packaged base, skills and generated weapons NTCs in dist"]
 fn packaged_g_rank_routes_preserve_the_bherna_gifts() {
+    const CRAFTS: usize = 1588;
+    const WEAPONS: usize = CRAFTS + 2914;
+    const BRANCHES: usize = 790;
+
     let dir = std::path::Path::new(
         "../../plugins/equipment-newtype/dist/equipment-newtype/romfs/nativeNX/equipment-newtype",
     );
@@ -202,22 +209,32 @@ fn packaged_g_rank_routes_preserve_the_bherna_gifts() {
     }
     let c = Arc::new(registry.bind().unwrap());
     assert_eq!((c.skills.len(), c.decorations.len()), (118, 360));
-    assert_eq!(c.equipment.len(), 19 + 4502);
-    assert_eq!(c.recipes.len(), 360 + 11 + 4502);
+    assert_eq!(c.equipment.len(), 19 + WEAPONS);
+    assert_eq!(c.recipes.len(), 360 + 11 + WEAPONS + BRANCHES);
     let tree = EquipmentTree::build(&c, |_| true).unwrap();
-    assert_eq!((tree.rows.len(), tree.nodes.len()), (1588, 4502));
-    // GU weaponCreateW00 row 65, weaponProcessW00 rows 851 and 852.
-    for (level, money, materials) in [
+    assert_eq!((tree.rows.len(), tree.nodes.len()), (CRAFTS, WEAPONS));
+    for (key, money, materials) in [
+        // GU weaponCreateW00 row 65, weaponProcessW00 rows 851 and 852.
         (
-            1,
+            "make_g_0_111_1",
             87_000,
             [(1707, 5), (1708, 4), (1711, 3), (333, 3)].into(),
         ),
-        (2, 116_000, [(1710, 3), (474, 4)].into()),
-        (3, 174_000, [(1714, 3), (1713, 1)].into()),
+        ("make_g_0_111_2", 116_000, [(1710, 3), (474, 4)].into()),
+        ("make_g_0_111_3", 174_000, [(1714, 3), (1713, 1)].into()),
+        // W07 model 120 has distinct craft (create 49) and branch (process 850) costs.
+        (
+            "make_g_7_120_1",
+            37_500,
+            [(331, 6), (329, 15), (401, 10), (486, 5)].into(),
+        ),
+        (
+            "branch_g_7_120_1",
+            25_000,
+            [(331, 3), (329, 10), (401, 5)].into(),
+        ),
     ] {
-        let recipe = &c.recipes[&format!("make_g_0_111_{level}")];
-        assert_eq!(recipe.cost, Cost { money, materials });
+        assert_eq!(c.recipes[key].cost, Cost { money, materials }, "{key}");
     }
     let mut s = Session::open(c.clone(), 1, None).unwrap();
     s.set_place(Place::Village);
@@ -234,8 +251,46 @@ fn packaged_g_rank_routes_preserve_the_bherna_gifts() {
         s.snapshot().unwrap().definitions[&Slot::Weapon],
         "bherna_great_sword"
     );
+    let mut forge = |index: usize, route: &Route, target: Option<u64>| {
+        let node = &tree.nodes[index];
+        let key = &route.recipe;
+        if let Some(from) = route.from {
+            let parent = &tree.nodes[from];
+            assert!(
+                parent.column < node.column && parent.children.contains(&index),
+                "{key}"
+            );
+        }
+        let next = s.saved().unwrap().next_id;
+        let id = target.unwrap_or(next);
+        let cost = &c.recipes[key].cost;
+        assert!(
+            cost.money > 0 && (1..=4).contains(&cost.materials.len()),
+            "{key}"
+        );
+        w.money = cost.money;
+        w.items = cost.materials.clone();
+        let debits = w.debits;
+        let request = s
+            .preview(smith(key, target), &w)
+            .unwrap_or_else(|e| panic!("{key}: {e}"));
+        assert_eq!(request.cost(), cost, "{key}");
+        let (candidate, panel) = request.item().unwrap();
+        assert_eq!(candidate, id, "{key}");
+        s.confirm(&request, &mut w)
+            .unwrap_or_else(|e| panic!("{key}: {e}"));
+        assert_eq!((w.debits, w.money), (debits + 1, 0), "{key}");
+        assert!(w.items.values().all(|&n| n == 0), "{key}");
+        let saved = s.saved().unwrap();
+        assert_eq!(saved.next_id, next + u64::from(target.is_none()), "{key}");
+        let item = &saved.instances[&id];
+        assert_eq!((item.id, &item.equipment), (id, &node.equipment), "{key}");
+        assert_eq!(request.edited(id), Some(item), "{key}");
+        assert_eq!(panel, s.panel(id).unwrap().as_ref(), "{key}");
+        id
+    };
     for row in &tree.rows {
-        let id = s.saved().unwrap().next_id;
+        let mut target = None;
         for (step, &index) in row.iter().enumerate() {
             let node = &tree.nodes[index];
             let name = &node.equipment;
@@ -243,26 +298,26 @@ fn packaged_g_rank_routes_preserve_the_bherna_gifts() {
             let prefix = format!("g_{}_{}_", model.kind - 7, model.row);
             let level = name.strip_prefix(&prefix).unwrap().parse::<u16>().unwrap();
             assert!(level > 0, "{name}");
-            assert_eq!(node.routes.len(), 1, "{name}");
-            let key = &node.routes[0].recipe;
-            assert_eq!(key, &format!("make_{name}"));
-            let cost = &c.recipes[key].cost;
-            assert!((1..=4).contains(&cost.materials.len()), "{key}");
-            w.money = cost.money;
-            w.items = cost.materials.clone();
-            let request = s
-                .preview(smith(key, (step > 0).then_some(id)), &w)
-                .unwrap_or_else(|e| panic!("{key}: {e}"));
-            assert_eq!(request.cost(), cost);
-            s.confirm(&request, &mut w).unwrap();
-            assert_eq!(w.money, 0, "{key}");
-            assert!(w.items.values().all(|&n| n == 0), "{key}");
-            assert_eq!(&s.saved().unwrap().instances[&id].equipment, name);
+            let (main, alternatives) = node.routes.split_first().unwrap();
+            assert_eq!(main.recipe, format!("make_{name}"));
+            assert_eq!(main.from, row[..step].last().copied(), "{name}");
+            target = Some(forge(index, main, target));
+
+            for branch in alternatives {
+                assert_eq!(branch.recipe, format!("branch_{name}"));
+                let from = branch.from.unwrap();
+                let parent = &tree.nodes[from];
+                assert_ne!(parent.row, node.row, "{name}");
+                assert_eq!((from, index), (tree.rows[parent.row][0], row[0]), "{name}");
+                // Each fork consumes a fresh parent, leaving the main line playable.
+                let id = forge(from, &parent.routes[0], None);
+                forge(index, branch, Some(id));
+            }
         }
     }
-    assert_eq!(w.debits, 4502);
+    assert_eq!(w.debits, WEAPONS + 2 * BRANCHES);
     let saved = s.saved().unwrap();
-    assert_eq!(saved.instances.len(), gifts.len() + 1588);
+    assert_eq!(saved.instances.len(), gifts.len() + CRAFTS + BRANCHES);
     for (id, item) in gifts {
         assert_eq!(saved.instances[&id], item);
     }

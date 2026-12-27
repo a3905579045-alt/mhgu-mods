@@ -159,7 +159,7 @@ def weapon_type(nx: Path, kind: int):
         unpack_from("<HH", r): materials(r, 4, 3) for r in table(tables / f"weaponProcessW{code}.wpd", 32)
     }
 
-    groups, weapons, recipes = {}, {}, {}
+    entries, weapons, recipes = {}, {}, {}
     for row in levels:
         model, level = row[4:6]
         if model == 0:
@@ -174,7 +174,7 @@ def weapon_type(nx: Path, kind: int):
         group = f"g_{kind}_{model}"
         key = f"{group}_{level}"
         if level == first:
-            groups[group] = {"name": labels[3 * model], "order": model}
+            entries[model] = key, level
             product = {"kind": "craft", "equipment": key}
         else:
             product = {"kind": "derive", "from": f"{group}_{level - 1}", "into": key}
@@ -190,4 +190,30 @@ def weapon_type(nx: Path, kind: int):
             },
             "product": product,
         }
+
+    # The last five (unlock level, target model) pairs branch before G rank.
+    # Reconnect the first retained nodes, keeping each direct craft available.
+    children = {m: [n for n in models[m][-9::2] if n] for m in entries}
+    targets = {n for branch in children.values() for n in branch}
+    groups = {}
+
+    def add_line(model, parent=None):
+        key, level = entries[model]
+        group = weapons[key]["group"]
+        groups[group] = {"name": labels[3 * model], "order": len(groups) + 1}
+        if parent is not None:
+            # GU charges the target's base price. Use G materials even when
+            # the original branch led to a low- or high-rank weapon.
+            (price,) = unpack_from("<I", models[model], 12)
+            recipes[f"branch_{key}"] = {
+                "cost": {"money": price, "materials": process[model, level]},
+                "product": {"kind": "derive", "from": parent, "into": key},
+            }
+        # Keep descendants together so separate forks never share a lane.
+        for child in children[model]:
+            add_line(child, key)
+
+    for model in entries:
+        if model not in targets:
+            add_line(model)
     return {"groups": groups, "equipment": weapons, "recipes": recipes}

@@ -4,6 +4,7 @@ import sys
 import unittest
 from collections import Counter
 from pathlib import Path
+from struct import iter_unpack, unpack_from
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -16,12 +17,15 @@ class Weapons(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         nx = resource_root(None, "MHGU_ROMFS") / "nativeNX"
+        cls.tables = nx / "table"
         cls.weapons = {}
         cls.recipes = {}
+        cls.groups = {}
         for kind in KINDS:
             data = weapon_type(nx, kind)
             cls.weapons.update(data["equipment"])
             cls.recipes.update(data["recipes"])
+            cls.groups.update(data["groups"])
 
     def test_chains(self):
         groups = Counter()
@@ -52,6 +56,55 @@ class Weapons(unittest.TestCase):
         self.assertEqual(Counter(groups.values()), {2: 674, 3: 701, 4: 14, 5: 199})
         self.assertEqual(roots, Counter(groups.keys()))
         self.assertEqual(len(children), 2914)
+
+    def test_gu_branches(self):
+        # Read the five original (unlock level, target) pairs independently
+        # of the importer and check the corresponding G entry on both sides.
+        entries = {}
+        for key, piece in self.weapons.items():
+            if self.recipes["make_" + key]["product"]["kind"] == "craft":
+                model = piece["model"]
+                entries[model["kind"] - 7, model["row"]] = key
+
+        def order(key):
+            return self.groups[self.weapons[key]["group"]]["order"]
+
+        checked = skipped = 0
+        for kind in KINDS:
+            code = f"{kind:02}"
+            base = (self.tables / f"weapon{code}BaseData.w{code}d").read_bytes()
+            width = (len(base) - 8) // unpack_from("<I", base, 4)[0]
+            rows = [r for (r,) in iter_unpack(f"<{width}s", base[8:])]
+            process = (self.tables / f"weaponProcessW{code}.wpd").read_bytes()
+            costs = {
+                (model, level): {i: n for i, n in iter_unpack("<HB", items) if i}
+                for model, level, items in iter_unpack("<HH12s16x", process[8:])
+            }
+            for parent, row in enumerate(rows):
+                for unlock, target in iter_unpack("BB", row[-10:]):
+                    if not target:
+                        continue
+                    if (kind, parent) not in entries:
+                        self.assertEqual(row[10], 0)  # No G segment on rusted weapons.
+                        skipped += 1
+                        continue
+                    source, dest = entries[kind, parent], entries[kind, target]
+                    self.assertLess(unlock, int(source.rsplit("_", 1)[1]))
+                    self.assertLess(order(source), order(dest))
+                    level = int(dest.rsplit("_", 1)[1])
+                    self.assertEqual(
+                        self.recipes["branch_" + dest],
+                        {
+                            "product": {"kind": "derive", "from": source, "into": dest},
+                            "cost": {
+                                "money": unpack_from("<I", rows[target], 12)[0],
+                                "materials": costs[target, level],
+                            },
+                        },
+                    )
+                    checked += 1
+        self.assertEqual((checked, skipped), (790, 8))
+        self.assertEqual(len(self.recipes), len(self.weapons) + checked)
 
     def test_entry_costs(self):
         # No category points, substitute materials, or Lv.1 forge surcharge on an upgrade.

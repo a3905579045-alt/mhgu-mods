@@ -2,8 +2,8 @@
 use crate::{
     Result,
     character::{
-        ArmorAppearances, ArmorPreset, CAPACITY, Counts, Id, Instance, Preset, Save, Slot, System,
-        grant, take,
+        ArmorAppearances, ArmorPreset, Counts, Id, Instance, Preset, Save, Slot, System, grant,
+        take,
     },
     content::{Catalog, Cost, Panel, Product},
     loadout::{Panels, Snapshot},

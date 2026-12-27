@@ -4,12 +4,38 @@ from unicorn import UC_HOOK_CODE
 
 
 A, B, X, DOWN = 0x2000, 0x4000, 0x1000, 0x40
+# ImGui captures ABGR (the canvas mask is 0xA0050403).
+MASK, DIM, MINT, GOLD = 0xA0030405, 0xFF7C8C92, 0xFFD8F191, 0xFF8DCBEC
 UI, HEAP = 0x1899458, 0x18A62EC
 # kind, title, vtable, update, destructor, root, exit, cursor, viewer
 FACILITIES = (
     (3, "铁匠工房", 0x177D988, 0x6F1AE8, 0x6F02FC, 1, 8, 8036, 12816),
     (2, "装备商店", 0x177D838, 0x6E8558, 0x6E7C3C, 2, 7, 92, 2016),
 )
+
+
+def check_icon(g, x, y, size, *, dark, marker=None):
+    commands = g.ui.commands
+    icon = (x, y, size, size)
+    assert any(r[0] == "rect" and r[2:6] == icon for r in commands), icon
+    mask = ("rect", MASK, x + 2, y + 2, size - 4, size - 4, MASK)
+    assert commands.count(mask) == int(dark), (icon, dark)
+    if marker is not None:
+        # Only the diamond above this mask counts, never the header legend.
+        assert any(
+            r[:2] == ("path", marker) and len(r[2]) == 4
+            and x < r[2][0][0] < x + size and y < r[2][0][1] < y + size
+            for r in commands[commands.index(mask) + 1:]
+        ), (icon, hex(marker))
+
+
+def check_offer(g, name, *, right, dark):
+    (row,) = (
+        r for r in g.ui.commands
+        if r[0] == "text" and r[1] != 0xB0000000 and r[-1] == name and (r[2] > 850) == right
+    )
+    assert (row[1] == DIM) == dark, row
+    check_icon(g, row[2] - 52, row[3] + row[4] / 2 - 20, 40, dark=dark)
 
 
 def verify_smithy_scene(g, visit=None, cancel=None):
@@ -322,8 +348,17 @@ def verify_categories(image, replay, player, file, unpack, capture=None):
         if kind == 2:
             assert "轻弩" in go(A, RIGHT)
             offers = names(True)
-            assert len(offers) == 2 and "查看" in go(ZR, DOWN)
-            assert "生产武器 · 铳枪" in go(A)
+            assert offers == ["铁制铳枪", "钢制铳枪"], offers
+            money = g.get(player + 36)
+            g.put(player + 36, 180)  # Only the iron gunlance is affordable.
+            assert "查看" in go(ZR, DOWN)
+            check_offer(g, offers[1], right=True, dark=True)
+            assert {"生产武器 · 铳枪", "金钱或素材不足"} <= set(go(A))
+            check_offer(g, offers[0], right=False, dark=False)
+            check_offer(g, offers[1], right=False, dark=True)
+            g.put(player + 36, money)
+            go(UP, DOWN)
+            check_offer(g, offers[1], right=False, dark=False)
             assert any(
                 r[0] == "text" and r[1] == 0xFFA0FFF5 and r[-1] == offers[1]
                 for r in g.ui.commands
@@ -331,17 +366,21 @@ def verify_categories(image, replay, player, file, unpack, capture=None):
             assert "查看" in go(B)
             assert "火龙胸甲α" in go(ZL, B, DOWN, A, RIGHT)
             assert "火龙胸甲β" in go(DOWN)
+            check_icon(g, 250, 242, 46, dark=False)
             # No material: inspect the candidate without granting it or paying.
             stash = g.get(g.chest + 26)
             g.put(g.chest + 26, stash & 0xFFFF | 1 << 16)
             blocked = go(UP)
             assert "火龙胸甲α" in blocked and "金钱或素材不足" in blocked
             assert "生产" not in blocked and "镶嵌槽" in blocked
+            check_icon(g, 250, 176, 46, dark=True)
+            check_icon(g, 250, 242, 46, dark=True, marker=MINT)
             shot("armor-missing")
             assert "攻击状态" in go(X)
             assert "68" in g.draw_ui()
-            go(B)
             g.put(g.chest + 26, stash)
+            assert "火龙胸甲β" in go(B, DOWN)
+            check_icon(g, 250, 242, 46, dark=False)
             assert "攻击护石Ⅰ" in go(B, DOWN, A) and "护石树" not in g.draw_ui()
             go(B)
             return

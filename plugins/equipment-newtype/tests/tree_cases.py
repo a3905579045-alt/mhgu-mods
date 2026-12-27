@@ -12,11 +12,13 @@ from panel_cases import (
     ZL,
     ZR,
     choose,
+    focus,
     install_localized_tables,
     start_ui,
     step,
 )
 from pack_source import tuning
+from smithy_scene import GOLD, check_icon, check_offer
 
 
 def verify_tree(image, replay, player, file, unpack, capture=None):
@@ -56,13 +58,24 @@ def verify_tree(image, replay, player, file, unpack, capture=None):
     )
     initial = g.snapshot()[3:]
     step(g, 0, L, L)
-    choose(g, "生产武器", "轻弩")
-    ls = step(g, RIGHT)
+    choose(g, "生产武器")
+    focus(g, "轻弩")
+    # The list quotes direct production (480 z). Either iron copy can
+    # still fund a derivation at 300 z, even with the direct route selected.
+    g.put(player + 36, 300)
+    step(g, ZR, DOWN)
+    check_offer(g, "火龙轻弩", right=True, dark=True)
+    ls = step(g, A)
     assert "直接生产" in ls and "480 z" in ls and "70 / 3" in ls, ls
+    check_icon(g, 344, 235, 42, dark=False)
+    g.put(player + 36, 299)
     first = step(g, ZR)
     assert any("铁制轻弩 #01" in r for r in first)
+    check_icon(g, 344, 235, 42, dark=True)
     assert "自动撤销" not in " ".join(first)
+    g.put(player + 36, 5000)
     other = step(g, ZR)
+    check_icon(g, 344, 235, 42, dark=False)
     assert any("铁制轻弩 #02" in r for r in other) and "300 z" in other, other
     note = "自动撤销 1 组客制  退还 1 颗装饰品"
     assert note in other, other
@@ -118,6 +131,7 @@ def verify_tree(image, replay, player, file, unpack, capture=None):
     # Same-group and cross-group links both use the tree's paid derive action.
     offer = step(g, RIGHT)
     assert "豪火爆速斧Ⅱ" in offer and "200 z" in offer and "派生" in offer, offer
+    check_icon(g, 502, 318, 42, dark=False)
     assert any("派生 #01" in line for line in step(g, A))
     assert step(g, B) == offer and stock() == (4120, 65, 9)
     step(g, A, A)
@@ -127,6 +141,8 @@ def verify_tree(image, replay, player, file, unpack, capture=None):
     assert upgraded[0]["tuning"] == tuning("axe_cost_80")
     assert "level" not in upgraded[0] and "armor_level" not in upgraded[0]
     locked = g.draw_ui()
+    # Upgrading consumed the only prerequisite, even though II is equipped.
+    check_icon(g, 502, 318, 42, dark=True, marker=GOLD)
     assert "A" not in locked and step(g, A) == locked
     assert stock() == (3920, 65, 8)
 
@@ -137,6 +153,7 @@ def verify_tree(image, replay, player, file, unpack, capture=None):
     lines = step(g, *([RIGHT] * 7))
     assert "武器树 · 穿龙棍" in lines and "试作型穿龙棍Ⅷ" in lines, lines
     assert "需要  试作型穿龙棍Ⅶ" in lines and "A" not in lines, lines
+    check_icon(g, 739, 152, 42, dark=True)
     assert step(g, A) == lines
     shot("scroll")
     step(g, *([LEFT] * 7), DOWN)

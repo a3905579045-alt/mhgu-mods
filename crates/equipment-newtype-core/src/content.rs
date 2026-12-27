@@ -71,6 +71,14 @@ impl Equipment {
         self.stats.contains_key(&Stat::SocketLevel(id)) || self.socket_rules.contains_key(&id)
     }
 
+    pub fn accepts_jewel(&self, socket: u16, level: u16, jewel: &Decoration) -> bool {
+        level >= jewel.level
+            && self
+                .socket_rules
+                .get(&socket)
+                .is_none_or(|r| r.categories.is_empty() || r.categories.contains(&jewel.category))
+    }
+
     fn bound(&self, templates: &Table<FeatureTemplate>) -> bool {
         self.features
             .iter()
@@ -484,10 +492,10 @@ impl Catalog {
             .decorations
             .get(jewel)
             .ok_or_else(|| format!("missing decoration {jewel}"))?;
-        let rule = self.definition(item)?.socket_rules.get(&id);
-        Ok(panel.socket(id).is_some_and(|level| level >= jewel.level)
-            && rule
-                .is_none_or(|r| r.categories.is_empty() || r.categories.contains(&jewel.category)))
+        let equipment = self.definition(item)?;
+        Ok(panel
+            .socket(id)
+            .is_some_and(|level| equipment.accepts_jewel(id, level, jewel)))
     }
 
     /// A fitting discards the detached jewels. Only the pending trade credits them.

@@ -86,6 +86,22 @@ impl State {
         self.choices.extend(missing);
         self.choice = 0;
     }
+
+    // Keep the source and target together when both fit. Pointer hover
+    // must never move the icon out from under the pointer.
+    fn reveal_source(&mut self, index: usize) {
+        let node = &self.graph.nodes[index];
+        let Some(i) = self.selected(node).and_then(|(route, _)| route.from) else {
+            return;
+        };
+        let source = &self.graph.nodes[i];
+        if source.row.abs_diff(node.row) < LANES {
+            self.first_row = window(self.first_row, source.row, LANES);
+        }
+        if source.column.abs_diff(node.column) < COLUMNS {
+            self.first_col = window(self.first_col, source.column, COLUMNS);
+        }
+    }
 }
 
 fn window(first: usize, selected: usize, visible: usize) -> usize {
@@ -180,6 +196,7 @@ impl Panels {
         let next = match key {
             ZL | ZR if tree.has_options() => {
                 tree.choice = circle(tree.choice, step, tree.choices.len());
+                tree.reveal_source(i);
                 return true;
             }
             LEFT => tree
@@ -198,6 +215,7 @@ impl Panels {
         }
         self.current.index = next;
         tree.focus(next);
+        tree.reveal_source(next);
         true
     }
 

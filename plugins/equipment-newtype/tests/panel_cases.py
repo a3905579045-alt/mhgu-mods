@@ -1,6 +1,6 @@
 """Play actual edges into the GU controllers, then inspect the Forge draw list."""
 
-from smithy_scene import verify_smithy_scene
+from smithy_scene import DIM, verify_smithy_scene
 from status_scene import check_abilities, verify_status
 from vitals_scene import verify_vitals
 
@@ -25,11 +25,17 @@ def focus(g, label):
     """Navigate using only the visible highlighted row from the release NRO."""
     seen = set()
     while True:
+        # Unaffordable offers keep their dim text even under the cursor.
+        active = [r[2:6] for r in g.ui.commands if r[:2] == ("rect", 0xEE296B69)]
         highlighted = tuple(
             r[-1]
             for r in g.ui.commands
             if r[0] == "text"
-            and r[1] == 0xFFA0FFF5
+            and (
+                r[1] == 0xFFA0FFF5
+                or r[1] == DIM
+                and any(x <= r[2] < x + w and y <= r[3] < y + h for x, y, w, h in active)
+            )
             and (r[2] < 650 and 85 <= r[3] <= 644 or r[2] > 850 and 140 <= r[3] <= 644)
         )
         if label in highlighted:

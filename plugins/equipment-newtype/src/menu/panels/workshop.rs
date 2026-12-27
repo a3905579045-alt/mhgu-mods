@@ -262,15 +262,8 @@ pub(super) fn categories(
             groups.entry(category).or_default().push(entry);
         }
     } else {
-        for (key, recipe, _, piece) in crafts(catalog) {
-            if piece.slot == Slot::Weapon && available(piece) {
-                groups.entry(Category::of(piece)).or_default().push(offer(
-                    &piece.name,
-                    key,
-                    recipe,
-                    None,
-                ));
-            }
+        for (category, entry) in products(catalog, |piece| piece.slot == Slot::Weapon) {
+            groups.entry(category).or_default().push(entry);
         }
     }
     let mut categories: Vec<_> = groups.into_iter().collect();
@@ -305,10 +298,17 @@ fn offer(label: &str, key: &str, recipe: &Recipe, target: Option<Id>) -> Entry {
     }
 }
 
-pub(super) fn products(catalog: &Catalog, category: Category) -> impl Iterator<Item = Entry> {
-    crafts(catalog)
-        .filter(move |(_, _, _, piece)| Category::of(piece) == category && available(piece))
-        .map(|(key, recipe, _, piece)| offer(&piece.name, key, recipe, None))
+// The category preview and shop list follow the same group order as the tree.
+pub(super) fn products(
+    catalog: &Catalog,
+    include: impl Fn(&Definition) -> bool,
+) -> impl Iterator<Item = (Category, Entry)> {
+    let mut rows: Vec<_> = crafts(catalog)
+        .filter(|(_, _, _, piece)| include(piece) && available(piece))
+        .collect();
+    rows.sort_by_cached_key(|(_, _, _, p)| (catalog.groups[&p.group].order, &p.group));
+    rows.into_iter()
+        .map(|(key, recipe, _, piece)| (Category::of(piece), offer(&piece.name, key, recipe, None)))
 }
 
 #[derive(Clone, Copy)]

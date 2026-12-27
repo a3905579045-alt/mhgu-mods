@@ -205,6 +205,10 @@ mod by_id {
 }
 
 impl Save {
+    pub fn has_equipment_space(&self) -> bool {
+        self.instances.len() < CAPACITY && self.next_id != Id::MAX
+    }
+
     pub(crate) fn initial(character_id: u64, catalog: &Catalog) -> Result<Self> {
         let starter = catalog.starter.as_ref().ok_or("missing starter")?;
         let mut save = Self {

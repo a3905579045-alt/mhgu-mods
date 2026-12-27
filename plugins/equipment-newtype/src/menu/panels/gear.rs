@@ -29,6 +29,21 @@ fn part_kind(slot: Slot) -> u16 {
 }
 
 impl Icons {
+    pub(super) fn item(
+        &self,
+        c: &mut Canvas,
+        piece: &Equipment,
+        rect: Rect,
+        focus: bool,
+        ready: bool,
+    ) {
+        self.draw(c, piece.slot, Some(piece), rect, focus);
+        if !ready {
+            let Rect(x, y, w, h) = rect;
+            c.fill(Rect(x + 2, y + 2, w - 4, h - 4), 0xa0050403);
+        }
+    }
+
     pub(super) fn draw(
         &self,
         c: &mut Canvas,

@@ -53,7 +53,7 @@ impl Panels {
             keycap(c, 297, 87, ZR);
         }
         let first = page * PAGE;
-        let mut ready = affordability();
+        let mut ready = affordability(d);
         for (i, line) in grid.lines.iter().enumerate().skip(first).take(PAGE) {
             let y = 166 + (i - first) as i32 * LINE;
             if selected == i {
@@ -80,10 +80,7 @@ impl Panels {
                     c.fill(Rect(x - 28, y + 5, 56, 56), 0x72b5c850);
                     c.border(Rect(x - 27, y + 6, 54, 54), LIME, 2.);
                 }
-                self.icons.draw(c, piece.slot, Some(piece), icon, focus);
-                if !ready(recipe) {
-                    c.fill(Rect(x - 21, y + 12, 42, 42), 0xa0050403);
-                }
+                self.icons.item(c, piece, icon, focus, ready(recipe));
                 if cell.owned {
                     marker(c, x + 20, y + 12, if cell.equipped { GOLD } else { MINT });
                 }
