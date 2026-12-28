@@ -97,6 +97,7 @@
 
 - **选对模板，写回却未执行。** 跟到虚表调用点核对参数。双剑 `11BAD38` 是 `2B76CC` 调用的命中调整虚函数，实参为猎人、接触对象、HDP 行指针和标志。此前把第三个实参当作攻击类别比较，导致处理提前返回。另一个武器修正的虚表入口参数不同，应逐个确认。
 - **拔刀斩延迟或命中阶段不对。** 区分事件到达帧、模板自带的延迟以及本次有效区间。事件触发后只传入剩余延迟，跨帧时扣掉已经过去的有效时间。大剑后退、横扫或蓄力接出的攻击应按当前片段与招式选择行。
+- **Newtype 胧隐已达件数却没有紫羽和增伤**。在任务中纳刀满 2 秒，检查背后紫羽和拔刀后 5 秒内首个命中招式的物理伤害。若拔刀术【技】也不结束，检查 [SDK 猎人更新](../plugins/mhgu-sdk-runtime/src/weapon/style/attack/stop.rs)是否接在 `29BAC8`。MHGURecomp 同时解释调用方和被调用方时，直接跳转可能绕过函数入口的挂钩。受击判定同理，检查 `29BD9C`。用[系列回放](../plugins/equipment-newtype/tests/world_series.py)的 `feather` 用例核对计时、粒子与实际倍率。
 - **Newtype 拔刀术【技】没有生效。** 检查 `2A2560` 是否将猎人从纳刀切换到持刀，再核对[条件回放](../plugins/equipment-newtype/tests/world_condition.py)中第 299 和 300 个计时单位的会心率。拔刀防御同样触发，重复设置持刀不会续时。
 - **原生拔刀攻击吃不到拔刀术。** 从拔刀起手追到释放动作和命中构造。大剑与斩斧的拔刀蓄力通过 GU `2AB670` 为本次释放保留拔刀标记，普通切招会清掉该标记。命中构造须启用会心计算。拔刀术【力】还要求 HDP 第 34 字节为负的条件眩晕值，具体数值按 GU 对应武器的命中模板核对。回放时分别核对拔刀、持刀与后续连段，并单独验证会心和眩晕。见[大剑回放](../plugins/great-sword-extreme/tests/verify_style.py)及[双剑、片手、斩斧和铳枪回放](../plugins/mhgu-sdk-runtime/tests/verify_draw_attacks.py)。
 - **加成未消费、同一招多次扣斩味、精准防御数值偏差。** 兽魂附身在首个有效大剑命中构造时进入原生修正，起手或空阶段保留。多段独立判定逐段声明斩味策略。精准防御按碰撞确认、受击反应、斩味和无敌计时分别对照，避免从看见回正动作推断所有伤害处理。见[大剑原生修正](../plugins/mhgu-sdk-runtime/src/weapon/style/routes.rs)、[防御接入](../plugins/mhgu-sdk-runtime/src/weapon/style/guard.rs)和[大剑命中数据](../plugins/great-sword-extreme/src/combat.rs)。

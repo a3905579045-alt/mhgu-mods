@@ -99,8 +99,8 @@ ROOT = Path(__file__).resolve().parents[3]
 ENTRY = {0x1188A8C, 0x11952F4, 0x11B4944}
 INLINE = {
     0x176D08,
+    0x176DD4,
     0x1770B8,
-    0x178428,
     0x2AD320,
     0x301738,
     0x11B7C24,
@@ -137,7 +137,7 @@ class Quest(StrictGame):
     grid_hooks = (
         StrictGame.grid_hooks
         | ENTRY
-        | {0x275A68, 0x26FD90, 0x27A858, 0x29CEC4, 0x2AD288, 0x17885C}
+        | {0x275A68, 0x26FD90, 0x27A858, 0x2AD288, 0x178030, 0x17885C}
     )
     inline_hooks = StrictGame.inline_hooks | grid_hooks
 
@@ -192,7 +192,7 @@ class Quest(StrictGame):
         self.run(self.hooks[0x3E6434], MANAGER)
         for pc in (0x26E354, 0x26E600, 0x26E580, 0x26FC24, 0x26E50C, 0xE1FE4):
             self.stub(pc, lambda *_: 0)
-        self.stub(self.trampolines[0x29CEC4], lambda *_: 0)
+        self.stub(0x29CEC4, lambda *_: 0)
         self.stub(self.trampolines[0x27A858], lambda *_: 0)
 
         def bind(eq, actor, *_):
@@ -315,7 +315,7 @@ class Quest(StrictGame):
 
     def tick(self, on=0, sharp=0, rounds=0, evade=False):
         self.run(self.ex["turn"], on, sharp | (rounds << 8) | (int(evade) << 16))
-        self.run(0x29CEC4, self.a)
+        self.hunter_clock(self.a)
 
     def fn(self, f):
         p = self.alloc(4)
@@ -448,6 +448,7 @@ def consumption(g):
     g.enter(75, 30, 115, 3, evade=20)
     g.tick(on=1)  # Overlap a native skill with explicit overrides.
     assert (INLINE | ENTRY) <= g.hooks.keys()
+    assert 0x178428 not in g.hooks
     for roll in range(100):
         g.roll = roll
         assert g.edge() == (int(roll >= 75), 1)

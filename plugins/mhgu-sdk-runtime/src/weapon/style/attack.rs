@@ -28,6 +28,7 @@ use mhgu_sdk::{
 pub(super) use legacy::submit;
 pub(crate) use lifecycle::Recipient;
 use lifecycle::{BLADES, Candidate};
+pub(in crate::weapon) use stop::enable_clock;
 
 mod cursor;
 mod legacy;
@@ -80,6 +81,9 @@ fn configure(id: u32, edit: impl FnOnce(&mut Bindings)) -> bool {
     }
     if bindings.hooks.on_damage.is_some() {
         crate::monster::damage::enable();
+    }
+    if bindings.hooks.hitstop.is_some() {
+        enable_clock(forge::mem::text_addr());
     }
     true
 }
@@ -227,6 +231,18 @@ unsafe fn mark(hit: u32, target: u32, kind: u32) -> u32 {
         }
     }
     result
+}
+
+// The evade check in 16B15C and hurt-row selection in 16C0C0 can both
+// run in the interpreter. Route this call through the same detour once.
+#[unsafe(naked)]
+pub(in crate::weapon) unsafe extern "C" fn intersect_call() {
+    core::arch::naked_asm!("mov r2,r7", "bl {resolve}", "bx r0", resolve = sym resolve_intersection);
+}
+
+unsafe extern "C" fn resolve_intersection(manager: u32, hit: u32, target: u32) -> u32 {
+    unsafe { intersect_monster::__detour(manager, hit, target) };
+    forge::mem::text_addr() + 0x16b518
 }
 
 #[forge::hook(offset = 0x16c0c0)]

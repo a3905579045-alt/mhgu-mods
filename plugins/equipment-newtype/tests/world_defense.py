@@ -17,7 +17,7 @@ DEFENSE = {
     0x2F2FA0,
     0x2F331C,
 }
-ENTRIES = DEFENSE | {0x2A3E50, 0x2A451C, 0x2A4804}
+ENTRIES = DEFENSE | {0x2A3E50, 0x2A451C}
 FLOAT_HEALS = (0x29D018, 0x2E5680, 0x11DE200, 0x17934C)
 INLINE = {
     0x2F4A5C,
@@ -135,7 +135,7 @@ class Hunt(Replay):
                 self.put(
                     site + 4, 0xE7F000F0
                 )  # Forge overwrites both ARM instructions.
-            self.stub(self.trampolines[0x29CEC4], lambda *_: 0)
+            self.stub(0x29CEC4, lambda *_: 0)
         self.put(0x18581C8, self.alloc(128))
         self.put(self.actor + 5068, 1)
         self.set_float(28, 1)
@@ -193,7 +193,7 @@ class Hunt(Replay):
 
     def tick(self, dt):
         self.set_float(28, dt)
-        self.run(0x29CEC4, self.actor)
+        self.hunter_clock(self.actor)
 
     def strike(self, kind, power=10):
         """Run the native hit, HP change, immunity and reaction selection."""

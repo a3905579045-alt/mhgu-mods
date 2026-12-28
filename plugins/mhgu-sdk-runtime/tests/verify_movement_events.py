@@ -99,7 +99,7 @@ mod projection {
         pub extern "C" fn attempt(actor: u32) -> u32 {
             movement::evade_id(actor).unwrap_or(u32::MAX)
         }
-        // INLINE
+        use crate::gu::inline;
     }
 }
 '''
@@ -110,9 +110,7 @@ def build(directory):
     (directory / "gu.rs").symlink_to(RUNTIME / "src/gu.rs")
     (directory / "projection").mkdir()
     (directory / "projection/modifiers").symlink_to(src)
-    common = (src / "mod.rs").read_text()
-    inline = common[common.index("fn inline("):common.index("// AAPCS returns")]
-    return build_probe(directory, "movement-events-probe", PROBE.replace("// INLINE", inline))
+    return build_probe(directory, "movement-events-probe", PROBE)
 
 
 class Sample(NamedTuple):

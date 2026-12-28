@@ -110,7 +110,7 @@ mod weapon {
             use mhgu_sdk::equipment::modifiers::{Support, impact::{HitFn, TargetWeightFn}};
             pub(crate) mod impact;
             mod projectiles { pub unsafe fn round(_: u32, _: u32) {} }
-            // INLINE
+            use crate::gu::{inline, resume};
             static PEER: Shared<Option<(u32, Support)>> = Shared::new(None);
             mod public {
                 use super::*;
@@ -177,12 +177,10 @@ def build(directory):
     (directory / "monster").symlink_to(src / "monster")
     (directory / "weapon").symlink_to(src / "weapon")
     pr = src / "weapon/projection"
-    common = (pr / "modifiers/mod.rs").read_text()
-    inline = common[common.index("fn inline("):common.index("// Install a family")]
     battle = (pr / "battle.rs").read_text()
     start = battle.index("pub(crate) unsafe fn before_affinity")
     before = battle[start:battle.index("\n}", start) + 2]
-    source = PROBE.replace("// INLINE", inline).replace("// BEFORE", before)
+    source = PROBE.replace("// BEFORE", before)
     return build_probe(directory, "hunter-impact-probe", source)
 
 

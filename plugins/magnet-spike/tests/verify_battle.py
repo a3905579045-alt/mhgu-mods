@@ -5063,7 +5063,6 @@ def verify_attack_hitstop(g, actor, hit, monster, part):
     # Only the target's resolved hitzone and the end of the hunter tick are fixtures.
     settle = g.originals[0x16DB68]
     g.cpu.hook_del(g.traps.pop(settle))
-    hunter_tick = g.originals[0x29CEC4]
     factor = g.alloc(4)
     saved_hit = bytes(g.cpu.mem_read(hit, 184))
     saved_timers = bytes(g.cpu.mem_read(actor + 10156, 8))
@@ -5076,7 +5075,7 @@ def verify_attack_hitstop(g, actor, hit, monster, part):
         return struct.unpack("<2f", g.cpu.mem_read(actor + 10156, 8))
 
     def update():
-        g.run(g.hooks[0x29CEC4], actor)
+        g.hunter_clock(actor)
 
     def contact(ratio, ticks=2, resolver=0x178030):
         g.cpu.mem_write(hit + 108, bytes([0x90 | ticks]))

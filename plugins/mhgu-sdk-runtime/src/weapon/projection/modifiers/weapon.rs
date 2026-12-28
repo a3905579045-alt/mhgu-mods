@@ -12,6 +12,7 @@ mod resource;
 
 pub(in crate::weapon) use preparation::peer_action;
 pub(super) use preparation::restore;
+pub(super) use resource::defer_sharpness;
 
 fn params(actor: u32) -> Option<Params> {
     super::with_actor(actor, |m| m.weapon)

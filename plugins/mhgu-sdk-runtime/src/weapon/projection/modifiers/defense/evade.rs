@@ -12,6 +12,7 @@ pub(super) fn install_contacts(base: u32) {
     static INSTALLED: AtomicBool = AtomicBool::new(false);
     if !INSTALLED.swap(true, Relaxed) {
         inline(base, 0x16b3d0, invulnerable);
+        inline(base, 0x16b510, crate::weapon::style::attack::intersect_call);
     }
 }
 

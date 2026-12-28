@@ -31,6 +31,9 @@ def armor():
             }
             if key in ("s1074", "s617") and i == 0:
                 item["stats"]["skills"] = {"heroics": 2}
+            if key == "s1110" and i == 0:
+                # Keep both the movement and recovery hooks enabled, as on the live outfit.
+                item["stats"]["skills"] = {"earplugs": 1, "quick_sheath": 2}
             items[name] = item
     return test_equipment("armor-test", items, series=sets)
 
@@ -46,7 +49,7 @@ def wear(g, rows, weapon="great_sword"):
 
 
 class Hunt(conditions.Hunt):
-    grid_hooks = conditions.Hunt.grid_hooks | impact.Hunt.grid_hooks | {0x2F4648}
+    grid_hooks = conditions.Hunt.grid_hooks | impact.Hunt.grid_hooks | {0x2F4648, 0x2F6458}
     inline_hooks = conditions.Hunt.inline_hooks | impact.Hunt.inline_hooks | grid_hooks
     strike = impact.Hunt.strike
 
@@ -212,6 +215,31 @@ def native(image):
     print(
         "Native climates, drink overlap, defense changes and temporary skill rebuild passed"
     )
+
+
+def feather(image):
+    from verify_series_fx import particle_scene
+
+    g = Hunt(image, 1110, 1110, 1110)
+    assert {0x29C03C, 0x29D018} <= g.hooks.keys()
+    g.contact()
+    g.put(g.scene + 73, 1)
+    _, banks, units, _, _ = particle_scene(g, NX, [g.actor])
+    g.tick()
+    g.run(0x2A2560, g.actor, 0)
+    g.tick(119)
+    assert not units
+    g.tick()
+    assert len(units) == 1 and g.get(units[0] + 52) == banks[r"effect\nt_armor\feather"]
+    g.run(0x2A2560, g.actor, 1)
+    g.tick(299)
+    assert g.strike()[0] == 120
+    g.tick()
+    assert any(g.get(u + 68) == 7 for u in units)  # Contact plume.
+    assert g.strike()[0] == 120
+    g.run(0x2F6458, g.actor, 16, 19)
+    assert g.strike()[0] == 100
+    print("Nightcloak: sheathe clock, back and impact particles, multi-hit and next action passed")
 
 
 def contacts(image):
@@ -467,7 +495,7 @@ def party(image, *teams, weapons=()):
     g.monsters = g.alloc(10000)
     g.put(0x1851FE0, g.monsters)
     Hunt.contact(g)
-    g.stub(g.trampolines[0x29CEC4], lambda *_: 0)
+    g.stub(0x29CEC4, lambda *_: 0)
     actors = [g.other, g.alloc(50000), g.alloc(50000)]
     for slot, actor in enumerate(actors, 1):
         eq = g.manager + 1500 + 1376 * slot
@@ -482,7 +510,7 @@ def party(image, *teams, weapons=()):
         g.put(actor + 5078, 100 | (100 << 16))
         g.put(actor + 11120, 100)
         g.run(0x26FD90, eq, actor)
-        g.run(0x29CEC4, actor)
+        g.hunter_clock(actor)
     return g, actors
 
 
@@ -497,7 +525,7 @@ def peers(image):
     for _ in range(5):
         value = hit(1)
         assert value == 125, value
-        g.run(0x29CEC4, g.other)
+        g.hunter_clock(g.other)
     values = [hit(1), hit(2, 16), hit(3, 16)]
     assert values == [140, 164, 155], values
     # The actor must still point at the accepted departure copy.
@@ -562,7 +590,7 @@ def movement(image):
         return impact.Hunt.strike(g, owner=actor)[0]
 
     g.put(frost + 28, impact.bits(120))
-    g.run(0x29CEC4, frost)
+    g.hunter_clock(frost)
     assert impact.Hunt.strike(g, owner=frost)[0] == 108
     for actor, damage in [(classic, 100), (snow, 115), (frost, 100)]:
         assert receive(actor, 1, 6) == 100
@@ -647,11 +675,11 @@ def controller(image):
         g.put(g.status + 880, 1000)
         g.run(0x97DDC, g.target)
         result.append((value[0], 1000 - g.get(g.status + 880)))
-        g.run(0x29CEC4, actors[0])
+        g.hunter_clock(actors[0])
     assert result == [(100, 0)] * 3 + [(172, 172), (100, 100)], result
     assert [strike(2), strike(2)] == [(100, 15, 0), (100, 0, 0)]
     for _ in range(5):
-        g.run(0x29CEC4, actors[1])
+        g.hunter_clock(actors[1])
     g.put(g.status + 1285, 2)
     assert strike(2) == (100, 30, 0)
     for element, off in [(1, 1224), (0x20000, 1232)]:
@@ -672,6 +700,7 @@ CHECKS = {
     for fn in (
         condition,
         native,
+        feather,
         contacts,
         targets,
         peers,

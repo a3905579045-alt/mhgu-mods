@@ -350,7 +350,7 @@ V1 没有给原生装备保存独立指纹。第一次迁移只能按当时的�
 | `0xDCB8C`–`0xDD134`、`0xE63D4` | 操虫棍将 `WeaponData.insect` 原样写入 `record + 16..=25`。依次为当前虫种、等级和力量、耐力、速度的零基表行，以及火、水、雷、冰、龙五项原始值。GU 选取最高两项属性参与结算 |
 | `0x17885C`、`0x170968`、`0x9D6F8` | 只为匹配猎人和指定肉质临时调整 `hit + 144` 的会心值，保留 `+146` 的原随机数，调用结束即还原。近战事件只在 GU 实际记入正伤害后派发 |
 | `0x2A2560`、`0x2F0670`、`0x2AD288` | 通知拔收刀与成功格挡。仅在拔收刀回调设置 `update_stats` 时刷新属性，防止重算覆盖原生临时加成。锋利度按提供方请求回复。未订阅或回调未响应时保持原值 |
-| `0x29CEC4` | 复用猎人更新入口。已订阅 `TICK` 且提供方请求继续计时时，传入当前绑定猎人 `actor + 28` 的正有限增量（每秒 60 单位）。离开战斗后停止派发并清除加成 |
+| `0x29BAC8` → `0x29CEC4` | 在 GU 更新猎人前推进装备计时，原生更新后结算待生效的命中停顿。已订阅 `TICK` 且提供方请求继续计时时，传入当前绑定猎人 `actor + 28` 的正有限增量（每秒 60 单位）。离开战斗后停止派发并清除加成 |
 | `0x176AD0` → `0x1772A0` | 首次提交含 `ELEMENT_DAMAGE` 的配装时安装[属性伤害处理](../src/weapon/projection/element.rs)。普通与属性会心路径在此汇合，R5 为攻击者。只按当前绑定猎人的额外百分比缩放 S20 内的五种元素伤害，重放两条原指令后从 `0x1772A8` 继续技能 148 的异常判断 |
 
 私有投影分别保留普通弹仓容量、装填开关和特殊射击。速射或蹲射引用的普通弹须有容量，允许普通装填关闭。引用的内藏弹须在该武器的内藏弹表中。GU `0xDEE34` 生成弹种标志，`0xE7164` 复制最终弹表。阁螳螂轻弩的通常弹 2 和重弩的通常弹 3 都有特殊射击且默认关闭普通装填。
@@ -367,7 +367,7 @@ V1 没有给原生装备保存独立指纹。第一次迁移只能按当时的�
 
 | 模块 | GU 1.4 入口与范围 |
 | --- | --- |
-| [体力与锋利度](../src/weapon/projection/modifiers/gauges.rs) | `0xE1BBC` 在食事后计算体力，`0x2A490C` 区分临时与永久上限，`0x64571C` 只在绘制时调整三段量表。锋利度在 `0x29B7D4` 的原有初始化后扩展，保留颜色曲线与消耗机制 |
+| [体力与锋利度](../src/weapon/projection/modifiers/gauges.rs) | `0xE1BBC` 在食事后计算体力，`0x2A490C` 区分临时与永久上限，`0x2A4824` 在食事和回复量修正前补足全回复道具的额外体力，`0x64571C` 只在绘制时调整三段量表。锋利度在 `0x29B7D4` 的原有初始化后扩展，保留颜色曲线与消耗机制 |
 | [战斗条件](../src/weapon/projection/modifiers/condition.rs) | 采样体力、耐力、交战、异常、力尽和格挡。按提供方回复在 [GU 结算期间](../src/weapon/projection/modifiers/condition/stats.rs)临时修正输入，避免刷新时反复累加 |
 | [命中](../src/weapon/projection/modifiers/impact.rs)与[弹和瓶](../src/weapon/projection/modifiers/projectiles.rs) | 分别处理物理、属性、异常、破坏与炮击。弓箭在 `0x11B87B8` 区分继承的武器属性和瓶覆盖值，弩在 `0x470E70` 读取本次弹体 |
 | [受击与回复](../src/weapon/projection/modifiers/defense.rs) | `0x2F4A5C` 防御冲击、`0x2F1918` 吼叫、`0x2F2874` 风压、`0x2F331C` 属性异常计时和 `0x2A4850` 受术者回复。命中回复复用已结算伤害事件 |
@@ -377,9 +377,9 @@ V1 没有给原生装备保存独立指纹。第一次迁移只能按当时的�
 
 [条件采样](../src/weapon/projection/modifiers/condition.rs)区分配装重置和猎人首次存活。临时技能写入私有技能位表，重算基础值时保留，结束时只清除临时贡献。正向病毒进度在 `0x2F4648` 按比例保留余数。已存在的原生轻泡沫到期后由剩余效果接续，保留原生重度状态。GU 先算攻击再算防御。订阅 `DEFENSE_CHANGE` 时，防御重算有变化会补一次零时间采样。订阅 `STANCE_CHANGE` 时，`0x2A2560` 切换持刀状态后也会立即采样，重复设置同一状态不触发。
 
-[直接伤害](../src/weapon/projection/modifiers/defense/direct.rs)在 `0x2EE508` 的单次接触范围跟踪实际扣血，避免把场地伤害算入。普通回避在 `0x16B3D0` 用原生碰撞体核实本次攻击，被动回避按实际动作转换判定。回避完成、主动移动、狩技和实扣耐力由[移动事件](../src/weapon/projection/modifiers/movement/events.rs)分别上报。风格回避的显式费用标记不建立回避动作。
+[直接伤害](../src/weapon/projection/modifiers/defense/direct.rs)从 `0x29BD9C` 调用 `0x2EE508`，在单次接触范围内跟踪实际扣血，避免把场地伤害算入。普通回避在 `0x16B3D0` 用原生碰撞体核实本次攻击，被动回避按实际动作转换判定。回避完成、主动移动、狩技和实扣耐力由[移动事件](../src/weapon/projection/modifiers/movement/events.rs)分别上报。风格回避的显式费用标记不建立回避动作。
 
-[武器资源](../src/weapon/projection/modifiers/weapon/resource.rs)在 `0x2AD320`、`0x301738` 处理斩味与弹瓶扣除。正会心免消耗延迟原本的扣费到同一次会心结果确定后。手动[整备](../src/weapon/projection/modifiers/weapon/preparation.rs)要求实际完成，原生回避装填和自动装填不触发。
+[武器资源](../src/weapon/projection/modifiers/weapon/resource.rs)在 `0x2AD320`、`0x301738` 处理斩味与弹瓶扣除。正会心免消耗仅暂存 `0x176DD4` 调用 `0x178030` 时的斩味消耗，保留风格的肉质与命中回调。`0x1770B8` 读取本次会心结果，未出正会心时再扣除。手动[整备](../src/weapon/projection/modifiers/weapon/preparation.rs)要求实际完成，原生回避装填和自动装填不触发。
 
 [武器接触](../src/monster/damage/weapon.rs)复用 `0x170968` 的本次伤害上下文。动作入口和弹体绑定赋予招式标识，追加伤害经 `0x9D6F8` 结算任务防御率，跳过 `0x1722C0` 狩技积累。选敌时可按猎人临时降低 `0xC60D0` 参与比较的分数，保留仇恨累计和当前动作。专项回放位于 [命中](../tests/verify_impact.py)、[受击与回避](../tests/verify_defense_contacts.py)、[动作与耗耐](../tests/verify_movement_events.py)和[武器消耗](../tests/verify_weapon_resources.py)。
 

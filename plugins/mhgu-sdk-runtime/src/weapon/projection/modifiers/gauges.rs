@@ -1,12 +1,12 @@
 //! GU initializes equipment maxima before the quest actor is registered.
 //! Subsequent consumable changes belong only to that actor.
-use super::{inventory, with_actor, with_equipment};
+use super::{inline, inventory, resume, with_actor, with_equipment};
 use crate::gu::{gu, read, set};
 
 pub(super) fn install(base: u32) {
     forge::install_hook!(base, equipment_health);
     forge::install_hook!(base, health_limit);
-    forge::install_hook!(base, item_heal);
+    inline(base, 0x2a4824, item_heal);
 }
 
 // 645658 gives the current, maximum and red gauges separate 150-point
@@ -97,15 +97,24 @@ unsafe fn health_limit(actor: u32, amount: i32, temporary: u32) -> u32 {
 }
 
 // 2FAFC4 / 2FCD64 use GU's full capacity as the amount for full restores.
-// Keep the original recipient checks, recovery modifiers and signed HP change.
-#[forge::hook(offset = 0x2a4804)]
-unsafe fn item_heal(actor: u32, amount: i32) -> u32 {
+// 2A4824 follows the recipient and positive-amount checks, before the meal
+// and recovery multipliers. Both the caller and the heal may be interpreted.
+#[unsafe(naked)]
+unsafe extern "C" fn item_heal() {
+    core::arch::naked_asm!(
+        "mov r0,r4", "mov r1,r5", "bl {adjust}", "mov r5,r0",
+        "mov ip,r1", "mov r0,r4", "mov r1,#3", "bx ip",
+        adjust = sym heal_amount,
+    );
+}
+
+extern "C" fn heal_amount(actor: u32, amount: u32) -> u64 {
     let extra = if amount == 150 {
         with_actor(actor, |m| m.health).unwrap_or(0)
     } else {
         0
     };
-    original!(actor, amount + i32::from(extra))
+    resume(0x2a482c, amount + u32::from(extra))
 }
 
 // 29B7D4 has applied native level steps and set the initial colour. 2AD288

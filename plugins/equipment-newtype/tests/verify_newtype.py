@@ -80,7 +80,6 @@ class Replay(StrictGame):
         0x275A68,
         0x27A858,
         0x2A2560,
-        0x29CEC4,
         0x17885C,
         0x170968,
         0x9D6F8,
@@ -1590,11 +1589,11 @@ def verify_battle(image, files=None, level=1):
     )
     assert 0x1772A0 in g.hooks
     g.put(0x1772A4, 0xE7F000F0)  # Switch Forge overwrites the second instruction too.
-    g.stub(g.trampolines[0x29CEC4], lambda *_: 0)
+    g.stub(0x29CEC4, lambda *_: 0)
 
     def tick(elapsed, hunter=actor):
         g.cpu.mem_write(hunter + 28, struct.pack("<f", elapsed))
-        g.run(0x29CEC4, hunter)
+        g.hunter_clock(hunter)
 
     def stance(flag):
         g.run(0x2A2560, actor, flag)

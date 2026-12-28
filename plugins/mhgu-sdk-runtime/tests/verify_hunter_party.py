@@ -351,7 +351,7 @@ def check(elf, kind, player, start, remote=-1, *, buttons=False):
         fn = g.get(vt + off)
         if fn not in g.traps:
             g.stub(fn, lambda *_: 0)
-    for fn in (g.originals[0x29CEC4], 0x2FFEDC, 0x2FAD3C, 0x50028C):
+    for fn in (0x29CEC4, 0x2FFEDC, 0x2FAD3C, 0x50028C):
         if fn not in g.traps:
             g.stub(fn, lambda *_: 0)
     for i in [(player + 3) % 4, (player + 1) % 4, (player + 2) % 4, player]:
@@ -753,8 +753,9 @@ def verify_contacts(g, actors):
     impacts = []
     g.stub(callback, lambda a, *_: impacts.append(a))
     g.put(factor, 0x3F800000)
-    for addr in (0x178030, 0x16DB68, 0x29CEC4):
+    for addr in (0x178030, 0x16DB68):
         replace(g, g.originals[addr], lambda *_: 0)
+    replace(g, 0x29CEC4, lambda *_: 0)
     for i, a in enumerate(actors):
         action(g, a, 16, 0x8000)
         for hand, offset in enumerate((12320, 12504)):
@@ -775,7 +776,7 @@ def verify_contacts(g, actors):
             g.run(g.hooks[0x16DB68], 0, a + offset)
         for i in (1, 0, 3, 2):
             a = actors[i]
-            g.run(g.hooks[0x29CEC4], a)
+            g.hunter_clock(a)
             n = (1 + i + (1 - hand) * 4) * 2
             assert struct.unpack("<f", g.cpu.mem_read(a + 10156, 4)) == (float(n),), (
                 i,
@@ -783,7 +784,7 @@ def verify_contacts(g, actors):
                 g.get(a + 10156),
             )
             g.put(a + 10156, 0)
-            g.run(g.hooks[0x29CEC4], a)
+            g.hunter_clock(a)
             assert not g.get(a + 10156)
     print(
         "Four interleaved guards, first blade impacts and eight outstanding hitstop contacts passed"

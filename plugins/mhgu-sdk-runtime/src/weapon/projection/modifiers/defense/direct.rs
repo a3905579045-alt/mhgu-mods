@@ -3,7 +3,7 @@ use super::*;
 use mhgu_sdk::{equipment::modifiers::defense::Incoming, weapon::style::action};
 
 pub(super) fn install(base: u32) {
-    forge::install_hook!(base, resolve);
+    inline(base, 0x29bd9c, receive);
     inline(base, 0x2f0cf4, debit);
 }
 
@@ -20,20 +20,31 @@ struct Contact {
 
 static CONTACT: Shared<Option<Contact>> = Shared::new(None);
 
-#[forge::hook(offset = 0x2ee508)]
-unsafe fn resolve(actor: u32) -> u32 {
+// 29BD9C: mov r0,r4 / bl 2EE508. This is GU's only call. Both the
+// hunter update and the callee have inline patches for movement and status.
+#[unsafe(naked)]
+unsafe extern "C" fn receive() {
+    core::arch::naked_asm!("mov r0,r4", "bl {step}", "bx r1", step = sym step);
+}
+
+extern "C" fn step(actor: u32) -> u64 {
+    resume(0x29bda4, resolve(actor))
+}
+
+fn resolve(actor: u32) -> u32 {
+    let original = || unsafe { gu!(0x2ee508, actor) };
     if unsafe { read::<u8>(actor, 12768) } == 0 {
-        return original!(actor);
+        return original();
     }
     let Some(p) = params(actor)
         .filter(|p| p.before_hit.is_some() || p.on_damage.is_some() || p.on_reaction.is_some())
     else {
-        return original!(actor);
+        return original();
     };
     let kind = unsafe { read::<u8>(actor, 12822) };
     let hp = unsafe { read::<i16>(actor, 5078) };
     if hp <= 0 || (!attack(kind) && !(37..=47).contains(&kind)) {
-        return original!(actor);
+        return original();
     }
     let previous = CONTACT.with(|slot| {
         slot.replace(Contact {
@@ -43,7 +54,7 @@ unsafe fn resolve(actor: u32) -> u32 {
         })
     });
     let before = p.on_reaction.map(|_| action_stamp(actor));
-    let result = original!(actor);
+    let result = original();
     finish_damage(actor);
     CONTACT.with(|slot| *slot = previous);
     if let Some(before) = before

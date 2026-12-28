@@ -435,7 +435,7 @@ def party(image):
     print("Classic peer saw resolved skills, sharpness and socketed jewels", len(msg))
 
 
-GAUGES = {0xE1BBC, 0x2A490C, 0x2A4804, 0x2A451C, 0x29B7D4, 0x2A4324, 0x470E70, 0x64571C}
+GAUGES = {0xE1BBC, 0x2A490C, 0x2A451C, 0x29B7D4, 0x2A4324, 0x470E70, 0x64571C}
 
 
 class Hunt(Replay):
@@ -455,7 +455,7 @@ class Hunt(Replay):
         self.before = self.half(eq + 824)
         self.eq = eq = enter_quest(self)
         a = self.actor
-        self.stub(self.trampolines[0x29CEC4], lambda *_: 0)
+        self.stub(0x29CEC4, lambda *_: 0)
         self.put(a + 5068, 1)
         self.put(0x18581C8, self.alloc(128))
         self.meal = self.alloc(128)
@@ -503,7 +503,7 @@ class Hunt(Replay):
 
     def tick(self, elapsed):
         self.cpu.mem_write(self.actor + 28, struct.pack("<f", elapsed))
-        self.run(0x29CEC4, self.actor)
+        self.hunter_clock(self.actor)
         return self.draw_ui()
 
     def hp(self):
@@ -594,6 +594,7 @@ def gauges(image):
         g.run(0x2A451C, a, 1 - (100 + extra) & 0xFFFFFFFF, 0)
         g.run(0x2A490C, a, 150, 0)
         assert g.hp()[0] == 1
+        assert 0x2A4804 not in g.hooks and (0x2A4824 in g.hooks) == bool(extra)
         g.run(0x2A4804, a, 150)
         assert g.hp() == (150 + extra,) * 4
         check_hud(g, 150 + extra)

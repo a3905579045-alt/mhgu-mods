@@ -1,7 +1,7 @@
 //! Apply only the parameters belonging to the current private cEquip.
 //! Never borrow a binding across GU calls or callbacks into another NRO.
 use super::{in_battle, inventory, private_weapon, public};
-use crate::gu::read;
+use crate::gu::{inline, read, resume};
 use core::sync::atomic::{AtomicBool, AtomicU8, Ordering::Relaxed};
 use mhgu_sdk::equipment::modifiers::{
     Active, Modifiers, Support, impact::Ordnance, weapon::Params,
@@ -18,23 +18,6 @@ mod projectiles;
 mod utility;
 mod weapon;
 pub(in crate::weapon) use weapon::peer_action;
-
-// Replace two ARM words. Each bridge either reproduces those instructions
-// or calls their target before returning to the continuation in GU.
-fn inline(base: u32, offset: u32, detour: unsafe extern "C" fn()) {
-    unsafe {
-        forge::sys::hook::forge_hook_create(
-            (base + offset) as _,
-            detour as _,
-            core::ptr::null_mut(),
-        );
-    }
-}
-
-// AAPCS returns the result in R0 and the continuation address in R1.
-fn resume(offset: u32, value: u32) -> u64 {
-    (u64::from(forge::mem::text_addr() + offset) << 32) | u64::from(value)
-}
 
 // Install a family once, only when an accepted loadout needs it. This also
 // keeps the stock equipment screen and zero-effect outfits off the detours.
@@ -312,8 +295,8 @@ pub(super) fn watches_stance() -> bool {
     TIMERS.load(Relaxed) & STANCE != 0
 }
 
-pub(crate) fn sharpness_protected(actor: u32) -> bool {
-    in_battle(actor) && weapon::active(actor)
+pub(crate) fn skip_sharpness(actor: u32, amount: i32, fixed: u32) -> bool {
+    in_battle(actor) && (weapon::active(actor) || weapon::defer_sharpness(actor, amount, fixed))
 }
 
 pub(super) extern "C" fn active(actor: u32) -> Active {

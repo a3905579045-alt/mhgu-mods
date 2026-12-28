@@ -20,6 +20,9 @@ fn global(offset: u32) -> u32 { unsafe { gu::read(forge::mem::text_addr(), offse
 
 mod weapon {
     pub mod style {
+        pub mod attack {
+            pub unsafe extern "C" fn intersect_call() { unreachable!() }
+        }
         pub struct Style { pub id: u32 }
         pub struct Entry { pub style: Style }
         pub unsafe fn actor_entry(_: u32) -> Option<Entry> { None }
@@ -28,6 +31,7 @@ mod weapon {
 
 mod modifiers {
 use crate::gu;
+use crate::gu::{inline, resume};
 use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use mhgu_sdk::equipment::modifiers::{Modifiers, defense::Params};
 use mhgu_sdk::sync::Shared;
@@ -109,6 +113,7 @@ pub unsafe extern "C" fn bind(actor: u32, callbacks: u32, protection: u8) {
     defense::enter(actor);
     defense::tick(actor);
 }
+}
 '''
 
 
@@ -116,14 +121,12 @@ def build(directory):
     modifiers = RUNTIME / "src/weapon/projection/modifiers"
     (directory / "gu.rs").symlink_to(RUNTIME / "src/gu.rs")
     (directory / "modifiers").symlink_to(modifiers)
-    common = (modifiers / "mod.rs").read_text()
-    helpers = common[common.index("fn inline("):common.index("\n}", common.index("fn resume(")) + 2]
-    return build_probe(directory, "defense-contacts-probe", PROBE + helpers + "}")
+    return build_probe(directory, "defense-contacts-probe", PROBE)
 
 
 class Hunt(StrictGame):
     grid_hooks = StrictGame.grid_hooks | {
-        0x2EE508, 0x2F1918, 0x2F2874, 0x2F22E8, 0x2F331C, 0x2F2FA0,
+        0x2F1918, 0x2F2874, 0x2F22E8, 0x2F331C, 0x2F2FA0,
         0x283090, 0x2DF834, 0x2A6844, 0x2A3E50,
     }
     inline_hooks = StrictGame.inline_hooks | grid_hooks
@@ -216,7 +219,8 @@ class Hunt(StrictGame):
         self.write(a + 12886, "B", source)
         for offset, value in fields:
             self.write(a + offset, "H", value)
-        self.run(0x2EE508, a)
+        self.cpu.reg_write(arm.UC_ARM_REG_R4, a)
+        self.run(0x29BD9C, until=0x29BDA4)
         return hp - self.half(a + 5078), self.half(a + 9482) if self.half(a + 9478) == 64 else None
 
 
@@ -392,10 +396,11 @@ def verify_hits(g):
     a = g.actor
     bind = g.api["bind"]
     g.run(bind, a, 0, 0)
-    assert 0x2EE508 not in g.hooks and 0x16B3D0 not in g.hooks
+    assert not {0x29BD9C, 0x2EE508, 0x16B3D0, 0x16B510} & g.hooks.keys()
     assert g.strike() == (40, 0) and not g.events
     g.run(bind, a, g.callbacks, 0)
-    for site in (0x2F0CF4, 0x2F0FF4, 0x16B3D0, 0x2EECB8):
+    assert 0x2EE508 not in g.hooks
+    for site in (0x29BD9C, 0x2F0CF4, 0x2F0FF4, 0x16B3D0, 0x16B510, 0x2EECB8):
         assert site in g.hooks
         g.put(site + 4, 0xE7F000F0)
     assert g.strike() == (40, 0)

@@ -366,7 +366,7 @@ def boot(elf, config, order=("registry", "sword"), mount_ok=True, *, content=Non
             0x9FC3D8, 0x1FFFF4, 0x1F51F4,
             0x1748A8, 0x178030,  # Both GU melee hitzone resolvers.
             0x17885C,  # Native affinity multiplier.
-            0x16DB68, 0x29CEC4,  # Optional attacker stop at settlement and hunter tick.
+            0x16DB68,  # Attacker hitstop settlement.
             0x169548,
             CHANGE_ACTION,
             COMMAND_BIND,
@@ -402,6 +402,8 @@ def boot(elf, config, order=("registry", "sword"), mount_ok=True, *, content=Non
         expected.update((EQUIPMENT_GRIP, ROLL_START, 0x30A8B0, MODEL_DEPTH, SUBMIT_MODEL, BIRTH_MODEL, ADVANCE_MODEL))
     if "registry" in order and "content" in order:
         expected.update((SUBMIT_MODEL, BIRTH_MODEL, ADVANCE_MODEL))
+        if content.name in ("tonfa.nro", "magnet_spike.nro"):
+            expected.add(0x29BAC8)  # Only profiled hitstop needs the hunter clock here.
         if content.name == "tonfa.nro":
             expected.update((0x179E5C, 0x17FC78))  # GuardStanceV2 impact effect and sound.
         elif content.name == "magnet_spike.nro":

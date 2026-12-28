@@ -100,7 +100,7 @@ class Hunt(Replay):
         service = find_service(self, b"mhgu::EquipmentProjectionV1", b"EPR1")
         self.query = self.get(service + 16)
         self.out = self.alloc(8)
-        self.stub(self.trampolines[0x29CEC4], lambda *_: 0)
+        self.stub(0x29CEC4, lambda *_: 0)
         self.stub(0x3A5ED0, lambda *_: 0)
         self.stub(0x2864D4, lambda *_: 0)
         self.put(0x18581C8, self.alloc(128))
@@ -169,7 +169,7 @@ class Hunt(Replay):
 
     def tick(self, elapsed=1):
         self.cpu.mem_write(self.actor + 28, struct.pack("<f", elapsed))
-        self.run(0x29CEC4, self.actor)
+        self.hunter_clock(self.actor)
         return self.active()
 
     def stats(self):

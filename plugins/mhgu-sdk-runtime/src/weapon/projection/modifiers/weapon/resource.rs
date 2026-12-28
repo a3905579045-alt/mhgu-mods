@@ -1,9 +1,9 @@
 //! Override individual GU resource decisions. GU still owns the magazine,
 //! pouch, sharpness colours, evade counter and guard policy.
 use super::{Resource, inline, resume};
-use crate::gu::{gu, read, set};
+use crate::gu::{gu, read};
 use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
-use mhgu_sdk::service::on_game_thread;
+use mhgu_sdk::{service::on_game_thread, sync::Shared};
 
 pub(super) fn install(base: u32, p: Resource) {
     static EDGE: AtomicBool = AtomicBool::new(false);
@@ -16,8 +16,8 @@ pub(super) fn install(base: u32, p: Resource) {
     }
     if p.critical_sharpness && !CRITICAL.swap(true, Relaxed) {
         inline(base, 0x176d08, begin);
+        inline(base, 0x176dd4, debit);
         inline(base, 0x1770b8, finish);
-        inline(base, 0x178428, debit);
     }
     if p.ammo_save_pct != 0 && !AMMO.swap(true, Relaxed) {
         inline(base, 0x301738, ammo);
@@ -107,29 +107,48 @@ extern "C" fn initialize() -> u64 {
     resume(0x176d10, 1f32.to_bits())
 }
 
-// 178030 saves LR at SP+64, just below its caller's SP. Its other caller
-// does not resolve affinity and must always pay at the original site.
+// Scope the debit to the one call followed by an affinity roll. Patching
+// inside 178030 would bypass the style's hitzone and contact hooks on Recomp.
+static DEBIT: Shared<Option<(u32, u32)>> = Shared::new(None);
+
 #[unsafe(naked)]
 unsafe extern "C" fn debit() {
     core::arch::naked_asm!(
-        "sxth r1,r6", "add r3,sp,#0x68", "bl {charge}", "bx r1",
-        charge = sym charge,
+        "mov r1,r6", "bl {contact}", "str r0,[sp,#0x1c]", "bx r1",
+        contact = sym contact,
     );
 }
 
-extern "C" fn charge(actor: u32, amount: i32, fixed: u32, caller: u32) -> u64 {
-    let result = unsafe {
-        if amount < 0
-            && read::<u32>(caller - 4, 0) == forge::mem::text_addr() + 0x176ddc
-            && resource(actor).is_some_and(|p| p.critical_sharpness)
-        {
-            set(caller, 0x1c, (fixed << 16) | u32::from(amount as u16));
-            0
-        } else {
-            gu!(0x2ad288, actor, amount as u32, fixed)
-        }
+extern "C" fn contact(
+    manager: u32,
+    hit: u32,
+    target: u32,
+    part: u32,
+    point: u32,
+    actor: u32,
+    factor: u32,
+    element: u32,
+) -> u64 {
+    let defer = resource(actor).is_some_and(|p| p.critical_sharpness);
+    let previous = DEBIT.with(|d| core::mem::replace(d, defer.then_some((actor, 0))));
+    unsafe {
+        gu!(
+            0x178030, manager, hit, target, part, point, actor, factor, element
+        )
     };
-    resume(0x178430, result)
+    let pending = DEBIT.with(|d| core::mem::replace(d, previous));
+    resume(0x176ddc, pending.map_or(0, |(_, cost)| cost))
+}
+
+pub(in crate::weapon) fn defer_sharpness(actor: u32, amount: i32, fixed: u32) -> bool {
+    DEBIT.with(|d| {
+        let Some((owner, cost)) = d else { return false };
+        if *owner != actor || *cost != 0 {
+            return false;
+        }
+        *cost = (fixed << 16) | u32::from(amount as u16);
+        true
+    })
 }
 
 // Use GU's final roll, including any registered critical adjustment. Positive

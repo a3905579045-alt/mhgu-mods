@@ -321,6 +321,13 @@ class Game:
         assert end == until, hex(end)
         return c.reg_read(REGS[0])
 
+    def hunter_clock(self, actor):
+        # Run the two real call-site words with GU's actor register. Recomp can
+        # bypass an entry detour when 29CEC4 itself also has interior patches.
+        assert 0x29BAC8 in self.hooks and 0x29CEC4 not in self.hooks
+        self.cpu.reg_write(arm.UC_ARM_REG_R4, actor)
+        self.run(0x29BAC8, until=0x29BAD0)
+
     def save_update(self, mgr, *_):
         mode, state = self.get(mgr + 56), self.get(mgr + 60)
         if mode == 0:

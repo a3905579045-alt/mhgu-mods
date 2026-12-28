@@ -8,6 +8,7 @@ static EVENTS: AtomicU32 = AtomicU32::new(0);
 static TICKING: AtomicBool = AtomicBool::new(false);
 
 pub(super) fn install(base: u32) {
+    super::style::attack::enable_clock(base);
     forge::install_hook!(base, stance);
 }
 

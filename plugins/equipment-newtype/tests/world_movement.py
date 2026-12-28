@@ -122,7 +122,7 @@ class Hunt(Replay):
         self.write_float(28, 1)
         self.write_float(5092, 900)
         if level:
-            self.stub(self.trampolines[0x29CEC4], lambda *_: 0)
+            self.stub(0x29CEC4, lambda *_: 0)
         self.meals = set()
         self.climate = 0
         self.monster = False
@@ -166,7 +166,7 @@ class Hunt(Replay):
     def tick(self, hp, elapsed=1):
         self.cpu.mem_write(self.actor + 5078, struct.pack("<h", hp))
         self.write_float(28, elapsed)
-        self.run(0x29CEC4, self.actor)
+        self.hunter_clock(self.actor)
         self.write_float(28, 1)
 
     def active(self, actor=None):
