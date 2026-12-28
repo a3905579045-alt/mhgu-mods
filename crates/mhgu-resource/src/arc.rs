@@ -22,7 +22,9 @@ impl Entry<'_> {
             return Ok(self.compressed.to_vec());
         }
         let mut data = Vec::new();
-        ZlibDecoder::new(self.compressed).read_to_end(&mut data)?;
+        ZlibDecoder::new(self.compressed)
+            .take(self.size as u64 + 1)
+            .read_to_end(&mut data)?;
         ensure!(
             data.len() == self.size,
             "ARC size mismatch for {}",
@@ -32,26 +34,57 @@ impl Entry<'_> {
     }
 }
 
-pub fn entries(src: &[u8]) -> Result<Vec<Entry<'_>>> {
+/// Byte length of the header and the unpadded directory, for lazy readers.
+pub fn directory_size(src: &[u8]) -> Result<usize> {
     ensure!(src.starts_with(b"ARC\0\x11\0"), "expected Switch ARC v17");
     let n = u16::from_le_bytes(src.get(6..8).context("short ARC header")?.try_into()?) as usize;
-    src.get(12..12 + n * 80)
+    Ok(12 + n * 80)
+}
+
+pub struct Record<'a> {
+    pub name: &'a str,
+    pub kind: u32,
+    pub size: usize,
+    pub range: std::ops::Range<usize>,
+}
+
+/// `src` may contain just the directory. Check ranges against the full file.
+pub fn directory(src: &[u8], file_size: usize) -> Result<impl Iterator<Item = Result<Record<'_>>>> {
+    let end = directory_size(src)?;
+    Ok(src
+        .get(12..end)
         .context("short ARC directory")?
         .as_chunks::<80>()
         .0
         .iter()
-        .map(|r| {
+        .map(move |r| {
             let name =
                 std::str::from_utf8(&r[..r[..64].iter().position(|&x| x == 0).unwrap_or(64)])?;
             let word = |i: usize| u32::from_le_bytes(r[i..i + 4].try_into().unwrap());
             let start = word(76) as usize;
-            Ok(Entry {
+            let range = start
+                ..start
+                    .checked_add(word(68) as usize)
+                    .context("ARC offset overflow")?;
+            ensure!(range.end <= file_size, "ARC entry outside file");
+            Ok(Record {
                 name,
                 kind: word(64),
                 size: (word(72) & 0x1fffffff) as usize,
-                compressed: src
-                    .get(start..start + word(68) as usize)
-                    .context("ARC entry outside file")?,
+                range,
+            })
+        }))
+}
+
+pub fn entries(src: &[u8]) -> Result<Vec<Entry<'_>>> {
+    directory(src, src.len())?
+        .map(|record| {
+            let record = record?;
+            Ok(Entry {
+                name: record.name,
+                kind: record.kind,
+                size: record.size,
+                compressed: &src[record.range],
             })
         })
         .collect()

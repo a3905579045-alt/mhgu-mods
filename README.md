@@ -23,6 +23,7 @@
 | 增加怪物或变种 | [怪物移植与完整狩猎验收](docs/porting/monsters.md) |
 | 追加场地、任务和报酬 | [地图与任务联调](docs/porting/maps-and-quests.md) |
 | 增加装备、素材或特效 | [装备与道具登记](docs/porting/equipment.md) |
+| 离线预览模型、动作和特效 | [猎境预览器](tools/mhgu-viewer/README.md) |
 | 修改公共入口 | [开发约定](docs/development.md) · [选择回归](docs/validation.md) |
 
 游戏原始资源可放在 `game_resources/<游戏代号>/`，可执行文件、IDA 数据库和反编译导出放在 `research/<游戏代号>/`。这些文件只保留在本地。提交前核对[仓库约定](AGENTS.md)和[待验证问题](docs/known-issues.md)。

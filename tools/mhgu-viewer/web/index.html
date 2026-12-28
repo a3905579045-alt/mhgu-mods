@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>猎境 · MHGU VIEWER</title>
+<link rel="stylesheet" href="design.css">
+<link rel="stylesheet" href="viewer.css">
+<link rel="icon" href="data:,">
+<script type="module" src="viewer.js"></script>
+</head>
+<body>
+
+<svg class="svg-sprite" aria-hidden="true">
+  <defs>
+    <symbol id="ico-brand" viewBox="0 0 20 20" fill="none">
+      <path d="M10 1.75L17.25 6V14L10 18.25L2.75 14V6L10 1.75Z" stroke="#647082" stroke-width="1.35" stroke-linejoin="round"/>
+      <path d="M10 5.1L14.2 7.55V12.45L10 14.9L5.8 12.45V7.55L10 5.1Z" stroke="#3ab8a6" stroke-width="1.35" stroke-linejoin="round"/>
+      <path d="M10 10V14.9M10 10L14.2 7.55M10 10L5.8 7.55" stroke="#56cfbe" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+
+    <symbol id="ico-panel-left" viewBox="0 0 16 16" fill="none">
+      <rect x="1.75" y="2.5" width="12.5" height="11" rx="1.5" stroke="currentColor" stroke-width="1.35"/>
+      <path d="M5.75 2.75V13.25" stroke="currentColor" stroke-width="1.35"/>
+      <rect x="3.1" y="4.2" width="1.3" height="7.6" rx="0.5" fill="currentColor" opacity="0.7"/>
+    </symbol>
+
+    <symbol id="ico-panel-right" viewBox="0 0 16 16" fill="none">
+      <rect x="1.75" y="2.5" width="12.5" height="11" rx="1.5" stroke="currentColor" stroke-width="1.35"/>
+      <path d="M10.25 2.75V13.25" stroke="currentColor" stroke-width="1.35"/>
+      <rect x="11.6" y="4.2" width="1.3" height="7.6" rx="0.5" fill="currentColor" opacity="0.7"/>
+    </symbol>
+
+    <symbol id="ico-chevron-down" viewBox="0 0 16 16" fill="none">
+      <path d="M4.25 6.25L8 10L11.75 6.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+
+    <symbol id="ico-chevron-left" viewBox="0 0 16 16" fill="none">
+      <path d="M9.75 4.25L6 8L9.75 11.75" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+
+    <symbol id="ico-chevron-right" viewBox="0 0 16 16" fill="none">
+      <path d="M6.25 4.25L10 8L6.25 11.75" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+
+    <symbol id="ico-refresh" viewBox="0 0 16 16" fill="none">
+      <path d="M13 8A5 5 0 1 1 11.55 4.48" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+      <path d="M11.8 2.2V4.95H9.05" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+
+    <symbol id="ico-folder-open" viewBox="0 0 16 16" fill="none">
+      <path d="M2 4.25C2 3.56 2.56 3 3.25 3H6.1L7.35 4.5H12.75C13.44 4.5 14 5.06 14 5.75V6.5H2V4.25Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/>
+      <path d="M2 6.5H14L13.15 12.15C13.06 12.78 12.52 13.25 11.88 13.25H4.12C3.48 13.25 2.94 12.78 2.85 12.15L2 6.5Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/>
+    </symbol>
+
+    <symbol id="ico-save" viewBox="0 0 16 16" fill="none">
+      <path d="M3 2.5H11.2L13.5 4.8V12.5C13.5 13.05 13.05 13.5 12.5 13.5H3.5C2.95 13.5 2.5 13.05 2.5 12.5V3.5C2.5 2.95 2.95 2.5 3.5 2.5H3Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/>
+      <path d="M5.25 2.5V6H10.25V2.5" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
+      <rect x="5" y="9" width="6" height="4.5" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
+    </symbol>
+
+    <symbol id="ico-camera" viewBox="0 0 16 16" fill="none">
+      <path d="M2.25 5.75C2.25 5.06 2.81 4.5 3.5 4.5H5.1L6 3.15H10L10.9 4.5H12.5C13.19 4.5 13.75 5.06 13.75 5.75V11.75C13.75 12.44 13.19 13 12.5 13H3.5C2.81 13 2.25 12.44 2.25 11.75V5.75Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/>
+      <circle cx="8" cy="8.75" r="2.2" stroke="currentColor" stroke-width="1.35"/>
+    </symbol>
+
+    <symbol id="ico-search" viewBox="0 0 16 16" fill="none">
+      <circle cx="7.2" cy="7.2" r="4.45" stroke="currentColor" stroke-width="1.4"/>
+      <path d="M10.6 10.6L13.5 13.5" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/>
+    </symbol>
+
+    <symbol id="ico-type-model" viewBox="0 0 16 16" fill="none">
+      <path d="M8 2L13.25 5V11L8 14L2.75 11V5L8 2Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/>
+      <path d="M2.9 5.1L8 8L13.1 5.1M8 8V13.8" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/>
+    </symbol>
+
+    <symbol id="ico-type-motion" viewBox="0 0 16 16" fill="none">
+      <path d="M2.5 11.75C4.5 11.75 5.2 4.25 8 4.25C10.8 4.25 11.5 11.75 13.5 11.75" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>
+      <rect x="6.6" y="2.85" width="2.8" height="2.8" transform="rotate(45 8 4.25)" fill="currentColor"/>
+      <circle cx="2.75" cy="11.75" r="1.35" fill="currentColor"/>
+      <circle cx="13.25" cy="11.75" r="1.35" fill="currentColor"/>
+    </symbol>
+
+    <symbol id="ico-type-effect" viewBox="0 0 16 16" fill="none">
+      <path d="M8 1.8L9.45 6.55L14.2 8L9.45 9.45L8 14.2L6.55 9.45L1.8 8L6.55 6.55L8 1.8Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
+      <circle cx="12.6" cy="3.4" r="1" fill="currentColor"/>
+    </symbol>
+
+    <symbol id="ico-type-texture" viewBox="0 0 16 16" fill="none">
+      <rect x="2.25" y="2.25" width="11.5" height="11.5" rx="1.25" stroke="currentColor" stroke-width="1.35"/>
+      <rect x="2.75" y="2.75" width="5.25" height="5.25" fill="currentColor" opacity="0.35"/>
+      <rect x="8" y="8" width="5.25" height="5.25" fill="currentColor" opacity="0.35"/>
+      <path d="M8 2.5V13.5M2.5 8H13.5" stroke="currentColor" stroke-width="1.15"/>
+    </symbol>
+
+    <symbol id="ico-reset-cam" viewBox="0 0 16 16" fill="none">
+      <circle cx="8" cy="8" r="1.65" fill="currentColor"/>
+      <path d="M12.9 6.6A5.15 5.15 0 1 0 12.15 11.1" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>
+      <path d="M13.2 3.85V6.75H10.3" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+
+    <symbol id="ico-grid" viewBox="0 0 16 16" fill="none">
+      <path d="M2 12.25L4.4 5.25H11.6L14 12.25H2Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
+      <path d="M8 5.25V12.25M3.35 8.5H12.65M5.8 5.25L4.85 12.25M10.2 5.25L11.15 12.25" stroke="currentColor" stroke-width="1.1"/>
+    </symbol>
+
+    <symbol id="ico-skeleton" viewBox="0 0 16 16" fill="none">
+      <circle cx="4" cy="4" r="1.65" stroke="currentColor" stroke-width="1.3"/>
+      <circle cx="9.6" cy="7.5" r="1.5" stroke="currentColor" stroke-width="1.3"/>
+      <circle cx="12.4" cy="12.4" r="1.35" stroke="currentColor" stroke-width="1.3"/>
+      <path d="M5.4 4.9L8.3 6.7M10.4 8.8L11.75 11.15" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+    </symbol>
+
+    <symbol id="ico-wireframe" viewBox="0 0 16 16" fill="none">
+      <path d="M8 1.85L13.5 5V11L8 14.15L2.5 11V5L8 1.85Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
+      <path d="M2.65 5.1L13.35 5.1M2.65 10.9L8 5.1L13.35 10.9M8 1.85V14.15" stroke="currentColor" stroke-width="1.05" stroke-linejoin="round"/>
+    </symbol>
+
+    <symbol id="ico-fullscreen" viewBox="0 0 16 16" fill="none">
+      <path d="M2.5 6V2.5H6M10 2.5H13.5V6M13.5 10V13.5H10M6 13.5H2.5V10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+
+    <symbol id="ico-eye" viewBox="0 0 16 16" fill="none">
+      <path d="M1.75 8C3.15 5.3 5.35 4 8 4C10.65 4 12.85 5.3 14.25 8C12.85 10.7 10.65 12 8 12C5.35 12 3.15 10.7 1.75 8Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/>
+      <circle cx="8" cy="8" r="1.85" fill="currentColor"/>
+    </symbol>
+
+    <symbol id="ico-eye-off" viewBox="0 0 16 16" fill="none">
+      <path d="M2.2 2.2L13.8 13.8" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>
+      <path d="M6.4 4.25A6.2 6.2 0 0 1 8 4C10.65 4 12.85 5.3 14.25 8C13.6 9.25 12.7 10.25 11.6 10.95M9.55 11.75A6.3 6.3 0 0 1 8 12C5.35 12 3.15 10.7 1.75 8C2.4 6.75 3.3 5.75 4.4 5.05" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>
+    </symbol>
+
+    <symbol id="ico-close" viewBox="0 0 16 16" fill="none">
+      <path d="M4.25 4.25L11.75 11.75M11.75 4.25L4.25 11.75" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/>
+    </symbol>
+
+    <symbol id="ico-goto-start" viewBox="0 0 16 16" fill="none">
+      <path d="M3.5 3.75V12.25" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M12.25 3.9L6.1 8L12.25 12.1V3.9Z" fill="currentColor"/>
+    </symbol>
+
+    <symbol id="ico-prev-frame" viewBox="0 0 16 16" fill="none">
+      <path d="M10.75 3.9L4.6 8L10.75 12.1V3.9Z" fill="currentColor"/>
+      <path d="M12.5 4V12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+    </symbol>
+
+    <symbol id="ico-play" viewBox="0 0 16 16" fill="none">
+      <path d="M4.5 3.3L12.6 8L4.5 12.7V3.3Z" fill="currentColor"/>
+    </symbol>
+
+    <symbol id="ico-pause" viewBox="0 0 16 16" fill="none">
+      <rect x="4" y="3.4" width="2.8" height="9.2" rx="0.6" fill="currentColor"/>
+      <rect x="9.2" y="3.4" width="2.8" height="9.2" rx="0.6" fill="currentColor"/>
+    </symbol>
+
+    <symbol id="ico-next-frame" viewBox="0 0 16 16" fill="none">
+      <path d="M3.5 4V12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      <path d="M5.25 3.9L11.4 8L5.25 12.1V3.9Z" fill="currentColor"/>
+    </symbol>
+
+    <symbol id="ico-loop" viewBox="0 0 16 16" fill="none">
+      <path d="M11.6 4.75H4.9C3.65 4.75 2.75 5.65 2.75 6.9V7.5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>
+      <path d="M10.2 3L12.1 4.75L10.2 6.5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M4.4 11.25H11.1C12.35 11.25 13.25 10.35 13.25 9.1V8.5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>
+      <path d="M5.8 9.5L3.9 11.25L5.8 13" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="workbench" id="workbench">
+  <input type="checkbox" id="toggleLeftPanel" class="sr-toggle" aria-label="切换左侧资源库显示">
+  <input type="checkbox" id="toggleRightPanel" class="sr-toggle" aria-label="切换右侧属性栏显示">
+
+  <header class="topbar" id="topbar">
+    <div class="topbar-left">
+      <label for="toggleLeftPanel" class="btn btn-ghost btn-icon panel-toggle-left" role="button" tabindex="0" title="收起 / 展开资源库" aria-label="收起或展开资源库">
+        <svg class="ico" aria-hidden="true"><use href="#ico-panel-left"></use></svg>
+      </label>
+
+      <div class="brand">
+        <svg class="brand-mark" role="img" aria-label="猎境标志"><title>猎境</title><use href="#ico-brand"></use></svg>
+        <div class="brand-text">
+          <span class="brand-name">猎境</span>
+          <span class="brand-sub">MHGU VIEWER</span>
+        </div>
+      </div>
+
+      <span class="v-sep" aria-hidden="true"></span>
+
+      <div class="scene-meta">
+        <select id="sceneMenu" class="btn" aria-label="快速场景" title="重新载入示例或清空场景">
+          <option value="">场景</option>
+          <option value="hunter">猎人套装</option>
+          <option value="example">挂点示例</option>
+          <option value="monster">怪物动作</option>
+          <option value="empty">空场景</option>
+        </select>
+        <span class="scene-name" id="sceneName">未选择资源</span>
+        <span class="format-tag" id="sceneFormat" hidden></span>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <div class="topbar-actions" role="toolbar" aria-label="场景操作">
+        <button type="button" class="btn btn-ghost" id="btnRefreshAssets" title="刷新本地资源索引" aria-label="刷新资源">
+          <svg class="ico" aria-hidden="true"><use href="#ico-refresh"></use></svg>
+          <span class="btn-label">刷新资源</span>
+        </button>
+
+        <button type="button" class="btn" id="btnOpenPreset" title="导入或打开场景预设文件" aria-label="打开预设">
+          <svg class="ico" aria-hidden="true"><use href="#ico-folder-open"></use></svg>
+          <span class="btn-label">打开预设</span>
+        </button>
+
+        <button type="button" class="btn" id="btnSavePreset" title="保存当前场景层与参数预设" aria-label="保存预设">
+          <svg class="ico" aria-hidden="true"><use href="#ico-save"></use></svg>
+          <span class="btn-label">保存预设</span>
+        </button>
+
+        <button type="button" class="btn btn-accent" id="btnScreenshot" title="导出当前视口截图 (PNG)" aria-label="截图">
+          <svg class="ico" aria-hidden="true"><use href="#ico-camera"></use></svg>
+          <span class="btn-label">截图</span>
+        </button>
+      </div>
+
+      <span class="v-sep" aria-hidden="true"></span>
+
+      <label for="toggleRightPanel" class="btn btn-ghost btn-icon panel-toggle-right" role="button" tabindex="0" title="收起 / 展开场景与属性栏" aria-label="收起或展开场景与属性栏">
+        <svg class="ico" aria-hidden="true"><use href="#ico-panel-right"></use></svg>
+      </label>
+    </div>
+  </header>
+
+  <main class="workspace-main">
+    <aside class="sidebar sidebar-left" id="assetPanel" aria-label="资源库">
+      <div class="sidebar-inner">
+        <div class="panel-header">
+          <div class="panel-title-group">
+            <h2 class="panel-title">资源库</h2>
+          </div>
+          <label for="toggleLeftPanel" class="btn btn-ghost btn-icon-sm" role="button" tabindex="0" title="收起资源库" aria-label="收起资源库">
+            <svg class="ico ico-sm" aria-hidden="true"><use href="#ico-chevron-left"></use></svg>
+          </label>
+        </div>
+
+        <div class="asset-controls">
+          <div class="select-wrap">
+            <select id="assetSource" class="field-select" aria-label="资源来源"></select>
+            <svg class="ico ico-sm select-chevron" aria-hidden="true"><use href="#ico-chevron-down"></use></svg>
+          </div>
+
+          <div class="search-wrap">
+            <svg class="ico ico-sm search-ico" aria-hidden="true"><use href="#ico-search"></use></svg>
+            <input type="search" id="assetSearch" class="field-input" placeholder="搜索名称、文件或路径…" autocomplete="off" aria-label="搜索资源">
+          </div>
+
+          <div class="filter-tabs" id="assetFilterTabs" role="tablist" aria-label="资源类型筛选">
+            <button type="button" class="filter-tab is-active" id="filterAll" role="tab" aria-selected="true" data-filter="all">全部</button>
+            <button type="button" class="filter-tab" id="filterModel" role="tab" aria-selected="false" data-filter="model">模型</button>
+            <button type="button" class="filter-tab" id="filterMotion" role="tab" aria-selected="false" data-filter="motion">动作</button>
+            <button type="button" class="filter-tab" id="filterEffect" role="tab" aria-selected="false" data-filter="effect">特效</button>
+            <button type="button" class="filter-tab" id="filterTexture" role="tab" aria-selected="false" data-filter="texture">贴图</button>
+          </div>
+        </div>
+
+        <div class="asset-meta-bar">
+          <span>共 <span id="assetCount" class="asset-count-num mono">0</span> 项</span>
+          <button class="text-action" id="assetStatus" title="查看当前索引状态">正在读取</button>
+        </div>
+
+        <div id="assetList" class="asset-list" role="listbox" aria-label="资源文件列表"></div>
+      </div>
+    </aside>
+
+    <section class="viewport-stage" id="viewportStage" aria-label="3D WebGL 视口">
+      <div id="notice" role="status" hidden></div>
+      <div id="welcome" hidden></div>
+      <div id="jointTip" hidden></div>
+      <div id="texturePane" hidden>
+        <img id="imagePreview" alt="贴图预览">
+        <button id="closeTexture" class="btn">返回场景</button>
+      </div>
+      <canvas id="viewport" aria-label="三维资源预览画布"></canvas>
+
+      <label for="toggleLeftPanel" class="viewport-restore viewport-restore-left" role="button" tabindex="0" title="展开资源库" aria-label="展开资源库">
+        <svg class="ico ico-sm" aria-hidden="true"><use href="#ico-chevron-right"></use></svg>
+      </label>
+      <label for="toggleRightPanel" class="viewport-restore viewport-restore-right" role="button" tabindex="0" title="展开场景与属性栏" aria-label="展开场景与属性栏">
+        <svg class="ico ico-sm" aria-hidden="true"><use href="#ico-chevron-left"></use></svg>
+      </label>
+
+      <div class="viewport-hud-top">
+        <div class="viewport-view-label" id="viewportViewLabel">
+          <span class="viewport-view-dot" aria-hidden="true"></span>
+          <span id="viewportViewName">透视视图</span>
+          <span class="viewport-view-tag">PERSP</span>
+        </div>
+
+        <div class="viewport-toolbar" id="viewportToolbar" role="toolbar" aria-label="视口显示工具">
+          <button type="button" class="vp-tool-btn" id="btnResetCamera" title="重置相机 (R)" aria-label="重置相机">
+            <svg class="ico ico-md" aria-hidden="true"><use href="#ico-reset-cam"></use></svg>
+          </button>
+          <span class="vp-tool-sep" aria-hidden="true"></span>
+          <button type="button" class="vp-tool-btn is-active" id="btnToggleGrid" aria-pressed="true" title="地面网格 (G)" aria-label="切换地面网格">
+            <svg class="ico ico-md" aria-hidden="true"><use href="#ico-grid"></use></svg>
+          </button>
+          <button type="button" class="vp-tool-btn" id="btnToggleSkeleton" aria-pressed="false" title="显示骨骼 (B)" aria-label="切换骨骼显示">
+            <svg class="ico ico-md" aria-hidden="true"><use href="#ico-skeleton"></use></svg>
+          </button>
+          <button type="button" class="vp-tool-btn" id="btnToggleWireframe" aria-pressed="false" title="线框模式 (W)" aria-label="切换线框模式">
+            <svg class="ico ico-md" aria-hidden="true"><use href="#ico-wireframe"></use></svg>
+          </button>
+          <span class="vp-tool-sep" aria-hidden="true"></span>
+          <button type="button" class="vp-tool-btn" id="btnToggleFullscreen" aria-pressed="false" title="视口全屏 (F)" aria-label="切换全屏">
+            <svg class="ico ico-md" aria-hidden="true"><use href="#ico-fullscreen"></use></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="viewport-hud-bottom">
+        <div class="viewport-hints" id="viewportHint">
+          <span class="hint-item"><kbd class="hint-key">左键</kbd>旋转</span>
+          <span class="hint-item"><kbd class="hint-key">右键</kbd>平移</span>
+          <span class="hint-item"><kbd class="hint-key">滚轮</kbd>缩放</span>
+        </div>
+
+        <div class="viewport-fps" aria-live="off">
+          <span id="viewportFps" class="viewport-fps-val mono">—</span>
+          <span class="viewport-fps-unit">FPS</span>
+        </div>
+      </div>
+    </section>
+
+    <aside class="sidebar sidebar-right" id="inspectorPanel" aria-label="场景层与属性">
+      <div class="sidebar-inner">
+        <section class="layers-section" aria-label="场景层列表">
+          <div class="panel-header">
+            <div class="panel-title-group">
+              <h2 class="panel-title">场景层</h2>
+              <span class="panel-badge mono" id="layerCount">0</span>
+            </div>
+            <label for="toggleRightPanel" class="btn btn-ghost btn-icon-sm" role="button" tabindex="0" title="收起场景与属性栏" aria-label="收起场景与属性栏">
+              <svg class="ico ico-sm" aria-hidden="true"><use href="#ico-chevron-right"></use></svg>
+            </label>
+          </div>
+
+          <div id="layers" class="layers-list" role="listbox" aria-label="当前场景层"></div>
+        </section>
+
+        <section class="inspector-section" aria-label="当前选中层属性">
+          <div class="panel-header">
+            <h2 class="panel-title">属性</h2>
+            <span class="inspector-target" id="inspectorTarget"></span>
+          </div>
+
+          <div class="inspector-body" id="inspectorBody">
+            <details id="diagnostics" hidden><summary></summary><div></div></details>
+            <div id="layerTools"></div>
+            <details class="prop-group" id="propMotionGroup" open>
+              <summary class="prop-group-summary">
+                <svg class="ico ico-sm prop-group-chevron" aria-hidden="true"><use href="#ico-chevron-down"></use></svg>
+                <span>动作绑定</span>
+              </summary>
+              <div class="prop-group-body">
+                <div class="prop-field">
+                  <label class="prop-label" for="propMotionFile">动作文件</label>
+                  <div class="input-with-action">
+                    <select id="propMotionFile" class="field-select mono" aria-label="动作文件"></select>
+                    <button type="button" class="btn btn-ghost btn-icon" id="btnClearMotion" title="解除当前动作绑定" aria-label="解除动作绑定">
+                      <svg class="ico ico-sm" aria-hidden="true"><use href="#ico-close"></use></svg>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="prop-field">
+                  <label class="prop-label" for="propMotionSlot">动作槽</label>
+                  <div class="select-wrap">
+                    <select id="propMotionSlot" class="field-select mono"></select>
+                    <svg class="ico ico-sm select-chevron" aria-hidden="true"><use href="#ico-chevron-down"></use></svg>
+                  </div>
+                </div>
+
+                <div class="prop-row-inline">
+                  <label class="prop-label" for="propRootMotion">应用根运动</label>
+                  <span class="switch">
+                    <input type="checkbox" id="propRootMotion">
+                  </span>
+                </div>
+              </div>
+            </details>
+
+            <details class="prop-group" id="propEffectGroup" open>
+              <summary class="prop-group-summary">
+                <svg class="ico ico-sm prop-group-chevron" aria-hidden="true"><use href="#ico-chevron-down"></use></svg>
+                <span>挂点与时机</span>
+              </summary>
+              <div class="prop-group-body">
+                <div class="prop-field">
+                  <label class="prop-label" for="propParent">跟随目标</label>
+                  <select id="propParent" class="field-select"></select>
+                </div>
+                <div class="prop-field" id="boneField">
+                  <label class="prop-label" for="propAttachBone">挂点骨骼</label>
+                  <div class="select-wrap">
+                    <select id="propAttachBone" class="field-select mono"></select>
+                    <svg class="ico ico-sm select-chevron" aria-hidden="true"><use href="#ico-chevron-down"></use></svg>
+                  </div>
+                </div>
+
+                <div class="prop-row-inline">
+                  <label class="prop-label" for="propStartFrame">起始帧</label>
+                  <button class="text-action" id="alignStart" title="把当前帧设为此层的起始帧">对齐播放头</button>
+                  <div class="input-with-suffix">
+                    <input type="number" id="propStartFrame" class="field-input" value="0" min="0" step="1">
+                    <span class="input-suffix" aria-hidden="true">f</span>
+                  </div>
+                </div>
+              </div>
+            </details>
+
+            <details class="prop-group" id="propTransformGroup" open>
+              <summary class="prop-group-summary">
+                <svg class="ico ico-sm prop-group-chevron" aria-hidden="true"><use href="#ico-chevron-down"></use></svg>
+                <span>变换与外观</span>
+              </summary>
+              <div class="prop-group-body">
+                <div class="prop-row-inline">
+                  <label class="prop-label" for="propTint">着色</label>
+                  <input type="color" id="propTint" value="#ffffff">
+                  <button class="text-action" id="resetTransform">重置变换</button>
+                </div>
+                <div class="prop-field">
+                  <div class="prop-label-row">
+                    <span class="prop-label">偏移</span>
+                    <span class="prop-unit">XYZ</span>
+                  </div>
+                  <div class="vec3-grid">
+                    <label class="vec3-cell" title="X 轴偏移">
+                      <span class="vec3-axis vec3-axis--x" aria-hidden="true">X</span>
+                      <input type="number" id="propPosX" class="vec3-input" value="0.00" step="0.1" aria-label="X 偏移">
+                    </label>
+                    <label class="vec3-cell" title="Y 轴偏移">
+                      <span class="vec3-axis vec3-axis--y" aria-hidden="true">Y</span>
+                      <input type="number" id="propPosY" class="vec3-input" value="0.00" step="0.1" aria-label="Y 偏移">
+                    </label>
+                    <label class="vec3-cell" title="Z 轴偏移">
+                      <span class="vec3-axis vec3-axis--z" aria-hidden="true">Z</span>
+                      <input type="number" id="propPosZ" class="vec3-input" value="0.00" step="0.1" aria-label="Z 偏移">
+                    </label>
+                  </div>
+                </div>
+
+                <div class="prop-field">
+                  <div class="prop-label-row">
+                    <span class="prop-label">旋转</span>
+                    <span class="prop-unit">DEG</span>
+                  </div>
+                  <div class="vec3-grid">
+                    <label class="vec3-cell" title="X 轴旋转（度）">
+                      <span class="vec3-axis vec3-axis--x" aria-hidden="true">X</span>
+                      <input type="number" id="propRotX" class="vec3-input" value="0.0" step="1" aria-label="X 旋转">
+                    </label>
+                    <label class="vec3-cell" title="Y 轴旋转（度）">
+                      <span class="vec3-axis vec3-axis--y" aria-hidden="true">Y</span>
+                      <input type="number" id="propRotY" class="vec3-input" value="0.0" step="1" aria-label="Y 旋转">
+                    </label>
+                    <label class="vec3-cell" title="Z 轴旋转（度）">
+                      <span class="vec3-axis vec3-axis--z" aria-hidden="true">Z</span>
+                      <input type="number" id="propRotZ" class="vec3-input" value="0.0" step="1" aria-label="Z 旋转">
+                    </label>
+                  </div>
+                </div>
+
+                <div class="prop-field">
+                  <div class="prop-label-row">
+                    <span class="prop-label">缩放</span>
+                    <label class="scale-link"><input id="uniformScale" type="checkbox">等比</label>
+                  </div>
+                  <div class="vec3-grid">
+                    <label class="vec3-cell" title="X 轴缩放">
+                      <span class="vec3-axis vec3-axis--x" aria-hidden="true">X</span>
+                      <input type="number" id="propScaleX" class="vec3-input" value="1.00" step="0.05" aria-label="X 缩放">
+                    </label>
+                    <label class="vec3-cell" title="Y 轴缩放">
+                      <span class="vec3-axis vec3-axis--y" aria-hidden="true">Y</span>
+                      <input type="number" id="propScaleY" class="vec3-input" value="1.00" step="0.05" aria-label="Y 缩放">
+                    </label>
+                    <label class="vec3-cell" title="Z 轴缩放">
+                      <span class="vec3-axis vec3-axis--z" aria-hidden="true">Z</span>
+                      <input type="number" id="propScaleZ" class="vec3-input" value="1.00" step="0.05" aria-label="Z 缩放">
+                    </label>
+                  </div>
+                </div>
+
+                <div class="prop-field">
+                  <div class="prop-label-row">
+                    <label class="prop-label" for="propOpacity">不透明度</label>
+                    <span class="prop-value-readout" id="propOpacityValue">1.00</span>
+                  </div>
+                  <input type="range" id="propOpacity" class="field-range" min="0" max="1" step="0.01" value="1">
+                </div>
+              </div>
+            </details>
+
+            <details class="prop-group" id="propEnvironmentGroup" open>
+              <summary class="prop-group-summary">
+                <svg class="ico ico-sm prop-group-chevron" aria-hidden="true"><use href="#ico-chevron-down"></use></svg>
+                <span>环境照明</span>
+              </summary>
+              <div class="prop-group-body">
+                <div class="prop-field">
+                  <div class="prop-label-row">
+                    <label class="prop-label" for="propAmbientIntensity">环境光强</label>
+                    <span class="prop-value-readout" id="propAmbientValue">1.00</span>
+                  </div>
+                  <input type="range" id="propAmbientIntensity" class="field-range" min="0" max="3" step="0.05" value="1">
+                </div>
+              </div>
+            </details>
+          </div>
+        </section>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="timeline-dock" id="timelineDock" aria-label="时间轴">
+    <div class="timeline-bar">
+      <div class="timeline-transport" role="toolbar" aria-label="播放控制">
+        <button type="button" class="btn btn-ghost btn-icon" id="btnGotoStart" title="回到开始 (Home)" aria-label="回到开始">
+          <svg class="ico" aria-hidden="true"><use href="#ico-goto-start"></use></svg>
+        </button>
+
+        <button type="button" class="btn btn-ghost btn-icon" id="btnPrevFrame" title="上一帧 (←)" aria-label="上一帧">
+          <svg class="ico" aria-hidden="true"><use href="#ico-prev-frame"></use></svg>
+        </button>
+
+        <button type="button" class="btn btn-accent" id="btnPlay" title="播放 (Space)" aria-label="播放">
+          <svg class="ico" aria-hidden="true"><use href="#ico-play"></use></svg>
+          <span>播放</span>
+        </button>
+
+        <button type="button" class="btn" id="btnPause" title="暂停 (Space)" aria-label="暂停">
+          <svg class="ico" aria-hidden="true"><use href="#ico-pause"></use></svg>
+          <span>暂停</span>
+        </button>
+
+        <button type="button" class="btn btn-ghost btn-icon" id="btnNextFrame" title="下一帧 (→)" aria-label="下一帧">
+          <svg class="ico" aria-hidden="true"><use href="#ico-next-frame"></use></svg>
+        </button>
+
+        <span class="v-sep" aria-hidden="true"></span>
+
+        <button type="button" class="btn timeline-btn-toggle is-active" id="btnLoop" aria-pressed="true" title="循环播放 (L)" aria-label="循环播放">
+          <svg class="ico" aria-hidden="true"><use href="#ico-loop"></use></svg>
+          <span>循环</span>
+        </button>
+        <button class="btn timeline-btn-toggle" id="btnSolo" aria-pressed="false" title="限定播放范围到选中轨道，其他图层仍同步可见">当前轨道</button>
+      </div>
+
+      <div class="timeline-readouts">
+        <span class="mono" id="timecode"></span>
+        <div class="frame-counter">
+          <label for="timelineFrameInput">帧</label>
+          <input type="number" id="timelineFrameInput" class="frame-input" value="0" min="0" step="1" aria-label="当前帧号">
+          <span class="frame-sep" aria-hidden="true">/</span>
+          <span id="timelineTotalFrames" class="frame-total mono" title="尾帧">0</span>
+        </div>
+
+        <span class="v-sep" aria-hidden="true"></span>
+
+        <div class="speed-control">
+          <label for="timelineSpeed">倍速</label>
+          <div class="select-wrap">
+            <select id="timelineSpeed" class="field-select" aria-label="时间倍速">
+              <option value="0.1">0.1×</option>
+              <option value="0.25">0.25×</option>
+              <option value="0.5">0.5×</option>
+              <option value="1" selected>1.0×</option>
+              <option value="1.5">1.5×</option>
+              <option value="2">2.0×</option>
+            </select>
+            <svg class="ico ico-sm select-chevron" aria-hidden="true"><use href="#ico-chevron-down"></use></svg>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="timeline-scroll" id="timelineScroll">
+      <div class="timeline-stage" id="timelineStage">
+        <div class="timeline-ruler" id="timelineRuler">
+          <div class="timeline-ruler-ticks" aria-hidden="true"></div>
+          <div class="timeline-ruler-marks" id="timelineRulerMarks" aria-hidden="true"></div>
+          <input type="range" id="timelineScrubber" class="timeline-scrubber" min="0" max="120" value="0" step="1" aria-label="帧标尺进度条">
+        </div>
+
+        <div class="timeline-playhead is-active" id="timelinePlayhead" aria-hidden="true"></div>
+
+        <div class="timeline-tracks" id="timelineTracks" aria-label="时间轴轨道列表"></div>
+      </div>
+    </div>
+  </footer>
+</div>
+
+<input type="file" id="presetInput" accept=".json,application/json" hidden>
+</body>
+</html>
