@@ -29,7 +29,8 @@ void main() {
     point = (model * vec4(position,1.)).xyz;
     n = mat3(model) * normal;
     st = uv;
-    vertexColor = painted ? color : vec4(1.);
+    // GU model particles store neutral white at ~0.5 (model::particle_rgba).
+    vertexColor = painted ? vec4(min(color.rgb / (1.001 - color.rgb), vec3(1.)), color.a) : vec4(1.);
     gl_Position = camera * vec4(point,1.);
 }
 `;

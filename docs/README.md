@@ -10,7 +10,7 @@
 | 确认实现放在哪里 | [职责边界](development.md#sdk-职责边界) → [编号与清单](content-ids.md) | 源数据、转换器、插件和 SDK 各自负责的部分 |
 | 分配武器装备编号 | [现行号段](content-ids.md) → [武器装备 ID 扩容方案](design/weapon-equipment-ids.md) | 保留历史身份，核对全局 ID、旧存档和混合房间回退 |
 | 移植新内容 | [武器](porting/weapons.md) · [怪物](porting/monsters.md) · [地图与任务](porting/maps-and-quests.md) · [装备与道具](porting/equipment.md) | 每阶段的源证据、构建产物和验收记录 |
-| 离线检查模型、动作与特效 | [启动猎境](../tools/mhgu-viewer/README.md#启动) → [调整挂点和时序](../tools/mhgu-viewer/README.md#调整一个技能特效) | 可复现的场景预设和截图，注明[预览边界](../tools/mhgu-viewer/README.md#预览边界) |
+| 离线检查模型、动作与特效 | [启动猎境](../tools/mhgu-viewer/README.md#启动) → [防具系列特效](../tools/mhgu-viewer/README.md#防具系列特效) → [武器对照](../tools/mhgu-viewer/README.md#武器对照) → [调整挂点和时序](../tools/mhgu-viewer/README.md#调整一个技能特效) | 可复现的场景预设和截图，注明[预览边界](../tools/mhgu-viewer/README.md#预览边界) |
 | 排查故障 | [通用定位](validation.md#定位失败阶段) → [武器与共享入口](troubleshooting.md) 或 [具体插件](../plugins/README.md) | 可复现的输入、首次出现偏差的步骤和回归用例 |
 | 准备交付 | [选择回归](validation.md) → [组装整合包](build.md#整合包与归档) → [安装和确认](build.md#安装和确认) → [文档同步](development.md#文档同步) | 可追溯到同一批文件的成品、安装核对与实测范围 |
 

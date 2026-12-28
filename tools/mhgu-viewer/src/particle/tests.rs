@@ -99,6 +99,61 @@ fn model_writer_round_trip_and_local_clock() -> Result<()> {
 }
 
 #[test]
+fn grouped_model_emitters_preserve_order_and_each_joint_clock() -> Result<()> {
+    use gu::{Blend, Emitter, Orientation};
+    let template = template()?;
+    let key = gu::Key {
+        frame: 0,
+        position: [2., 4., -1.],
+        rotation: [0.; 3],
+        scale: [1.; 3],
+        color: [255; 4],
+        uv: [0.; 2],
+    };
+    let keys = [key, gu::Key { frame: 8, ..key }];
+    let emitter = Emitter {
+        mesh: "iris",
+        blend: Blend::Add,
+        orientation: Orientation::Camera,
+        delay: 5,
+        count: 1,
+        keys: &keys,
+    };
+    assert!(template.emit_group(&[]).is_err());
+    assert!(template.emit_group(&[emitter; 257]).is_err());
+    let mut group = [emitter; 256];
+    let end = gu::Key {
+        position: [1., -2., 9.],
+        ..key
+    };
+    let second = [end, gu::Key { frame: 17, ..end }];
+    group[255] = Emitter {
+        mesh: "shell",
+        blend: Blend::Alpha,
+        orientation: Orientation::World,
+        count: 2,
+        delay: 32,
+        keys: &second,
+    };
+    let effect = decode(&template.emit_group(&group)?)?;
+    assert!(effect.warnings.is_empty(), "{:?}", effect.warnings);
+    assert_eq!(effect.layers.len(), 256);
+    for (i, e) in effect.layers.iter().enumerate() {
+        let src = group[i];
+        assert_eq!(e.emitter_joint as usize, i);
+        assert_eq!(e.model, src.mesh);
+        assert_eq!(
+            (e.start, e.duration, e.count),
+            (src.delay as f32, src.keys[1].frame as f32, src.count)
+        );
+        assert_eq!(e.billboard, src.orientation == Orientation::Camera);
+        assert_eq!(e.keys[0].position, src.keys[0].position);
+    }
+    assert_eq!(effect.layers[255].blend, "alpha");
+    Ok(())
+}
+
+#[test]
 fn grouped_selectors_filter_both_masks_and_keep_parent_separate() -> Result<()> {
     let mut pel = template()?.list(&["same".into(), "same".into()])?;
     let row = 16 + 1 + 4 + 1;

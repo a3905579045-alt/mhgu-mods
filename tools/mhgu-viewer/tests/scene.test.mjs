@@ -97,6 +97,18 @@ test('a v1 scene preserves stable keys, validates transforms and rejects attachm
   };
   const parse = () => parsePreset(JSON.stringify(preset));
   assert.deepEqual(parse(), preset);
+  preset.title = '霜纹';
+  const cues = [[0, '凝结'], [18, '破冰']];
+  for (const bad of [[[21, '后'], [20, '前']], [[-1, '早']], [[2, 0]], [[0]], {}]) {
+    preset.cues = bad;
+    assert.throws(parse);
+  }
+  preset.cues = cues;
+  preset.layers[0].frames = 0;
+  assert.throws(parse);
+  preset.layers[0].frames = 25;
+  preset.layers[1].label = '碎裂';
+  assert.deepEqual(parse(), preset);
   preset.layers[1].pos[1] = null;
   assert.throws(parse);
   preset.layers[1].pos[1] = 0;
@@ -108,4 +120,23 @@ test('a v1 scene preserves stable keys, validates transforms and rejects attachm
   preset.layers[1].id = 2;
   preset.version = 2;
   assert.throws(parse);
+});
+
+test('trimmed model tracks hand a single prop between mounts without a gap on seeks', () => {
+  const [body] = example();
+  body.state.frames = 24;
+  const prop = (id, start, frames, bone) => ({
+    type: 'model',
+    state: { ...layerState('fixture|sword.arc|blade.mod', id), start, frames, bone, parent: 1 },
+    models: [{ rig: new Skeleton([]), bones: [] }],
+  });
+  const layers = [body, prop(2, 0, 8, null), prop(3, 8, 16, 8)];
+  assert.equal(endFrame(layers), 23);
+  const sample = (f) => sampleScene(layers, f, camera);
+  assert.equal(sample(24).length, 0);
+  for (const f of [0, 7.9, 8, 23.8, 7, 8, 1]) {
+    const draws = sample(f);
+    assert.equal(draws.length, 2);
+    assert.equal(draws[1].model, layers[f < 8 ? 1 : 2].models[0]);
+  }
 });

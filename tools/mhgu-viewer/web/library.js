@@ -25,8 +25,8 @@ export function button(cls, title, action, text) {
   return b;
 }
 
-const kinds = { mod: 'model', tex: 'texture', efl: 'effect', pel: 'effect', lmt: 'motion' };
-const filters = { model: 'mod', texture: 'tex', effect: 'effect', motion: 'lmt', all: '' };
+const kinds = { mod: 'model', tex: 'texture', efl: 'effect', pel: 'effect', scene: 'scene', lmt: 'motion' };
+const filters = { model: 'mod', texture: 'tex', effect: 'effect', motion: 'lmt', scene: 'scene', all: '' };
 const list = $('assetList'),
   source = $('assetSource'),
   search = $('assetSearch');
@@ -35,6 +35,7 @@ const tabs = [...$('assetFilterTabs').children];
 export class Library {
   filter = 'model';
   active = '';
+  sceneKey = '';
   serial = 0;
 
   constructor(open, notify) {
@@ -70,6 +71,8 @@ export class Library {
 
   sources(info) {
     this.info = info;
+    $('filterScene').hidden = !info.scenes.length;
+    if (this.filter === 'scene' && !info.scenes.length) this.filter = 'model';
     const previous = source.value;
     source.replaceChildren(new Option('全部来源', ''));
     for (const [name, count] of Object.entries(info.sources)) {
@@ -79,10 +82,14 @@ export class Library {
     return this.search();
   }
 
+  get selected() {
+    return this.filter === 'scene' ? this.sceneKey : this.active;
+  }
+
   focus(key) {
     this.active = key;
     for (const row of list.children) {
-      const selected = row.dataset.key === key;
+      const selected = row.dataset.key === this.selected;
       row.setAttribute('aria-selected', selected);
       row.classList.toggle('is-active', selected);
     }
@@ -129,18 +136,23 @@ export class Library {
     const row = node('div', 'asset-row');
     row.dataset.key = key;
     row.setAttribute('role', 'option');
-    row.setAttribute('aria-selected', key === this.active);
+    row.setAttribute('aria-selected', key === this.selected);
+    row.classList.toggle('is-active', key === this.selected);
     const info = node('span', 'asset-info');
-    const full = `${(asset.label ? `${asset.label}\n` : '') + source}  /  ${pack || '散装资源'}\n${name}.${kind}`;
-    const action = { model: '预览模型', motion: '绑定到当前模型', effect: '预览特效', texture: '查看贴图' }[type];
+    const full = `${(asset.label ? `${asset.label}\n` : '') + source}  /  ${pack || '散装资源'}\n${key.split('|').at(-1)}`;
+    const action = {
+      model: '预览模型', motion: '绑定到当前模型', effect: '预览特效', texture: '查看贴图', scene: '播放场景预设',
+    }[type];
     const select = button('asset-button', `${full}\n${action}`, () => this.open(asset, false));
     const mark = node('span', `asset-type-icon asset-type-icon--${type}`);
-    mark.append(icon(`type-${type}`, false));
+    mark.append(icon(type === 'scene' ? 'play' : `type-${type}`, false));
     const path = pack || name.split('/').slice(0, -1).join('/');
     const named = asset.label && type === 'model' && !name.startsWith('effect/');
+    const caption = type === 'scene' ? asset.label : named ? asset.label.split(' / ')[0] : file(key);
+    const folder = (source === 'MHGU' ? '' : `${source} · `) + (path || source);
     info.append(
-      node('span', 'asset-name', named ? asset.label.split(' / ')[0] : file(key)),
-      node('span', 'asset-path', named ? file(key) : (source === 'MHGU' ? '' : `${source} · `) + (path || source)),
+      node('span', 'asset-name', caption),
+      node('span', 'asset-path', type === 'scene' ? name : named ? file(key) : folder),
     );
     select.append(mark, info);
     row.append(select);

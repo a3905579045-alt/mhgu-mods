@@ -24,7 +24,7 @@ use tokio::{net::TcpListener, sync::Semaphore};
 #[derive(Parser)]
 #[command(about = "猎境 · 离线预览 MHGU 模型、动作、贴图与特效")]
 struct Options {
-    /// 指定 RomFS、目录、ARC 或单个资源，可重复。默认读取 MHGU_ROMFS 和本仓库的插件成品
+    /// 指定 RomFS、目录、ARC 或单个资源，可重复。默认读取原版、本地场景和插件成品
     #[arg(long, value_name = "PATH")]
     root: Vec<PathBuf>,
     /// 本机端口，0 表示自动分配

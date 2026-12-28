@@ -56,16 +56,28 @@ const integer = (n) => Number.isSafeInteger(n) && n >= 0;
 export function parsePreset(text) {
   const o = JSON.parse(text);
   assert(o?.version === 1 && Array.isArray(o.layers) && o.layers.length <= 64);
+  assert(o.title === undefined || (typeof o.title === 'string' && o.title.length <= 120));
+  if (o.cues !== undefined) {
+    assert(Array.isArray(o.cues) && o.cues.length <= 32);
+    let previous = -1;
+    for (const cue of o.cues) {
+      assert(Array.isArray(cue) && cue.length === 2 && integer(cue[0]) && cue[0] <= 1e6);
+      assert(cue[0] > previous && typeof cue[1] === 'string' && cue[1].length <= 32);
+      previous = cue[0];
+    }
+  }
   const models = new Set(),
     ids = new Set();
   for (const l of o.layers) {
     assert(l && integer(l.id) && !ids.has(l.id) && typeof l.key === 'string' && l.key.length < 2048);
+    assert(l.label === undefined || (typeof l.label === 'string' && l.label.length <= 120));
     const type = extension(l.key);
     assert(['mod', 'pel', 'efl'].includes(type));
     assert(l.parent === null || models.has(l.parent));
     assert(l.bone === null || (integer(l.bone) && l.bone <= 65535));
     assert(l.motion === null || (type === 'mod' && typeof l.motion === 'string' && extension(l.motion) === 'lmt'));
     assert(l.slot === null || integer(l.slot));
+    assert(l.frames === undefined || (type === 'mod' && integer(l.frames) && l.frames > 0 && l.frames <= 1e6));
     assert([l.visible, l.root, l.set, l.auxiliary].every((v) => typeof v === 'boolean'));
     assert(vec(l.pos) && vec(l.rot) && vec(l.scale) && integer(l.start) && l.start <= 1e6);
     assert(number(l.opacity, 0, 1) && typeof l.tint === 'string' && /^#[0-9a-f]{6}$/i.test(l.tint));
@@ -129,6 +141,7 @@ export async function bindMotion(layer, key, slot) {
       clip.warnings.push('动作与当前模型没有匹配的逻辑骨骼');
     }
   }
+  if (key !== state.motion || slot !== state.slot) delete state.frames;
   layer.clip = clip;
   layer.slots = slots;
   state.motion = key;
@@ -200,6 +213,7 @@ async function loadEffect(renderer, layer, auto) {
     state.slot ??= 0;
     layer.reference = layer.refs[state.slot];
     if (!layer.reference) throw Error('粒子表中没有所选条目');
+    layer.label = layer.reference.path.split(/[\\/]/).at(-1);
     if (auto && state.parent != null) {
       const { attachment, orientation, position_mode, joint } = layer.reference;
       if (attachment >= 2) state.parent = null;
@@ -248,7 +262,8 @@ export async function loadLayer(renderer, state, auto = false) {
 }
 
 export function span(layer) {
-  return layer.clip?.frames ?? Math.ceil(duration(layer.effect) * FPS);
+  if (layer.type === 'model') return layer.state.frames ?? layer.clip?.frames ?? 0;
+  return Math.ceil(duration(layer.effect) * FPS);
 }
 
 export function endFrame(layers) {
@@ -318,6 +333,9 @@ const placement = (state) => compose(state.pos, euler(state.rot.map(radians)), s
 // Secondary joints (hair, skirts, etc.) belong to the individual part.
 const bodyJoints = (rig) => ({ joint: (id) => (id < 20 ? rig.joint(id) : undefined) });
 
+// A shot can trim a long idle motion without shortening any other track.
+const poseFrame = (state, frame) => Math.max(0, Math.min(frame - state.start, (state.frames ?? Infinity) - 1));
+
 // PEL attachment 1 samples the target when the effect starts. Re-evaluate
 // its parent chain at that time, so a backwards seek has the same result
 // as playing through the trigger. Don't mutate the visible skeleton.
@@ -330,7 +348,7 @@ function atSpawn(parent, time, parents) {
   const pose = models.map((m) => {
     m.spawnRig ??= new Skeleton(m.bones);
     const rig = m.spawnRig;
-    rig.pose(clip, Math.max(0, time - state.start), state.root, master);
+    rig.pose(clip, poseFrame(state, time), state.root, master);
     master ??= bodyJoints(rig);
     return { rig };
   });
@@ -365,8 +383,8 @@ export function sampleScene(layers, frame, camera) {
       parents.set(state.id, layer);
       const body = state.set ? bodyJoints(models[0].rig) : undefined;
       for (const [i, model] of models.entries()) {
-        model.rig.pose(clip, Math.max(0, age), state.root, i ? body : undefined);
-        if (state.visible && age >= 0 && !(state.set && state.hidden.includes(i))) {
+        model.rig.pose(clip, poseFrame(state, frame), state.root, i ? body : undefined);
+        if (state.visible && age >= 0 && age < (state.frames ?? Infinity) && !(state.set && state.hidden.includes(i))) {
           draws.push({
             model,
             matrix,

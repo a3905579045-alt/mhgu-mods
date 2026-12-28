@@ -27,7 +27,7 @@ const TYPES: &[(u32, &str)] = &[
 const MAX_BYTES: usize = 64 * 1024 * 1024;
 
 fn browsable(kind: &str) -> bool {
-    matches!(kind, "mod" | "lmt" | "efl" | "pel" | "tex")
+    matches!(kind, "mod" | "lmt" | "efl" | "pel" | "tex" | "scene")
 }
 
 #[derive(Default)]
@@ -84,6 +84,12 @@ impl Asset {
             compressed: &data,
         }
         .unpack()
+    }
+
+    fn set_label(&mut self, label: &str) {
+        self.label = label.to_owned();
+        self.filter.push(' ');
+        self.filter.push_str(&label.to_ascii_lowercase());
     }
 
     pub fn matches(&self, terms: &[&str]) -> bool {
@@ -169,6 +175,10 @@ fn roots(paths: &[PathBuf]) -> Result<Vec<(String, PathBuf)>> {
     if gu.is_dir() {
         roots.push(("MHGU".into(), resources(&gu)));
     }
+    let scenes = repo.join("dist/mhgu-viewer/scenes");
+    if scenes.is_dir() {
+        roots.push(("scenes".into(), scenes));
+    }
     if let Ok(plugins) = children(&repo.join("plugins")) {
         for plugin in plugins {
             for build in children(&plugin.join("dist")).unwrap_or_default() {
@@ -200,9 +210,7 @@ impl Catalog {
                 let labels = mhgu_viewer::names::labels(romfs);
                 for item in &mut cat.items[first..] {
                     if let Some(text) = labels.get(&item.pack) {
-                        item.label.clone_from(text);
-                        item.filter.push(' ');
-                        item.filter.push_str(&text.to_ascii_lowercase());
+                        item.set_label(text);
                     }
                 }
             }
@@ -257,41 +265,52 @@ impl Catalog {
             header.resize(arc::directory_size(&header)?, 0);
             input.read_exact(&mut header[12..])?;
             for row in arc::directory(&header, len)? {
-                self.add(source, &rel, &file, row?);
+                let row = row?;
+                if let Some(&(_, kind)) = TYPES.iter().find(|(k, _)| *k == row.kind) {
+                    self.add(source, &rel, &file, (row.name, kind), row.range, row.size);
+                }
             }
-        } else if let Some(&(kind, _)) = TYPES.iter().find(|(_, k)| *k == ext) {
+        } else if let Some(name) = rel.strip_suffix(".scene.json") {
+            // Only explicitly named scene files are indexed. An ordinary
+            // JSON document in a resource directory stays inaccessible.
+            let mut bytes = Vec::new();
+            File::open(path)?.take(1_048_577).read_to_end(&mut bytes)?;
+            ensure!(bytes.len() <= 1_048_576, "场景预设超过 1 MiB");
+            let scene: serde_json::Value = serde_json::from_slice(&bytes)?;
+            ensure!(
+                scene["version"] == 1 && scene["layers"].is_array(),
+                "无效场景预设"
+            );
+            let len = bytes.len();
+            if let Some(asset) = self.add(source, "", &file, (name, "scene"), 0..len, len) {
+                asset.set_label(scene["title"].as_str().unwrap_or(name));
+            }
+        } else if let Some(&(_, kind)) = TYPES.iter().find(|(_, k)| *k == ext) {
             let len = path.metadata()?.len().try_into()?;
             let name = &rel[..rel.len() - 1 - ext.len()];
-            self.add(
-                source,
-                "",
-                &file,
-                arc::Record {
-                    name,
-                    kind,
-                    size: len,
-                    range: 0..len,
-                },
-            );
+            self.add(source, "", &file, (name, kind), 0..len, len);
         }
         Ok(())
     }
 
-    fn add(&mut self, source: &str, pack: &str, file: &Arc<PathBuf>, record: arc::Record<'_>) {
-        let arc::Record {
-            name,
-            kind: id,
-            size,
-            range,
-        } = record;
-        let Some(&(_, kind)) = TYPES.iter().find(|(k, _)| *k == id) else {
-            return;
-        };
+    fn add(
+        &mut self,
+        source: &str,
+        pack: &str,
+        file: &Arc<PathBuf>,
+        (name, kind): (&str, &'static str),
+        range: Range<usize>,
+        size: usize,
+    ) -> Option<&mut Asset> {
         let name = name.replace('\\', "/");
-        let short = format!("{name}.{kind}");
+        let short = if kind == "scene" {
+            format!("{name}.scene.json")
+        } else {
+            format!("{name}.{kind}")
+        };
         let key = format!("{source}|{pack}|{short}");
         if self.by_key.contains_key(&key) {
-            return;
+            return None;
         }
         let index = self.items.len();
         self.by_key.insert(key.clone(), index);
@@ -314,6 +333,7 @@ impl Catalog {
             file: file.clone(),
             range,
         });
+        self.items.last_mut()
     }
 
     pub fn get(&self, key: &str) -> Result<&Asset> {

@@ -72,3 +72,51 @@ async fn preview_scenes_link_the_actual_assets() -> Result<()> {
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn local_scenes_have_searchable_titles_and_only_use_indexed_keys() -> Result<()> {
+    let base = std::env::temp_dir().join(format!(
+        "viewer-scene-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_nanos()
+    ));
+    let folder = base.join("scenes");
+    std::fs::create_dir_all(&folder)?;
+    let preset = json!({"version":1,"title":"风缠","layers":[],"cues":[[10,"发动"]]});
+    std::fs::write(folder.join("wind.scene.json"), preset.to_string())?;
+    std::fs::write(folder.join("private.json"), preset.to_string())?;
+    std::fs::write(folder.join("invalid.scene.json"), "{}")?;
+    let cat = Arc::new(Catalog::scan(&[folder])?);
+    let lib = Arc::new(Library {
+        catalog: RwLock::new(cat.clone()),
+        paths: vec![],
+        workers: Semaphore::new(1),
+    });
+    let listing = json_body(info(State(lib.clone())).await).await?;
+    let scenes = listing["scenes"].as_array().unwrap();
+    assert_eq!(scenes.len(), 1);
+    assert_eq!(cat.warnings.len(), 1);
+    assert_eq!(scenes[0]["key"], "scenes||wind.scene.json");
+    assert_eq!(
+        json_body(decode(&cat, resource(&scenes[0], None))?).await?,
+        preset
+    );
+    let found = json_body(
+        assets(
+            State(lib),
+            Query(Search {
+                kind: "scene".into(),
+                q: "风缠".into(),
+                ..Default::default()
+            }),
+        )
+        .await,
+    )
+    .await?;
+    assert_eq!(found["items"], listing["scenes"]);
+    assert!(cat.get("scenes||private.json").is_err());
+    std::fs::remove_dir_all(base)?;
+    Ok(())
+}

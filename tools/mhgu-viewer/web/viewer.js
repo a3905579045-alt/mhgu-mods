@@ -16,7 +16,7 @@ import {
   FPS,
 } from './scene.js';
 
-let renderer, timeline, active, library, texture;
+let renderer, timeline, active, library, texture, sceneAsset, sceneTitle, cues;
 let layers = [],
   nextId = 1,
   pending = false,
@@ -26,7 +26,7 @@ let layers = [],
   epoch = 0,
   timer;
 const title = (l) =>
-  l.state.set ? `猎人 · ${l.label || l.state.key.split('/').at(-2)}` : l.label || file(l.state.key);
+  l.state.label || (l.state.set ? `猎人 · ${l.label || l.state.key.split('/').at(-2)}` : l.label || file(l.state.key));
 const setTitle = (el, text) => {
   el.title = el.textContent = text;
 };
@@ -146,6 +146,7 @@ function resetView() {
 function focus(layer) {
   active = layer;
   $('jointTip').hidden = true;
+  library.sceneKey = sceneAsset?.key;
   library.focus(layer?.state.key);
   renderLayers();
   timeline.update(layers, active);
@@ -162,6 +163,12 @@ function remove(layer) {
       other.state.parent = null;
       other.state.bone = null;
     }
+  }
+  if (!layers.length) {
+    sceneTitle = sceneAsset = cues = undefined;
+    $('sceneCues').hidden = true;
+    $('viewportHint').hidden = false;
+    history.replaceState(null, '', '#empty');
   }
   focus(layer === active ? layers[index] || layers.at(-1) : active);
 }
@@ -221,6 +228,7 @@ async function replace(old, state, { auto = false, reframe = false, play = false
 }
 
 async function openAsset(asset, add) {
+  if (asset.kind === 'scene') return localScene(asset);
   if (asset.kind === 'tex') return showTexture(asset);
   if (texture) closeTexture();
   const parent = active?.type === 'model' ? active : find(active?.state.parent) || models()[0];
@@ -256,6 +264,8 @@ function snapshot() {
   const { camera, grid, bones, wire, ambient } = renderer;
   return {
     version: 1,
+    title: sceneTitle,
+    cues,
     layers: layers.map((l) => l.state),
     active: active?.state.id,
     frame: timeline.frame,
@@ -270,7 +280,7 @@ function snapshot() {
   };
 }
 
-async function scene(states, preset) {
+async function scene(states, preset, asset) {
   const loaded = [];
   try {
     for (const state of states) loaded.push(await loadLayer(renderer, state, !preset));
@@ -281,6 +291,18 @@ async function scene(states, preset) {
   if (texture) closeTexture();
   for (const l of layers) l.dispose();
   layers = loaded;
+  sceneTitle = preset?.title || asset?.label;
+  sceneAsset = asset;
+  cues = preset?.cues;
+  const marks = $('sceneCues');
+  marks.hidden = !cues?.length;
+  $('viewportHint').hidden = !marks.hidden;
+  marks.replaceChildren(...(cues || []).map(([frame, label]) => {
+    const jump = button('scene-cue', `${label} · 第 ${frame} 帧`, () => timeline.seek(frame), label);
+    jump.dataset.frame = frame;
+    jump.append(node('span', 'mono', frame));
+    return jump;
+  }));
   timeline.solo = preset?.solo === true;
   nextId = 1 + Math.max(0, ...layers.map((l) => l.state.id));
   if (preset) {
@@ -298,7 +320,33 @@ async function scene(states, preset) {
   }
 }
 
+const shortcut = (asset) => `${asset.source}/${asset.name}`;
+const sceneHash = (value) => `#${encodeURI(value).replaceAll('#', '%23')}`;
+
+async function localScene(asset) {
+  const response = await fetch(dataUrl(asset.key));
+  if (!response.ok) throw Error(await response.text());
+  const preset = parsePreset(await response.text());
+  await scene(preset.layers, preset, asset);
+  if (library.filter !== 'scene') {
+    library.filter = 'scene';
+    $('assetSearch').value = '';
+    $('assetSource').value = '';
+    await library.search();
+  }
+  history.replaceState(null, '', sceneHash(shortcut(asset)));
+  timeline.play(true);
+}
+
+function requestedScene() {
+  return [...$('sceneMenu').options].find(
+    (o) => !o.disabled && o.value && sceneHash(o.value) === location.hash,
+  )?.value;
+}
+
 async function example(kind) {
+  const assetPreset = library.info.scenes.find((item) => shortcut(item) === kind);
+  if (assetPreset) return localScene(assetPreset);
   if (kind === 'empty') return scene([]);
   const info = library.info;
   const asset = kind === 'example' ? info.hunter : info[kind];
@@ -321,9 +369,17 @@ async function example(kind) {
 async function index(refresh = false) {
   const info = refresh ? await request('/api/reload', { method: 'POST' }) : await request('/api/info');
   await library.sources(info);
-  for (const o of $('sceneMenu').options) {
+  const menu = $('sceneMenu');
+  menu.querySelector('optgroup')?.remove();
+  for (const o of menu.options) {
     if (o.value === 'example') o.disabled = !(info.hunter && info.spark && info.flare);
     else if (o.value && o.value !== 'empty') o.disabled = !info[o.value];
+  }
+  if (info.scenes.length) {
+    const group = node('optgroup');
+    group.label = '本地预设';
+    for (const item of info.scenes) group.append(new Option(item.label, shortcut(item)));
+    menu.append(group);
   }
   if (refresh && texture) {
     await showTexture(texture);
@@ -331,13 +387,12 @@ async function index(refresh = false) {
   } else if (refresh && layers.length) {
     const playing = timeline.playing;
     const preset = snapshot();
-    await scene(preset.layers, preset);
+    await scene(preset.layers, preset, sceneAsset);
     timeline.play(playing);
     notify('已重新读取资源和当前场景');
   } else if (!refresh) {
-    const requested = location.hash.slice(1);
-    const shortcut = [...$('sceneMenu').options].find((o) => o.value === requested && !o.disabled);
-    if (requested && shortcut) return example(requested);
+    const requested = requestedScene();
+    if (requested) return example(requested);
     if (info.hunter || info.monster) return example(info.hunter ? 'hunter' : 'monster');
     await scene([]);
     if (info.first) {
@@ -359,7 +414,7 @@ function renderLayers() {
     ? '从资源库选择模型或特效'
     : '未找到资源，请用 --root 指定 RomFS、ARC 或资源目录';
   $('layerCount').textContent = layers.length;
-  setTitle($('sceneName'), empty ? '空场景' : title(layers[0]));
+  setTitle($('sceneName'), empty ? '空场景' : sceneTitle || title(layers[0]));
   $('sceneFormat').hidden = empty;
   $('sceneFormat').textContent =
     layers.length > 1
@@ -486,7 +541,7 @@ function layerTools(layer) {
       run(() =>
         replace(
           layer,
-          { ...state, slot: +picker.value, bone: null, hidden: [] },
+          { ...state, slot: +picker.value, label: undefined, bone: null, hidden: [] },
           { auto: true, reframe: !models().length, play: true },
         ),
       );
@@ -564,6 +619,8 @@ function inspect() {
     if (state.bone != null && !bones.has(state.bone)) entries.push([state.bone, `缺少骨骼 ${state.bone}`]);
     select($('propAttachBone'), [['', '模型原点'], ...entries], state.bone);
   }
+  $('propFrames').closest('.prop-row-inline').hidden = active.type !== 'model';
+  $('propFrames').value = state.frames ?? '';
   $('propStartFrame').value = state.start;
   $('alignStart').disabled = !timeline.end;
   $('propTint').value = state.tint;
@@ -640,8 +697,15 @@ function actions() {
   $('sceneMenu').onchange = (e) => {
     const value = e.target.value;
     e.target.value = '';
-    if (value) run(() => example(value));
+    if (value) run(async () => {
+      await example(value);
+      if (!sceneAsset) history.replaceState(null, '', `#${value}`);
+    });
   };
+  window.addEventListener('hashchange', () => {
+    const requested = requestedScene();
+    if (requested) run(() => example(requested));
+  });
   $('btnRefreshAssets').onclick = () => run(() => index(true));
   $('btnOpenPreset').onclick = () => $('presetInput').click();
   $('presetInput').onchange = (e) =>
@@ -652,12 +716,13 @@ function actions() {
       if (input.size > 1024 * 1024) throw Error('场景预设超过 1 MiB');
       const preset = parsePreset(await input.text());
       await scene(preset.layers, preset);
+      history.replaceState(null, '', location.pathname);
       notify(`已打开 ${input.name}`);
     });
   $('btnSavePreset').onclick = () =>
     download(
       new Blob([JSON.stringify(snapshot(), null, 2)], { type: 'application/json' }),
-      `${layers[0] ? title(layers[0]) : 'scene'}.scene.json`,
+      `${sceneTitle || (layers[0] ? title(layers[0]) : 'scene')}.scene.json`,
     );
   $('btnScreenshot').onclick = screenshot;
   $('closeTexture').onclick = closeTexture;
@@ -723,6 +788,13 @@ function actions() {
     e.target.value = active.state.start = start;
     timeline.update(layers, active);
     if (timeline.frame < start) timeline.seek(start);
+  };
+  $('propFrames').onchange = (e) => {
+    const frames = Math.round(e.target.valueAsNumber);
+    if (frames > 0) active.state.frames = Math.min(1e6, frames);
+    else delete active.state.frames;
+    e.target.value = active.state.frames ?? '';
+    timeline.update(layers, active);
   };
   $('propTint').oninput = (e) => {
     active.state.tint = e.target.value;

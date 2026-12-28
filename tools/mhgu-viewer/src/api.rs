@@ -42,6 +42,7 @@ pub async fn info(State(lib): Shared) -> Response {
         });
     Json(json!({
         "sources": cat.sources, "warnings": cat.warnings,
+        "scenes": cat.items.iter().filter(|a| a.kind == "scene").collect::<Vec<_>>(),
         "hunter": hunter, "monster": monster,
         "spark": find("effect/em/em057/em057_00_004", "efl"),
         "flare": find("effect/cm/cm103_002", "efl"),
@@ -124,6 +125,9 @@ fn decode(cat: &Catalog, query: Resource) -> Result<Response> {
     let asset = cat.get(&query.key)?;
     let bytes = asset.read()?;
     Ok(match (asset.kind, query.slot) {
+        ("scene", None) => {
+            Json(serde_json::from_slice::<serde_json::Value>(&bytes)?).into_response()
+        }
         ("mod", _) => model_response(cat, asset, &bytes)?,
         ("tex", _) => {
             ([(header::CONTENT_TYPE, "image/png")], texture::png(&bytes)?).into_response()

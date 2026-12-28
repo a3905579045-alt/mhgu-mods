@@ -130,6 +130,7 @@ button:disabled, input:disabled, select:disabled { opacity: .48; cursor: default
 .timeline-ruler { overflow: clip; }
 .timeline-tracks { cursor: ew-resize; touch-action: none; }
 .track { height: 26px; padding-block: 2px; position: relative; color: var(--type-motion); }
+.track.model { color: var(--type-model); }
 .track.effect { color: var(--type-effect); }
 .track-bar {
   position: relative;
@@ -153,4 +154,36 @@ button:disabled, input:disabled, select:disabled { opacity: .48; cursor: default
   .timeline-bar { padding: 0 3px; }
   .timeline-bar .v-sep { display: none; }
   .viewport-hints, .viewport-view-tag { display: none; }
+}
+
+.filter-tabs:has(#filterScene:not([hidden])) {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.asset-type-icon--scene {
+  background: var(--accent-tint);
+  border-color: var(--accent-border);
+  color: var(--accent-bright);
+}
+#sceneCues {
+  display: flex;
+  pointer-events: auto;
+  overflow: auto;
+  padding: 3px;
+  background: var(--bg-hud);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  gap: 2px;
+}
+.scene-cue {
+  white-space: nowrap;
+  border-radius: var(--radius-xs);
+  padding: 5px 8px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.scene-cue span { margin-left: 5px; color: var(--text-muted); font-size: 10px; }
+.scene-cue:hover, .scene-cue.is-active { background: var(--accent-tint); color: var(--accent-bright); }
+.scene-cue.is-active span { color: inherit; }
+@media (max-width: 900px) {
+  .scene-cue span { display: none; }
 }

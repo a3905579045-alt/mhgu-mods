@@ -90,6 +90,11 @@ export class Timeline {
 
   readout() {
     const f = Math.floor(this.frame);
+    const cues = $('sceneCues').children;
+    for (let i = 0; i < cues.length; i++) {
+      const active = f >= +cues[i].dataset.frame && (!cues[i + 1] || f < +cues[i + 1].dataset.frame);
+      cues[i].classList.toggle('is-active', active);
+    }
     if (document.activeElement !== $('timelineFrameInput')) $('timelineFrameInput').value = f;
     $('timelineScrubber').value = f;
     $('timecode').textContent = `${(f / FPS).toFixed(2)} s`;
@@ -126,7 +131,7 @@ export class Timeline {
     this.start = single ? active.state.start : 0;
     this.stop = single ? this.start + span(active) - 1 : this.end;
     const loop = single ? active.clip?.loop_frame : this.sceneLoop;
-    this.loopFrom = this.start + (loop ?? 0);
+    this.loopFrom = loop != null && this.start + loop <= this.stop ? this.start + loop : this.start;
   }
 
   update(layers, active) {
@@ -153,7 +158,7 @@ export class Timeline {
       if (!span(layer)) continue;
       const row = document.createElement('div');
       const isMotion = !!clip;
-      row.className = `track ${isMotion ? 'motion' : 'effect'}`;
+      row.className = `track ${isMotion ? 'motion' : layer.type}`;
       row.dataset.id = state.id;
       row.classList.toggle('selected', active === layer);
       row.classList.toggle('muted', !state.visible);
@@ -163,12 +168,13 @@ export class Timeline {
       bar.style.width = `${(100 * span(layer)) / (this.end + 1)}%`;
       const label = document.createElement('span');
       label.textContent =
-        (isMotion ? '动作  ' : '特效  ') +
-        file(state.motion || state.key) +
-        (state.slot != null ? `  /  ${state.slot}` : '');
+        (isMotion ? '动作  ' : layer.type === 'model' ? '模型  ' : '特效  ') +
+        (state.label || (!isMotion && layer.label ? layer.label : file(state.motion || state.key))) +
+        (state.slot != null && !state.label ? `  /  ${state.slot}` : '');
       bar.title = `${label.textContent}   ${state.start} – ${state.start + span(layer) - 1} f`;
       bar.append(label);
       for (const evt of clip?.events.slice(0, 600) ?? []) {
+        if (evt.frame >= span(layer)) continue;
         const tick = document.createElement('i');
         tick.style.left = `${(100 * evt.frame) / span(layer)}%`;
         tick.title = `${evt.frame} f · 事件组 ${evt.group} · 位 ${evt.kind}`;

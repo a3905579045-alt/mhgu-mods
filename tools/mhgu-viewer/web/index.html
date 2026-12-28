@@ -260,6 +260,7 @@
             <button type="button" class="filter-tab" id="filterMotion" role="tab" aria-selected="false" data-filter="motion">动作</button>
             <button type="button" class="filter-tab" id="filterEffect" role="tab" aria-selected="false" data-filter="effect">特效</button>
             <button type="button" class="filter-tab" id="filterTexture" role="tab" aria-selected="false" data-filter="texture">贴图</button>
+            <button type="button" class="filter-tab" id="filterScene" role="tab" aria-selected="false" data-filter="scene" hidden>预设</button>
           </div>
         </div>
 
@@ -324,6 +325,7 @@
           <span class="hint-item"><kbd class="hint-key">滚轮</kbd>缩放</span>
         </div>
 
+        <div id="sceneCues" role="group" aria-label="定位到场景关键帧" hidden></div>
         <div class="viewport-fps" aria-live="off">
           <span id="viewportFps" class="viewport-fps-val mono">—</span>
           <span class="viewport-fps-unit">FPS</span>
@@ -412,6 +414,13 @@
                   <button class="text-action" id="alignStart" title="把当前帧设为此层的起始帧">对齐播放头</button>
                   <div class="input-with-suffix">
                     <input type="number" id="propStartFrame" class="field-input" value="0" min="0" step="1">
+                    <span class="input-suffix" aria-hidden="true">f</span>
+                  </div>
+                </div>
+                <div class="prop-row-inline">
+                  <label class="prop-label" for="propFrames">显示时长</label>
+                  <div class="input-with-suffix">
+                    <input type="number" id="propFrames" class="field-input" min="1" max="1000000" step="1" placeholder="自动">
                     <span class="input-suffix" aria-hidden="true">f</span>
                   </div>
                 </div>
