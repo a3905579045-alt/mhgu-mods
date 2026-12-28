@@ -44,6 +44,8 @@ use workshop::{Category, Operation, Section};
 enum View {
     #[default]
     Equipment,
+    Box,
+    BoxMenu,
     Actions,
     Replace,
     Slots,
@@ -54,6 +56,7 @@ enum View {
     Record,
     Armor,
     Fitting,
+    ArmorSets,
     ArmorPresets,
     ArmorMenu(usize),
     Stock,
@@ -76,8 +79,9 @@ enum View {
 }
 use View::*;
 
-const TABS: [(View, &str); 6] = [
+const TABS: [(View, &str); 7] = [
     (Equipment, "更换装备"),
+    (Box, "装备箱"),
     (Sets, "装备组合"),
     (Armor, "防具幻化"),
     (Stock, "装饰品"),
@@ -98,6 +102,9 @@ const RIGHT: u32 = 0x20;
 const DOWN: u32 = 0x40;
 const LEFT: u32 = 0x80;
 const PAGE: usize = 7;
+// Virtual pointer-only button codes for direct filter pill clicks.
+const BOX_FILTER_BASE: u32 = 0x0100_0000;
+const STOCK_FILTER_BASE: u32 = 0x0200_0000;
 
 #[derive(Clone, Default)]
 enum Intent {
@@ -109,6 +116,7 @@ enum Intent {
     Sell,
     Wear(ArmorAppearances),
     NameArmor,
+    NamePreset,
 }
 
 #[derive(Default)]
@@ -150,6 +158,7 @@ struct Cursor {
     right_index: usize,
     on_right: bool,
     sources: bool,
+    sort: u8,
     // Remember a candidate when the user moves back to its parent column.
     candidate: Option<usize>,
 }
@@ -196,8 +205,15 @@ pub(crate) struct Panels {
     stats_page: usize,
     tab: Option<usize>,
     socket: u16,
+    socket_item: Option<Id>,
+    socket_part: usize,
+    box_filter: u8,
+    box_item: Option<Id>,
+    armor_set_tryon: bool,
+    has_sockets: bool,
     draft: ArmorAppearances,
     draft_preset: Option<usize>,
+    sale_jewel: String,
     quantity: u32,
     name: String,
     rename: bool,
@@ -258,11 +274,8 @@ impl Panels {
         let Modify(id, Operation::Augment) = self.view() else {
             return None;
         };
-        matches!(
-            self.parents.last()?.view,
-            Workshop(Category::Weapon { .. }, _)
-        )
-        .then_some(id)
+        let parent = self.parents.last()?.view;
+        (matches!(parent, Workshop(Category::Weapon { .. }, _)) || parent == BoxMenu).then_some(id)
     }
     fn parent(&self, view: View) -> usize {
         if self.view() == view {
@@ -278,6 +291,8 @@ impl Panels {
     fn part_index(&self) -> usize {
         if self.view() == Status {
             self.current.index
+        } else if matches!(self.view(), Slots | Jewels) {
+            self.socket_part
         } else {
             self.parent(Equipment)
         }
@@ -287,6 +302,66 @@ impl Panels {
     }
     fn worn(&self, save: &Save) -> Option<Id> {
         save.outfit.equipped.get(&self.slot()).copied()
+    }
+    fn active_gear(&self, save: &Save) -> Option<Id> {
+        match self.view() {
+            Slots => self
+                .selected()
+                .and_then(|r| r.gear)
+                .or_else(|| self.worn(save)),
+            Jewels => self.socket_item.or_else(|| self.worn(save)),
+            _ => self.worn(save),
+        }
+    }
+    fn active_sort(&self, view: View) -> u8 {
+        if self.view() == view {
+            self.current.sort
+        } else {
+            self.parents
+                .iter()
+                .rev()
+                .find(|p| p.view == view)
+                .map_or(0, |p| p.sort)
+        }
+    }
+    fn sort_modes_for(&self, view: View) -> &'static [&'static str] {
+        match view {
+            Box => &["默认", "按攻防", "按孔位", "按卖价"],
+            Replace => match self.slot() {
+                Slot::Weapon => &["默认", "仅同类", "按攻击", "按会心", "按孔位"],
+                Slot::Charm => &["默认", "按孔位", "按名称"],
+                _ => &["默认", "按防御", "按孔位", "按名称"],
+            },
+            Stock => &[
+                "默认",
+                "按孔级",
+                "按数量",
+                "4级珠",
+                "3级珠",
+                "2级珠",
+                "1级珠",
+            ],
+            _ => &[],
+        }
+    }
+    fn sort_modes(&self) -> &'static [&'static str] {
+        self.sort_modes_for(self.view())
+    }
+    fn sort_label_for(&self, view: View) -> Option<&'static str> {
+        let modes = self.sort_modes_for(view);
+        let i = usize::from(self.active_sort(view));
+        (i > 0 && i < modes.len()).then(|| modes[i])
+    }
+    fn sort_label(&self) -> Option<&'static str> {
+        self.sort_label_for(self.view())
+    }
+    fn next_sort(&mut self) -> bool {
+        let len = self.sort_modes().len();
+        if len <= 1 {
+            return false;
+        }
+        self.current.sort = ((usize::from(self.current.sort) + 1) % len) as u8;
+        true
     }
     fn snapshot<'s>(&'s self, session: &'s Session) -> Option<&'s Snapshot> {
         if self.view() == System && self.current.index == 0 {
@@ -316,6 +391,7 @@ impl Panels {
         matches!(
             self.view(),
             Equipment
+                | Box
                 | Slots
                 | Jewels
                 | Replace
@@ -447,7 +523,9 @@ impl Panels {
     fn update_fitting(&self, session: &Session) {
         let fitting = matches!(
             self.view(),
-            Armor
+            Box | BoxMenu
+                | Armor
+                | ArmorSets
                 | ArmorMenu(_)
                 | Fitting
                 | ArmorPresets

@@ -78,12 +78,26 @@ impl Panels {
             return Ok(host::OVERLAY);
         }
         match self.view() {
-            Replace | WeaponLook => {
+            Replace => {
                 let part = self.parent(Equipment);
                 self.root(Equipment, part, session, catalog)?;
             }
-            Jewels | Sale | SetMenu | PickStyle | Arts(_) => self.back(session, catalog)?,
+            WeaponLook => {
+                if self.parents.iter().any(|p| p.view == Box) {
+                    self.back(session, catalog)?;
+                } else {
+                    let part = self.parent(Equipment);
+                    self.root(Equipment, part, session, catalog)?;
+                }
+            }
+            Actions | BoxMenu | Jewels | Sale | SetMenu | PickStyle | Arts(_) => {
+                self.back(session, catalog)?
+            }
             ArmorMenu(i) => {
+                let applied = matches!(
+                    self.selected().map(|row| &row.intent),
+                    Some(Intent::Commit(Command::ArmorAppearances(_)))
+                );
                 self.draft_preset = match self.selected().map(|row| &row.intent) {
                     Some(Intent::Commit(Command::DeleteArmorPreset(_))) => self
                         .draft_preset
@@ -91,6 +105,12 @@ impl Panels {
                         .map(|current| if current > i { current - 1 } else { current }),
                     _ => Some(i),
                 };
+                if applied {
+                    if let Some(save) = session.saved() {
+                        self.draft.clone_from(&save.armor_appearances);
+                    }
+                    self.parents.pop();
+                }
                 self.back(session, catalog)?;
             }
             Modify(..) => {
@@ -137,17 +157,24 @@ impl Panels {
         } else {
             row.label.clone()
         };
+        let gear = row.gear;
+        let jewel = row.jewel.clone();
         match row.intent.clone() {
             Intent::Go(v) => self.push(v, session, catalog)?,
             Intent::Hole(id) => {
                 self.socket = id;
+                self.socket_item = gear;
                 self.push(Jewels, session, catalog)?;
             }
             Intent::Wear(set) => {
                 if let Some(reason) = &self.problem {
                     return Err(reason.clone());
                 }
-                self.draft_preset = self.fitting_preset();
+                let preset = self.fitting_preset();
+                let edit = session.preview(Command::ArmorAppearances(set.clone()), &Game)?;
+                session.confirm(&edit, &mut Game)?;
+                self.saved_revision = session.revision();
+                self.draft_preset = preset;
                 self.draft = set;
                 if matches!(self.view(), ArmorMenu(_)) {
                     self.parents.pop();
@@ -170,12 +197,23 @@ impl Panels {
                 };
                 self.rename = true;
             }
+            Intent::NamePreset => {
+                let index = self.parent(Sets);
+                let presets = &session.saved().ok_or("装备不可用")?.loadouts;
+                self.name = presets.get(index).ok_or("找不到装备组合")?.name.clone();
+                self.rename = true;
+            }
             Intent::Sell => {
+                self.sale_jewel = jewel.unwrap_or_default();
                 self.quantity = 1;
                 self.push(Sale, session, catalog)?;
             }
             Intent::None => match self.view() {
-                Equipment => self.push(Actions, session, catalog)?,
+                Equipment => self.push(Replace, session, catalog)?,
+                Box => {
+                    self.box_item = gear;
+                    self.push(BoxMenu, session, catalog)?;
+                }
                 Sets => self.push(SetMenu, session, catalog)?,
                 Record => return self.commit(session, catalog),
                 _ => {}
@@ -202,17 +240,48 @@ impl Panels {
                     cmd,
                     Command::Forge { .. }
                         | Command::Switch(_)
+                        | Command::Apply(_)
+                        | Command::ArmorAppearances(_)
                         | Command::SaveArmorPreset { .. }
                         | Command::DeleteArmorPreset(_)
+                        | Command::OverwritePreset { .. }
+                        | Command::DeletePreset(_)
+                        | Command::ClearSockets(_)
+                        | Command::SellEquipment(_)
                 ) || removes
                 {
                     let prompt = if preview.is_first_switch() {
                         "领取初始装备并切换至 Newtype".into()
+                    } else if let Command::Apply(index) = cmd {
+                        let name = &session.saved().ok_or("装备不可用")?.loadouts[index].name;
+                        if removes {
+                            format!("套用装备组合「{name}」？\n将卸下不兼容的狩技")
+                        } else {
+                            format!("套用装备组合「{name}」？\n将按组合更换当前装备与装饰品")
+                        }
                     } else if removes {
                         "将卸下不兼容的狩技".into()
+                    } else if let Command::SellEquipment(id) = cmd {
+                        let name = session
+                            .saved()
+                            .and_then(|s| s.instances.get(&id))
+                            .map_or("装备", |it| rows::equipment_name(catalog, &it.equipment));
+                        format!("出售  {name} #{id:02}")
+                    } else if let Command::ClearSockets(Some(_)) = cmd {
+                        "卸下此装备上的全部装饰品？".into()
+                    } else if let Command::ClearSockets(None) = cmd {
+                        "卸下全部已装备的装饰品？".into()
+                    } else if let Command::OverwritePreset { index, .. } = cmd {
+                        let name = &session.saved().ok_or("装备不可用")?.loadouts[index].name;
+                        format!("用当前配装覆盖「{name}」？")
+                    } else if let Command::DeletePreset(index) = cmd {
+                        let name = &session.saved().ok_or("装备不可用")?.loadouts[index].name;
+                        format!("删除装备组合「{name}」？")
                     } else if let ArmorMenu(i) = self.view() {
                         let name = &session.saved().ok_or("装备不可用")?.armor_presets[i].name;
-                        if matches!(cmd, Command::DeleteArmorPreset(_)) {
+                        if matches!(cmd, Command::ArmorAppearances(_)) {
+                            format!("选用幻化组合「{name}」？\n将按组合替换当前防具外观")
+                        } else if matches!(cmd, Command::DeleteArmorPreset(_)) {
                             format!("删除「{name}」？")
                         } else {
                             format!("用当前搭配覆盖「{name}」？")

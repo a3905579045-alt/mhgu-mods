@@ -53,8 +53,12 @@ impl<'a> Draft<'a> {
                 socket,
                 jewel,
             } => self.socket(item, socket, jewel)?,
+            Command::ClearSockets(target) => self.clear_sockets(target)?,
             Command::Apply(index) => self.apply_preset(index)?,
             Command::Remember(name) => self.remember(name)?,
+            Command::OverwritePreset { index, name } => self.overwrite_preset(index, name)?,
+            Command::RenamePreset { index, name } => self.rename_preset(index, name)?,
+            Command::DeletePreset(index) => self.delete_preset(index)?,
             Command::SaveArmorPreset { index, preset } => self.save_armor_preset(index, preset)?,
             Command::WeaponAppearance {
                 item: id,
@@ -102,10 +106,37 @@ impl<'a> Draft<'a> {
                 let available = self.save.decorations.get(&jewel).copied().unwrap_or(0);
                 let proceeds = sale_value(self.catalog, &jewel, quantity, available)?;
                 world.check_credit(proceeds)?;
-                self.request.sale = Some(Sale {
+                self.request.sale = Some(Sale::Decoration {
                     jewel,
                     quantity,
                     proceeds,
+                });
+            }
+            Command::SellEquipment(id) => {
+                if self.save.outfit.equipped.values().any(|&worn| worn == id) {
+                    return Err("无法出售正在穿戴的装备".into());
+                }
+                let instance = self.item(id)?;
+                let proceeds = self.catalog.equipment_sell_price(&instance.equipment);
+                if proceeds == 0 {
+                    return Err("此装备不可出售".into());
+                }
+                world.check_credit(proceeds)?;
+                let stock = self.request.patch.stock(self.save);
+                for (&hole, jewel) in &instance.sockets {
+                    grant(stock, jewel)?;
+                    self.request.returned.push((id, hole, jewel.clone()));
+                }
+                let affected_loadouts = self
+                    .save
+                    .loadouts
+                    .iter()
+                    .filter(|p| p.outfit.equipped.values().any(|&v| v == id))
+                    .count();
+                self.request.sale = Some(Sale::Equipment {
+                    item: id,
+                    proceeds,
+                    affected_loadouts,
                 });
             }
         }
@@ -134,19 +165,85 @@ impl<'a> Draft<'a> {
         Ok(())
     }
 
-    fn remember(&mut self, name: String) -> Result<()> {
-        if name.trim().is_empty() {
+    fn clear_sockets(&mut self, target: Option<Id>) -> Result<()> {
+        let ids: Vec<Id> = match target {
+            Some(id) => alloc::vec![id],
+            None => self.outfit.equipped.values().copied().collect(),
+        };
+        let mut removed = false;
+        for id in ids {
+            let mut edited = self.item(id)?.clone();
+            if edited.sockets.is_empty() {
+                continue;
+            }
+            let sockets = core::mem::take(&mut edited.sockets);
+            let stock = self.request.patch.stock(self.save);
+            for (hole, jewel) in sockets {
+                grant(stock, &jewel)?;
+                self.request.returned.push((id, hole, jewel));
+            }
+            self.request.patch.edited.insert(id, edited);
+            removed = true;
+        }
+        if !removed {
+            return Err("没有已镶嵌的装饰品".into());
+        }
+        Ok(())
+    }
+
+    fn build_preset(&self, name: String) -> Result<Preset> {
+        let trimmed = name.trim();
+        if trimmed.is_empty()
+            || trimmed.encode_utf16().count() > 12
+            || trimmed.chars().any(char::is_control)
+        {
             return Err("empty preset name".into());
         }
         let mut sockets = BTreeMap::new();
         for &id in self.outfit.equipped.values() {
             sockets.insert(id, self.item(id)?.sockets.clone());
         }
-        self.request.patch.remember = Some(Preset {
+        Ok(Preset {
             name,
             outfit: self.outfit.clone(),
             sockets,
-        });
+        })
+    }
+
+    fn remember(&mut self, name: String) -> Result<()> {
+        let preset = self.build_preset(name)?;
+        self.request.patch.loadout_edit = Some(LoadoutEdit::Append(preset));
+        Ok(())
+    }
+
+    fn overwrite_preset(&mut self, index: usize, name: Option<String>) -> Result<()> {
+        let existing = self.save.loadouts.get(index).ok_or("找不到装备组合")?;
+        let name = name.unwrap_or_else(|| existing.name.clone());
+        let preset = self.build_preset(name)?;
+        self.request.patch.loadout_edit = Some(LoadoutEdit::Replace(index, preset));
+        Ok(())
+    }
+
+    fn rename_preset(&mut self, index: usize, name: String) -> Result<()> {
+        if index >= self.save.loadouts.len() {
+            return Err("找不到装备组合".into());
+        }
+        let trimmed = name.trim();
+        if trimmed.is_empty()
+            || trimmed.encode_utf16().count() > 12
+            || trimmed.chars().any(char::is_control)
+        {
+            return Err("组合名称无效".into());
+        }
+        self.request.patch.loadout_edit = Some(LoadoutEdit::Rename(index, trimmed.into()));
+        Ok(())
+    }
+
+    fn delete_preset(&mut self, index: usize) -> Result<()> {
+        if index >= self.save.loadouts.len() {
+            return Err("找不到装备组合".into());
+        }
+        self.request.patch.loadout_edit = Some(LoadoutEdit::Delete(index));
         Ok(())
     }
 

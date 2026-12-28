@@ -21,12 +21,19 @@ def check_icon(g, x, y, size, *, dark, marker=None):
     mask = ("rect", MASK, x + 2, y + 2, size - 4, size - 4, MASK)
     assert commands.count(mask) == int(dark), (icon, dark)
     if marker is not None:
-        # Only the diamond above this mask counts, never the header legend.
-        assert any(
+        # Equipped uses the gold E badge; owned uses the mint diamond above the mask.
+        after = commands[commands.index(mask) + 1:]
+        has_diamond = any(
             r[:2] == ("path", marker) and len(r[2]) == 4
             and x < r[2][0][0] < x + size and y < r[2][0][1] < y + size
-            for r in commands[commands.index(mask) + 1:]
-        ), (icon, hex(marker))
+            for r in after
+        )
+        has_equipped_badge = marker == GOLD and any(
+            r[0] == "text" and r[-1] == "E"
+            and x <= r[2] <= x + size + 10 and y - 10 <= r[3] <= y + size
+            for r in after
+        )
+        assert has_diamond or has_equipped_badge, (icon, hex(marker))
 
 
 def check_offer(g, name, *, right, dark, jewel_level=None):
@@ -366,8 +373,33 @@ def verify_categories(image, replay, player, file, unpack, capture=None):
             else:
                 assert "是否立即穿戴？" not in result
 
+        def focus_cat(label):
+            seen = set()
+            tried_col = False
+            while True:
+                highlighted = tuple(
+                    r[-1]
+                    for r in g.ui.commands
+                    if r[0] == "text"
+                    and r[1] == 0xFFA0FFF5
+                    and r[2] < 460
+                    and 120 <= r[3] <= 644
+                )
+                if label in highlighted:
+                    return
+                if highlighted in seen and not tried_col:
+                    tried_col = True
+                    go(RIGHT)
+                    continue
+                assert highlighted and highlighted not in seen, (label, highlighted, seen)
+                seen.add(highlighted)
+                go(DOWN)
+
         if kind == 2:
-            assert "轻弩" in go(A, RIGHT)
+            # Weapon categories use a single-screen 2-column grid.
+            cats = go(A)
+            assert "轻弩" in cats and "17 类" in cats, cats
+            focus_cat("铳枪")
             offers = names(True)
             assert offers == ["铁制铳枪", "钢制铳枪"], offers
             money = g.get(player + 36)
@@ -406,12 +438,10 @@ def verify_categories(image, replay, player, file, unpack, capture=None):
             go(B)
             return
         shot("home")
-        assert "初始大剑" not in go(A)
+        cats = go(A)
+        assert "初始大剑" not in cats and "17 类" in cats
         shot("weapons")
-        assert "< 2/3 >" in go(RIGHT)
-        assert "< 3/3 >" in go(RIGHT)
-        assert names() == ["磁斩锤", "穿龙棍", "爆速斧"]
-        go(DOWN, DOWN)
+        focus_cat("爆速斧")
         shot("extended")
         price = (g.get(player + 36), g.ruby())
         selected = names(True)[3]
@@ -424,42 +454,48 @@ def verify_categories(image, replay, player, file, unpack, capture=None):
         assert "查看" in go(B)
         assert "选择" in go(B)
         assert (g.get(player + 36), g.ruby()) == price
-        assert "< 3/3 >" in go(LEFT, RIGHT)
-        go(DOWN)
-        pages = [
-            (
-                "大剑 太刀 片手剑 双剑 大锤 狩猎笛 长枪".split(),
-                [7, 14, 8, 18, 9, 19, 10],
-            ),
-            (
-                "铳枪 斩斧 盾斧 操虫棍 轻弩 重弩 弓".split(),
-                [16, 15, 21, 20, 13, 11, 17],
-            ),
-            (["磁斩锤", "穿龙棍", "爆速斧"], [16, 17, 18]),
+        all_categories = [
+            (False, "大剑", 7),
+            (False, "太刀", 14),
+            (False, "片手剑", 8),
+            (False, "双剑", 18),
+            (False, "大锤", 9),
+            (False, "狩猎笛", 19),
+            (False, "长枪", 10),
+            (False, "铳枪", 16),
+            (False, "斩斧", 15),
+            (False, "盾斧", 21),
+            (False, "操虫棍", 20),
+            (False, "轻弩", 13),
+            (False, "重弩", 11),
+            (False, "弓", 17),
+            (True, "磁斩锤", 16),
+            (True, "穿龙棍", 17),
+            (True, "爆速斧", 18),
         ]
-        for page, (labels, ids) in enumerate(pages):
-            assert names() == labels, names()
-            for label, category in zip(labels, ids, strict=True):
-                items = sorted(expected[page == 2, category])
-                assert items and sorted(names(True)) == items, (
-                    label,
-                    names(True),
-                    items,
-                )
-                assert "武器树 · " + label in go(A)
-                lanes = [
-                    r[-1]
-                    for r in g.ui.commands
-                    if r[0] == "text"
-                    and r[1] != 0xB0000000
-                    and 128 < r[3] < 644
-                    and r[2] < 240
-                ]
-                expected_rows = [name for _, name in sorted(groups[page == 2, category].items())]
-                assert lanes == expected_rows, (label, lanes, expected_rows)
-                assert f"< {page + 1}/3 >" in go(B)
-                assert sorted(names(True)) == items
-                go(DOWN)
+        for registered, label, category in all_categories:
+            focus_cat(label)
+            items = sorted(expected[registered, category])
+            assert items and sorted(names(True)) == items, (
+                label,
+                names(True),
+                items,
+            )
+            assert "武器树 · " + label in go(A)
+            lanes = [
+                r[-1]
+                for r in g.ui.commands
+                if r[0] == "text"
+                and r[1] != 0xB0000000
+                and 128 < r[3] < 644
+                and r[2] < 240
+            ]
+            expected_rows = [
+                name for _, name in sorted(groups[registered, category].items())
+            ]
+            assert lanes == expected_rows, (label, lanes, expected_rows)
+            assert "17 类" in go(B)
+            assert sorted(names(True)) == items
 
         def craft(label):
             assert label in g.draw_ui()

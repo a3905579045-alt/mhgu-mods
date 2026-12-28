@@ -228,6 +228,54 @@ impl Panels {
         }
     }
 
+    pub(super) fn jump_tree_ready(&mut self, session: &Session, catalog: &Catalog) -> bool {
+        let len = self.tree.graph.nodes.len();
+        if len == 0 {
+            return false;
+        }
+        let room = session.saved().is_some_and(Save::has_equipment_space);
+        let balance = host::balance();
+        let rank = host::progress();
+        let can_pay = |recipe_key: &str| {
+            catalog.recipes.get(recipe_key).is_some_and(|recipe| {
+                (room || !matches!(recipe.product, Product::Craft { .. }))
+                    && recipe.rank <= rank
+                    && recipe.cost.money <= balance
+                    && recipe
+                        .cost
+                        .materials
+                        .iter()
+                        .all(|(&id, &n)| host::stock(id) >= n)
+            })
+        };
+        for offset in 1..=len {
+            let idx = (self.current.index + offset) % len;
+            let node = &self.tree.graph.nodes[idx];
+            let ready_route = node.routes.iter().enumerate().find(|(_, route)| {
+                route
+                    .from
+                    .is_none_or(|parent| !self.tree.owned[parent].is_empty())
+                    && can_pay(&route.recipe)
+            });
+            if let Some((route_idx, route)) = ready_route {
+                let is_direct = route.from.is_none();
+                self.current.index = idx;
+                self.tree.point(idx);
+                if let Some(pos) = self
+                    .tree
+                    .choices
+                    .iter()
+                    .position(|&(r, target)| r == route_idx && (is_direct || target.is_some()))
+                {
+                    self.tree.choice = pos;
+                }
+                self.tree.reveal_source(idx);
+                return true;
+            }
+        }
+        false
+    }
+
     pub(super) fn tree_question(&self, catalog: &Catalog) -> String {
         let node = &self.tree.graph.nodes[self.current.index];
         let name = rows::equipment_name(catalog, &node.equipment);

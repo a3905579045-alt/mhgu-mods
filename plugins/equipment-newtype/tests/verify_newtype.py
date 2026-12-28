@@ -880,7 +880,7 @@ def verify_styles(image, capture=None):
     g.put(g.classic + 576, 8)
     g.cpu.mem_write(g.classic + 1241, b"\x02")
     start_ui(g)
-    step(g, X, DOWN, A, A, A)
+    step(g, X, DOWN, A, A, RIGHT)
     assert "选择风格" in choose(g, "风格与狩技")
     assert "装备详情" not in g.draw_ui()
     assert "应用" in step(g, ZR, DOWN)
@@ -937,7 +937,7 @@ def verify_styles(image, capture=None):
     step(g, B, A)
     g.check([A], "是否立即穿戴？将卸下不兼容的狩技")
     assert g.snapshot()[3] == 1 and g.run(0xE79C8, eq + 4, 0) == 11
-    g.check([B, B, B, R, R, A, A], "更换装备")
+    g.check([B, B, B, R, R, A], "更换装备")
     assert "将卸下不兼容的狩技" in choose(g, "#07")
     g.press(A)
     eq = g.get(g.actor + 5060)
@@ -990,7 +990,7 @@ def verify_extra_styles(image, capture):
             ],
         )
         assert selected(weapon) == 0
-        assert "公会风格" in step(g, 0, A)
+        assert "公会风格" in step(g, 0, RIGHT)
         assert "选择风格" in choose(g, "风格与狩技")
         lines = step(g, A, UP)
         assert [s for s in lines if s in [entry[-1] for entry in cases]] == [
@@ -1019,22 +1019,22 @@ def verify_extra_styles(image, capture):
         capture("hunting_weapon", g.ui.commands)
     assert "选择风格" in step(g, A)
     assert "极之型大剑" in step(g, B, B)
-    assert "风格与狩技" not in step(g, DOWN, A)
+    assert "风格与狩技" not in step(g, DOWN, RIGHT)
     assert "更换防具" in g.draw_ui()
-    step(g, B, UP, R, A, A)
+    step(g, B, UP, R, R, A, A)
     g.save()
     saved = unpack(g.files[FILE])
     assert (saved["style"], saved["arts"], saved["sp"]) == (10, [11, 1, 0], 1), saved
     assert saved["loadouts"][0]["outfit"]["style"] == 10
     # Retain the extra style on another instance, drop it on a different class.
-    step(g, L, A, A)
+    step(g, L, L, A)
     choose(g, "#02")
     assert selected() == 10
-    step(g, A, A)
+    step(g, A)
     assert "将卸下不兼容的狩技" in choose(g, "#03")
     step(g, A)
     assert selected() == 0
-    step(g, R, A, A)
+    step(g, R, R, A, A)
     assert selected() == 10
     g.save()
     original = g.files[FILE]
@@ -1086,7 +1086,7 @@ def verify_extra_styles(image, capture):
     assert not g.run(g.get(reg), style, 0, 0)
     start_ui(g)
     g.equip_file("starter_blade")
-    step(g, 0, A)
+    step(g, 0, RIGHT)
     choose(g, "风格与狩技")
     mouse.x, mouse.y = 1000, 598
     assert "应用" in step(g, 0) and selected() == 0
@@ -1158,7 +1158,7 @@ def verify_armor(image, capture=None):
         assert models == list(zip((4, 0, 1, 2, 3), expected)), models
 
     def swap(number):
-        step(g, A, A)
+        step(g, A)
         rows = choose(g, f"#{number:02}")
         assert "火龙 2/2" in rows and "铠裂 3/3" in rows, rows
 
@@ -1170,13 +1170,13 @@ def verify_armor(image, capture=None):
         swap(number)
         check(kind)
     replies = install_keyboard(g)
-    rows = step(g, R, R)
+    rows = step(g, R, R, R)
     assert "头部外观" in rows and "幻化组合" in rows
     assert rows.count("显示本体") == 1 and "试穿预览" not in rows
     assert "保存当前搭配" not in rows and "全部还原" not in rows
     if capture:
         capture("armor-parts", g.ui.commands)
-    assert "选定" in step(g, ZR)
+    assert "应用" in step(g, ZR)
     assert "尚未保存组合" in step(g, ZL, UP, ZR)
     step(g, B, DOWN, A)
     focus(g, "火龙头盔β")
@@ -1188,23 +1188,24 @@ def verify_armor(image, capture=None):
     )
     if capture:
         capture("armor-try", g.ui.commands)
-    step(g, A, UP, ZR)
+    # Selecting applies immediately!
+    step(g, A)
+    check(17, (151, 0, 0, 0, 0))
+    step(g, UP, ZR)
     replies.extend([("我的幻化 01", None), ("我的幻化 01", "远行")])
     choose(g, "保存当前搭配")
     assert "远行" not in g.draw_ui()
     assert "远行" in step(g, A) and not replies
-    check(17)
+    check(17, (151, 0, 0, 0, 0))
     g.save()
     state = unpack(g.files[FILE])
     assert state["armor_presets"] == [{"name": "远行", "parts": {"head": beta[0]}}]
-    assert not state["armor_appearances"] and not state["loadouts"]
+    assert state["armor_appearances"] == {"head": beta[0]} and not state["loadouts"]
     if capture:
         capture("armor-presets", g.ui.commands)
-    # Applying the draft and registering the draft are independent.
-    step(g, B, Y)
-    check(17, (151, 0, 0, 0, 0))
-    step(g, DOWN, DOWN, A)
+    step(g, B, DOWN, DOWN, A)
     choose(g, "火龙胸甲α")
+    check(17, (151, 150, 0, 0, 0))
     step(g, UP, UP, ZR)
     choose(g, "远行")
     if capture:
@@ -1219,19 +1220,22 @@ def verify_armor(image, capture=None):
     ]
     choose(g, "用当前搭配覆盖")
     step(g, A, B)
-    check(17, (151, 0, 0, 0, 0))
+    check(17, (151, 150, 0, 0, 0))
     g.save()
     parts = {"head": beta[0], "chest": alpha[1]}
     assert unpack(g.files[FILE])["armor_presets"] == [{"name": "旅途", "parts": parts}]
     g.select()
-    check(17, (151, 0, 0, 0, 0))
-    step(g, 0, R, R, UP, ZR)
-    choose(g, "旅途", "选用组合")
-    check(17, (151, 0, 0, 0, 0))
-    step(g, Y, L, L)
+    check(17, (151, 150, 0, 0, 0))
+    step(g, 0, R, R, R, X)
+    check(17)
+    step(g, UP, ZR)
+    assert "选用幻化组合「旅途」？" in choose(g, "旅途", "选用组合")
+    step(g, A)
+    check(17, (151, 150, 0, 0, 0))
+    step(g, L, L, L)
     swap(1)
     check(7, (151, 150, 0, 0, 0))
-    step(g, R, R, UP, ZR)
+    step(g, R, R, R, UP, ZR)
     choose(g, "旅途", "删除组合")
     step(g, B)
     assert "旅途" in g.draw_ui()
@@ -1244,7 +1248,7 @@ def verify_armor(image, capture=None):
     check(7, (151, 150, 0, 0, 0))
 
     # Equal parts do not identify a row. Keep the second-page selection
-    # through the action menu, backing out and applying the chosen draft.
+    # through the action menu, backing out and applying immediately on select.
     state["armor_appearances"] = {}
     state["armor_presets"] = [
         {"name": f"试穿 {i}", "parts": parts} for i in range(1, 9)
@@ -1257,7 +1261,7 @@ def verify_armor(image, capture=None):
     ).stdout
     g = Replay(image, ["sdk", "plugin"], {FILE: data})
     start_ui(g)
-    rows = step(g, 0, R, R, UP, ZR)
+    rows = step(g, 0, R, R, R, UP, ZR)
     assert "试穿 1" in rows and "试穿 8" not in rows, rows
     rows = step(g, RIGHT)
     assert "试穿 8" in rows and "试穿 1" not in rows, rows
@@ -1265,8 +1269,10 @@ def verify_armor(image, capture=None):
     assert "选用组合" in step(g, RIGHT, A)
     assert "查看组合" in step(g, B, B)
     rows = step(g, ZR, RIGHT, A, A)
-    assert "试穿 8" in rows and "试穿 1" not in rows and "应用幻化" in rows, rows
-    rows = step(g, Y, ZR)
+    assert "选用幻化组合「试穿 8」？" in rows, rows
+    rows = step(g, A)
+    assert "试穿 8" in rows and "试穿 1" not in rows and "全部还原" in rows, rows
+    rows = step(g, ZR)
     assert "试穿 8" in rows and "试穿 1" not in rows and "< 2/2 >" in rows, rows
     print(
         "GU armor: four weapon classes, draft, keyboard, save, rename, overwrite, apply, delete, reload and paging"
@@ -1285,7 +1291,7 @@ def verify_wardrobe(image, capture=None):
     step(g, RIGHT, A, A, B, A, A, B, B)
     choose(g, "生产装饰品", "痛击珠")
     step(g, A, A, A)
-    g.check([B, R, R, DOWN, DOWN, A, A], "更换装备")
+    g.check([B, R, R, DOWN, DOWN, A], "更换装备")
     choose(g, "#08")
     assert g.snapshot()[5] == 8
 
@@ -1308,20 +1314,19 @@ def verify_wardrobe(image, capture=None):
     assert {"已客制", "撤销"} <= set(g.draw_ui()) and "Y" not in g.draw_ui()
     g.check([A], "撤销客制  ②号孔 +1")
     assert g.get(PLAYER + 36) == before
-    g.check([B, B, B, B, R, R, DOWN, DOWN, A, DOWN, A], "选择装饰品")
+    g.check([B, B, B, B, R, R, DOWN, DOWN, Y], "镶嵌")
     for keys in ((A,), (DOWN, A)):
         step(g, *keys)
-        assert "选择装饰品" in choose(g, "痛击珠")
-    lines = step(g, B, B, ZR, A)
+        assert "镶嵌" in choose(g, "痛击珠")
+    lines = step(g, B, ZR, A)
     assert "弱点特效" in lines and "Lv.3" in lines and "50%" in "".join(lines), lines
-    sources = "".join(lines)
+    sources = " ".join(lines)
     assert all(
         source in sources for source in ("火龙胸甲α +2", "第1孔 +1", "第2孔 +1")
     ), lines
-    g.check([R, Y, A], "我的组合 01")
+    g.check([R, R, Y, A], "我的组合 01")
     step(g, R, DOWN, A)
     choose(g, "初始胸甲")
-    step(g, Y)
     eq = g.get(g.actor + 5060)
     chest = eq + 24 + 2 * 44
     assert (
@@ -1350,12 +1355,13 @@ def verify_wardrobe(image, capture=None):
     assert initial["loadouts"][0]["sockets"]["8"]["2"] == "tenderizer"
     assert g.ruby() == 6 and g.get(PLAYER + 36) == 4000
     g.select()
-    g.check([0, R], "我的组合 01")
+    g.check([0, R, R], "我的组合 01")
     assert "操作未完成" in step(g, A, A)
-    step(g, B, B, L, L, L)
+    step(g, B, B, L, L, L, L)
     workshop()
     choose(g, "②号孔 +1")
-    g.check([A, B, B, B, R, R, R, A], "套用组合")
+    g.check([A, B, B, B, R, R, R, R, A], "套用组合")
+    assert "套用装备组合「我的组合 01」？" in step(g, A)
     step(g, A)
     g.save()
     restored = unpack(g.files[FILE])

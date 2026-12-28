@@ -1,5 +1,8 @@
 use super::*;
 
+pub(in crate::menu::panels) const STOCK_COLS: usize = 6;
+pub(in crate::menu::panels) const STOCK_ROWS: usize = 6;
+
 pub(super) fn effects(
     c: &mut Canvas,
     rect: Rect,
@@ -10,37 +13,187 @@ pub(super) fn effects(
     let Rect(x, y, w, h) = rect;
     let stats = jewel_stats(catalog, jewel);
     let line = h / stats.len().max(1) as i32;
-    for (i, (stat, label)) in jewel.stats.keys().zip(stats).enumerate() {
+    for (i, ((stat, &points), label)) in jewel.stats.iter().zip(stats).enumerate() {
         let r = Rect(x, y + i as i32 * line, w, line);
         if let Stat::Skill(key) = stat
             && let Some(index) = levels.iter().position(|s| s.key == *key && s.active)
         {
             c.hits.add(r, Target::Secondary(index));
         }
-        c.label(r, 20, LIME, Left, &label);
+        c.label(Rect(x, r.1, w - 120, line), 19, LIME, Left, &label);
+        if let Stat::Skill(key) = stat {
+            let max_lv = skills::skill_max_level(catalog, key, points.max(1) as u16);
+            skill_pips(
+                c,
+                x + w - 116,
+                r.1 + (line - 9) / 2,
+                116,
+                points.max(0) as u16,
+                points.max(0) as u16,
+                max_lv,
+            );
+        }
     }
 }
 
 impl Panels {
     pub(super) fn bag(&self, c: &mut Canvas, d: &Data) {
         let selling = self.view() == Sale;
-        let r = Rect(24, 74, 398, 570);
-        if selling {
-            let stock = self.stock_rows(d.session, d.catalog).unwrap_or_default();
-            self.list(c, d, r, "装饰品", List::Context(&stock, self.parent(Stock)));
+        let sort = self.active_sort(Stock);
+        let left = Rect(24, 74, 480, 570);
+        let stock;
+        let (rows, selected, focused) = if selling {
+            stock = self.stock_rows(d.session, d.catalog).unwrap_or_default();
+            (
+                &stock,
+                self.parent(Stock).min(stock.len().saturating_sub(1)),
+                false,
+            )
         } else {
-            self.list(c, d, r, "装饰品", List::Main);
+            (&self.rows, self.current.index, !self.current.on_right)
+        };
+        panel(c, left);
+        let badge = match self.sort_label_for(Stock) {
+            Some(tag) => format!("{tag} · {} 种", rows.len()),
+            None => format!("{} 种", rows.len()),
+        };
+        header(c, left, "装饰品", &badge);
+        if !selling {
+            c.hits.add(
+                Rect(left.0 + left.2 - 170, left.1 + 6, 160, 42),
+                Target::Button(Y),
+            );
         }
+
+        // Compact MHW level/sort indicator pills across top of the jewel grid.
+        let filters = [
+            (0u8, "全部"),
+            (3, "4级"),
+            (4, "3级"),
+            (5, "2级"),
+            (6, "1级"),
+        ];
+        for (i, (mode, label)) in filters.iter().enumerate() {
+            let px = 38 + i as i32 * 90;
+            let active_f = if *mode == 0 { sort < 3 } else { sort == *mode };
+            let r = Rect(px, 131, 84, 27);
+            if !selling {
+                c.hits
+                    .add(r, Target::Button(STOCK_FILTER_BASE + u32::from(*mode)));
+            }
+            pill(
+                c,
+                r,
+                label,
+                if active_f { LIME } else { PALE },
+                if active_f { 0xee4c4e20 } else { WELL },
+                if active_f { LIME } else { WELL_BORDER },
+            );
+        }
+        rule(c, 36, 165, 456);
+
+        if rows.is_empty() {
+            c.label(
+                Rect(40, 210, 448, 56),
+                20,
+                PALE,
+                Center,
+                if sort >= 3 {
+                    "此孔级暂无剩余装饰品"
+                } else {
+                    "暂无剩余装饰品"
+                },
+            );
+            return;
+        }
+
+        let total_rows = rows.len().div_ceil(STOCK_COLS);
+        let cur_row = selected / STOCK_COLS;
+        let first_row = cur_row
+            .saturating_sub(STOCK_ROWS / 2)
+            .min(total_rows.saturating_sub(STOCK_ROWS));
+        let cell_w = 72;
+        let cell_h = 74;
+        let gap_x = 3;
+        let gap_y = 3;
+        let grid_x = 36;
+        let grid_y = 172;
+        for r_off in 0..STOCK_ROWS {
+            let row_idx = first_row + r_off;
+            if row_idx >= total_rows {
+                break;
+            }
+            for col in 0..STOCK_COLS {
+                let idx = row_idx * STOCK_COLS + col;
+                let Some(row) = rows.get(idx) else {
+                    break;
+                };
+                let cx = grid_x + col as i32 * (cell_w + gap_x);
+                let cy = grid_y + r_off as i32 * (cell_h + gap_y);
+                let tile = Rect(cx, cy, cell_w, cell_h);
+                if !selling {
+                    c.hits.add(tile, Target::Row(idx));
+                }
+                let is_sel = idx == selected;
+                if is_sel && focused {
+                    active(c, tile);
+                    c.border(tile, LIME, 2.);
+                } else if is_sel {
+                    c.fill(tile, 0x665d5530);
+                    c.border(tile, GOLD, 1.5);
+                } else {
+                    well(c, tile);
+                }
+                if let Some(key) = row.jewel.as_deref()
+                    && let Some(j) = d.jewel(key)
+                {
+                    icons::loose_jewel(c, cx + cell_w / 2, cy + 31, 56, j, !row.disabled);
+                    let mounted = d.save().map_or(0, |save| mounted_jewel_count(save, key));
+                    if mounted > 0 {
+                        marker(c, cx + cell_w - 11, cy + 11, MINT);
+                    }
+                    c.label(
+                        Rect(cx + 4, cy + 51, cell_w - 8, 20),
+                        15,
+                        if row.disabled {
+                            DIM
+                        } else if is_sel && focused {
+                            LIME
+                        } else {
+                            WHITE
+                        },
+                        Right,
+                        &row.badge,
+                    );
+                }
+            }
+        }
+        if total_rows > STOCK_ROWS {
+            scrollbar(
+                c,
+                Rect(
+                    left.0 + left.2 - 10,
+                    grid_y,
+                    3,
+                    STOCK_ROWS as i32 * (cell_h + gap_y),
+                ),
+                first_row,
+                STOCK_ROWS,
+                total_rows,
+            );
+        }
+
         let Some((id, count)) = self.sale_info(d.session).ok() else {
             return;
         };
         let Some(j) = d.jewel(id) else { return };
-        let right = Rect(849, 74, 407, 570);
+        let mounted = d.save().map_or(0, |save| mounted_jewel_count(save, id));
+        let right = Rect(845, 74, 411, 570);
         panel(c, right);
         header(c, right, "装饰品详情", &format!("{} 级孔", j.level));
-        icons::loose_jewel(c, 908, 179, 96, j, true);
+        icons::loose_jewel(c, 906, 174, 92, j, true);
         c.label(
-            Rect(975, 146, 256, 68),
+            Rect(970, 144, 266, 62),
             24,
             WHITE,
             Left,
@@ -48,20 +201,27 @@ impl Panels {
         );
         field(
             c,
-            Rect(873, 241, 359, 47),
-            "持有数",
+            Rect(871, 224, 363, 38),
+            "空闲库存",
             &count.to_string(),
             WHITE,
         );
         field(
             c,
-            Rect(873, 288, 359, 47),
+            Rect(871, 262, 363, 38),
+            "已镶嵌",
+            &mounted.to_string(),
+            if mounted > 0 { MINT } else { DIM },
+        );
+        field(
+            c,
+            Rect(871, 300, 363, 38),
             "卖价",
             &format!("{} z", j.sell_price),
             GOLD,
         );
-        heading(c, 873, 353, 359, "装备技能");
-        effects(c, Rect(873, 383, 359, 54), d.catalog, j, &self.skill_rows);
+        heading(c, 871, 348, 363, "装备技能");
+        effects(c, Rect(871, 380, 363, 54), d.catalog, j, &self.skill_rows);
         if !self.skill_rows.is_empty() && !selling {
             self.jewel_levels(c);
         } else {
@@ -75,35 +235,49 @@ impl Panels {
                         if y > 607 {
                             break;
                         }
-                        c.label(Rect(873, y, 350, 26), 18, PALE, Left, line);
+                        c.label(Rect(871, y, 350, 26), 18, PALE, Left, line);
                         y += 26;
                     }
                 }
             }
         }
         if selling {
-            let r = Rect(438, 235, 392, 242);
+            let r = Rect(516, 210, 318, 286);
             panel(c, r);
-            header(c, r, "出售装饰品", "");
-            key_target(c, Rect(457, 304, 354, 62), PAGE_KEYS);
-            active(c, Rect(457, 304, 354, 62));
+            header(c, r, "出售装饰品", &format!("{} z/颗", j.sell_price));
+            key_target(c, Rect(532, 280, 286, 60), PAGE_KEYS);
+            active(c, Rect(532, 280, 286, 60));
             c.label(
-                Rect(458, 303, 352, 62),
+                Rect(534, 280, 282, 60),
                 24,
                 LIME,
                 Center,
-                &format!("<    {} / {count}    >", self.quantity),
+                &format!("<   {} / {count}   >", self.quantity),
+            );
+            c.label(
+                Rect(534, 345, 282, 24),
+                15,
+                PALE,
+                Center,
+                "←→ ±1 颗    ↑↓ ±10 颗",
             );
             if let Some(p) = &self.preview {
                 field(
                     c,
-                    Rect(458, 386, 352, 46),
-                    "合计",
-                    &format!("{} z", p.proceeds()),
+                    Rect(534, 380, 282, 42),
+                    "合计收入",
+                    &format!("+{} z", p.proceeds()),
                     GOLD,
                 );
+                field(
+                    c,
+                    Rect(534, 424, 282, 42),
+                    "售后余额",
+                    &format!("{} z", host::balance().saturating_add(p.proceeds())),
+                    MINT,
+                );
             } else if let Some(reason) = &self.problem {
-                c.label(Rect(458, 386, 352, 46), 17, RED, Center, reason);
+                c.label(Rect(534, 390, 282, 46), 17, RED, Center, reason);
             }
         }
     }
@@ -121,16 +295,16 @@ impl Panels {
             .min(end.saturating_sub(5))
             .max(first);
         for (i, level) in rows[..end].iter().enumerate().skip(start).take(5) {
-            let r = Rect(873 + 73 * (i - start) as i32, 445, 67, 39);
+            let r = Rect(871 + 73 * (i - start) as i32, 442, 67, 38);
             c.hits.add(r, Target::Secondary(i));
             let focused = self.current.on_right && selected == i;
             if focused {
                 active(c, r);
             } else {
-                c.fill(r, 0xbb100e0a);
+                well(c, r);
             }
             if level.active {
-                c.fill(Rect(r.0 + 5, r.1 + 36, 57, 2), MINT);
+                c.fill(Rect(r.0 + 5, r.1 + 35, 57, 2), MINT);
             }
             let tint = if focused {
                 LIME
@@ -141,14 +315,16 @@ impl Panels {
             };
             c.label(r, 17, tint, Center, &level.value);
         }
-        let mut y = 497;
+        let card = Rect(871, 490, 363, 136);
+        well(c, card);
+        let mut y = 498;
         if first != 0 || end != rows.len() {
-            c.label(Rect(873, y, 350, 28), 18, GOLD, Left, &row.title);
-            y += 29;
+            c.label(Rect(883, y, 340, 26), 17, GOLD, Left, &row.title);
+            y += 28;
         }
-        for line in Canvas::lines(&row.description, 350, 18).into_iter().take(4) {
-            c.label(Rect(873, y, 350, 26), 18, WHITE, Left, line);
-            y += 26;
+        for line in Canvas::lines(&row.description, 340, 17).into_iter().take(4) {
+            c.label(Rect(883, y, 340, 24), 17, WHITE, Left, line);
+            y += 24;
         }
     }
 }

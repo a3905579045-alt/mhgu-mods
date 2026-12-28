@@ -427,3 +427,34 @@ pub(crate) fn rounds(c: &mut Canvas, x: i32, y: i32, w: i32, before: usize, afte
         g.c.fill(Rect(x, y + 26, 12, 2), 0x9954452d);
     }
 }
+
+/// MHW-style direct-craft forge hammer emblem placed in the corner of craftable tree nodes.
+pub(crate) fn forge_hammer(c: &mut Canvas, x: i32, y: i32, size: i32, ready: bool) {
+    let mut g = symbol(c, x, y, size);
+    let head = if ready { 0xfff6d378 } else { 0xff948464 };
+    let handle = if ready { 0xffcf9a54 } else { 0xff756244 };
+    let dark = 0xff0d0b08;
+    // Framed dark square backing so the hammer reads crisply over any weapon icon.
+    g.shape(
+        &[(1, 1), (23, 1), (23, 23), (1, 23)],
+        0xe614100a,
+        0xff5a4a30,
+        0.9,
+    );
+    // Bold vertical-ish handle
+    g.shape(&[(10, 10), (14, 10), (14, 21), (10, 21)], handle, dark, 0.7);
+    // Chunky horizontal smithy mallet head across top
+    g.shape(&[(4, 4), (20, 4), (20, 11), (4, 11)], head, dark, 0.9);
+}
+
+/// MHW-style equipped (`E`) or owned badge in the corner of armor/tree tiles.
+pub(crate) fn status_badge(c: &mut Canvas, x: i32, y: i32, equipped: bool) {
+    let r = Rect(x - 8, y - 8, 16, 16);
+    if equipped {
+        c.fill(r, 0xf0241d0c);
+        c.border(r, 0xffeccb8d, 1.3);
+        c.label(r, 13, 0xfff5ffa0, mhgu_ui::canvas::Align::Center, "E");
+    } else {
+        crate::menu::widgets::marker(c, x, y, 0xff91f1d8);
+    }
+}

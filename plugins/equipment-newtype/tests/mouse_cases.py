@@ -132,26 +132,26 @@ def verify_mouse(image, replay, plugin, player):
     assert g.snapshot()[1] == 0
     assert "装备详情" in click(507, 418)
     assert g.snapshot()[1] == 1
-    assert "更换武器" not in move(110, 184)
-    assert "更换防具" in click(110, 184)
-    assert "更换防具" in move(395, 185, 1)  # dragging across an open popover
-    assert "更换防具" not in back()
+    assert "穿戴" not in move(110, 184)
+    assert "穿戴" in click(110, 184)
+    assert "穿戴" in move(395, 185, 1)  # dragging across an open list
+    assert "穿戴" not in back()
     move(115, 120)
     assert "初始胸甲" in move(115, 120, pad=DOWN)
-    assert "更换防具" in step(g, A)
+    assert "穿戴" in step(g, A)
     back()
     # An outside-window press cannot confirm when it re-enters.
     m.inside = False
     move(120, 118, 1)
     m.inside = True
-    assert "更换武器" not in move(120, 118, 1)
-    assert "攻击状态" in click(185, 690)
+    assert "穿戴" not in move(120, 118, 1)
+    assert "攻击状态" in click(240, 690)
     assert "攻击状态" in click(861, 26)
     assert "攻击状态" not in back()
     # On a wider screen the host already reports centred HUD coordinates.
     g.ui.display(2560, 1080)
     g.draw_ui()
-    assert "生产防具" in click(866, 31)
+    assert "生产防具" in click(875, 31)
     g.ui.display(1280, 720)
     g.draw_ui()
     assert "火龙头盔α" in click(107, 238)
@@ -170,9 +170,9 @@ def verify_mouse(image, replay, plugin, player):
     assert "生产武器" in back()
     assert "大剑" in click(100, 163)
     m.wheel = "Wheel Down"
-    assert "< 2/2 >" in move(100, 163)
+    assert "片手剑" in move(100, 163)
     m.wheel = "Wheel Up"
-    assert "< 1/2 >" in move(100, 163)
+    assert "大剑" in move(100, 163)
     assert "查看" in move(1010, 165)
     assert "武器树 · 大剑" in click(1010, 165)
     assert "60" in move(286, 165)
@@ -182,29 +182,26 @@ def verify_mouse(image, replay, plugin, player):
     assert "查看" in back()
     assert "选择" in back()
     assert "生产防具" in back()
-    # Hovering the right column starts a fitting. Only its click can stage
-    # the appearance. Returning to the left column never applies the draft.
-    assert "头部外观" in click(554, 31)
+    # Hovering the right column previews the look. Clicking applies it immediately!
+    assert "头部外观" in click(633, 31)
     assert "身体外观" in move(100, 243)
     assert "试穿" in move(1060, 222)
-    assert "暂无剩余装饰品" in click(701, 31)
-    reset = click(554, 31)
+    assert "暂无剩余装饰品" in click(754, 31)
+    reset = click(633, 31)
     assert "头部外观" in reset and "试穿" not in reset, reset
     assert "试穿" not in move(110, 243)
-    assert "试穿" in click(1060, 222)
-    assert "保存当前搭配" in move(130, 550)
+    assert "全部还原" in click(1060, 222)
+    assert "保存当前搭配" in move(130, 595)
     assert "头部外观" in move(100, 170)
     # Keep the fitting and the worn item separate while looking at a skill.
-    assert "装备详情" in click(275, 28)
-    assert "更换防具" in click(125, 281)
-    assert "#07" in click(460, 290)
+    assert "装备详情" in click(270, 28)
+    assert "穿戴" in click(125, 281)
     assert "弱点特效" in move(485, 236)
     assert "技能来源" in move(1050, 152)
     assert "收起来源" in click(1050, 152)
     assert "穿戴" in move(455, 238)
     assert g.snapshot()[5] == 3
-    assert "更换防具" in back()
-    assert "操作" in back()
+    assert "装备详情" in back() and "穿戴" not in g.draw_ui()
     assert not back()
     assert m.capture == [1, 0] and not g.get(g.pad + 27644)
     assert g.get(g.owner + 88) == 0

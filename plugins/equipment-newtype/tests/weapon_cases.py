@@ -266,7 +266,7 @@ def verify_smithy(g):
     assert g.snapshot()[-3] == 126
     step(g, RIGHT)
     choose(g, "安装瞄准镜")
-    g.check([A, B, B, B, R, R, A, DOWN, A], "武器外观")
+    g.check([A, B, B, B, R, R, RIGHT, DOWN, A], "武器外观")
     choose(g, "钢制重弩")
     assert g.snapshot()[-3] == 126 and g.get(g.get(g.actor + 5060) + 40) == 12
     step(g, L, L)
@@ -423,7 +423,7 @@ def verify_registration(image, game, player, file, sdk_file, unpack):
         g.check([A], "是否立即穿戴？")
         g.check([B], "武器树 · 穿龙棍")
     assert g.get(player + 36) == 4700
-    copies = g.check([B, B, R, R, A, A], "更换装备")
+    copies = g.check([B, B, R, R, A], "更换装备")
     assert copies.count("试作型穿龙棍Ⅰ") == 2 and "#07" in copies and "#08" in copies, (
         copies
     )
@@ -448,7 +448,7 @@ def verify_registration(image, game, player, file, sdk_file, unpack):
     step(g, A, Y)
     focus(g, "EX 积蓄 % 150")
     assert "更换装备" in step(g, B, B, B, B, R, R)
-    step(g, A)
+    step(g, RIGHT)
     lines = choose(g, "风格与狩技")
     assert any("专用风格" in line for line in lines), lines
     assert all(f"狩技 {i}" in lines for i in range(1, 4)) and lines.count("空") == 3

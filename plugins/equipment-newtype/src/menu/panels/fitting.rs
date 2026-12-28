@@ -31,7 +31,20 @@ impl Panels {
 
     pub(super) fn plan(&self, session: &Session) -> Option<Command> {
         match self.view() {
-            SetMenu | Sets if !session.saved()?.loadouts.is_empty() => {
+            Box => self.selected().and_then(|r| r.gear).map(Command::Equip),
+            BoxMenu => {
+                if let Some(Intent::Commit(cmd)) = self.selected().map(|r| &r.intent) {
+                    return Some(cmd.clone());
+                }
+                self.box_item.map(Command::Equip)
+            }
+            SetMenu => {
+                if let Some(Intent::Commit(cmd)) = self.selected().map(|r| &r.intent) {
+                    return Some(cmd.clone());
+                }
+                (!session.saved()?.loadouts.is_empty()).then(|| Command::Apply(self.parent(Sets)))
+            }
+            Sets if !session.saved()?.loadouts.is_empty() => {
                 Some(Command::Apply(self.parent(Sets)))
             }
             Record => Some(Command::Remember(self.name.clone())),
@@ -42,7 +55,7 @@ impl Panels {
                 Some(Command::Equip(id))
             }
             Armor => Some(Command::ArmorAppearances(self.draft.clone())),
-            Fitting | ArmorPresets | ArmorMenu(_) => {
+            Fitting | ArmorSets | ArmorPresets | ArmorMenu(_) => {
                 if let Intent::Commit(cmd) = &self.selected()?.intent {
                     return Some(cmd.clone());
                 }
@@ -135,7 +148,36 @@ impl Panels {
             if self.view() == ForgeArmor
                 && let Command::Forge { recipe, .. } = &cmd
             {
-                self.display = session.inspect_armor(recipe, &Game).ok();
+                if self.armor_set_tryon
+                    && let Some((row, _)) = self.armor_grid.position(self.current.index)
+                {
+                    let recipes: Vec<&str> = self.armor_grid.lines[row]
+                        .cells
+                        .iter()
+                        .flatten()
+                        .filter_map(|cell| self.rows.get(cell.index)?.recipe())
+                        .collect();
+                    self.display = session.inspect_armor_set(&recipes, &Game).ok();
+                } else {
+                    self.display = session.inspect_armor(recipe, &Game).ok();
+                }
+            }
+            if matches!(self.view(), SetMenu)
+                && matches!(
+                    cmd,
+                    Command::OverwritePreset { .. } | Command::DeletePreset(_)
+                )
+            {
+                self.display = session.preset_snapshot(self.parent(Sets)).ok();
+            }
+            if matches!(self.view(), BoxMenu)
+                && matches!(cmd, Command::SellEquipment(_) | Command::ClearSockets(_))
+                && let Some(id) = self.box_item
+            {
+                self.display = session
+                    .preview(Command::Equip(id), &Game)
+                    .ok()
+                    .and_then(|p| p.snapshot().cloned());
             }
             match session.preview(cmd, &Game) {
                 Ok(p) => {

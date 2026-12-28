@@ -2,6 +2,45 @@
 //! skill focus must never rebuild or confirm a pending equipment transaction.
 use super::*;
 
+pub(super) fn grid_step(index: usize, key: u32, cols: usize, len: usize) -> usize {
+    if len == 0 || cols == 0 {
+        return 0;
+    }
+    match key {
+        LEFT => {
+            if index > 0 {
+                index - 1
+            } else {
+                len - 1
+            }
+        }
+        RIGHT => {
+            if index + 1 < len {
+                index + 1
+            } else {
+                0
+            }
+        }
+        UP => {
+            if index >= cols {
+                index - cols
+            } else {
+                let col = index % cols;
+                let last_row = (len - 1) / cols;
+                (last_row * cols + col).min(len - 1)
+            }
+        }
+        DOWN => {
+            if index + cols < len {
+                index + cols
+            } else {
+                (index % cols).min(len - 1)
+            }
+        }
+        _ => index,
+    }
+}
+
 pub(super) fn list_step(index: usize, key: u32, step: isize, len: usize) -> usize {
     if !matches!(key, LEFT | RIGHT) {
         circle(index, step, len)
@@ -24,7 +63,9 @@ impl Panels {
 
     pub(super) fn pane_labels(&self) -> Option<(&'static str, &'static str, bool)> {
         match self.view() {
-            Armor | Fitting | ArmorPresets | PickStyle | Arts(_) | Status => self.panes(),
+            Armor | Fitting | ArmorSets | ArmorPresets | PickStyle | Arts(_) | Status => {
+                self.panes()
+            }
             Style if !self.rows.is_empty() => self.panes(),
             Categories(_) if !self.category_rows().is_empty() => self.panes(),
             _ if !self.skill_rows.is_empty() => self.panes(),
@@ -34,11 +75,11 @@ impl Panels {
 
     pub(super) fn panes(&self) -> Option<(&'static str, &'static str, bool)> {
         let labels = match self.view() {
-            Armor | Fitting | ArmorPresets => {
-                let right = if self.parent(Armor) == 5 {
-                    "组合"
-                } else {
-                    "外观"
+            Armor | Fitting | ArmorSets | ArmorPresets => {
+                let right = match self.parent(Armor) {
+                    5 => "整套",
+                    6 => "组合",
+                    _ => "外观",
                 };
                 return Some(("部位", right, self.view() != Armor));
             }
@@ -72,7 +113,7 @@ impl Panels {
                     self.push(*next, session, catalog)?;
                 }
             }
-            Fitting | ArmorPresets | PickStyle | Arts(_) => {
+            Fitting | ArmorSets | ArmorPresets | PickStyle | Arts(_) => {
                 if !right {
                     let candidate = self.current.index;
                     self.back(session, catalog)?;
@@ -131,8 +172,22 @@ impl Panels {
         }
         self.current.index = index;
         self.current.candidate = None;
+        if self.view() == Slots {
+            self.sync_socket_part(session);
+        }
         if self.view() != Status {
             self.refresh(session, catalog);
+        }
+    }
+
+    pub(super) fn sync_socket_part(&mut self, session: &Session) {
+        if let Some(id) = self.selected().and_then(|r| r.gear)
+            && let Some(save) = session.saved()
+            && let Some(part) = SLOTS
+                .iter()
+                .position(|slot| save.outfit.equipped.get(slot) == Some(&id))
+        {
+            self.socket_part = part;
         }
     }
 }

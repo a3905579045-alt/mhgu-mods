@@ -42,17 +42,19 @@ impl Panels {
         let tuning = matches!(self.view(), Modify(_, Operation::Augment));
         let line = if tuning { 53 } else { (h - 62) / PAGE as i32 };
         let first = index / PAGE * PAGE;
+        let scrollable = rows.len() > PAGE;
+        let inset_r = if scrollable { 28 } else { 24 };
         let mut ready = affordability(d);
         for (j, row) in rows.iter().enumerate().skip(first).take(PAGE) {
             let y = y + 56 + (j - first) as i32 * line;
             let selected = j == index && (focused || !matches!(role, List::Secondary));
-            let r = Rect(x + 12, y, w - 24, line - 1);
+            let r = Rect(x + 12, y, w - inset_r, line - 1);
             match role {
                 List::Main => c.hits.add(r, Target::Row(j)),
                 List::Secondary => c.hits.add(r, Target::Secondary(j)),
                 List::Context(..) => {}
             }
-            rule(c, x + 12, y + line - 1, w - 24);
+            rule(c, x + 12, y + line - 1, w - inset_r);
             if selected && matches!(role, List::Main) {
                 self.row_highlight(c, r);
                 if self.view() == Replace && self.shows_source(self.part_index()) {
@@ -172,6 +174,15 @@ impl Panels {
                     badge,
                 );
             }
+        }
+        if scrollable {
+            scrollbar(
+                c,
+                Rect(x + w - 10, y + 56, 3, line * PAGE as i32),
+                first,
+                PAGE,
+                rows.len(),
+            );
         }
     }
 }

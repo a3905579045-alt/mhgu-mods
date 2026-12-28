@@ -15,9 +15,10 @@ use mhgu_ui::pointer::Target;
 mod appearances;
 mod armor;
 mod augment;
+pub(super) mod box_page;
 mod branches;
 mod controls;
-mod decorations;
+pub(super) mod decorations;
 mod details;
 mod hunting;
 mod list;
@@ -86,17 +87,15 @@ fn craft<'a>(row: &Entry, catalog: &'a Catalog) -> Option<(&'a Recipe, &'a str, 
     Some((offer, equipment, catalog.equipment.get(equipment)?))
 }
 
-fn ownership_legend(c: &mut Canvas, Rect(x, y, w, _): Rect) {
-    for (right, label, color) in [(147, "持有", MINT), (75, "装备", GOLD)] {
-        marker(c, x + w - right, y + 27, color);
-        c.label(
-            Rect(x + w - right + 11, y + 9, 54, 35),
-            17,
-            PALE,
-            Left,
-            label,
-        );
+fn ownership_legend(c: &mut Canvas, Rect(x, y, w, _): Rect, show_forge: bool) {
+    if show_forge {
+        icons::forge_hammer(c, x + w - 232, y + 18, 17, true);
+        c.label(Rect(x + w - 210, y + 9, 52, 35), 16, PALE, Left, "直产");
     }
+    marker(c, x + w - 147, y + 27, MINT);
+    c.label(Rect(x + w - 135, y + 9, 52, 35), 16, PALE, Left, "持有");
+    icons::status_badge(c, x + w - 72, y + 27, true);
+    c.label(Rect(x + w - 58, y + 9, 52, 35), 16, PALE, Left, "装备");
 }
 
 // Both the charm tree and armor grid show skills from the selected item,
@@ -135,14 +134,30 @@ fn smithy_skills(
             Some(old) if *old != n => format!("{old} → {n}"),
             _ => format!("+{n}"),
         };
+        let old_lv = previous
+            .and_then(|s| s.get(stat))
+            .copied()
+            .unwrap_or(n)
+            .max(0) as u16;
+        let cur_lv = n.max(0) as u16;
+        let max_lv = skills::skill_max_level(d.catalog, id, cur_lv.max(old_lv));
         c.label(
-            Rect(x, y, w - 70, row),
+            Rect(x, y, w - 178, row),
             18,
             WHITE,
             Left,
             skill_name(d.catalog, id),
         );
-        c.label(Rect(x + w - 70, y, 70, row), 18, MINT, Right, &value);
+        skill_pips(
+            c,
+            x + w - 174,
+            y + (row - 9) / 2,
+            106,
+            cur_lv,
+            old_lv,
+            max_lv,
+        );
+        c.label(Rect(x + w - 66, y, 66, row), 18, MINT, Right, &value);
         y += row;
         let space = bottom - y - (count - i as i32 - 1) * row;
         if space >= line
@@ -183,13 +198,14 @@ fn affordability(d: &Data) -> impl FnMut(&Recipe) -> bool {
 
 fn panel(c: &mut Canvas, r: Rect) {
     let Rect(x, y, w, h) = r;
-    c.fill(Rect(x - 3, y - 3, w + 6, h + 6), 0x85100805);
-    c.gradient(r, 0xf91b170f, 0xf3272015);
-    c.border(r, 0xff655332, 1.5);
-    c.border(Rect(x + 3, y + 3, w - 6, h - 6), 0x68382e1e, 1.);
-    for (a, b, d) in [(x + 5, y + 5, 18), (x + w - 5, y + h - 5, -18)] {
+    c.fill(Rect(x - 3, y - 3, w + 6, h + 6), 0x8a0d0805);
+    c.gradient(r, 0xf919150e, 0xf4261f14);
+    c.fill(Rect(x + 4, y + 2, w - 8, 1), 0x30ffe5a8);
+    c.border(r, 0xff6e5a37, 1.5);
+    c.border(Rect(x + 3, y + 3, w - 6, h - 6), 0x6c3d3220, 1.);
+    for (a, b, d) in [(x + 5, y + 5, 16), (x + w - 5, y + h - 5, -16)] {
         let (a, b, d) = (a as f32, b as f32, d as f32);
-        c.path(&[[a, b], [a + d, b], [a, b + d]], 0xffac955d, 1., true);
+        c.path(&[[a, b], [a + d, b], [a, b + d]], 0xffb39a62, 1., true);
     }
 }
 fn active(c: &mut Canvas, Rect(x, y, w, h): Rect) {
@@ -233,6 +249,7 @@ fn draw_key(c: &mut Canvas, x: i32, y: i32, key: u32, focused: bool) {
         R => ("R", PALE),
         ZL => ("ZL", PALE),
         ZR => ("ZR", PALE),
+        RIGHT => ("→", PALE),
         PAGE_KEYS => ("←→", PALE),
         _ => return,
     };
@@ -408,6 +425,9 @@ impl Panels {
         let mut ids = Vec::new();
         if let Some(save) = session.saved() {
             ids.extend(save.outfit.equipped.values().copied());
+            if matches!(self.view(), Box | BoxMenu) {
+                ids.extend(save.instances.keys().copied());
+            }
         }
         if let Some(s) = self.snapshot(session) {
             ids.extend(s.outfit.equipped.values().copied());
@@ -419,6 +439,12 @@ impl Panels {
                 .take(PAGE)
                 .filter_map(|r| r.gear),
         );
+        if let Some(id) = self.selected().and_then(|r| r.gear) {
+            ids.push(id);
+        }
+        if let Some(id) = self.box_item {
+            ids.push(id);
+        }
         if let Modify(id, _) | Traits(id) = self.view() {
             ids.push(id);
         }
@@ -462,11 +488,12 @@ impl Panels {
                     self.equipment(&mut c, &data);
                     self.skills(&mut c, &data);
                 }
+                Box | BoxMenu => self.equipment_box(&mut c, &data),
                 Sets | SetMenu | Record => {
                     self.presets(&mut c, &data);
                     self.skills(&mut c, &data);
                 }
-                Armor | Fitting | ArmorPresets | ArmorMenu(_) | WeaponLook => {
+                Armor | Fitting | ArmorSets | ArmorPresets | ArmorMenu(_) | WeaponLook => {
                     self.appearances(&mut c, &data)
                 }
                 Stock | Sale => self.bag(&mut c, &data),
@@ -498,32 +525,106 @@ impl Panels {
                 Some((self.cancel_selected(), ["是", "否"])),
             );
         } else if let Some(Question::Confirm(s)) = self.question.as_ref().map(|q| &q.command) {
-            let text = self
+            if let Some(p) = self
                 .preview
                 .as_ref()
-                .map_or_else(String::new, confirmation_text);
-            Self::dialog(
-                &mut c,
-                s,
-                &text,
-                Some((self.cancel_selected(), ["确认", "取消"])),
-            );
+                .filter(|p| p.cost().money > 0 || !p.cost().materials.is_empty())
+            {
+                Self::trade_dialog(&mut c, s, p, self.cancel_selected());
+            } else {
+                let (title, note) = s.split_once('\n').unwrap_or((s.as_str(), ""));
+                let details = self
+                    .preview
+                    .as_ref()
+                    .map_or_else(String::new, confirmation_text);
+                let text = match (note.is_empty(), details.is_empty()) {
+                    (true, _) => details,
+                    (false, true) => note.into(),
+                    (false, false) => format!("{note}\n{details}"),
+                };
+                Self::dialog(
+                    &mut c,
+                    title,
+                    &text,
+                    Some((self.cancel_selected(), ["确认", "取消"])),
+                );
+            }
         }
         self.footer(&mut c, session);
         c
     }
 
+    fn trade_dialog(c: &mut Canvas, title: &str, request: &Preview, cancel: bool) {
+        c.hits.modal();
+        c.fill(Rect(0, 60, 1280, 602), 0x96090806);
+        let cost = request.cost();
+        let note = adjustment_text(request);
+        let mat_rows = cost.materials.len().min(5) as i32;
+        let has_money = cost.money > 0;
+        let body_h = 16
+            + mat_rows * 30
+            + if has_money { 34 } else { 0 }
+            + if note.is_empty() { 0 } else { 32 };
+        let h = (146 + body_h).clamp(226, 460);
+        let y = (720 - h) / 2;
+        let box_r = Rect(346, y, 588, h);
+        panel(c, box_r);
+        c.label(Rect(370, y + 16, 540, 40), 22, GOLD, Center, title);
+        rule(c, 370, y + 60, 540);
+        let well_r = Rect(374, y + 70, 540, body_h);
+        well(c, well_r);
+        let mut ly = y + 78;
+        for (&id, &n) in cost.materials.iter().take(5) {
+            let have = host::stock(id);
+            field(
+                c,
+                Rect(392, ly, 504, 29),
+                &material(id),
+                &format!("{have} / {n}"),
+                if have < n { RED } else { WHITE },
+            );
+            ly += 30;
+        }
+        if has_money {
+            let bal = host::balance();
+            field(
+                c,
+                Rect(392, ly, 504, 32),
+                "费用",
+                &format!("{} z", cost.money),
+                if cost.money > bal { RED } else { GOLD },
+            );
+            ly += 34;
+        }
+        if !note.is_empty() {
+            c.label(Rect(392, ly, 504, 28), 17, MINT, Center, &note);
+        }
+        let btn_y = y + h - 66;
+        for (i, s) in ["确认", "取消"].into_iter().enumerate() {
+            let r = Rect(394 + i as i32 * 260, btn_y, 232, 48);
+            c.hits.add(r, Target::Choice(i != 0));
+            let focus = (i != 0) == cancel;
+            if focus {
+                active(c, r);
+            } else {
+                well(c, r);
+            }
+            c.label(r, 21, if focus { LIME } else { WHITE }, Center, s);
+        }
+    }
+
     fn dialog(c: &mut Canvas, title: &str, message: &str, choices: Option<(bool, [&str; 2])>) {
         c.hits.modal();
-        c.fill(Rect(0, 60, 1280, 602), 0x8e090806);
-        panel(c, Rect(366, 244, 548, 222));
-        c.label(Rect(391, 263, 498, 46), 22, GOLD, Center, title);
-        rule(c, 389, 317, 502);
+        c.fill(Rect(0, 60, 1280, 602), 0x96090806);
+        panel(c, Rect(366, 240, 548, 230));
+        c.label(Rect(391, 256, 498, 44), 22, GOLD, Center, title);
+        rule(c, 389, 306, 502);
+        well(c, Rect(390, 316, 500, 68));
         let lines = message.lines();
-        let height = if lines.clone().count() > 1 { 28 } else { 60 };
+        let height = if lines.clone().count() > 1 { 28 } else { 58 };
         for (i, text) in lines.take(2).enumerate() {
             c.label(
-                Rect(389, 323 + height * i as i32, 502, height),
+                Rect(402, 321 + height * i as i32, 476, height),
                 19,
                 WHITE,
                 Center,
@@ -532,16 +633,18 @@ impl Panels {
         }
         if let Some((cancel, labels)) = choices {
             for (i, s) in labels.into_iter().enumerate() {
-                let r = Rect(406 + i as i32 * 247, 390, 221, 49);
+                let r = Rect(406 + i as i32 * 247, 398, 221, 49);
                 c.hits.add(r, Target::Choice(i != 0));
                 let focus = (i != 0) == cancel;
                 if focus {
                     active(c, r);
+                } else {
+                    well(c, r);
                 }
                 c.label(r, 21, if focus { LIME } else { WHITE }, Center, s);
             }
         } else {
-            let r = Rect(528, 390, 224, 49);
+            let r = Rect(528, 398, 224, 49);
             c.hits.add(r, Target::Button(B));
             active(c, r);
             c.label(r, 21, LIME, Center, "返回");
@@ -559,7 +662,13 @@ fn adjustment_text(request: &Preview) -> String {
 
 fn confirmation_text(request: &Preview) -> String {
     let cost = request.cost();
-    let mut text = if cost.money > 0 {
+    let mut text = if request.proceeds() > 0 {
+        format!(
+            "收入 +{} z    售后余额 {} z",
+            request.proceeds(),
+            host::balance().saturating_add(request.proceeds())
+        )
+    } else if cost.money > 0 {
         format!("{} z", cost.money)
     } else {
         String::new()
@@ -567,12 +676,20 @@ fn confirmation_text(request: &Preview) -> String {
     for (&id, n) in &cost.materials {
         text.push_str(&format!("  {} ×{n}", material(id)));
     }
-    let note = adjustment_text(request);
-    if !note.is_empty() {
+    let mut notes = Vec::new();
+    let adj = adjustment_text(request);
+    if !adj.is_empty() {
+        notes.push(adj);
+    }
+    let affected = request.affected_loadouts();
+    if affected > 0 {
+        notes.push(format!("同步更新 {affected} 个引用组合"));
+    }
+    if !notes.is_empty() {
         if !text.is_empty() {
             text.push('\n');
         }
-        text.push_str(&note);
+        text.push_str(&notes.join("  "));
     }
     text
 }

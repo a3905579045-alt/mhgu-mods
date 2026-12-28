@@ -10,7 +10,10 @@ impl Panels {
         let r = Rect(24, 74, 480, 570);
         panel(c, r);
         header(c, r, "生产防具", "");
-        ownership_legend(c, r);
+        if self.armor_set_tryon {
+            pill(c, Rect(156, 86, 84, 28), "整套试穿", MINT, 0xd0182b24, MINT);
+        }
+        ownership_legend(c, r, false);
         let grid = &self.armor_grid;
         let Some((selected, part)) = grid.position(self.current.index) else {
             c.label(
@@ -42,15 +45,17 @@ impl Panels {
         let page = selected / PAGE;
         let pages = grid.lines.len().div_ceil(PAGE);
         if pages > 1 {
-            keycap(c, 161, 87, ZL);
+            let px = if self.armor_set_tryon { 248 } else { 161 };
+            let pw = if self.armor_set_tryon { 58 } else { 96 };
+            keycap(c, px, 87, ZL);
             c.label(
-                Rect(197, 87, 96, 27),
+                Rect(px + 34, 87, pw, 27),
                 17,
                 PALE,
                 Center,
                 &format!("{}/{}", page + 1, pages),
             );
-            keycap(c, 297, 87, ZR);
+            keycap(c, px + 36 + pw, 87, ZR);
         }
         let first = page * PAGE;
         let mut ready = affordability(d);
@@ -79,10 +84,12 @@ impl Panels {
                 if focus {
                     c.fill(Rect(x - 28, y + 5, 56, 56), 0x72b5c850);
                     c.border(Rect(x - 27, y + 6, 54, 54), LIME, 2.);
+                } else if self.armor_set_tryon && selected == i {
+                    c.border(Rect(x - 26, y + 7, 52, 52), MINT, 1.4);
                 }
                 self.icons.item(c, piece, icon, focus, ready(recipe));
                 if cell.owned {
-                    marker(c, x + 20, y + 12, if cell.equipped { GOLD } else { MINT });
+                    icons::status_badge(c, x + 19, y + 13, cell.equipped);
                 }
             }
             rule(c, 38, y + LINE - 1, r.2 - 28);
@@ -109,27 +116,39 @@ impl Panels {
             return;
         };
         panel(c, r);
-        header(c, r, &piece.name, "Lv.1");
+        header(
+            c,
+            r,
+            &piece.name,
+            if self.armor_set_tryon {
+                "整套试穿"
+            } else {
+                "Lv.1"
+            },
+        );
         let x = r.0 + 19;
         let w = r.2 - 38;
         let stats = &piece.stats;
-        field(
-            c,
-            Rect(x, 133, w, 34),
-            "防御力",
-            &details::value(stats, Stat::Defense),
-            WHITE,
-        );
+        let worn_stats = d
+            .save()
+            .and_then(|s| s.outfit.equipped.get(&piece.slot))
+            .and_then(|&id| d.panel(id))
+            .map(|p| &p.stats);
+        let def_val = stats.get(&Stat::Defense).copied().unwrap_or_default();
+        let old_def = worn_stats.map(|ws| ws.get(&Stat::Defense).copied().unwrap_or_default());
+        diff_field(c, Rect(x, 133, w, 34), "防御力", old_def, def_val, "");
         for (i, e) in RESISTS.into_iter().enumerate() {
-            let n = stats.get(&Stat::Resistance(e)).copied().unwrap_or_default();
+            let stat = Stat::Resistance(e);
+            let n = stats.get(&stat).copied().unwrap_or_default();
+            let old = worn_stats.map(|ws| ws.get(&stat).copied().unwrap_or_default());
             let xx = x + i as i32 * (w / 5);
             icons::element(c, e, xx + 3, 176, 24);
-            let tint = if n > 0 {
-                MINT
-            } else if n < 0 {
-                RED
-            } else {
-                WHITE
+            let tint = match old {
+                Some(o) if n > o => MINT,
+                Some(o) if n < o => RED,
+                _ if n > 0 => MINT,
+                _ if n < 0 => RED,
+                _ => WHITE,
             };
             c.label(
                 Rect(xx + 29, 169, w / 5 - 29, 38),

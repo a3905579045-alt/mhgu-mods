@@ -111,7 +111,8 @@ def verify_tree(image, replay, player, file, unpack, capture=None):
     # Actual fork. The first vertical move lands on a short, deeper row;
     # the next one still targets the beginning of the intended branch.
     g.equip_file("accel_axe_4609_ii", tuning=tuning("axe_cost_80"))
-    rows = step(g, 0, L, L, A, LEFT, DOWN, DOWN, A)
+    step(g, 0, L, L)
+    rows = choose(g, "生产武器", "爆速斧")
     assert "武器树 · 爆速斧" in rows, rows
     assert "直接生产" in step(g, RIGHT, DOWN, DOWN)
     ls = step(g, ZR)

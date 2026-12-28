@@ -1,14 +1,15 @@
 use super::*;
-use details::{attack, value};
+use details::attack_compare;
 use equipment_newtype_core::session::World;
 
 // The owner supplies the weapon lines because a teammate's sharpness is
 // already settled, while a local outfit still needs its active skills.
-pub(super) fn overview(
+pub(super) fn overview_compare(
     c: &mut Canvas,
     area: Rect,
     counter: &str,
     stats: &Stats,
+    before: Option<&Stats>,
     offhand: Option<&Attribute>,
     weapon: impl FnOnce(&mut Canvas, Rect),
 ) -> Rect {
@@ -16,9 +17,9 @@ pub(super) fn overview(
     let col = w / 2 - 14;
     heading(c, x, y, col, "攻击状态");
     // Allow eight bowgun rows and one registered feature above the arts.
-    let top = attack(c, stats, offhand, Rect(x, y + 37, col, 32));
+    let top = attack_compare(c, stats, before, offhand, Rect(x, y + 37, col, 32));
     weapon(c, Rect(x, top, col, 32));
-    Panels::defense(c, stats, x + w - col, y, col);
+    Panels::defense_compare(c, stats, before, x + w - col, y, col);
     body
 }
 
@@ -27,18 +28,41 @@ impl Panels {
         let Some(stats) = d.live.as_ref().or_else(|| d.snapshot.map(|s| &s.stats)) else {
             return;
         };
-        let body = overview(c, area, counter, stats, d.offhand.as_ref(), |c, r| {
-            if let Some(s) = d.snapshot {
-                let Rect(x, _, w, h) = r;
-                let top = sharpness::draw(c, s, r);
-                let position = if self.stats {
-                    equipment_newtype_api::panel::STATS
-                } else {
-                    equipment_newtype_api::panel::STATUS
-                };
-                self.weapon_summary(c, s, position, Rect(x, top, w, h));
-            }
-        });
+        // Compare against committed loadout whenever inspecting a candidate preview.
+        let before = (self.stats
+            && d.live.is_none()
+            && matches!(
+                self.view(),
+                Box | Replace
+                    | Jewels
+                    | ForgeArmor
+                    | Tree(_)
+                    | Craft(_)
+                    | Workshop(..)
+                    | Modify(..)
+            ))
+        .then(|| d.session.snapshot().map(|s| &s.stats))
+        .flatten();
+        let body = overview_compare(
+            c,
+            area,
+            counter,
+            stats,
+            before,
+            d.offhand.as_ref(),
+            |c, r| {
+                if let Some(s) = d.snapshot {
+                    let Rect(x, _, w, h) = r;
+                    let top = sharpness::draw(c, s, r);
+                    let position = if self.stats {
+                        equipment_newtype_api::panel::STATS
+                    } else {
+                        equipment_newtype_api::panel::STATUS
+                    };
+                    self.weapon_summary(c, s, position, Rect(x, top, w, h));
+                }
+            },
+        );
         self.draw_vitals(c, area, d);
         let Rect(x, y, w, _) = body;
         let label = Rect(x + 100, y, w / 2 - 114, 30);
@@ -86,6 +110,7 @@ impl Panels {
             c.label(Rect(x, y + 8, 38, 36), 17, WHITE, Left, key);
             let bar = width - 84;
             c.fill(Rect(x + 44, y + 21, bar, 10), 0xff0b0905);
+            c.border(Rect(x + 44, y + 21, bar, 10), WELL_BORDER, 1.);
             if let Some(n) = n {
                 c.fill(
                     Rect(
@@ -111,10 +136,22 @@ impl Panels {
         let wide = self.native.is_some()
             || matches!(
                 self.view(),
-                Forge | Workshop(..) | Modify(..) | Craft(_) | ForgeArmor | Tree(_) | Traits(_)
+                Box | BoxMenu
+                    | Forge
+                    | Workshop(..)
+                    | Modify(..)
+                    | Craft(_)
+                    | ForgeArmor
+                    | Tree(_)
+                    | Traits(_)
             );
         match self.view() {
             Equipment | Status | Slots => self.equipment(c, d),
+            Box | BoxMenu => {
+                if let Some(id) = self.selected().and_then(|r| r.gear).or(self.box_item) {
+                    self.detail(c, d, id, None, None, Rect(24, 74, 430, 570));
+                }
+            }
             Jewels | Replace => self.list(
                 c,
                 d,
@@ -147,36 +184,62 @@ impl Panels {
     }
 
     pub(super) fn defense(c: &mut Canvas, stats: &Stats, right: i32, top: i32, w: i32) {
+        Self::defense_compare(c, stats, None, right, top, w);
+    }
+
+    pub(super) fn defense_compare(
+        c: &mut Canvas,
+        stats: &Stats,
+        before: Option<&Stats>,
+        right: i32,
+        top: i32,
+        w: i32,
+    ) {
         heading(c, right, top, w, "防御状态");
-        field(
+        let def_val = stats.get(&Stat::Defense).copied().unwrap_or_default();
+        let old_def = before.map(|s| s.get(&Stat::Defense).copied().unwrap_or_default());
+        diff_field(
             c,
             Rect(right, top + 37, w, 44),
             "防御力",
-            &value(stats, Stat::Defense),
-            WHITE,
+            old_def,
+            def_val,
+            "",
         );
         for (i, e) in RESISTS.into_iter().enumerate() {
             let stat = Stat::Resistance(e);
             let n = stats.get(&stat).copied().unwrap_or_default();
+            let old = before.map(|s| s.get(&stat).copied().unwrap_or_default());
             let y = top + 81 + i as i32 * 46;
             icons::element(c, e, right, y + 11, 24);
-            field(
-                c,
-                Rect(right + 35, y, w - 35, 46),
-                &stat_name(&stat),
-                &if n > 0 {
-                    format!("+{n}")
-                } else {
-                    n.to_string()
-                },
-                if n > 0 {
-                    MINT
-                } else if n < 0 {
-                    RED
-                } else {
-                    WHITE
-                },
-            );
+            if let Some(o) = old.filter(|&o| o != n) {
+                diff_field(
+                    c,
+                    Rect(right + 35, y, w - 35, 46),
+                    &stat_name(&stat),
+                    Some(o),
+                    n,
+                    "",
+                );
+            } else {
+                field(
+                    c,
+                    Rect(right + 35, y, w - 35, 46),
+                    &stat_name(&stat),
+                    &if n > 0 {
+                        format!("+{n}")
+                    } else {
+                        n.to_string()
+                    },
+                    if n > 0 {
+                        MINT
+                    } else if n < 0 {
+                        RED
+                    } else {
+                        WHITE
+                    },
+                );
+            }
         }
     }
 }

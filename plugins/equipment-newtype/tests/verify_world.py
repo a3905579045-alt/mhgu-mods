@@ -17,6 +17,7 @@ from panel_cases import (
     L,
     R,
     X,
+    Y,
     choose,
     focus,
     install_localized_tables,
@@ -60,15 +61,15 @@ def production(image):
         assert (g.half(eq + 28) & 31, g.half(eq + 30)) == (kind, 1)
         assert g.snapshot()[3] == ident
         assert g.run(0xDB7E0, eq + 24) == {13: 80, 11: 80, 17: 70}.get(kind, 60)
-        assert "编辑装饰品" not in step(g, A)
-        g.check([A, DOWN, A], "装备详情")
+        assert "编辑装饰品" not in step(g, RIGHT)
+        g.check([B, A, DOWN, A], "装备详情")
     assert g.snapshot()[3] == 1 and g.get(PLAYER + 36) == before
     material_rows = g.get(g.get(g.get(0x18583A8) + 28) + 108)
     for index, ident in enumerate([339, 586, 303, 344, 1085, 782]):
         g.cpu.mem_write(material_rows + 56 * ident + 14, b"\x63")
         count = 2 if ident == 586 else 4  # Just enough for one Attack Jewel.
         g.put(g.chest + 26 + 4 * index, ident | count << 16)
-    step(g, R, R, R, R)
+    step(g, L, L)
     rows = choose(g, "生产装饰品")
     assert {
         "输出与控制",
@@ -123,8 +124,7 @@ def production(image):
     check_offer(g, "挑战·加护珠", right=False, dark=True, jewel_level=4)
     step(g, A, A)
     assert g.get(PLAYER + 36) == before - 4900
-    step(g, B, B, L)
-    focus(g, "挑战·体术珠")
+    assert "挑战·体术珠" in step(g, B, B, L)
     assert not any(r[:2] == ("path", MASK) for r in g.ui.commands)
     levels = [f"Lv.{i}" for i in range(1, 6)]
 
@@ -189,13 +189,13 @@ def production(image):
         assert (sword["id"], sword["equipment"]) == (20, f"g_0_111_{level}")
         assert "level" not in sword and "armor_level" not in sword
 
-    # Back from the tree through the category's right and left columns.
-    step(g, B, B, B, R, R, A, UP, A)
+    # Back from the tree through the category's right and left columns, then Y into Slots.
+    step(g, B, B, B, R, R, Y)
     small = step(g, DOWN, DOWN, A)
     assert "攻击珠" in small and not any("挑战" in s for s in small), small
     large = step(g, A, UP, UP, A)
     assert {"挑战·体术珠", "挑战者 +1", "体术 +1"} <= set(large), large
-    step(g, A, B, B)
+    step(g, A, B)
     active = g.snapshot()[3:]
     assert active == (20, 2, 3, 4, 5, 6, 0, 333, 70, 0), active
     native = fields(g, g.get(g.actor + 5060))

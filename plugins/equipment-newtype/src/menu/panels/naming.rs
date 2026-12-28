@@ -33,6 +33,24 @@ impl Panels {
         }
     }
 
+    pub(super) fn save_preset_name(
+        &mut self,
+        session: &mut Session,
+        catalog: &Catalog,
+    ) -> Result<()> {
+        let index = self.parent(Sets);
+        let edit = session.preview(
+            Command::RenamePreset {
+                index,
+                name: self.name.clone(),
+            },
+            &Game,
+        )?;
+        session.confirm(&edit, &mut Game)?;
+        self.saved_revision = session.revision();
+        self.back(session, catalog)
+    }
+
     pub(crate) fn take_rename(&mut self) -> Option<(String, u64)> {
         core::mem::take(&mut self.rename).then(|| (self.name.clone(), self.saved_revision))
     }
@@ -44,7 +62,7 @@ impl Panels {
         catalog: &Catalog,
     ) {
         if !self.active
-            || !matches!(self.view(), Record | ArmorPresets | ArmorMenu(_))
+            || !matches!(self.view(), Record | SetMenu | ArmorPresets | ArmorMenu(_))
             || session.revision() != revision
         {
             return;
@@ -54,6 +72,11 @@ impl Panels {
                 self.name = name.trim().into();
                 if self.view() == Record {
                     self.refresh(session, catalog);
+                } else if self.view() == SetMenu {
+                    if let Err(error) = self.save_preset_name(session, catalog) {
+                        self.refresh(session, catalog);
+                        self.notice = Some(error);
+                    }
                 } else if let Err(error) = self.save_armor_name(session, catalog) {
                     self.refresh(session, catalog);
                     self.notice = Some(error);

@@ -59,9 +59,11 @@ def verify_feedback(image, replay, player):
     press(X, 2)
     press(R, 7)
     press(R, 7)
+    press(R, 7)
     press(ZR, 4)
     press(ZR)
     press(ZL, 4)
+    press(L, 7)
     press(L, 7)
     press(L, 7)
     mouse.x, mouse.y = 105, 190

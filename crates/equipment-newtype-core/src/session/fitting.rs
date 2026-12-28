@@ -57,24 +57,45 @@ impl Session {
     /// Try on the actual armor even when the recipe cannot be paid for.
     /// Keep other layered pieces and leave both the save and trade ticket alone.
     pub fn inspect_armor(&mut self, recipe: &str, world: &impl World) -> Result<Snapshot> {
+        self.inspect_armor_set(&[recipe], world)
+    }
+
+    /// Try on one or more armor pieces at once (e.g. a full armor set in the Smithy)
+    /// without creating a trade ticket or modifying the save.
+    pub fn inspect_armor_set(&mut self, recipes: &[&str], world: &impl World) -> Result<Snapshot> {
         let save = self.save.as_ref().ok_or("no inventory")?;
-        let recipe = self.catalog.recipes.get(recipe).ok_or("missing recipe")?;
-        let Product::Craft { equipment } = &recipe.product else {
-            return Err("not an armor recipe".into());
-        };
-        let slot = self
-            .catalog
-            .equipment
-            .get(equipment)
-            .ok_or("missing armor")?
-            .slot;
-        if !slot.is_armor() {
+        if recipes.is_empty() {
             return Err("not an armor recipe".into());
         }
-        let candidate = Instance::new(save.next_id, equipment, slot);
+        let mut outfit = save.outfit.clone();
         let mut looks = save.armor_appearances.clone();
-        looks.remove(&slot);
-        self.fit_item(&candidate, Some(&looks), world)
+        let mut candidates = BTreeMap::new();
+        for (offset, &key) in recipes.iter().enumerate() {
+            let recipe = self.catalog.recipes.get(key).ok_or("missing recipe")?;
+            let Product::Craft { equipment } = &recipe.product else {
+                return Err("not an armor recipe".into());
+            };
+            let def = self
+                .catalog
+                .equipment
+                .get(equipment)
+                .ok_or("missing armor")?;
+            if !def.slot.is_armor() {
+                return Err("not an armor recipe".into());
+            }
+            let id = save.next_id + offset as u64;
+            let candidate = Instance::new(id, equipment, def.slot);
+            looks.remove(&def.slot);
+            outfit.equip(id, def, self.snapshot(), world)?;
+            candidates.insert(id, candidate);
+        }
+        Snapshot::build(
+            &self.catalog,
+            &outfit,
+            &looks,
+            |key| candidates.get(&key).or_else(|| save.instances.get(&key)),
+            &mut self.panels,
+        )
     }
 
     /// Inspect a recipe node without making a purchase request or granting an item.

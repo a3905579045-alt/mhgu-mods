@@ -2580,6 +2580,102 @@ fn room_profile_only_contains_committed_equipment() {
     assert_eq!(publish(&mut s), six);
 }
 
+#[test]
+fn presets_manage_lifecycle_clear_sockets_and_inspect_full_armor_set() {
+    let mut g = Gu::new();
+    let mut s = start(None);
+    run(&mut s, &mut g, Switch(System::Newtype));
+
+    let sword = make(&mut s, &mut g, "rathalos_great_sword");
+    let head = make(&mut s, &mut g, "rathalos_head");
+    let chest = make(&mut s, &mut g, "rathalos_chest");
+    run(&mut s, &mut g, Equip(sword));
+    run(&mut s, &mut g, Equip(head));
+    run(&mut s, &mut g, Equip(chest));
+    run(&mut s, &mut g, smith("make_attack", None));
+    run(&mut s, &mut g, smith("make_eye", None));
+    run(&mut s, &mut g, socket(sword, 1, Some("attack")));
+    run(&mut s, &mut g, socket(head, 1, Some("eye")));
+
+    // Register, rename, overwrite, and delete equipment loadouts.
+    run(&mut s, &mut g, Remember("初期配装".into()));
+    run(&mut s, &mut g, Remember("备用配装".into()));
+    assert_eq!(s.saved().unwrap().loadouts.len(), 2);
+
+    run(
+        &mut s,
+        &mut g,
+        RenamePreset {
+            index: 0,
+            name: "火龙大剑".into(),
+        },
+    );
+    assert_eq!(s.saved().unwrap().loadouts[0].name, "火龙大剑");
+
+    // Clear sockets on one piece, then clear all equipped pieces.
+    let single = s.preview(ClearSockets(Some(sword)), &g).unwrap();
+    assert_eq!(single.returned().len(), 1);
+    s.confirm(&single, &mut g).unwrap();
+    assert!(s.saved().unwrap().instances[&sword].sockets.is_empty());
+    assert_eq!(s.saved().unwrap().decorations.get("attack"), Some(&1));
+    assert!(!s.saved().unwrap().instances[&head].sockets.is_empty());
+
+    let all = s.preview(ClearSockets(None), &g).unwrap();
+    assert_eq!(all.returned().len(), 1);
+    s.confirm(&all, &mut g).unwrap();
+    assert!(s.saved().unwrap().instances[&head].sockets.is_empty());
+    assert_eq!(s.saved().unwrap().decorations.get("eye"), Some(&1));
+    assert!(s.preview(ClearSockets(None), &g).is_err());
+
+    // Overwrite loadout 0 with current unsocketed state and delete loadout 1.
+    run(
+        &mut s,
+        &mut g,
+        OverwritePreset {
+            index: 0,
+            name: None,
+        },
+    );
+    assert_eq!(s.saved().unwrap().loadouts[0].name, "火龙大剑");
+    assert!(s.saved().unwrap().loadouts[0].sockets[&sword].is_empty());
+
+    run(&mut s, &mut g, DeletePreset(1));
+    assert_eq!(s.saved().unwrap().loadouts.len(), 1);
+    assert!(s.preview(DeletePreset(1), &g).is_err());
+
+    // Full-set armor try-on combines pieces without touching save or tickets.
+    let set = s
+        .inspect_armor_set(&["make_rathalos_head", "make_rathalos_chest"], &g)
+        .unwrap();
+    assert_eq!(
+        set.definitions.get(&Slot::Head).map(String::as_str),
+        Some("rathalos_head")
+    );
+    assert_eq!(
+        set.definitions.get(&Slot::Chest).map(String::as_str),
+        Some("rathalos_chest")
+    );
+    assert_eq!(set.counts.get("rathalos"), Some(&2));
+
+    // Selling equipment: refuses worn items, refunds mounted jewels, updates loadouts and credits wallet.
+    assert!(s.preview(SellEquipment(sword), &g).is_err());
+    let spare_head = make(&mut s, &mut g, "rathalos_head");
+    run(&mut s, &mut g, Equip(spare_head));
+    run(&mut s, &mut g, socket(spare_head, 1, Some("eye")));
+    run(&mut s, &mut g, Remember("待售头盔".into()));
+    run(&mut s, &mut g, Equip(head));
+    let before_money = g.money;
+    let sale = s.preview(SellEquipment(spare_head), &g).unwrap();
+    assert!(sale.proceeds() >= 50);
+    assert_eq!(sale.returned().len(), 1);
+    assert_eq!(sale.affected_loadouts(), 1);
+    s.confirm(&sale, &mut g).unwrap();
+    assert_eq!(g.money, before_money + sale.proceeds());
+    assert!(!s.saved().unwrap().instances.contains_key(&spare_head));
+    assert_eq!(s.saved().unwrap().decorations.get("eye"), Some(&1));
+    s.saved().unwrap().validate(123456).unwrap();
+}
+
 #[path = "flow/armor.rs"]
 mod armor;
 #[path = "flow/charms.rs"]

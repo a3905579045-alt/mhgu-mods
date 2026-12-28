@@ -43,7 +43,7 @@ definitions:
 
 工房可以用 `Session::fitting_snapshot(&preview, world)` 临时穿上候选装备，查看尚未生产或放在库存里的实例。试穿沿用其余已穿戴部件与角色防具幻化。试穿和穿戴共用换装规则，按目标武器和风格的可用槽数保留兼容狩技，清空失效槽及对应的 SP。确认生产或客制时只提交原来的修改，试穿不会触发额外换装，令牌失效后不能再次读取候选。
 
-防具生产表按装备 `group` 和部位排列，系列效果单独读取 `series.members`。`Session::inspect_armor(recipe, world)` 可在缺料时试穿单件，只在预览中移除对应部位的幻化。它不会创建或替换交易令牌。生产仍须预览并确认 `Command::Forge`。
+防具生产表按装备 `group` 和部位排列，系列效果单独读取 `series.members`。`Session::inspect_armor(recipe, world)` 与 `Session::inspect_armor_set(recipes, world)` 可在缺料时试穿单件或整组多件防具，只在预览中移除对应部位的幻化。两者均不创建或替换交易令牌。生产仍须预览并确认 `Command::Forge`。
 
 | 操作 | 保存与读取 |
 | --- | --- |
@@ -52,6 +52,11 @@ definitions:
 | `Command::Appearance { slot, definition }` | 单部位入口。防具修改角色对应部位，武器修改当前穿戴的实例。护石不接受外观 |
 | `Command::Style { style, arts, sp }` | `Outfit.style` 保留完整的 16 位风格编号。原版武器换同类时保留扩展风格，换类别时回到公会。独立武器固定使用专用风格。由 `World::weapon_slots` 校验当前类型和槽数 |
 | `Command::Remember(name)` | 追加当前实际穿戴、风格、狩技、SP 和镶嵌方案。同名组合可并存，按列表索引区分。组合只引用实例，既不保存外观也不占有珠子 |
+| `Command::OverwritePreset { index, name }` | 用当前穿戴、风格、狩技、SP 和镶嵌覆盖指定索引的装备组合；`name` 省略时保留原名称 |
+| `Command::RenamePreset { index, name }` | 仅修改指定装备组合的名称，不改变其配装与镶嵌 |
+| `Command::DeletePreset(index)` | 删除指定装备组合 |
+| `Command::ClearSockets(target)` | 卸下单件装备（`Some(id)`）或当前全部已穿戴装备（`None`）上的装饰品并退回库存 |
+| `Command::SellEquipment(id)` | 出售未穿戴的装备实例，自动退还其上镶嵌的装饰品至库存、同步更新或清理引用它的装备组合，并将卖价一次入账 GU 共用钱包 |
 | `Command::Apply(index)` | 按目标实例的当前面板检查孔位。只允许调用空闲库存和这些目标实例上可卸下的珠子。缺珠或孔位失效时保持原状 |
 
 `Session::preset_snapshot(index)` 可查看缺珠方案，`Session::missing_decorations(index)` 返回各缺货 ID 和数量。两者只读，不产生或替换确认令牌。预览和套用均读取当前角色防具幻化和目标武器自己的最新外观。用 `Snapshot::appearance(slot)` 查询已穿戴部位的外观 ID，返回 `None` 表示显示本体。`Snapshot.definitions` 按部位记录候选装备定义 ID，包括试穿且尚未入库的装备。技能来源记录部位及孔位，界面根据同一份快照查名称和系列成员。实际型号取自 `equipment_models`，显示型号取自 `models`。

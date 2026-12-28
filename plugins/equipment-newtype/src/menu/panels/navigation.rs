@@ -47,6 +47,11 @@ impl Panels {
         self.name.clear();
         self.rename = false;
         self.socket = 0;
+        self.socket_item = None;
+        self.socket_part = index;
+        self.box_filter = 0;
+        self.box_item = None;
+        self.armor_set_tryon = false;
         self.quantity = 0;
         self.draft_preset = None;
         self.draft.clear();
@@ -75,12 +80,16 @@ impl Panels {
             }
         }
         let candidate = self.current.candidate.take();
+        if view == Slots {
+            self.socket_part = self.parent(Equipment);
+        }
         self.parents.push(self.current);
         self.current = Cursor {
             view,
             index: candidate.unwrap_or(0),
             ..Cursor::default()
         };
+        self.armor_set_tryon = false;
         self.reset_focus();
         if let Err(err) = self.populate(session, catalog, candidate.is_none()) {
             self.back(session, catalog)?;
@@ -168,8 +177,9 @@ impl Panels {
             self.current.on_right = false;
         } else if key == B
             || key == LEFT
-                && matches!(self.view(), Fitting | PickStyle | Arts(_))
-                && self.rows.len() <= PAGE
+                && (matches!(self.view(), Actions | Slots)
+                    || matches!(self.view(), Fitting | ArmorSets | PickStyle | Arts(_))
+                        && self.rows.len() <= PAGE)
         {
             if self.parents.is_empty() {
                 return Ok(if self.origin == host::OPEN {
@@ -190,6 +200,27 @@ impl Panels {
         } else if key == X && self.stats_allowed(session) {
             self.stats_page = 0;
             self.stats = true;
+        } else if key == Y && matches!(self.view(), Box | Replace | Stock) {
+            if self.next_sort() {
+                self.current.on_right = false;
+                self.current.index = 0;
+                self.populate(session, catalog, false)?;
+            }
+        } else if self.view() == Box
+            && (BOX_FILTER_BASE..BOX_FILTER_BASE + paint::box_page::BOX_FILTERS.len() as u32)
+                .contains(&key)
+        {
+            self.box_filter = (key - BOX_FILTER_BASE) as u8;
+            self.current.index = 0;
+            self.populate(session, catalog, false)?;
+        } else if self.view() == Stock
+            && (STOCK_FILTER_BASE..STOCK_FILTER_BASE + self.sort_modes().len() as u32)
+                .contains(&key)
+        {
+            self.current.on_right = false;
+            self.current.sort = (key - STOCK_FILTER_BASE) as u8;
+            self.current.index = 0;
+            self.populate(session, catalog, false)?;
         } else if matches!(key, ZL | ZR) && self.pane_labels().is_some() {
             self.focus_side(key == ZR, session, catalog)?;
         } else if self.view() == Status && matches!(key, LEFT | RIGHT) {
@@ -213,10 +244,123 @@ impl Panels {
             return self.confirm(session, catalog);
         } else {
             match (self.view(), key) {
+                (Equipment, RIGHT) => self.push(Actions, session, catalog)?,
+                (Equipment, Y) if self.has_sockets => self.push(Slots, session, catalog)?,
+                (Slots, Y) => {
+                    if let Some(row) = self.selected()
+                        && let (Some(item), Intent::Hole(hole)) = (row.gear, &row.intent)
+                    {
+                        if row.jewel.is_some() {
+                            let cmd = Command::Socket {
+                                item,
+                                socket: *hole,
+                                jewel: None,
+                            };
+                            self.preview = Some(session.preview(cmd, &Game)?);
+                            return self.commit(session, catalog);
+                        } else if self.has_equipped_jewels(session) {
+                            let preview = session.preview(Command::ClearSockets(None), &Game)?;
+                            self.preview = Some(preview);
+                            self.question = Some(ConfirmModal::new(
+                                "transaction",
+                                Question::Confirm("卸下全部已装备的装饰品？".into()),
+                                Version(session.revision()),
+                            ));
+                        }
+                    }
+                }
+                (Box, ZL | ZR) => {
+                    self.box_filter = circle(
+                        usize::from(self.box_filter),
+                        step,
+                        paint::box_page::BOX_FILTERS.len(),
+                    ) as u8;
+                    self.current.index = 0;
+                    self.populate(session, catalog, false)?;
+                }
+                (Box, UP | DOWN | LEFT | RIGHT) => {
+                    let len = self.rows.len();
+                    if len > 0 {
+                        let next = focus::grid_step(
+                            self.current.index,
+                            key,
+                            paint::box_page::BOX_COLS,
+                            len,
+                        );
+                        self.select_row(next, session, catalog);
+                    }
+                }
+                (Stock, UP | DOWN | LEFT | RIGHT) => {
+                    let len = self.rows.len();
+                    if len > 0 {
+                        let next = focus::grid_step(
+                            self.current.index,
+                            key,
+                            paint::decorations::STOCK_COLS,
+                            len,
+                        );
+                        self.select_row(next, session, catalog);
+                    }
+                }
+                (Categories(Section::Weapons), UP | DOWN | LEFT | RIGHT) => {
+                    let len = self.rows.len();
+                    if len > 0 {
+                        let i = self.current.index;
+                        let next = match key {
+                            LEFT => {
+                                if i % 2 == 1 {
+                                    i - 1
+                                } else if i + 1 < len {
+                                    i + 1
+                                } else {
+                                    i
+                                }
+                            }
+                            RIGHT => {
+                                if i % 2 == 0 && i + 1 < len {
+                                    i + 1
+                                } else if i % 2 == 1 {
+                                    i - 1
+                                } else {
+                                    i
+                                }
+                            }
+                            UP => {
+                                if i >= 2 {
+                                    i - 2
+                                } else {
+                                    let col = i % 2;
+                                    let last_row = (len - 1) / 2;
+                                    (last_row * 2 + col).min(len - 1)
+                                }
+                            }
+                            DOWN => {
+                                if i + 2 < len {
+                                    i + 2
+                                } else {
+                                    (i % 2).min(len - 1)
+                                }
+                            }
+                            _ => i,
+                        };
+                        self.select_row(next, session, catalog);
+                    }
+                }
+                (ForgeArmor, Y) => {
+                    self.armor_set_tryon = !self.armor_set_tryon;
+                    self.refresh(session, catalog);
+                }
                 (ForgeArmor, UP | DOWN | LEFT | RIGHT | ZL | ZR) => {
                     if let Some(index) = self.armor_grid.navigate(self.current.index, key, step) {
                         self.current.index = index;
                         self.refresh(session, catalog);
+                    }
+                }
+                (Tree(_), Y) => {
+                    if self.jump_tree_ready(session, catalog) {
+                        self.refresh(session, catalog);
+                    } else {
+                        self.notice = Some("当前没有可直接制作或派生的装备".into());
                     }
                 }
                 (Tree(_), UP | DOWN | LEFT | RIGHT | ZL | ZR) => {
@@ -230,17 +374,14 @@ impl Panels {
                 (Status, UP | DOWN) => self.move_part(step),
                 (Sets, Y) => self.push(Record, session, catalog)?,
                 (Record, Y) => self.rename = true,
-                (Armor, X) => {
+                (Armor, X) if !self.draft.is_empty() => {
                     self.current.candidate = None;
                     self.draft.clear();
                     self.draft_preset = None;
-                    self.refresh(session, catalog);
-                }
-                (Armor, Y)
-                    if session
-                        .saved()
-                        .is_some_and(|s| s.armor_appearances != self.draft) =>
-                {
+                    self.preview = Some(
+                        session
+                            .preview(Command::ArmorAppearances(ArmorAppearances::new()), &Game)?,
+                    );
                     return self.commit(session, catalog);
                 }
                 (WeaponLook, X) => {
@@ -256,6 +397,7 @@ impl Panels {
                     }) {
                         self.current.index = i;
                         self.refresh(session, catalog);
+                        return self.confirm(session, catalog);
                     }
                 }
                 (Sale, X | LEFT | RIGHT | UP | DOWN) => {

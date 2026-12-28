@@ -19,6 +19,8 @@ pub(super) struct State {
     notice: bool,
     rename: bool,
     has_look: bool,
+    box_filter: u8,
+    armor_set_tryon: bool,
 }
 
 impl Panels {
@@ -37,6 +39,8 @@ impl Panels {
             notice: self.notice.is_some(),
             rename: self.rename,
             has_look: !self.draft.is_empty(),
+            box_filter: self.box_filter,
+            armor_set_tryon: self.armor_set_tryon,
         }
     }
 
@@ -95,12 +99,14 @@ impl Panels {
         if before.tab != after.tab
             || before.detail_page != after.detail_page
             || before.route != after.route
+            || before.box_filter != after.box_filter
+            || before.cursor.sort != after.cursor.sort
         {
             return Some(Page);
         }
         if (matches!(key, LEFT | RIGHT) || matches!(pointer, Some(Event::Wheel(..))))
             && before.cursor.view == after.cursor.view
-            && !matches!(self.view(), Tree(_) | ForgeArmor)
+            && !matches!(self.view(), Tree(_) | ForgeArmor | Box | Stock)
         {
             let page = |cursor: Cursor| {
                 if cursor.on_right && matches!(cursor.view, Categories(_)) {

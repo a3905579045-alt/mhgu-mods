@@ -20,7 +20,7 @@ impl Panels {
             Target::Secondary(i)
                 if matches!(
                     self.view(),
-                    Armor | Fitting | ArmorPresets | Style | PickStyle | Arts(_)
+                    Armor | Fitting | ArmorSets | ArmorPresets | Style | PickStyle | Arts(_)
                 ) =>
             {
                 self.focus_side(true, session, catalog)?;
@@ -63,8 +63,10 @@ impl Panels {
                     .transpose()?;
                 let (prev, next) = match self.view() {
                     Sale => (RIGHT, LEFT),
+                    Box | Stock if !self.current.on_right => (UP, DOWN),
                     ForgeArmor if self.armor_grid.lines.len() > PAGE => (ZL, ZR),
                     Tree(_) | ForgeArmor => (UP, DOWN),
+                    Categories(Section::Weapons) if !self.current.on_right => (UP, DOWN),
                     Categories(_) if self.current.on_right && self.category_rows().len() > PAGE => {
                         (LEFT, RIGHT)
                     }

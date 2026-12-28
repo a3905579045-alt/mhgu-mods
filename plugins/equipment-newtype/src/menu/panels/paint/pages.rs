@@ -7,11 +7,12 @@ pub(super) fn help(c: &mut Canvas) {
     header(c, rect, "操作说明", "Newtype");
     let lines = include_str!("../../../manual.txt").lines();
     let height = (500 / lines.clone().count().max(1) as i32).min(45);
+    let font = if height < 26 { 17 } else { 20 };
     for (i, line) in lines.enumerate() {
         let (topic, hint) = line.split_once('\t').unwrap_or(("", line));
         let y = 133 + i as i32 * height;
-        c.label(Rect(253, y, 156, height), 20, GOLD, Left, topic);
-        c.label(Rect(409, y, 617, height), 20, WHITE, Left, hint);
+        c.label(Rect(253, y, 156, height), font, GOLD, Left, topic);
+        c.label(Rect(409, y, 617, height), font, WHITE, Left, hint);
         rule(c, 253, y + height - 1, 773);
     }
 }
@@ -76,7 +77,8 @@ impl Panels {
         };
         let Rect(x, y, w, _) = DETAIL;
         panel(c, DETAIL);
-        header(c, DETAIL, "装备与镶嵌", "");
+        let style_tag = styles::equipped_name(s).unwrap_or_default();
+        header(c, DETAIL, "装备与镶嵌", &style_tag);
         let mut ly = y + 54;
         for (i, part) in SLOTS.iter().enumerate() {
             let id = s.outfit.equipped.get(part);

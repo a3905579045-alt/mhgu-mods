@@ -12,7 +12,7 @@ from unicorn.arm_const import UC_ARM_REG_R0
 from verify_newtype import BOX, ROOT, Replay, find_service
 
 BACKDROP = 6 * 432 + 76
-A, B, DOWN = 0x2000, 0x4000, 0x40
+A, B, DOWN, RIGHT = 0x2000, 0x4000, 0x40, 0x20
 # Controller kind, update, destructor, root phase, viewer field.
 FACILITIES = ((3, 0x6F1AE8, 0x6F02FC, 1, 12816), (2, 0x6E8558, 0x6E7C3C, 2, 2016))
 
@@ -503,7 +503,7 @@ def verify_preview(image):
     snapshot = g.snapshot()  # set_place invalidates outstanding menu tickets.
 
     # Input submitted by the actual provider, not a synthetic service call.
-    for key in (A, DOWN, A, DOWN, 0):
+    for key in (RIGHT, DOWN, A, DOWN, 0):
         g.press(key)
     assert "武器外观" in g.draw_ui()
     g.check_parts(7, 27, (0, 0, 0, 0, 0))

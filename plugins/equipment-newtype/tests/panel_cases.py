@@ -24,6 +24,7 @@ def step(g, *keys):
 def focus(g, label):
     """Navigate using only the visible highlighted row from the release NRO."""
     seen = set()
+    tried_col = False
     while True:
         # Unaffordable offers keep their dim text even under the cursor.
         active = [r[2:6] for r in g.ui.commands if r[:2] == ("rect", 0xEE296B69)]
@@ -40,6 +41,10 @@ def focus(g, label):
         )
         if label in highlighted:
             return
+        if highlighted in seen and not tried_col:
+            tried_col = True
+            step(g, RIGHT)
+            continue
         assert highlighted and highlighted not in seen, (
             label,
             highlighted,
@@ -245,11 +250,13 @@ def verify_panels(image, replay):
     assert "狩技 2" in overview and "狩技 3" not in overview
     assert step(g, R, DOWN, A) == overview
     assert "装备详情" in step(g, B)
-    assert "更换武器" in step(g, A)
+    assert "更换装备" in step(g, A) and "穿戴" in g.draw_ui()
+    assert step(g, B) == rows
+    assert "更换武器" in step(g, RIGHT) and "风格与狩技" in g.draw_ui()
     assert "更换武器" in step(g, R)
     assert "人物状态" not in rows
     assert step(g, B, Y) == rows
-    tabs = ["更换装备", "装备组合", "防具幻化", "装饰品", "铁匠工房", "切换系统"]
+    tabs = ["更换装备", "装备箱", "装备组合", "防具幻化", "装饰品", "铁匠工房", "切换系统"]
     for key, order in ((R, tabs[1:] + tabs[:1]), (L, list(reversed(tabs)))):
         for expected in order:
             assert "人物状态" not in step(g, key)
@@ -446,9 +453,8 @@ def showcase(image, replay, capture=None):
             "火龙大剑 #01",
             "装备详情",
             "拔刀术【属性】",
-            "拔刀后 5 秒内，",
-            "属性伤害提高 10%。",
             "看破",
+            "会心率提高 5%。",
             "锋利度回复",
             "火龙 2/2",
             "铠裂 3/3",
@@ -479,41 +485,47 @@ def showcase(image, replay, capture=None):
     check_abilities(step(g, X, ZL))
     assert "第2孔 +1" in "".join(step(g, B))
     assert "收起来源" in step(g, ZL, ZR)
-    round_trip("装备组合", rows)
+    round_trip("装备箱", rows)
     # Confirming a replacement returns to that part. Changing tabs resets it.
-    step(g, DOWN, A, A)
+    step(g, DOWN, A)
     assert "装备详情" in choose(g, "#10") and active()[1] == 10
-    assert "更换防具" in step(g, A)
-    step(g, A)
+    assert "更换防具" in step(g, RIGHT)
+    step(g, B, A)
     choose(g, "#02")
     assert active() == first
-    round_trip("装备组合", rows)
-    actions = take("actions", A)
+    round_trip("装备箱", rows)
+    actions = take("actions", RIGHT)
     assert [
-        s for s in actions if s in ("更换武器", "武器外观", "风格与狩技", "编辑装饰品")
-    ] == ["更换武器", "武器外观", "风格与狩技", "编辑装饰品"]
+        s
+        for s in actions
+        if s in ("风格与狩技", "武器外观", "更换武器", "编辑装饰品", "全部卸下装饰品")
+    ] == ["风格与狩技", "武器外观", "更换武器", "编辑装饰品", "全部卸下装饰品"]
+    step(g, B)
     choices = take("replace", A)
     assert "#01" in choices and "#08" in choices and "当前" in choices
+    # Verify MHW sort/filter in Replace.
+    assert "更换装备 · 仅同类" in step(g, Y)
+    assert "火龙轻弩" not in g.draw_ui()
+    step(g, Y, Y, Y, Y)  # cycle back to default
     candidate = step(g, DOWN)
     assert "收起来源" in take("replace-sources", ZR, A)
     assert step(g, ZL) == candidate and active() == first
     step(g, ZR)
-    round_trip("装备组合", rows)
-    assert step(g, A, A) == choices
+    round_trip("装备箱", rows)
+    assert step(g, A) == choices
     step(g, B)
-    # Right on the part does not steal focus. Shoulders are single edge only.
-    assert "操作" in step(g, B, RIGHT)
+    # Shoulders are single edge only.
     g.put(g.pad + 27700, R)
     assert "装备详情" in step(g, 0)
     g.put(g.pad + 27700, 0)
-    step(g, A, UP, A)
-    holes = g.draw_ui()
-    assert "选择装饰品" in holes
+    # Y opens unified cross-slot decoration editor directly!
+    holes = step(g, Y)
+    assert "镶嵌" in holes
     assert "收起来源" in step(g, ZR, A)
     assert step(g, B) == holes
     jewels = take("picker", A)
-    assert "攻击珠" in jewels and "痛击珠" in jewels and "匠珠" in jewels, jewels
-    piece_rows(*base, *attack, *eye)
+    assert "攻击珠Ⅱ" in jewels and "匠珠" in jewels and "拔属珠" in jewels, jewels
+    piece_rows(*base, "攻击 +2", "攻击珠Ⅱ", *eye)
     assert "拔属珠" in jewels and jewels.count("拔刀术【属性】 +1") == 2, jewels
     # Preview a matching skill, equip it, then try a second copy in socket 2.
     focus(g, "拔属珠")
@@ -521,11 +533,11 @@ def showcase(image, replay, capture=None):
     piece_rows("拔刀术【属性】 +2", "本体·拔属珠", *eye)
     assert "属性伤害提高 20%。" in two, two
     trial = take("picker-sources", ZR, A)
-    assert "第1孔 +1" in "".join(trial) and "镶嵌" not in trial, trial
+    assert "第1孔 +1" in " ".join(trial) and "镶嵌" not in trial, trial
     assert step(g, DOWN, Y, DOWN, ZL) == two and active() == first
     step(g, ZR)
-    round_trip("装备组合", rows)
-    assert step(g, A, UP, A, A) == jewels
+    round_trip("装备箱", rows)
+    assert step(g, Y, A) == jewels
     focus(g, "拔属珠")
     step(g, A, DOWN, A)
     focus(g, "拔属珠")
@@ -534,11 +546,12 @@ def showcase(image, replay, capture=None):
     assert "属性伤害提高 30%。" in three and "Lv.2 → 3" in three, three
     step(g, B)
     piece_rows("拔刀术【属性】 +2", "本体·拔属珠", *eye)
-    step(g, UP, A, Y, A)
+    # Y in Slots immediately removes the jewel from socket 1!
+    step(g, UP, Y)
     piece_rows(*base, *eye)
     assert step(g, A) == jewels
     more = take("second", RIGHT)
-    assert "2/2" in " ".join(more) and more != jewels
+    assert "2/2" in " ".join(more) and "痛击珠" in more and "攻击珠" in more and more != jewels
     assert active() == first
     values = take("ability", X)
     check_abilities(values)
@@ -562,19 +575,21 @@ def showcase(image, replay, capture=None):
     data = saved()
     assert data["instances"][0]["sockets"] == {"2": "eye", "3": "attack"}
     assert data["decorations"]["attack"] == 1
-    step(g, A, Y, A)
+    # Y in Jewels immediately removes the jewel!
+    step(g, A, Y)
     assert active() == first
     assert saved()["decorations"]["attack"] == 2
-    # The popup for the leg's 3-grade hole clamps to the bottom edge.
-    rows = take("leg", B, B, UP, UP, A, UP, A, A)
+    # Cross-slot navigation: move straight down to the leg's 3-grade hole!
+    step(g, B, UP, UP, Y)
+    rows = take("leg", A)
     assert "匠珠" in rows and "攻击珠Ⅱ" not in rows, rows
     assert any(
         r[0] == "rect" and r[2] == 354 and r[3] + r[5] == 644 for r in g.ui.commands
     )
-    step(g, B, B, B, DOWN, DOWN)
+    step(g, B, B, DOWN, DOWN)
     assert "装备详情" in g.draw_ui()
-    # Independent weapon finish; cancelling changes neither the saved model nor stats.
-    assert "武器外观" in take("weapon", A, DOWN, A)
+    # Independent weapon finish via RIGHT -> 武器外观; cancelling leaves model/stats untouched.
+    assert "武器外观" in take("weapon", RIGHT, DOWN, A)
     step(g, DOWN, B)
     assert active() == first
     assert "weapon_appearance" not in saved()["instances"][0]
@@ -582,6 +597,21 @@ def showcase(image, replay, capture=None):
     data = saved()
     assert data["instances"][0]["weapon_appearance"] == "starter_blade"
     assert active() == first
+    # Equipment Box grid tab: browse, sort (persists across BoxMenu), filter, inspect actions, then move to Sets.
+    box = take("box", R)
+    assert "装备箱" in box and "卖价" in " ".join(box), box
+    box_sorted = step(g, Y)
+    assert any("按攻防" in s for s in box_sorted) and any(
+        s.startswith("攻") or s.startswith("防") for s in box_sorted
+    ), box_sorted
+    box_menu_sorted = step(g, A)
+    assert any("按攻防" in s for s in box_menu_sorted), box_menu_sorted
+    assert any("按攻防" in s for s in step(g, B))
+    # Cycle sort back to default (4 modes total: 1 -> 2 -> 3 -> 0).
+    assert not any("按" in s for s in step(g, Y, Y, Y) if "件" in s)
+    box_menu = take("box-menu", RIGHT, A)
+    assert "穿戴" in box_menu and "出售装备" in box_menu and "武器外观" in box_menu, box_menu
+    step(g, B)
     empty_sets = step(g, R)
     assert "装备组合" in empty_sets
     assert "登记当前配装" in step(g, A)
@@ -619,30 +649,35 @@ def showcase(image, replay, capture=None):
     round_trip("装饰品", armor)
     assert "试穿" not in step(g, ZR)
     assert step(g, B) == armor
-    # A saved look is independent of equipment presets and the active draft.
+    # Armor Layered applies immediately on A (no extra Apply step).
     for item in ("初始头盔", "初始胸甲", "初始腕甲", "初始腰甲", "初始腿甲"):
         step(g, A)
         choose(g, item)
         step(g, DOWN)
-    step(g, ZR)
+    assert len(saved()["armor_appearances"]) == 5
+    # Row 5 is 整套外观, row 6 is 幻化组合.
+    step(g, DOWN, ZR)
     replies.append(("我的幻化 01", "初行"))
     assert "初行" in choose(g, "保存当前搭配")
     step(g, B)
     assert len(saved()["armor_presets"][0]["parts"]) == 5
+    # Clear all layered looks immediately with X, then re-apply from saved preset with confirm modal!
+    step(g, X)
     assert not saved()["armor_appearances"]
-    # Leaving the tab discards the draft, but the saved look can be selected again.
-    assert "头部外观" in step(g, R, L, Y)
-    assert not saved()["armor_appearances"]
-    step(g, UP, ZR)
-    assert "试穿" in choose(g, "初行", "选用组合")
-    step(g, Y)
+    step(g, ZR)
+    assert "选用幻化组合「初行」？" in choose(g, "初行", "选用组合")
+    assert "选用组合" in step(g, B) and not saved()["armor_appearances"]
+    assert "选用幻化组合「初行」？" in step(g, A)
+    step(g, A)
     looks = saved()["armor_appearances"]
     assert len(looks) == 5, looks
     assert active() == first
-    step(g, L, A, A)
+    assert "套用装备组合「远行 7-B」？" in step(g, L, A, A)
+    assert "套用组合" in step(g, B)
+    step(g, A, A)
     assert saved()["armor_appearances"] == looks and active() == first
     bag = take("bag", R, R)
-    assert "装饰品详情" in bag and "技能等级" in bag
+    assert "装饰品详情" in bag and "技能等级" in bag and "已镶嵌" in bag
     balance = g.get(PLAYER + 36)
     levels = take("stock-levels", ZR, DOWN, A)
     assert (
@@ -652,6 +687,14 @@ def showcase(image, replay, capture=None):
     ), levels
     assert "攻击力提高 3 点。" in step(g, LEFT)
     round_trip("铁匠工房", bag)
+    # Y sorting in Stock must work even when focus is on the right skill-level pane,
+    # and must persist across opening and closing the Sale dialog.
+    stock_sorted = step(g, ZR, Y)
+    assert any("按孔级" in s for s in stock_sorted), stock_sorted
+    assert any("按孔级" in s for s in step(g, A))
+    assert any("按孔级" in s for s in step(g, B))
+    # Cycle back to default (7 modes: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 0).
+    assert step(g, Y, Y, Y, Y, Y, Y) == bag
     assert step(g, ZR, B) == bag and g.get(PLAYER + 36) == balance
     assert "出售装饰品" in take("sale", A, X)
     step(g, B)
@@ -666,17 +709,18 @@ def showcase(image, replay, capture=None):
         assert not step(g, B)
         verify_status(g, capture=capture)
         g.open_menu()
-        assert "装饰品详情" in step(g, 0, R, R, R)
+        assert "装饰品详情" in step(g, 0, R, R, R, R)
     forge = take("forge", R)
     assert {"装备客制", "防具强化"} <= set(forge)
     assert "出售装饰品" not in forge
-    # No registered packs in this replay. Do not leave an empty third page.
-    assert "< 1/2 >" in choose(g, "生产武器")
+    # All weapon categories fit in one single-screen 2-column MHW grid.
+    cats = choose(g, "生产武器")
+    assert "14 类" in cats and "弓" in cats, cats
     step(g, ZR)
     round_trip("切换系统", forge)
     choose(g, "生产武器")
-    assert "< 2/2 >" in step(g, RIGHT)
-    assert "< 1/2 >" in step(g, RIGHT)
+    assert "太刀" in step(g, RIGHT)
+    assert "大剑" in step(g, LEFT)
     step(g, B)
     # First equipment is an owned great sword. Open its tuning and cancel.
     assert "武器客制" not in choose(g, "装备客制", "大剑", "#01")

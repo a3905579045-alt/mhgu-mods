@@ -45,12 +45,19 @@ pub struct EquipmentGroup {
     pub order: u32,
 }
 
+fn is_zero(v: &u32) -> bool {
+    *v == 0
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Equipment {
     pub slot: Slot,
     pub group: String,
     pub name: String,
+    /// Optional explicit GU zenny sell price. When zero, derived from recipe cost.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub sell_price: u32,
     /// One-based GU icon rarity. By default the base model supplies it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rarity: Option<u8>,
@@ -396,6 +403,31 @@ impl Catalog {
         self.equipment
             .get(&item.equipment)
             .ok_or_else(|| format!("缺少装备定义 {}", item.equipment))
+    }
+
+    /// Sell price in GU zenny for an equipment definition. Uses explicit `sell_price`
+    /// when configured, otherwise derives a fair fraction of its production cost.
+    pub fn equipment_sell_price(&self, key: &str) -> u32 {
+        let Some(def) = self.equipment.get(key) else {
+            return 0;
+        };
+        if def.sell_price > 0 {
+            return def.sell_price;
+        }
+        let mut best = 0u32;
+        for recipe in self.recipes.values() {
+            let value = match &recipe.product {
+                Product::Craft { equipment } if equipment == key => recipe.cost.money / 4,
+                Product::Derive { into, .. } if into == key => recipe.cost.money / 2,
+                _ => continue,
+            };
+            best = best.max(value);
+        }
+        if best == 0 {
+            50
+        } else {
+            ((best + 5) / 10 * 10).max(50)
+        }
     }
     fn template(&self, id: &str) -> Result<&FeatureTemplate> {
         self.templates

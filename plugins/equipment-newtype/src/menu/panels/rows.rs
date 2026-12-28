@@ -1,9 +1,37 @@
 //! Rows hold stable instance IDs and recipe keys. A cursor never doubles as
 //! an inventory ID, a socket number or a saved loadout reference.
 use super::*;
-use alloc::collections::BTreeSet;
+use alloc::collections::{BTreeMap, BTreeSet};
+use alloc::sync::Arc;
 use equipment_newtype_core::character::Instance;
 use equipment_newtype_core::content::{Equipment as Definition, Panel};
+use equipment_newtype_core::stat::Stats;
+
+fn socket_summary(stats: &Stats) -> (i32, String) {
+    let mut levels: Vec<u16> = stats
+        .iter()
+        .filter_map(|(s, &n)| match s {
+            Stat::SocketLevel(_) if n > 0 => Some(n as u16),
+            _ => None,
+        })
+        .collect();
+    levels.sort_unstable_by(|a, b| b.cmp(a));
+    let score = levels
+        .iter()
+        .take(3)
+        .enumerate()
+        .fold(0i32, |acc, (i, &lv)| acc + i32::from(lv) * [100, 10, 1][i]);
+    let label = if levels.is_empty() {
+        "—".into()
+    } else {
+        levels
+            .iter()
+            .map(|lv| lv.to_string())
+            .collect::<Vec<_>>()
+            .join("-")
+    };
+    (score, label)
+}
 
 pub(super) fn available(piece: &Definition) -> bool {
     piece.model.is_none_or(|m| {
@@ -19,6 +47,14 @@ pub(super) fn armor_badge(item: &Instance) -> String {
     item.armor_level
         .map(|level| format!("Lv.{level}"))
         .unwrap_or_default()
+}
+
+pub(super) fn mounted_jewel_count(save: &Save, key: &str) -> u32 {
+    save.instances
+        .values()
+        .flat_map(|item| item.sockets.values())
+        .filter(|jewel| jewel.as_str() == key)
+        .count() as u32
 }
 
 pub(super) fn jewel_stats(
@@ -44,6 +80,97 @@ pub(super) fn appearance_name<'a>(catalog: &'a Catalog, key: Option<&'a String>)
 }
 
 impl Panels {
+    pub(super) fn box_rows_with<'a>(
+        &self,
+        save: &Save,
+        catalog: &Catalog,
+        mut panel_of: impl FnMut(Id) -> Option<&'a Panel>,
+    ) -> Vec<Entry> {
+        let sort = self.active_sort(Box);
+        let filter_slot = match self.box_filter {
+            1..=7 => Some(SLOTS[usize::from(self.box_filter - 1)]),
+            _ => None,
+        };
+        let mut items: Vec<(usize, bool, i32, Id, Entry)> = workshop::owned(save, catalog)
+            .filter(|(_, _, piece)| filter_slot.is_none_or(|s| piece.slot == s))
+            .map(|(id, item, piece)| {
+                let equipped = save.outfit.equipped.get(&piece.slot) == Some(&id);
+                let slot_order = piece.slot as usize;
+                let stats = panel_of(id).map_or(&piece.stats, |p| &p.stats);
+                let (socket_score, socket_label) = socket_summary(stats);
+                let (metric, badge) = match sort {
+                    1 => {
+                        if piece.slot == Slot::Weapon {
+                            let v = stats.get(&Stat::Attack).copied().unwrap_or_default();
+                            (v, format!("攻{v}"))
+                        } else if piece.slot.is_armor() {
+                            let v = stats.get(&Stat::Defense).copied().unwrap_or_default();
+                            (v, format!("防{v}"))
+                        } else {
+                            (0, "—".into())
+                        }
+                    }
+                    2 => (socket_score, socket_label),
+                    3 => {
+                        let price = catalog.equipment_sell_price(&item.equipment);
+                        (price as i32, format!("{price}z"))
+                    }
+                    _ => (0, armor_badge(item)),
+                };
+                let entry = Entry {
+                    gear: Some(id),
+                    current: equipped,
+                    badge,
+                    disabled: !available(piece),
+                    ..Entry::new(&piece.name, Intent::None)
+                };
+                (slot_order, equipped, metric, id, entry)
+            })
+            .collect();
+        match sort {
+            1..=3 => items.sort_by(|a, b| {
+                b.2.cmp(&a.2)
+                    .then_with(|| a.0.cmp(&b.0))
+                    .then_with(|| b.1.cmp(&a.1))
+                    .then_with(|| a.3.cmp(&b.3))
+            }),
+            _ => items.sort_by(|a, b| {
+                a.0.cmp(&b.0)
+                    .then_with(|| b.1.cmp(&a.1))
+                    .then_with(|| a.3.cmp(&b.3))
+            }),
+        }
+        items.into_iter().map(|(_, _, _, _, entry)| entry).collect()
+    }
+
+    pub(super) fn box_rows(&self, session: &mut Session, catalog: &Catalog) -> Result<Vec<Entry>> {
+        let ids: Vec<Id> = session
+            .saved()
+            .ok_or("装备不可用")?
+            .instances
+            .keys()
+            .copied()
+            .collect();
+        let mut panels: BTreeMap<Id, Arc<Panel>> = BTreeMap::new();
+        for id in ids {
+            if let Ok(p) = session.panel(id) {
+                panels.insert(id, p);
+            }
+        }
+        let save = session.saved().ok_or("装备不可用")?;
+        Ok(self.box_rows_with(save, catalog, |id| panels.get(&id).map(Arc::as_ref)))
+    }
+
+    pub(super) fn has_equipped_jewels(&self, session: &Session) -> bool {
+        session.saved().is_some_and(|save| {
+            save.outfit.equipped.values().any(|id| {
+                save.instances
+                    .get(id)
+                    .is_some_and(|item| !item.sockets.is_empty())
+            })
+        })
+    }
+
     pub(super) fn armor_presets(&self, save: &Save) -> Vec<Entry> {
         let mut rows = Vec::new();
         if !self.draft.is_empty() {
@@ -59,8 +186,49 @@ impl Panels {
         rows
     }
 
+    pub(super) fn armor_sets(&self, save: &Save, catalog: &Catalog) -> Vec<Entry> {
+        let mut groups = BTreeMap::<(u32, &str), BTreeMap<Slot, String>>::new();
+        for item in save.instances.values() {
+            let Some(piece) = catalog.equipment.get(&item.equipment) else {
+                continue;
+            };
+            if !piece.slot.is_armor() || !available(piece) {
+                continue;
+            }
+            let order = catalog
+                .groups
+                .get(&piece.group)
+                .map_or(u32::MAX, |g| g.order);
+            groups
+                .entry((order, piece.group.as_str()))
+                .or_default()
+                .entry(piece.slot)
+                .or_insert_with(|| item.equipment.clone());
+        }
+        let mut rows = Vec::new();
+        for ((_, group_id), parts) in groups {
+            if parts.len() < 2 {
+                continue;
+            }
+            let mut looks = self.draft.clone();
+            for (slot, eq) in &parts {
+                looks.insert(*slot, eq.clone());
+            }
+            let label = catalog
+                .groups
+                .get(group_id)
+                .map_or(group_id, |g| g.name.as_str());
+            rows.push(Entry {
+                badge: format!("{} 件", parts.len()),
+                current: looks == self.draft,
+                ..Entry::new(label, Intent::Wear(looks))
+            });
+        }
+        rows
+    }
+
     pub(super) fn armor_slot(&self) -> Slot {
-        SLOTS[self.parent(Armor) + 1]
+        SLOTS[self.parent(Armor).min(4) + 1]
     }
 
     pub(super) fn armor_options(&self, save: &Save, catalog: &Catalog) -> Vec<Entry> {
@@ -93,22 +261,37 @@ impl Panels {
         rows
     }
 
-    pub(super) fn sale_info<'a>(&self, session: &'a Session) -> Result<(&'a str, u32)> {
-        session
-            .saved()
-            .and_then(|s| {
-                s.decorations
-                    .iter()
-                    .filter(|(_, n)| **n != 0)
-                    .nth(self.parent(Stock))
-            })
+    pub(super) fn sale_info<'a>(&'a self, session: &'a Session) -> Result<(&'a str, u32)> {
+        let save = session.saved().ok_or("装备不可用")?;
+        let key = if self.view() == Sale {
+            self.sale_jewel.as_str()
+        } else {
+            self.selected()
+                .and_then(|r| r.jewel.as_deref())
+                .ok_or("可出售数量不足")?
+        };
+        save.decorations
+            .get_key_value(key)
+            .filter(|(_, n)| **n != 0)
             .map(|(k, &v)| (k.as_str(), v))
             .ok_or_else(|| "可出售数量不足".into())
     }
     pub(super) fn stock_rows(&self, session: &Session, catalog: &Catalog) -> Result<Vec<Entry>> {
         let save = session.saved().ok_or("装备不可用")?;
-        let mut rows = Vec::new();
+        let sort = self.active_sort(Stock);
+        let filter_level = match sort {
+            3 => Some(4u16),
+            4 => Some(3u16),
+            5 => Some(2u16),
+            6 => Some(1u16),
+            _ => None,
+        };
+        let mut items: Vec<(u16, u32, Entry)> = Vec::new();
         for (key, &n) in save.decorations.iter().filter(|(_, n)| **n > 0) {
+            let level = catalog.decorations.get(key).map_or(1, |d| d.level);
+            if filter_level.is_some_and(|want| level != want) {
+                continue;
+            }
             let mut row = Entry::new(jewel_name(catalog, key), Intent::Sell);
             row.badge = format!("×{n}");
             row.jewel = Some(key.clone());
@@ -116,41 +299,139 @@ impl Panels {
                 .decorations
                 .get(key)
                 .is_none_or(|d| d.sell_price == 0);
-            rows.push(row);
+            items.push((level, n, row));
         }
-        Ok(rows)
+        match sort {
+            1 => items.sort_by(|a, b| {
+                b.0.cmp(&a.0)
+                    .then_with(|| b.1.cmp(&a.1))
+                    .then_with(|| a.2.label.cmp(&b.2.label))
+            }),
+            2 => items.sort_by(|a, b| {
+                b.1.cmp(&a.1)
+                    .then_with(|| b.0.cmp(&a.0))
+                    .then_with(|| a.2.label.cmp(&b.2.label))
+            }),
+            3..=6 => items.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.2.label.cmp(&b.2.label))),
+            _ => {}
+        }
+        Ok(items.into_iter().map(|(_, _, row)| row).collect())
     }
-    fn replacements(&self, save: &Save, catalog: &Catalog) -> Vec<Entry> {
+    fn replacements(&self, session: &mut Session, catalog: &Catalog) -> Result<Vec<Entry>> {
         let slot = self.slot();
-        workshop::owned(save, catalog)
+        let sort = self.active_sort(Replace);
+        let ids: Vec<Id> = workshop::owned(session.saved().ok_or("装备不可用")?, catalog)
             .filter(|(_, _, piece)| piece.slot == slot)
-            .map(|(id, item, piece)| Entry {
-                gear: Some(id),
-                current: save.outfit.equipped.get(&piece.slot) == Some(&id),
-                badge: armor_badge(item),
-                disabled: !available(piece),
-                ..Entry::plan(&piece.name, Command::Equip(id))
+            .map(|(id, _, _)| id)
+            .collect();
+        let mut panels: BTreeMap<Id, Arc<Panel>> = BTreeMap::new();
+        for id in ids {
+            if let Ok(p) = session.panel(id) {
+                panels.insert(id, p);
+            }
+        }
+        let save = session.saved().ok_or("装备不可用")?;
+        let worn_cat = (slot == Slot::Weapon)
+            .then(|| {
+                let id = *save.outfit.equipped.get(&Slot::Weapon)?;
+                let item = save.instances.get(&id)?;
+                Some(Category::of(catalog.definition(item).ok()?))
             })
-            .collect()
+            .flatten();
+        let mut rows: Vec<(i32, i32, Id, Entry)> = workshop::owned(save, catalog)
+            .filter(|(_, _, piece)| piece.slot == slot)
+            .filter(|(_, _, piece)| {
+                !(slot == Slot::Weapon
+                    && sort == 1
+                    && worn_cat.is_some_and(|cat| Category::of(piece) != cat))
+            })
+            .map(|(id, item, piece)| {
+                let stats = panels.get(&id).map_or(&piece.stats, |p| &p.stats);
+                let (socket_score, socket_label) = socket_summary(stats);
+                let atk = stats.get(&Stat::Attack).copied().unwrap_or_default();
+                let aff = stats.get(&Stat::Affinity).copied().unwrap_or_default();
+                let def = stats.get(&Stat::Defense).copied().unwrap_or_default();
+                let (primary, secondary, badge) = match (slot, sort) {
+                    (Slot::Weapon, 2) => (atk, socket_score, format!("攻{atk}")),
+                    (Slot::Weapon, 3) => (
+                        aff,
+                        atk,
+                        if aff > 0 {
+                            format!("+{aff}%")
+                        } else {
+                            format!("{aff}%")
+                        },
+                    ),
+                    (Slot::Weapon, 4) => (socket_score, atk, socket_label),
+                    (s, 1) if s.is_armor() => (def, socket_score, format!("防{def}")),
+                    (s, 2) if s.is_armor() => (socket_score, def, socket_label),
+                    (Slot::Charm, 1) => (socket_score, 0, socket_label),
+                    _ => (0, 0, armor_badge(item)),
+                };
+                let entry = Entry {
+                    gear: Some(id),
+                    current: save.outfit.equipped.get(&piece.slot) == Some(&id),
+                    badge,
+                    disabled: !available(piece),
+                    ..Entry::plan(&piece.name, Command::Equip(id))
+                };
+                (primary, secondary, id, entry)
+            })
+            .collect();
+        match (slot, sort) {
+            (Slot::Weapon, 2 | 3 | 4)
+            | (Slot::Head | Slot::Chest | Slot::Arms | Slot::Waist | Slot::Legs, 1 | 2)
+            | (Slot::Charm, 1) => {
+                rows.sort_by(|a, b| {
+                    b.0.cmp(&a.0)
+                        .then_with(|| b.1.cmp(&a.1))
+                        .then_with(|| a.2.cmp(&b.2))
+                });
+            }
+            (Slot::Charm, 2)
+            | (Slot::Head | Slot::Chest | Slot::Arms | Slot::Waist | Slot::Legs, 3) => {
+                rows.sort_by(|a, b| a.3.label.cmp(&b.3.label).then_with(|| a.2.cmp(&b.2)));
+            }
+            _ => {}
+        }
+        Ok(rows.into_iter().map(|(_, _, _, entry)| entry).collect())
     }
     fn jewel_rows(&self, session: &mut Session, catalog: &Catalog) -> Result<Vec<Entry>> {
-        let id = session
-            .saved()
-            .and_then(|s| self.worn(s))
-            .ok_or("尚未穿戴")?;
-        let panel = session.panel(id)?;
         let save = session.saved().ok_or("装备不可用")?;
-        let gear = save.instances.get(&id).ok_or("找不到这件装备")?;
-        let socket = self.socket;
         let mut options = Vec::new();
         if self.view() == Slots {
-            for (key, _) in sockets(&panel) {
-                let mut row = Entry::new("", Intent::Hole(key));
-                row.jewel = gear.sockets.get(&key).cloned();
-                row.current = socket == key;
-                options.push(row);
+            let mut equipped_ids = Vec::new();
+            for (part_idx, slot) in SLOTS.iter().enumerate() {
+                if let Some(&id) = save.outfit.equipped.get(slot) {
+                    equipped_ids.push((part_idx, id));
+                }
+            }
+            let target_part = self.socket_part;
+            let mut marked = false;
+            for (part_idx, id) in equipped_ids {
+                let panel = session.panel(id)?;
+                let save = session.saved().ok_or("装备不可用")?;
+                let gear = save.instances.get(&id).ok_or("找不到这件装备")?;
+                for (key, _) in sockets(&panel) {
+                    let mut row = Entry::new("", Intent::Hole(key));
+                    row.gear = Some(id);
+                    row.jewel = gear.sockets.get(&key).cloned();
+                    if part_idx == target_part && !marked {
+                        row.current = true;
+                        marked = true;
+                    }
+                    options.push(row);
+                }
+            }
+            if options.is_empty() {
+                return Err("当前配装没有镶嵌槽".into());
             }
         } else {
+            let id = self.active_gear(save).ok_or("尚未穿戴")?;
+            let panel = session.panel(id)?;
+            let save = session.saved().ok_or("装备不可用")?;
+            let gear = save.instances.get(&id).ok_or("找不到这件装备")?;
+            let socket = self.socket;
             let set = gear.sockets.get(&socket);
             for (key, jewel) in &catalog.decorations {
                 let current = set == Some(key);
@@ -174,10 +455,12 @@ impl Panels {
                 options.push(row);
             }
             options.sort_by_key(|row| {
-                row.jewel
+                let lv = row
+                    .jewel
                     .as_ref()
                     .and_then(|k| catalog.decorations.get(k))
-                    .map(|d| d.level)
+                    .map_or(0, |d| d.level);
+                (!row.current, core::cmp::Reverse(lv))
             });
             if set.is_some() {
                 options.push(Entry::plan(
@@ -231,7 +514,65 @@ impl Panels {
         }
         let mut rows = Vec::new();
         match self.view() {
-            Equipment => rows.extend(PARTS.iter().map(|&name| Entry::new(name, Intent::None))),
+            Equipment => {
+                rows.extend(PARTS.iter().map(|&name| Entry::new(name, Intent::None)));
+                let equipped_ids: Vec<Id> = save
+                    .map(|s| s.outfit.equipped.values().copied().collect())
+                    .unwrap_or_default();
+                self.has_sockets = equipped_ids.into_iter().any(|id| {
+                    session
+                        .panel(id)
+                        .is_ok_and(|p| sockets(p.as_ref()).next().is_some())
+                });
+            }
+            Box => rows = self.box_rows(session, catalog)?,
+            BoxMenu => {
+                let save = save.ok_or("装备不可用")?;
+                let id = self.box_item.ok_or("找不到这件装备")?;
+                let item = save.instances.get(&id).ok_or("找不到这件装备")?;
+                let piece = catalog.definition(item)?;
+                let is_equipped = save.outfit.equipped.get(&piece.slot) == Some(&id);
+                let has_sockets = !item.sockets.is_empty();
+                let is_weapon = piece.slot == Slot::Weapon;
+                let is_armor = piece.slot.is_armor();
+                let sell_price = catalog.equipment_sell_price(&item.equipment);
+                let can_use = available(piece);
+                if !is_equipped {
+                    rows.push(Entry {
+                        disabled: !can_use,
+                        ..Entry::plan("穿戴", Command::Equip(id))
+                    });
+                }
+                if is_weapon {
+                    rows.push(Entry {
+                        disabled: !can_use,
+                        ..Entry::go("武器外观", WeaponLook)
+                    });
+                }
+                if has_sockets {
+                    rows.push(Entry::plan("卸下装饰品", Command::ClearSockets(Some(id))));
+                }
+                if is_armor
+                    && workshop::offers(session, catalog, id, Operation::UpgradeArmor)
+                        .is_ok_and(|list| !list.is_empty())
+                {
+                    rows.push(Entry::go("防具强化", Modify(id, Operation::UpgradeArmor)));
+                }
+                if workshop::offers(session, catalog, id, Operation::Augment)
+                    .is_ok_and(|list| !list.is_empty())
+                {
+                    rows.push(Entry::go("装备客制", Modify(id, Operation::Augment)));
+                }
+                rows.push(Entry {
+                    disabled: is_equipped || sell_price == 0,
+                    badge: if is_equipped {
+                        "已装备".into()
+                    } else {
+                        format!("{sell_price} z")
+                    },
+                    ..Entry::plan("出售装备", Command::SellEquipment(id))
+                });
+            }
             Status => {
                 let worn = &save.ok_or("装备不可用")?.outfit.equipped;
                 rows.extend(SLOTS.iter().enumerate().map(|(i, slot)| Entry {
@@ -245,18 +586,21 @@ impl Panels {
                     Slot::Charm => "更换护石",
                     _ => "更换防具",
                 };
+                if self.slot() == Slot::Weapon && worn.is_some() {
+                    rows.push(Entry::go("风格与狩技", Style));
+                    rows.push(Entry::go("武器外观", WeaponLook));
+                }
                 rows.push(Entry::go(label, Replace));
-                if let Some(id) = worn {
-                    if self.slot() == Slot::Weapon {
-                        rows.push(Entry::go("武器外观", WeaponLook));
-                        rows.push(Entry::go("风格与狩技", Style));
-                    }
-                    if sockets(session.panel(id)?.as_ref()).next().is_some() {
-                        rows.push(Entry::go("编辑装饰品", Slots));
-                    }
+                if let Some(id) = worn
+                    && sockets(session.panel(id)?.as_ref()).next().is_some()
+                {
+                    rows.push(Entry::go("编辑装饰品", Slots));
+                }
+                if self.has_equipped_jewels(session) {
+                    rows.push(Entry::plan("全部卸下装饰品", Command::ClearSockets(None)));
                 }
             }
-            Replace => rows = self.replacements(save.ok_or("装备不可用")?, catalog),
+            Replace => rows = self.replacements(session, catalog)?,
             Workshop(..) | Craft(_) | MakeJewels(_)
                 if first
                     && let Some(parent) = self.parents.last()
@@ -272,7 +616,7 @@ impl Panels {
             Slots | Jewels => rows = self.jewel_rows(session, catalog)?,
             WeaponLook => {
                 let save = save.ok_or("尚未穿戴")?;
-                let id = worn.ok_or("尚未穿戴")?;
+                let id = self.box_item.or(worn).ok_or("尚未穿戴")?;
                 let gear = save.instances.get(&id).ok_or("尚未穿戴")?;
                 let base = catalog.definition(gear)?;
                 let mut reset = Entry::plan(
@@ -309,9 +653,11 @@ impl Panels {
             }
             Armor => {
                 rows.extend(PARTS[1..=5].iter().map(|&part| Entry::go(part, Fitting)));
+                rows.push(Entry::go("整套外观", ArmorSets));
                 rows.push(Entry::go("幻化组合", ArmorPresets));
             }
             Fitting => rows = self.armor_options(save.ok_or("装备不可用")?, catalog),
+            ArmorSets => rows = self.armor_sets(save.ok_or("装备不可用")?, catalog),
             ArmorPresets => rows = self.armor_presets(save.ok_or("装备不可用")?),
             ArmorMenu(index) => {
                 let save = save.ok_or("装备不可用")?;
@@ -325,7 +671,7 @@ impl Panels {
                 });
                 rows.push(Entry {
                     disabled: !usable,
-                    ..Entry::new("选用组合", Intent::Wear(preset.parts.clone()))
+                    ..Entry::plan("选用组合", Command::ArmorAppearances(preset.parts.clone()))
                 });
                 rows.push(Entry::new("修改名称", Intent::NameArmor));
                 if !self.draft.is_empty() && self.draft != preset.parts {
@@ -366,10 +712,23 @@ impl Panels {
             }
             SetMenu => {
                 let index = self.parent(Sets);
-                if session.missing_decorations(index)?.is_empty() {
-                    rows.push(Entry::plan("套用组合", Command::Apply(index)));
-                }
-                rows.push(Entry::go("登记当前配装", Record));
+                let missing = session.missing_decorations(index)?;
+                rows.push(Entry {
+                    disabled: !missing.is_empty(),
+                    badge: if missing.is_empty() {
+                        String::new()
+                    } else {
+                        "缺珠".into()
+                    },
+                    ..Entry::plan("套用组合", Command::Apply(index))
+                });
+                rows.push(Entry::plan(
+                    "用当前配装覆盖",
+                    Command::OverwritePreset { index, name: None },
+                ));
+                rows.push(Entry::new("修改名称", Intent::NamePreset));
+                rows.push(Entry::plan("删除组合", Command::DeletePreset(index)));
+                rows.push(Entry::go("登记为新组合", Record));
             }
             Record => rows.push(Entry::new(&self.name, Intent::None)),
             Forge => {
@@ -397,6 +756,7 @@ impl Panels {
                 }
                 rows.push(Entry::go("生产装饰品", workshop::jewel_menu(catalog)));
                 if self.origin == host::SHOP {
+                    rows.push(Entry::go("出售装备", Box));
                     rows.push(Entry::go("出售装饰品", Stock));
                 }
             }
@@ -443,6 +803,9 @@ impl Panels {
         }
         self.current.index = self.current.index.min(rows.len().saturating_sub(1));
         self.rows = rows;
+        if self.view() == Slots {
+            self.sync_socket_part(session);
+        }
         if matches!(self.view(), Categories(_)) {
             let count = self.category_rows().len();
             self.current.right_index = self.current.right_index.min(count.saturating_sub(1));

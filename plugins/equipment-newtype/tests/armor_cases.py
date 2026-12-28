@@ -132,7 +132,7 @@ def verify_g_armor(image, replay, player, file, unpack, capture=None):
     ).stdout
     g.select()
     g.open_menu()
-    assert "选用组合" in step(g, 0, R, R, UP, ZR, A)
+    assert "选用组合" in step(g, 0, R, R, R, UP, ZR, A)
     assert "选用组合" in step(g, A)
 
     print("G armor: mixed models, bow, smithy pages, two set tiers, village craft, upgrades and reload")

@@ -39,10 +39,14 @@ pub enum Command {
         socket: u16,
         jewel: Option<String>,
     },
+    /// Remove all decorations from one item (`Some`) or every equipped item (`None`).
+    ClearSockets(Option<Id>),
     SellDecoration {
         jewel: String,
         quantity: u32,
     },
+    /// Sell an unequipped equipment instance, returning mounted decorations to stock.
+    SellEquipment(Id),
     Forge {
         recipe: String,
         target: Option<Id>,
@@ -69,6 +73,15 @@ pub enum Command {
         sp: u8,
     },
     Remember(String),
+    OverwritePreset {
+        index: usize,
+        name: Option<String>,
+    },
+    RenamePreset {
+        index: usize,
+        name: String,
+    },
+    DeletePreset(usize),
     Apply(usize),
 }
 
@@ -100,8 +113,15 @@ struct Patch {
     edited: BTreeMap<Id, Instance>,
     armor_appearances: Option<ArmorAppearances>,
     stock: Option<Counts>,
-    remember: Option<Preset>,
+    loadout_edit: Option<LoadoutEdit>,
     armor_edit: Option<ArmorEdit>,
+}
+
+enum LoadoutEdit {
+    Append(Preset),
+    Replace(usize, Preset),
+    Rename(usize, String),
+    Delete(usize),
 }
 
 enum ArmorEdit {
@@ -156,17 +176,38 @@ impl Patch {
         if let Some(stock) = &self.stock {
             save.decorations = stock.clone();
         }
-        if let Some(preset) = &self.remember {
-            // Names are display text. Registering a new row must not overwrite a namesake.
-            save.loadouts.push(preset.clone());
+        // Names are display text. Registering a new row must not overwrite a namesake.
+        match &self.loadout_edit {
+            Some(LoadoutEdit::Append(preset)) => save.loadouts.push(preset.clone()),
+            Some(LoadoutEdit::Replace(i, preset)) => save.loadouts[*i] = preset.clone(),
+            Some(LoadoutEdit::Rename(i, name)) => save.loadouts[*i].name.clone_from(name),
+            Some(LoadoutEdit::Delete(i)) => {
+                save.loadouts.remove(*i);
+            }
+            None => {}
         }
     }
 }
 
-struct Sale {
-    jewel: String,
-    quantity: u32,
-    proceeds: u32,
+enum Sale {
+    Decoration {
+        jewel: String,
+        quantity: u32,
+        proceeds: u32,
+    },
+    Equipment {
+        item: Id,
+        proceeds: u32,
+        affected_loadouts: usize,
+    },
+}
+
+impl Sale {
+    fn proceeds(&self) -> u32 {
+        match self {
+            Self::Decoration { proceeds, .. } | Self::Equipment { proceeds, .. } => *proceeds,
+        }
+    }
 }
 
 fn sale_value(catalog: &Catalog, jewel: &str, quantity: u32, available: u32) -> Result<u32> {
@@ -220,7 +261,16 @@ impl Preview {
     }
     /// Total GU zenny to receive on confirmation. Zero for non-sale commands.
     pub fn proceeds(&self) -> u32 {
-        self.sale.as_ref().map_or(0, |sale| sale.proceeds)
+        self.sale.as_ref().map_or(0, Sale::proceeds)
+    }
+    /// Number of saved equipment loadouts referencing an item about to be sold.
+    pub fn affected_loadouts(&self) -> usize {
+        match self.sale {
+            Some(Sale::Equipment {
+                affected_loadouts, ..
+            }) => affected_loadouts,
+            _ => 0,
+        }
     }
     pub fn system(&self) -> System {
         self.system
@@ -437,20 +487,68 @@ impl Session {
         }
         self.cancel();
         if let Some(sale) = &request.sale {
-            let stock = &mut self.save.as_mut().ok_or("no inventory")?.decorations;
-            let available = stock.get_mut(&sale.jewel).ok_or("可出售数量不足")?;
-            let total = sale_value(&self.catalog, &sale.jewel, sale.quantity, *available)?;
-            if total != sale.proceeds {
-                return Err("售价已变更".into());
-            }
-            let remaining = *available - sale.quantity;
-            world.check_credit(total)?;
-            world.credit(total)?;
-            // No model changes, map allocations or fallible validation after the GU write.
-            if remaining == 0 {
-                stock.remove(&sale.jewel);
-            } else {
-                *available = remaining;
+            match sale {
+                Sale::Decoration {
+                    jewel,
+                    quantity,
+                    proceeds,
+                } => {
+                    let stock = &mut self.save.as_mut().ok_or("no inventory")?.decorations;
+                    let available = stock.get_mut(jewel).ok_or("可出售数量不足")?;
+                    let total = sale_value(&self.catalog, jewel, *quantity, *available)?;
+                    if total != *proceeds {
+                        return Err("售价已变更".into());
+                    }
+                    let remaining = *available - *quantity;
+                    world.check_credit(total)?;
+                    world.credit(total)?;
+                    // No model changes, map allocations or fallible validation after the GU write.
+                    if remaining == 0 {
+                        stock.remove(jewel);
+                    } else {
+                        *available = remaining;
+                    }
+                }
+                Sale::Equipment { item, proceeds, .. } => {
+                    let save = self.save.as_ref().ok_or("no inventory")?;
+                    if save.outfit.equipped.values().any(|&id| id == *item) {
+                        return Err("无法出售正在穿戴的装备".into());
+                    }
+                    let instance = save.instances.get(item).ok_or("找不到这件装备")?;
+                    let total = self.catalog.equipment_sell_price(&instance.equipment);
+                    if total == 0 {
+                        return Err("此装备不可出售".into());
+                    }
+                    if total != *proceeds {
+                        return Err("售价已变更".into());
+                    }
+                    let mut next_stock = save.decorations.clone();
+                    for jewel in instance.sockets.values() {
+                        grant(&mut next_stock, jewel)?;
+                    }
+                    world.check_credit(total)?;
+                    world.credit(total)?;
+                    let save = self.save.as_mut().expect("validated inventory");
+                    save.instances.remove(item);
+                    save.decorations = next_stock;
+                    save.loadouts.retain_mut(|preset| {
+                        let Some(slot) = preset
+                            .outfit
+                            .equipped
+                            .iter()
+                            .find_map(|(&slot, &id)| (id == *item).then_some(slot))
+                        else {
+                            return true;
+                        };
+                        if slot == Slot::Weapon {
+                            return false;
+                        }
+                        preset.outfit.equipped.remove(&slot);
+                        preset.sockets.remove(item);
+                        true
+                    });
+                    self.panels.clear();
+                }
             }
             self.revision += 1;
             self.dirty = true;

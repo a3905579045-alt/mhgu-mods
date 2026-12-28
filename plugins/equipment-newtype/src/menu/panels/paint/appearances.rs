@@ -11,7 +11,11 @@ impl Panels {
         let right = Rect(875, 74, 381, 570);
         panel(c, left);
         header(c, left, "武器外观", "");
-        if let Some(gear) = self.worn(save).and_then(|id| save.instances.get(&id)) {
+        if let Some(gear) = self
+            .box_item
+            .or_else(|| self.worn(save))
+            .and_then(|id| save.instances.get(&id))
+        {
             self.icons.draw(
                 c,
                 Slot::Weapon,
@@ -48,7 +52,9 @@ impl Panels {
 
     fn armor_appearance(&self, c: &mut Canvas, d: &Data, save: &Save) {
         let focused = self.view() == Armor;
-        let browsing = self.parent(Armor) == 5;
+        let armor_row = self.parent(Armor);
+        let browsing_sets = armor_row == 5;
+        let browsing_presets = armor_row == 6;
         let menu = matches!(self.view(), ArmorMenu(_));
         let parts = if focused {
             &self.draft
@@ -59,38 +65,39 @@ impl Panels {
             .fitting_preset()
             .or_else(|| self.matching_preset(save, parts))
             .and_then(|i| save.armor_presets.get(i));
-        let left = Rect(24, 74, 352, 530);
+        let left = Rect(24, 74, 352, 570);
         panel(c, left);
         let title = preset.map_or("当前搭配", |p| p.name.as_str());
         header(
             c,
             left,
             title,
-            if parts != &save.armor_appearances {
+            if !focused && parts != &save.armor_appearances {
                 "试穿"
             } else {
                 ""
             },
         );
+        let part_h = 72;
         for (i, &slot) in SLOTS[1..=5].iter().enumerate() {
-            let y = 132 + i as i32 * 77;
-            let here = !browsing && i == self.parent(Armor);
+            let y = 132 + i as i32 * part_h;
+            let here = !browsing_sets && !browsing_presets && i == armor_row;
             let chosen = here && focused;
             if !menu {
-                c.hits.add(Rect(36, y, 328, 76), Target::Row(i));
+                c.hits.add(Rect(36, y, 328, part_h - 1), Target::Row(i));
             }
             if chosen {
-                active(c, Rect(36, y, 328, 76));
+                active(c, Rect(36, y, 328, part_h - 1));
             } else if here {
-                c.fill(Rect(36, y, 328, 76), 0x665d5530);
-                c.fill(Rect(36, y, 3, 76), GOLD);
+                c.fill(Rect(36, y, 328, part_h - 1), 0x665d5530);
+                c.fill(Rect(36, y, 3, part_h - 1), GOLD);
             }
             let look = parts.get(&slot);
             let piece = look
                 .and_then(|key| d.catalog.equipment.get(key))
                 .or_else(|| d.worn(slot));
             self.icons
-                .draw(c, slot, piece, Rect(50, y + 16, 44, 44), chosen);
+                .draw(c, slot, piece, Rect(50, y + 14, 42, 42), chosen);
             let tint = if chosen {
                 LIME
             } else if look.is_some() {
@@ -99,36 +106,60 @@ impl Panels {
                 WHITE
             };
             c.label(
-                Rect(110, y, 50, 76),
+                Rect(108, y, 48, part_h - 1),
                 17,
                 if here { GOLD } else { PALE },
                 Left,
                 PARTS[i + 1],
             );
             c.label(
-                Rect(165, y, 184, 76),
+                Rect(160, y, 190, part_h - 1),
                 19,
                 tint,
                 Left,
                 piece.map_or("—", |p| p.name.as_str()),
             );
-            rule(c, 38, y + 76, 324);
+            rule(c, 38, y + part_h - 1, 324);
         }
-        let preset_row = Rect(36, 517, 328, 76);
+        // Row 5: Full-set layered armor quick picker (MHW style)
+        let sets_y = 132 + 5 * part_h;
+        let sets_row = Rect(36, sets_y, 328, 70);
         if !menu {
-            c.hits.add(preset_row, Target::Row(5));
+            c.hits.add(sets_row, Target::Row(5));
         }
-        if browsing && focused {
+        if browsing_sets && focused {
+            active(c, sets_row);
+        } else if browsing_sets {
+            c.fill(sets_row, 0x665d5530);
+            c.fill(Rect(36, sets_y, 3, 70), GOLD);
+        }
+        let sets_tint = if browsing_sets && focused { LIME } else { MINT };
+        marker(c, 71, sets_y + 35, sets_tint);
+        c.label(Rect(108, sets_y, 175, 70), 19, sets_tint, Left, "整套外观");
+        c.label(Rect(283, sets_y, 68, 70), 16, PALE, Right, "快速套用");
+        rule(c, 38, sets_y + 70, 324);
+
+        // Row 6: Saved layered presets
+        let preset_y = sets_y + 71;
+        let preset_row = Rect(36, preset_y, 328, 70);
+        if !menu {
+            c.hits.add(preset_row, Target::Row(6));
+        }
+        if browsing_presets && focused {
             active(c, preset_row);
-        } else if browsing {
+        } else if browsing_presets {
             c.fill(preset_row, 0x665d5530);
-            c.fill(Rect(36, 517, 3, 76), GOLD);
+            c.fill(Rect(36, preset_y, 3, 70), GOLD);
         }
-        let tint = if browsing && focused { LIME } else { GOLD };
-        marker(c, 72, 555, tint);
-        c.label(Rect(110, 517, 165, 76), 20, tint, Left, "幻化组合");
+        let tint = if browsing_presets && focused {
+            LIME
+        } else {
+            GOLD
+        };
+        marker(c, 71, preset_y + 35, tint);
+        c.label(Rect(108, preset_y, 165, 70), 19, tint, Left, "幻化组合");
         c.label(
-            Rect(275, 517, 74, 76),
+            Rect(275, preset_y, 74, 70),
             18,
             PALE,
             Right,
@@ -137,7 +168,9 @@ impl Panels {
 
         let options;
         let (rows, selected) = if focused {
-            options = if browsing {
+            options = if browsing_sets {
+                self.armor_sets(save, d.catalog)
+            } else if browsing_presets {
                 self.armor_presets(save)
             } else {
                 self.armor_options(save, d.catalog)
@@ -154,8 +187,9 @@ impl Panels {
         };
         let label = match self.view() {
             ArmorMenu(_) => "组合操作".into(),
-            _ if browsing => "幻化组合".into(),
-            _ => format!("{}外观", PARTS[self.parent(Armor) + 1]),
+            _ if browsing_sets => "整套外观".into(),
+            _ if browsing_presets => "幻化组合".into(),
+            _ => format!("{}外观", PARTS[armor_row.min(4) + 1]),
         };
         let first = selected / PAGE * PAGE;
         let count = rows.len().saturating_sub(first).clamp(1, PAGE);
@@ -166,13 +200,23 @@ impl Panels {
             key_target(c, Rect(1162, 81, 78, 40), PAGE_KEYS);
         }
         if rows.is_empty() {
-            c.label(Rect(920, 133, 316, 63), 18, DIM, Center, "尚未保存组合");
+            c.label(
+                Rect(920, 133, 316, 63),
+                18,
+                DIM,
+                Center,
+                if browsing_sets {
+                    "暂无多件同组防具"
+                } else {
+                    "尚未保存组合"
+                },
+            );
         }
         for (j, row) in rows.iter().enumerate().skip(first).take(PAGE) {
             let y = 132 + (j - first) as i32 * 65;
             let focus = !focused && j == selected;
             c.hits.add(
-                Rect(912, y, 332, 64),
+                Rect(912, y, 330, 64),
                 if menu {
                     Target::Row(j)
                 } else {
@@ -180,7 +224,7 @@ impl Panels {
                 },
             );
             if focus {
-                active(c, Rect(912, y, 332, 64));
+                active(c, Rect(912, y, 330, 64));
             }
             let color = if row.disabled {
                 DIM
@@ -199,7 +243,7 @@ impl Panels {
                     c.label(Rect(x, y, 36, 64), 23, GOLD, Left, "+");
                     x += 40;
                 }
-                Intent::Wear(looks) if !browsing => {
+                Intent::Wear(looks) if !browsing_presets && !browsing_sets => {
                     let part = self.armor_slot();
                     if let Some(piece) = looks
                         .get(&part)
@@ -234,7 +278,23 @@ impl Panels {
                 }
                 _ => {}
             }
-            c.label(Rect(x, y, 1196 - x, 64), 19, color, Left, &row.label);
+            let badge_w = if row.badge.is_empty() { 0 } else { 54 };
+            c.label(
+                Rect(x, y, 1196 - x - badge_w, 64),
+                19,
+                color,
+                Left,
+                &row.label,
+            );
+            if badge_w > 0 {
+                c.label(
+                    Rect(1196 - badge_w, y, badge_w, 64),
+                    16,
+                    PALE,
+                    Right,
+                    &row.badge,
+                );
+            }
             if row.current {
                 let mid = (y + 32) as f32;
                 c.path(
@@ -245,8 +305,17 @@ impl Panels {
                 );
             }
             if j + 1 < first + count {
-                rule(c, 914, y + 64, 328);
+                rule(c, 914, y + 64, 326);
             }
+        }
+        if rows.len() > PAGE {
+            scrollbar(
+                c,
+                Rect(right.0 + right.2 - 10, 132, 3, count as i32 * 65),
+                first,
+                PAGE,
+                rows.len(),
+            );
         }
     }
 }

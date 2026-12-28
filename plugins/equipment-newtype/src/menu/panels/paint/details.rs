@@ -41,8 +41,12 @@ impl Panels {
             Status | Equipment | Replace | Jewels | Slots if !inspecting => Some(self.part_index()),
             _ => None,
         };
-        let focus = if inspecting || self.view() == Jewels {
+        let focus = if inspecting {
             self.current.right_index
+        } else if matches!(self.view(), Jewels | Replace) {
+            rows.iter()
+                .position(|r| r.changed)
+                .unwrap_or(self.current.right_index)
         } else {
             part.and_then(|index| rows.iter().position(|r| r.contributed_by(index)))
                 .unwrap_or_default()
@@ -71,32 +75,26 @@ impl Panels {
             );
             return;
         }
+        let focus = focus.min(rows.len() - 1);
         let show_sources = inspecting && controls.is_some_and(|p| p.current.sources);
-        let mut heights = Vec::new();
-        for (i, row) in rows.iter().enumerate() {
-            let descriptions = Canvas::lines(&row.description, w - 46, 17).len().min(3);
-            let sources = if i == focus && show_sources {
-                Canvas::lines(&row.source, w - 46, 16).len().min(4)
-            } else {
-                0
-            };
-            heights.push(36 + 20 * descriptions as i32 + 20 * sources as i32);
-        }
+        let row_h = 40;
         let block = |i: usize| {
-            heights[i]
+            row_h
                 + if rows[i].series && (i == 0 || !rows[i - 1].series) {
-                    31
+                    28
                 } else {
                     0
                 }
         };
-        let mut y0 = y + 59;
-        let bottom = y + h - 9;
-        let available = bottom - y0;
-        let counter = if (0..rows.len()).map(block).sum::<i32>() > available {
+        let list_top = y + 56;
+        let card_h = 122;
+        let list_bottom = y + h - card_h - 14;
+        let available = list_bottom - list_top;
+        let total_h: i32 = (0..rows.len()).map(block).sum();
+        let counter = if total_h > available {
             format!("{}/{}", focus + 1, rows.len())
         } else {
-            String::new()
+            format!("{} 项", rows.len())
         };
         header(c, SKILLS, "发动技能", &counter);
         let mut start = 0;
@@ -108,17 +106,30 @@ impl Panels {
                 start += 1;
             }
         }
+        let mut y0 = list_top;
+        let mut visible = 0;
         for (i, row) in rows.iter().enumerate().skip(start) {
-            if y0 + block(i) > bottom {
+            if y0 + block(i) > list_bottom {
                 break;
             }
-            if block(i) > heights[i] {
-                heading(c, x + 16, y0, w - 32, "系列效果");
-                y0 += 31;
+            visible += 1;
+            if block(i) > row_h {
+                heading(c, x + 14, y0, w - 32, "系列效果");
+                y0 += 28;
             }
             let selected = inspecting && i == focus;
+            let preview_focus = !inspecting && i == focus;
+            let row_rect = Rect(x + 12, y0, w - 26, row_h - 1);
+            if selected {
+                active(c, row_rect);
+            } else if preview_focus && row.changed {
+                c.fill(row_rect, 0x424a4622);
+            }
             if part.is_some_and(|n| row.contributed_by(n)) {
-                marker(c, x + 12, y0 + 23, MINT);
+                marker(c, x + 12, y0 + 19, MINT);
+            }
+            if controls.is_some_and(|p| p.pane_labels().is_some()) {
+                c.hits.add(row_rect, Target::Secondary(i));
             }
             let color = if !row.active {
                 DIM
@@ -127,54 +138,127 @@ impl Panels {
             } else {
                 WHITE
             };
-            if selected {
-                active(c, Rect(x + 12, y0, w - 24, heights[i]));
-            }
-            if controls.is_some_and(|p| p.pane_labels().is_some()) {
-                c.hits
-                    .add(Rect(x + 12, y0, w - 24, heights[i]), Target::Secondary(i));
-            }
-            let gap = if row.series || row.changed { 112 } else { 72 };
+            let val_tint = if !row.active {
+                if row.changed { RED } else { DIM }
+            } else if row.changed {
+                if row.level < row.previous { RED } else { MINT }
+            } else {
+                color
+            };
+            let gap = if row.series || row.changed { 110 } else { 64 };
             c.label(
-                Rect(x + 23, y0 + 3, w - 46 - gap, 30),
-                19,
+                Rect(x + 22, y0 + 2, w - 46 - gap, 21),
+                18,
                 color,
                 Left,
                 &row.title,
             );
             c.label(
-                Rect(x + w - 22 - gap, y0 + 3, gap, 30),
-                17,
-                if row.changed && row.active {
-                    MINT
-                } else {
-                    color
-                },
+                Rect(x + w - 24 - gap, y0 + 2, gap, 21),
+                16,
+                val_tint,
                 Right,
                 &row.value,
             );
-            let mut ly = y0 + 31;
-            for line in Canvas::lines(&row.description, w - 46, 17)
-                .into_iter()
-                .take(3)
-            {
+            let pip_w = if row.overflow > 0 { w - 82 } else { w - 50 };
+            skill_pips(
+                c,
+                x + 22,
+                y0 + 25,
+                pip_w,
+                row.level,
+                row.previous,
+                row.max_level,
+            );
+            if row.overflow > 0 {
                 c.label(
-                    Rect(x + 23, ly, w - 46, 20),
-                    17,
-                    if row.active { WHITE } else { DIM },
-                    Left,
-                    line,
+                    Rect(x + w - 56, y0 + 22, 32, 16),
+                    14,
+                    GOLD,
+                    Right,
+                    &format!("+{}", row.overflow),
                 );
-                ly += 20;
             }
-            if selected && show_sources {
-                for line in Canvas::lines(&row.source, w - 46, 16).into_iter().take(4) {
-                    c.label(Rect(x + 23, ly, w - 46, 20), 16, MINT, Left, line);
-                    ly += 20;
-                }
+            y0 += row_h;
+            rule(c, x + 14, y0 - 1, w - 30);
+        }
+        scrollbar(
+            c,
+            Rect(x + w - 9, list_top, 3, available),
+            start,
+            visible,
+            rows.len(),
+        );
+
+        // MHW-style Skill Detail Card pinned at bottom of the Skills panel.
+        let card = Rect(x + 12, list_bottom + 6, w - 24, card_h);
+        well(c, card);
+        let row = &rows[focus];
+        let badge = if row.series || row.changed {
+            row.value.clone()
+        } else {
+            format!("Lv.{}/{}", row.level, row.max_level)
+        };
+        let badge_w = (badge.chars().count() as i32 * 11).clamp(62, 118);
+        c.label(
+            Rect(card.0 + 10, card.1 + 4, card.2 - 20 - badge_w, 24),
+            18,
+            if inspecting { LIME } else { GOLD },
+            Left,
+            &row.title,
+        );
+        c.label(
+            Rect(card.0 + card.2 - 10 - badge_w, card.1 + 4, badge_w, 24),
+            16,
+            if row.changed && row.active {
+                if row.level < row.previous { RED } else { MINT }
+            } else if row.active {
+                MINT
+            } else {
+                DIM
+            },
+            Right,
+            &badge,
+        );
+        rule(c, card.0 + 8, card.1 + 30, card.2 - 16);
+        let mut cy = card.1 + 34;
+        let desc_lines = if show_sources && !row.source.is_empty() {
+            2
+        } else {
+            4
+        };
+        let desc = if row.description.is_empty() {
+            if !row.active {
+                "技能效果已解除。"
+            } else {
+                "—"
             }
-            y0 += heights[i];
-            rule(c, x + 15, y0, w - 30);
+        } else {
+            row.description.as_str()
+        };
+        for line in Canvas::lines(desc, card.2 - 20, 16)
+            .into_iter()
+            .take(desc_lines)
+        {
+            c.label(
+                Rect(card.0 + 10, cy, card.2 - 20, 20),
+                16,
+                if row.active { WHITE } else { DIM },
+                Left,
+                line,
+            );
+            cy += 20;
+        }
+        if show_sources && !row.source.is_empty() {
+            rule(c, card.0 + 8, card.1 + 77, card.2 - 16);
+            let mut sy = card.1 + 80;
+            for line in Canvas::lines(&row.source, card.2 - 20, 15)
+                .into_iter()
+                .take(2)
+            {
+                c.label(Rect(card.0 + 10, sy, card.2 - 20, 19), 15, MINT, Left, line);
+                sy += 19;
+            }
         }
     }
 
@@ -185,9 +269,9 @@ impl Panels {
         let Rect(x, y, w, _) = LEFT_BOX;
         let part = self.part_index();
         let overview = self.status_overview();
-        let socket = match self.selected().map(|r| &r.intent) {
-            Some(Intent::Hole(n)) => Some(*n),
-            _ if self.view() == Jewels => Some(self.socket),
+        let active_socket = match self.selected().map(|r| (r.gear, &r.intent)) {
+            Some((gear, Intent::Hole(n))) => Some((gear, *n)),
+            _ if self.view() == Jewels => Some((self.active_gear(save), self.socket)),
             _ => None,
         };
         panel(c, LEFT_BOX);
@@ -203,7 +287,8 @@ impl Panels {
             if focused {
                 active(c, Rect(x + 10, y, w - 20, CELL));
             } else if selected {
-                c.fill(Rect(x + 10, y, w - 20, CELL), 0x554c4728);
+                c.fill(Rect(x + 10, y, w - 20, CELL), 0x5c4f4926);
+                c.fill(Rect(x + 10, y, 3, CELL), GOLD);
             }
             // A replacement is shown in the candidate list, not on the worn item.
             if self.shows_source(i) && !(self.view() == Replace && selected) {
@@ -231,16 +316,26 @@ impl Panels {
                 continue;
             };
             let mut name = equipment_name(d.catalog, &gear.equipment).to_string();
-            let mut title = Rect(x + 82, y, w - 146, CELL);
-            if *slot == Slot::Weapon {
+            let mut title = Rect(x + 80, y, w - 144, CELL);
+            let subtitle = if *slot == Slot::Weapon {
                 name.push_str(&format!(" #{id:02}"));
-                if !overview
-                    && !self.stats
-                    && let Some(style) = d.session.snapshot().and_then(styles::equipped_name)
-                {
-                    title = Rect(x + 82, y + 7, w - 146, 36);
-                    c.label(Rect(x + 82, y + 42, w - 146, 29), 17, GOLD, Left, &style);
+                if !overview && !self.stats {
+                    d.session.snapshot().and_then(styles::equipped_name)
+                } else {
+                    None
                 }
+            } else {
+                gear.armor_level.map(|lv| format!("{}  Lv.{lv}", PARTS[i]))
+            };
+            if let Some(sub) = subtitle {
+                title = Rect(x + 80, y + 8, w - 144, 34);
+                c.label(
+                    Rect(x + 80, y + 43, w - 144, 28),
+                    16,
+                    if *slot == Slot::Weapon { GOLD } else { PALE },
+                    Left,
+                    &sub,
+                );
             }
             c.label(title, 20, if selected { LIME } else { WHITE }, Left, &name);
             if let Some(p) = d.panel(id) {
@@ -252,10 +347,17 @@ impl Panels {
                         c.label(r, 16, DIM, Center, "—");
                         continue;
                     };
-                    if selected && self.view() == Slots {
-                        c.hits.add(r, Target::Row(j as usize));
+                    if self.view() == Slots
+                        && let Some(row_idx) = self.rows.iter().position(|entry| {
+                            entry.gear == Some(id)
+                                && matches!(entry.intent, Intent::Hole(h) if h == n)
+                        })
+                    {
+                        c.hits.add(r, Target::Row(row_idx));
                     }
-                    if selected && Some(n) == socket {
+                    let is_active_hole = active_socket
+                        .is_some_and(|(gear_id, hole)| gear_id == Some(id) && hole == n);
+                    if is_active_hole {
                         c.fill(r, 0xff4b4823);
                         c.border(r, self.row_tint(), 2.);
                     } else {
@@ -278,14 +380,28 @@ impl Panels {
         let id = if self.view() == Replace {
             self.selected().and_then(|r| r.gear)
         } else {
-            self.worn(save)
+            self.active_gear(save)
         };
+        let compare = if self.view() == Replace {
+            self.worn(save)
+                .filter(|&worn_id| Some(worn_id) != id)
+                .and_then(|worn_id| d.panel(worn_id))
+        } else {
+            None
+        };
+        let hole = active_socket.and_then(|(gear_id, n)| (gear_id == id).then_some(n));
         if let Some(id) = id {
-            self.detail(c, d, id, socket, DETAIL);
+            self.detail(c, d, id, hole, compare, DETAIL);
         }
         match self.view() {
             Actions | Jewels => self.popover(c, d, part),
-            Replace => self.list(c, d, Rect(354, 74, 292, 570), "更换装备", List::Main),
+            Replace => {
+                let title = match self.sort_label() {
+                    Some(tag) => format!("更换 · {tag}"),
+                    None => "更换装备".into(),
+                };
+                self.list(c, d, Rect(354, 74, 292, 570), &title, List::Main);
+            }
             _ => {}
         }
     }
@@ -316,11 +432,45 @@ impl Panels {
             if selected {
                 self.row_highlight(c, Rect(x + 10, yy, w - 20, h));
             }
-            let color = if selected { self.row_tint() } else { WHITE };
+            let color = if row.disabled {
+                DIM
+            } else if selected {
+                self.row_tint()
+            } else {
+                WHITE
+            };
             if let Some(j) = row.jewel.as_ref().and_then(|k| d.jewel(k)) {
-                icons::loose_jewel(c, x + 38, yy + h / 2, 57, j, true);
-                c.label(Rect(x + 63, yy, 82, h), 18, color, Left, &row.label);
-                c.label(Rect(x + 150, yy, w - 170, h), 16, color, Right, &row.badge);
+                icons::loose_jewel(c, x + 36, yy + h / 2, 54, j, true);
+                let qty = d
+                    .save()
+                    .and_then(|s| s.decorations.get(row.jewel.as_deref()?))
+                    .copied()
+                    .unwrap_or(0);
+                c.label(Rect(x + 60, yy + 4, 128, 25), 18, color, Left, &row.label);
+                if qty > 0 {
+                    c.label(
+                        Rect(x + 190, yy + 4, w - 210, 25),
+                        16,
+                        PALE,
+                        Right,
+                        &format!("×{qty}"),
+                    );
+                } else if row.current {
+                    c.label(
+                        Rect(x + 190, yy + 4, w - 210, 25),
+                        15,
+                        MINT,
+                        Right,
+                        "已镶嵌",
+                    );
+                }
+                c.label(
+                    Rect(x + 60, yy + 28, w - 80, 22),
+                    15,
+                    if selected { LIME } else { PALE },
+                    Left,
+                    &row.badge,
+                );
                 if row.current {
                     c.fill(Rect(x + 11, yy + 5, 3, h - 10), MINT);
                 }
@@ -330,6 +480,13 @@ impl Panels {
             rule(c, x + 14, yy + h, w - 28);
         }
         if paged {
+            scrollbar(
+                c,
+                Rect(x + w - 9, y + 10, 3, h * count as i32),
+                first,
+                PAGE,
+                rows.len(),
+            );
             key_target(c, Rect(x + w / 2 - 50, y + height - 37, 100, 29), PAGE_KEYS);
             c.label(
                 Rect(x, y + height - 37, w, 29),
@@ -341,7 +498,15 @@ impl Panels {
         }
     }
 
-    pub(super) fn detail(&self, c: &mut Canvas, d: &Data, id: Id, socket: Option<u16>, r: Rect) {
+    pub(super) fn detail(
+        &self,
+        c: &mut Canvas,
+        d: &Data,
+        id: Id,
+        socket: Option<u16>,
+        compare: Option<&Panel>,
+        r: Rect,
+    ) {
         let Some(gear) = d.save().and_then(|s| s.instances.get(&id)) else {
             return;
         };
@@ -365,13 +530,19 @@ impl Panels {
             category.as_deref().unwrap_or("装备详情"),
             &armor_badge(gear),
         );
-        c.label(Rect(x + 16, y + 57, w - 32, 35), 22, WHITE, Left, &title);
+        c.label(Rect(x + 16, y + 57, w - 32, 34), 21, WHITE, Left, &title);
         let x = x + 17;
         let w = w - 34;
-        let mut ly = y + 94;
+        let mut ly = y + 92;
         if weapon {
             let offhand = p.weapon.as_ref().and_then(|weapon| weapon.offhand.as_ref());
-            ly = attack(c, &p.stats, offhand, Rect(x, ly, w, 30));
+            ly = attack_compare(
+                c,
+                &p.stats,
+                compare.map(|old| &old.stats),
+                offhand,
+                Rect(x, ly, w, 30),
+            );
             if let Some(s) = d
                 .snapshot
                 .filter(|s| s.outfit.equipped.get(&Slot::Weapon) == Some(&id))
@@ -384,16 +555,45 @@ impl Panels {
                     Rect(x, ly, w, 30),
                 );
             }
-        } else if let Some(n) = p.stats.get(&Stat::Defense) {
-            field(c, Rect(x, ly, w, 32), "防御力", &n.to_string(), WHITE);
-            ly += 34;
+        } else if def.slot.is_armor() {
+            let def_val = p.stats.get(&Stat::Defense).copied().unwrap_or_default();
+            let old_def =
+                compare.map(|old| old.stats.get(&Stat::Defense).copied().unwrap_or_default());
+            diff_field(c, Rect(x, ly, w, 31), "防御力", old_def, def_val, "");
+            ly += 33;
+            // MHW-style compact 5-element resistance row right below defense.
+            let cell_w = w / 5;
+            for (i, e) in RESISTS.into_iter().enumerate() {
+                let stat = Stat::Resistance(e);
+                let n = p.stats.get(&stat).copied().unwrap_or_default();
+                let old = compare.map(|c_p| c_p.stats.get(&stat).copied().unwrap_or_default());
+                let xx = x + i as i32 * cell_w;
+                icons::element(c, e, xx + 2, ly + 6, 18);
+                let tint = match old {
+                    Some(o) if n > o => MINT,
+                    Some(o) if n < o => RED,
+                    _ if n > 0 => MINT,
+                    _ if n < 0 => RED,
+                    _ => WHITE,
+                };
+                c.label(
+                    Rect(xx + 20, ly, cell_w - 20, 30),
+                    15,
+                    tint,
+                    Center,
+                    &n.to_string(),
+                );
+            }
+            ly += 31;
+            rule(c, x, ly, w);
+            ly += 2;
         }
         let mut skills = Vec::new();
         add_piece_skills(&mut skills, &p.stats, None);
         let mut holes = sockets(p).peekable();
         if holes.peek().is_some() {
-            heading(c, x, ly + 11, w, "镶嵌槽");
-            ly += 47;
+            heading(c, x, ly + 8, w, "镶嵌槽");
+            ly += 42;
             let space = (w - 16) / 3;
             let mut count = 0;
             for (i, (number, cap)) in holes.enumerate() {
@@ -410,28 +610,33 @@ impl Panels {
                     add_piece_skills(&mut skills, &j.stats, Some(k));
                 }
                 let xx = x + (i % 3) as i32 * (space + 8);
-                let yy = ly + (i / 3) as i32 * 57;
-                if yy + 54 > y + h {
+                let yy = ly + (i / 3) as i32 * 56;
+                if yy + 53 > y + h {
                     break;
                 }
-                let r = Rect(xx, yy, space, 53);
-                if self.view() == Slots {
-                    c.hits.add(r, Target::Row(i));
+                let r = Rect(xx, yy, space, 52);
+                if self.view() == Slots
+                    && let Some(row_idx) = self.rows.iter().position(|entry| {
+                        entry.gear == Some(id)
+                            && matches!(entry.intent, Intent::Hole(h) if h == number)
+                    })
+                {
+                    c.hits.add(r, Target::Row(row_idx));
                 }
                 if socket == Some(number) {
                     c.fill(r, 0xff524e20);
                     c.border(r, self.row_tint(), 2.);
                 } else {
-                    c.fill(r, 0xb10e0c08);
+                    well(c, r);
                 }
-                icons::socket(c, xx + space / 2, yy + 26, 59, cap, stone);
+                icons::socket(c, xx + space / 2, yy + 26, 56, cap, stone);
             }
             for i in count..3 {
-                let r = Rect(x + i * (space + 8), ly, space, 53);
-                c.fill(r, 0xa70e0b08);
+                let r = Rect(x + i * (space + 8), ly, space, 52);
+                c.fill(r, 0x900e0b08);
                 c.label(r, 19, DIM, Center, "—");
             }
-            ly += ((count + 2) / 3) * 57 + 6;
+            ly += ((count + 2) / 3) * 56 + 6;
         }
         if !skills.is_empty() {
             heading(c, x, ly, w, "装备技能");
@@ -442,7 +647,6 @@ impl Panels {
                 }
                 let name = skill_name(d.catalog, row.key);
                 let label = format!("{name} +{}", row.points);
-                // Reserve the rank alongside even the longest skill names.
                 let split = (14 * name.chars().count() as i32 + 34).clamp(w * 55 / 100, w * 2 / 3);
                 let mut sources = String::new();
                 for (jewel, count) in row.origins {
@@ -528,26 +732,23 @@ pub(super) fn value(stats: &Stats, key: Stat) -> String {
     stats.get(&key).copied().unwrap_or_default().to_string()
 }
 
-pub(super) fn attack(
+pub(super) fn attack(c: &mut Canvas, stats: &Stats, offhand: Option<&Attribute>, r: Rect) -> i32 {
+    attack_compare(c, stats, None, offhand, r)
+}
+
+pub(super) fn attack_compare(
     c: &mut Canvas,
     stats: &Stats,
+    before: Option<&Stats>,
     offhand: Option<&Attribute>,
     Rect(x, y, w, h): Rect,
 ) -> i32 {
-    field(
-        c,
-        Rect(x, y, w, h),
-        "攻击力",
-        &value(stats, Stat::Attack),
-        WHITE,
-    );
-    field(
-        c,
-        Rect(x, y + h, w, h),
-        "会心率",
-        &format!("{}%", value(stats, Stat::Affinity)),
-        WHITE,
-    );
+    let atk = stats.get(&Stat::Attack).copied().unwrap_or_default();
+    let old_atk = before.map(|s| s.get(&Stat::Attack).copied().unwrap_or_default());
+    diff_field(c, Rect(x, y, w, h), "攻击力", old_atk, atk, "");
+    let aff = stats.get(&Stat::Affinity).copied().unwrap_or_default();
+    let old_aff = before.map(|s| s.get(&Stat::Affinity).copied().unwrap_or_default());
+    diff_field(c, Rect(x, y + h, w, h), "会心率", old_aff, aff, "%");
     let mut ly = y + 2 * h;
     let offhand = offhand.map(|a| (&a.stat, i32::from(a.amount)));
     for (key, n) in stats.iter().map(|(key, &n)| (key, n)).chain(offhand) {
@@ -560,14 +761,26 @@ pub(super) fn attack(
             Stat::Ailment(a) => icons::ailment(c, *a, x, top, 22),
             _ => continue,
         }
-        let color = if n < 0 { RED } else { WHITE };
-        field(
-            c,
-            Rect(x + 29, ly, w - 29, h),
-            &stat_name(key),
-            &n.to_string(),
-            color,
-        );
+        let old = before.and_then(|s| s.get(key).copied());
+        if let Some(old_val) = old.filter(|&o| o != n) {
+            diff_field(
+                c,
+                Rect(x + 29, ly, w - 29, h),
+                &stat_name(key),
+                Some(old_val),
+                n,
+                "",
+            );
+        } else {
+            let color = if n < 0 { RED } else { WHITE };
+            field(
+                c,
+                Rect(x + 29, ly, w - 29, h),
+                &stat_name(key),
+                &n.to_string(),
+                color,
+            );
+        }
         ly += h;
     }
     if ly == y + 2 * h {

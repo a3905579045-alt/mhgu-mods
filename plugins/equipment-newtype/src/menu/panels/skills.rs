@@ -13,6 +13,10 @@ pub(super) struct SkillRow {
     pub(super) series: bool,
     pub(super) active: bool,
     pub(super) changed: bool,
+    pub(super) level: u16,
+    pub(super) previous: u16,
+    pub(super) max_level: u16,
+    pub(super) overflow: u16,
     parts: u8,
 }
 
@@ -20,6 +24,16 @@ impl SkillRow {
     pub(super) fn contributed_by(&self, part: usize) -> bool {
         self.parts & (1 << part) != 0
     }
+}
+
+pub(super) fn skill_max_level(catalog: &Catalog, id: &str, fallback: u16) -> u16 {
+    catalog
+        .skills
+        .get(id)
+        .and_then(|s| s.levels.keys().next_back().copied())
+        .unwrap_or(fallback)
+        .max(fallback)
+        .max(1)
 }
 
 pub(super) fn peer_rows(
@@ -33,24 +47,39 @@ pub(super) fn peer_rows(
         }
         let reward = catalog.skills.get(id).and_then(|s| s.levels.get(&level));
         rows.push(SkillRow {
+            key: id.clone(),
             title: skill_name(catalog, id).into(),
             value: format!("Lv.{level}"),
             description: reward.map_or_else(String::new, |r| r.description.clone()),
             active: true,
+            level,
+            previous: level,
+            max_level: skill_max_level(catalog, id, level),
             ..SkillRow::default()
         });
     }
     for (id, &count) in &snapshot.series {
-        let title = catalog
-            .series
-            .get(id)
-            .map(|s| &s.name)
-            .filter(|s| !s.is_empty());
+        let series = catalog.series.get(id);
+        let title = series.map(|s| &s.name).filter(|s| !s.is_empty());
+        let max_req = series
+            .and_then(|s| s.bonuses.keys().next_back().copied())
+            .unwrap_or(count)
+            .max(count)
+            .max(1);
+        let desc = series
+            .and_then(|s| s.bonuses.range(..=count).next_back())
+            .map(|(_, b)| b.description.clone())
+            .unwrap_or_default();
         rows.push(SkillRow {
+            key: id.clone(),
             title: title.unwrap_or(id).clone(),
             value: format!("{count} 件"),
+            description: desc,
             series: true,
             active: true,
+            level: count,
+            previous: count,
+            max_level: max_req,
             ..SkillRow::default()
         });
     }
@@ -109,6 +138,8 @@ fn skill_rows(catalog: &Catalog, before: Option<&Snapshot>, s: &Snapshot) -> Vec
                 }
             });
         }
+        let max_level = skill_max_level(catalog, key, state.cap.max(state.active));
+        let overflow = (state.raw.min(u32::from(u16::MAX)) as u16).saturating_sub(max_level);
         out.push(SkillRow {
             key: key.clone(),
             title: skill_name(catalog, key).into(),
@@ -122,10 +153,23 @@ fn skill_rows(catalog: &Catalog, before: Option<&Snapshot>, s: &Snapshot) -> Vec
             series: false,
             active: state.active != 0,
             changed: prev != state.active,
+            level: state.active,
+            previous: prev,
+            max_level,
+            overflow,
             parts,
         });
     }
     if let Some(previous) = before {
+        let prev_name = |slot: &Slot| equipment_name(catalog, &previous.definitions[slot]);
+        let prev_parts_of = |series: &str| {
+            let set = &catalog.series[series];
+            previous
+                .definitions
+                .iter()
+                .filter_map(move |(slot, key)| set.members.contains(key).then_some(slot))
+                .fold(0, |mask, slot| mask | part(slot))
+        };
         for (k, old) in &previous.skills {
             if !s.skills.contains_key(k)
                 && old
@@ -133,16 +177,44 @@ fn skill_rows(catalog: &Catalog, before: Option<&Snapshot>, s: &Snapshot) -> Vec
                     .iter()
                     .any(|(src, _)| !matches!(src, Contributor::Set(..)))
             {
+                let max_level = skill_max_level(catalog, k, old.cap.max(old.active));
+                let description = catalog
+                    .skills
+                    .get(k)
+                    .and_then(|sk| sk.levels.get(&old.active))
+                    .map_or_else(String::new, |r| r.description.clone());
+                let mut sources = Vec::new();
+                let mut parts = 0;
+                for (origin, level) in &old.contributions {
+                    sources.push(match origin {
+                        Contributor::Item(slot) => {
+                            parts |= part(slot);
+                            format!("{} +{level}", prev_name(slot))
+                        }
+                        Contributor::Decoration(slot, n) => {
+                            parts |= part(slot);
+                            format!("{} 第{n}孔 +{level}", prev_name(slot))
+                        }
+                        Contributor::Set(sk, n) => {
+                            parts |= prev_parts_of(sk);
+                            format!("{} {n}件 +{level}", catalog.series[sk].name)
+                        }
+                    });
+                }
                 out.push(SkillRow {
                     key: k.clone(),
                     title: skill_name(catalog, k).into(),
                     value: format!("Lv.{} → 0", old.active),
-                    description: String::new(),
-                    source: String::new(),
+                    description,
+                    source: sources.join(" · "),
                     series: false,
                     active: false,
                     changed: true,
-                    parts: 0,
+                    level: 0,
+                    previous: old.active,
+                    max_level,
+                    overflow: 0,
+                    parts,
                 });
             }
         }
@@ -166,6 +238,10 @@ fn skill_rows(catalog: &Catalog, before: Option<&Snapshot>, s: &Snapshot) -> Vec
                 series: true,
                 active: count >= min,
                 changed: (count >= min) != (prev >= min),
+                level: count.min(min),
+                previous: prev.min(min),
+                max_level: min,
+                overflow: 0,
                 parts: parts_of(id),
             });
         }
@@ -179,6 +255,7 @@ fn jewel_levels(catalog: &Catalog, jewel: &Decoration) -> Vec<SkillRow> {
         if let Stat::Skill(key) = stat
             && let Some(skill) = catalog.skills.get(key)
         {
+            let max_level = skill_max_level(catalog, key, points.max(1) as u16);
             for (&level, reward) in &skill.levels {
                 rows.push(SkillRow {
                     key: key.clone(),
@@ -186,6 +263,9 @@ fn jewel_levels(catalog: &Catalog, jewel: &Decoration) -> Vec<SkillRow> {
                     value: format!("Lv.{level}"),
                     description: reward.description.clone(),
                     active: i32::from(level) == points,
+                    level,
+                    previous: level,
+                    max_level,
                     ..SkillRow::default()
                 });
             }
@@ -232,6 +312,9 @@ impl Panels {
                 })
                 .or_else(|| rows.iter().position(|r| r.changed))
                 .unwrap_or_default(),
+            Replace if !self.current.on_right => {
+                rows.iter().position(|r| r.changed).unwrap_or_default()
+            }
             Stock if !self.current.on_right => {
                 rows.iter().position(|row| row.active).unwrap_or_default()
             }

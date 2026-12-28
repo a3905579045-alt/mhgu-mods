@@ -72,7 +72,7 @@ impl Panels {
             return;
         };
         let equipped = d.save().and_then(|s| s.outfit.equipped.get(&slot));
-        ownership_legend(c, r);
+        ownership_legend(c, r, true);
         let xy = |node: &Node| {
             (
                 FIRST + (node.column as i32 - tree.first_col as i32) * STEP,
@@ -126,33 +126,43 @@ impl Panels {
                 let current = i == self.current.index;
                 let piece = &d.catalog.equipment[&node.equipment];
                 let held = &tree.owned[i];
-                let ready = node.routes.iter().any(|route| {
-                    let source = route
-                        .from
-                        .is_none_or(|parent| !tree.owned[parent].is_empty());
-                    source
+                let has_direct = node.routes.iter().any(|route| route.from.is_none());
+                let direct_ready = node.routes.iter().any(|route| {
+                    route.from.is_none()
                         && d.catalog
                             .recipes
                             .get(&route.recipe)
                             .is_some_and(&mut ready_to_make)
                 });
+                let ready = direct_ready
+                    || node.routes.iter().any(|route| {
+                        let Some(parent) = route.from else {
+                            return false;
+                        };
+                        !tree.owned[parent].is_empty()
+                            && d.catalog
+                                .recipes
+                                .get(&route.recipe)
+                                .is_some_and(&mut ready_to_make)
+                    });
                 c.hits.add(Rect(x - 32, y - 32, 64, 64), Target::Row(i));
                 let rect = Rect(x - 21, y - 21, 42, 42);
                 if current {
                     c.fill(Rect(x - 26, y - 26, 52, 52), 0x7ca8b944);
                     c.border(Rect(x - 24, y - 24, 48, 48), LIME, 2.);
+                } else if ready {
+                    c.border(Rect(x - 23, y - 23, 46, 46), 0x70c7ae6e, 1.);
                 }
                 self.icons.item(c, piece, rect, current, ready);
+                if has_direct {
+                    icons::forge_hammer(c, x - 24, y + 6, 17, direct_ready);
+                }
                 if !held.is_empty() {
-                    marker(
+                    icons::status_badge(
                         c,
                         x + 18,
                         y - 18,
-                        if equipped.is_some_and(|e| held.contains(e)) {
-                            GOLD
-                        } else {
-                            MINT
-                        },
+                        equipped.is_some_and(|e| held.contains(e)),
                     );
                 }
             }
@@ -209,9 +219,23 @@ impl Panels {
                 .map(|p| &p.stats);
             smithy_skills(c, d, stats, previous, Rect(x, 133, w, source_y - 143));
         } else if let Some(s) = self.display.as_ref() {
-            let y = details::attack(
+            // Compare against derivation source if deriving, else currently equipped weapon.
+            let compare_stats = tree
+                .selected(node)
+                .and_then(|(route, target)| {
+                    if let Some(id) = target {
+                        d.panel(id).map(|p| &p.stats)
+                    } else if let Some(from) = route.from {
+                        Some(&d.catalog.equipment[&tree.graph.nodes[from].equipment].stats)
+                    } else {
+                        d.session.snapshot().map(|snap| &snap.weapon_stats)
+                    }
+                })
+                .or_else(|| d.session.snapshot().map(|snap| &snap.weapon_stats));
+            let y = details::attack_compare(
                 c,
                 &s.weapon_stats,
+                compare_stats,
                 s.weapon.offhand.as_ref(),
                 Rect(x, 133, w, 28),
             );

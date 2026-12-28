@@ -146,7 +146,7 @@ impl Panels {
             &peer.skills,
             peer.skill,
             None,
-            peer.skills.len() > 1,
+            !peer.skills.is_empty(),
             None,
         );
         c.label(Rect(29, 670, 256, 40), 18, WHITE, Left, "↑↓   装备部位");
@@ -182,11 +182,12 @@ fn overview(
     member: &host::PeerEquipment,
     counter: &str,
 ) {
-    let body = status::overview(
+    let body = status::overview_compare(
         c,
         CENTER,
         counter,
         &s.stats,
+        None,
         view.and_then(|v| v.weapon.offhand.as_ref()),
         |c, r| weapon_summary(c, s, view, r),
     );
