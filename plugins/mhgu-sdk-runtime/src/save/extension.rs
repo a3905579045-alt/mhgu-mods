@@ -114,10 +114,8 @@ unsafe extern "C" fn register(
     if accepted {
         let base = forge::mem::text_addr();
         projection::install(base);
-        if unsafe { (*listener).size } >= size_of::<api::OnlineListener>() as u32 {
-            profile::public::install(base, unsafe {
-                (*listener.cast::<api::OnlineListener>()).profile
-            });
+        if let Some(profile) = unsafe { api::OnlineListener::profile(listener) } {
+            profile::public::install(base, profile);
         }
     }
     accepted

@@ -272,6 +272,38 @@ def replay(*, counter_only=False):
             g.run(0x1FED90, packet, local, 0)
             assert g.half(packet + 56) == 0x8000 + counter, (command, g.half(packet + 56))
         print("GU simultaneous parries: opposite local and peer counters passed")
+
+        # Both variants use 71 -> 72. The replay consults the guest's own
+        # snapshot, never the local player's Focus, and does not spend spirit.
+        g.cpu.hook_del(g.traps.pop(0x2A309C))
+        spirit_changes = []
+        g.stub(0x2A309C, lambda who, amount, *_: spirit_changes.append((who, amount)))
+        for owner, elapsed, power in (
+            (guest, 76, 18), (guest, 78, 70), (local, 78, 18), (local, 90, 70),
+        ):
+            with g.weapon_modifiers(owner, charge=15, gain=20, duration=40):
+                receive(guest, 71)
+                number(guest + 1280, 0)
+                g.run(DISPATCH, guest)
+                for frame in range(2, elapsed + 1, 2):
+                    number(guest + 1280, frame)
+                    g.run(DISPATCH, guest)
+                receive(guest, 72)
+                hit = guest + 12320
+                serial = g.half(hit + 52)
+                for frame in (0, 17, 18):
+                    number(guest + 1280, frame)
+                    g.run(DISPATCH, guest)
+                    assert g.half(guest + 1204) == 1439
+                    if frame < 18:
+                        assert g.half(hit + 52) == serial
+                assert g.half(hit + 56) == power and g.get(hit + 12) == guest, (owner, elapsed)
+                assert g.half(hit + 52) != serial
+                serial = g.half(hit + 52)
+                g.run(DISPATCH, guest)
+                assert g.half(hit + 52) == serial
+        assert not spirit_changes, spirit_changes
+        print("GU LS Focus: peer dash tier, single contact and no local spirit debit passed")
         return
 
     # Expand the shipped blade against a moving wrist. A different joint

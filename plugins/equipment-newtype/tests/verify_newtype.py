@@ -454,6 +454,12 @@ class Replay(StrictGame):
         assert self.run(self.get(service + 8), data, 96), self.logs
         return struct.unpack("<IIQ7Qiii", bytes(self.cpu.mem_read(data, 84)))
 
+    def ordnance_params(self, actor):
+        service = find_service(self, b"mhgu::EquipmentOrdnanceV1", b"EOR1")
+        out = self.alloc(8)
+        self.run(self.get(service), out, actor)
+        return tuple(self.cpu.mem_read(out, 5))
+
     def skill(self, equipment, id):
         return self.run(0xE0DA0, equipment + 4, id)
 

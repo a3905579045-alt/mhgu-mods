@@ -10,6 +10,10 @@
 | 盾击结算 | Vita `81DBE87E → 81EC7692 → 81EC73F0` 为盾击填入武器属性并计算会心。GU 使用打击模板、FZ SDT 动作值和眩晕值，并以装备攻击、武器属性及会心结算。盾击免耗斩味。见[命中回放](../tests/verify_contacts.py)。 |
 | 刃药与真空波 | GU 的 `1:195/261 → 116E030 → 2FAFC4` 在涂药帧应用普通刃药。[涂药回放](../tests/verify_port.py)覆盖两条动作入口及四种道具。回旋斩与回旋斩狩技首击常驻生成动作值 16 的直线/环形真空波；风环按等级确定范围，每只怪物只结算一次。刀身与波分别经 GU 武器与刃药结算。见[判定回放](../tests/verify_contacts.py)和[片手与铳枪联机回放](../../mhgu-sdk-runtime/tests/verify_sns_gl_multiplayer.py)。 |
 
+## 装备技能
+
+极型片手没有独立的剑晶槽、蓄力计时或限时武器强化。连续盾击按持键派生，真空波按固定动作帧生成，波的寿命只控制碰撞。普通刃药由 GU 的道具入口计时，混沌刃药由狩技入口 `116D608` 计时。插件不对这些路径追加集中或强化持续。[动作回放](../tests/verify_port.py)核对四种普通刃药、三档混沌刃药与波的产生时机，[联机回放](../../mhgu-sdk-runtime/tests/verify_sns_gl_multiplayer.py)核对队友状态和独立到期。
+
 ## 斩打判定
 
 剑击直接使用 `mhfdat.bin` 武器 4 的[基础斩打权重](../../../tools/mhfz-weapon-port/README.md#武器的斩打权重)。Vita `8184722E` 读取武器行 `+2/+3` 的 `7D 00`，即斩 125、打 0。[转换器](../../../tools/mhfz-weapon-port/src/hunter.rs)把这两个字节放在 `sword_shield.fsns` 的 `HZ` 标记后面，随后的 271 行判定逐字节保留 `mhfsdt.bin` 原值。

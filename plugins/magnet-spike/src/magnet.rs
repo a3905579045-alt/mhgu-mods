@@ -15,6 +15,8 @@ use mhgu_sdk::{
         },
         melee::StrikePower,
     },
+    equipment::modifiers::weapon::Params,
+    equipment_session::weapon_modifiers,
     geometry::{Angle, Bearing},
     hunter,
     hunter::party::{self, HunterStates, Role},
@@ -98,6 +100,7 @@ fn mark_clock_running(actor: u32) -> bool {
 
 struct Gauge {
     units: u16,
+    gain_remainder: u8,
     tick_fraction: f32,
     scene_tick: u16,
     refill_ticks: u32,
@@ -135,6 +138,7 @@ impl Gauge {
         // FZ 81228740 initializes the hunt's charge and clears the regen timer.
         Self {
             units: program::parameter(18),
+            gain_remainder: 0,
             tick_fraction: 0.,
             scene_tick: 0,
             refill_ticks: 0,
@@ -156,6 +160,7 @@ impl Gauge {
             }
         }
         if self.units == program::parameter(17) {
+            self.gain_remainder = 0;
             self.refill_ticks = 0;
         }
     }
@@ -217,42 +222,54 @@ const BOOST_COOLDOWN: f32 = program::parameter(59) as f32 * 2.;
 
 #[derive(Clone, Copy)]
 enum Boost {
-    Charging(u16),
-    Active(f32),
+    Charging { units: u16, remainder: u8 },
+    Active { left: f32, duration: f32 },
     Cooling(f32),
 }
 
 impl Boost {
-    fn hit(&mut self, power: u16) {
-        if let Self::Charging(units) = self {
+    const EMPTY: Self = Self::Charging {
+        units: 0,
+        remainder: 0,
+    };
+
+    fn hit(&mut self, power: u16, modifiers: Params) {
+        if let Self::Charging { units, remainder } = self {
             // FZ 812283D8 adds 80% of the effective motion power on contact.
             let gain = u32::from(power) * u32::from(program::parameter(58)) / 100;
+            let gain = modifiers.gauge_gain_int(gain, remainder);
             *units = (u32::from(*units) + gain).min(BOOST_CAPACITY.into()) as u16;
+            if *units == BOOST_CAPACITY {
+                *remainder = 0;
+            }
         }
     }
 
     fn ready(self) -> bool {
-        matches!(self, Self::Charging(BOOST_CAPACITY))
+        matches!(self, Self::Charging { units, .. } if units == BOOST_CAPACITY)
     }
 
     fn advance(&mut self, frames: f32) {
         // FZ 8122880E advances both forms, including while the other is in use.
         *self = match *self {
-            Self::Active(left) if left > frames => Self::Active(left - frames),
-            Self::Active(left) if left + BOOST_COOLDOWN > frames => {
+            Self::Active { left, duration } if left > frames => Self::Active {
+                left: left - frames,
+                duration,
+            },
+            Self::Active { left, .. } if left + BOOST_COOLDOWN > frames => {
                 Self::Cooling(left + BOOST_COOLDOWN - frames)
             }
             Self::Cooling(left) if left > frames => Self::Cooling(left - frames),
-            Self::Active(_) | Self::Cooling(_) => Self::Charging(0),
+            Self::Active { .. } | Self::Cooling(_) => Self::EMPTY,
             charging => charging,
         };
     }
 
     fn icon(self, mode: usize, bright: bool, tick: u32) -> u16 {
         let phase = match self {
-            Self::Charging(value) if value >= BOOST_CAPACITY => 2 + tick % 35,
-            Self::Charging(value) => u32::from(value >= BOOST_CAPACITY / 2),
-            Self::Active(_) => 38 + tick % 13,
+            Self::Charging { units, .. } if units >= BOOST_CAPACITY => 2 + tick % 35,
+            Self::Charging { units, .. } => u32::from(units >= BOOST_CAPACITY / 2),
+            Self::Active { .. } => 38 + tick % 13,
             Self::Cooling(_) => 37,
         };
         303 + (mode as u16 * 51) + u16::from(!bright) * 102 + phase as u16
@@ -260,8 +277,8 @@ impl Boost {
 
     fn track(self, color: u32) -> MeterTrack {
         let (fraction, color) = match self {
-            Self::Charging(units) => (f32::from(units) / f32::from(BOOST_CAPACITY), color),
-            Self::Active(left) => (left / BOOST_DURATION, 0xffffc76b),
+            Self::Charging { units, .. } => (f32::from(units) / f32::from(BOOST_CAPACITY), color),
+            Self::Active { left, duration } => (left / duration, 0xffffc76b),
             Self::Cooling(left) => (left / BOOST_COOLDOWN, 0xff8d8d8d),
         };
         MeterTrack {
@@ -293,7 +310,7 @@ impl Magnet {
             evade_flash: None,
             gauge: Gauge::new(),
             range: None,
-            boosts: [Boost::Charging(0); 2],
+            boosts: [Boost::EMPTY; 2],
             boost_effects: BoostEffects::new(),
         }
     }
@@ -301,7 +318,7 @@ impl Magnet {
     fn active_boosts(&self) -> u8 {
         let [slash, impact] = self
             .boosts
-            .map(|boost| u8::from(matches!(boost, Boost::Active(_))));
+            .map(|boost| u8::from(matches!(boost, Boost::Active { .. })));
         slash | impact << 1
     }
 }
@@ -399,7 +416,11 @@ pub fn activate_boost(actor: u32, mode: Mode) -> bool {
         if !state.boosts[mode as usize].ready() {
             return false;
         }
-        state.boosts[mode as usize] = Boost::Active(BOOST_DURATION);
+        let duration = weapon_modifiers(actor).power_duration(BOOST_DURATION);
+        state.boosts[mode as usize] = Boost::Active {
+            left: duration,
+            duration,
+        };
         true
     })
 }
@@ -611,16 +632,19 @@ pub extern "C" fn strike_contact(
     // FZ 81EC73F0 truncates motion power after affinity. 812281D4
     // applies the gauge rate and then the charge skill, truncating each step.
     let power = power.adjusted(affinity);
-    let mode = unsafe { motion::active_mode(actor, motion::local_pose(actor).unwrap_or_default().mode) };
-    let skill = match unsafe { action::ChargeSkill::equipped(actor) } {
-        action::ChargeSkill::Focus => program::parameter(53),
-        action::ChargeSkill::Slow => program::parameter(55),
-        action::ChargeSkill::Normal => 100,
+    let mode =
+        unsafe { motion::active_mode(actor, motion::local_pose(actor).unwrap_or_default().mode) };
+    let (skill, modifiers) = match unsafe { action::ChargeSkill::equipped(actor) } {
+        action::ChargeSkill::Focus => (program::parameter(53), Params::default()),
+        action::ChargeSkill::Slow => (program::parameter(55), Params::default()),
+        action::ChargeSkill::Normal => (100, weapon_modifiers(actor)),
     };
     let gain = u32::from(power) * u32::from(program::parameter(37)) / 100;
+    let gain = gain * u32::from(skill) / 100;
     MAGNETS.with(actor, |state| {
-        state.gauge.add(gain * u32::from(skill) / 100);
-        state.boosts[mode as usize].hit(power);
+        let gain = modifiers.gauge_gain_int(gain, &mut state.gauge.gain_remainder);
+        state.gauge.add(gain);
+        state.boosts[mode as usize].hit(power, modifiers);
     });
 }
 

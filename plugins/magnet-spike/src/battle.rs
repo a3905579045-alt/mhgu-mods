@@ -19,6 +19,7 @@ use mhgu_sdk::weapon::controller::ExitReason;
 use mhgu_sdk::{
     character::Character,
     combat::{collision::attack::AttackScene, melee},
+    equipment_session::weapon_modifiers,
     geometry::Bearing,
     hunter,
     hunter::party::HunterStates,
@@ -234,13 +235,12 @@ impl Charge {
             *frames += elapsed;
             let until = (*frames / 2.) as u32;
             if previous != until {
-                let skill = unsafe { action::ChargeSkill::equipped(actor) };
-                let rate = match skill {
-                    action::ChargeSkill::Focus => 0.8,
-                    action::ChargeSkill::Slow => 1.2,
-                    action::ChargeSkill::Normal => 1.,
-                };
-                let threshold = (f32::from(program::parameter(33)) * rate) as u32;
+                let base = f32::from(program::parameter(33));
+                let threshold = match unsafe { action::ChargeSkill::equipped(actor) } {
+                    action::ChargeSkill::Focus => base * 0.8,
+                    action::ChargeSkill::Slow => base * 1.2,
+                    action::ChargeSkill::Normal => weapon_modifiers(actor).charge_time(base),
+                } as u32;
                 // 81221FC0 compares the counter before incrementing it.
                 if !self.charged && until > threshold {
                     self.charged = true;

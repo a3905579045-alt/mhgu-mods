@@ -28,6 +28,7 @@ use mhgu_sdk::{
         collision::{CachedHitShape, Contact},
         melee,
     },
+    equipment_session::weapon_modifiers,
     hunter,
     motion::MotionFrame,
     weapon::style::{
@@ -347,7 +348,7 @@ impl Battle {
             self.absorption_protection = None;
             // The sender can only enter the light-sword unlock with a full meter.
             if self.peer && is_light_unlock_opener(id) {
-                self.gauges.light = program::param(18);
+                self.gauges.fill_light();
             }
             if matches!(id, 111 | 139 | 162) {
                 self.charge = 0.;
@@ -433,7 +434,7 @@ impl Battle {
                 let rate = match action::ChargeSkill::equipped(actor) {
                     action::ChargeSkill::Focus => 1.25,
                     action::ChargeSkill::Slow => 5. / 6.,
-                    action::ChargeSkill::Normal => 1.,
+                    action::ChargeSkill::Normal => weapon_modifiers(actor).charge_rate(1.),
                 };
                 action::set_motion_rate(actor, rate);
             }
@@ -460,7 +461,7 @@ impl Battle {
                     || self.peer && self.previous_action.is_none());
             if unlock {
                 if self.peer && self.previous_action.is_none() {
-                    self.gauges.light = program::param(18);
+                    self.gauges.fill_light();
                 }
                 self.gauges.sword = true;
                 self.gauges.unlocked = true;
@@ -574,7 +575,7 @@ impl Battle {
                         }
                     }
                     16 if value == 4 && matches!(c.state, 90 | 92) => {
-                        self.gauges.gain_light(scaled_gain(actor, 45))
+                        self.gauges.gain_light(actor, 45, 1)
                     }
                     18 if !resume_entry => {
                         let preset = program::param(72 + usize::from(value.min(2)));
@@ -648,15 +649,23 @@ impl Battle {
     }
 
     unsafe fn charge_level(&self, actor: u32) -> u8 {
-        let scale = match unsafe { action::ChargeSkill::equipped(actor) } {
-            action::ChargeSkill::Focus => 80,
-            action::ChargeSkill::Slow => 120,
-            _ => 100,
+        // Standing and walking share elapsed GU time. Scale the thresholds
+        // only, preserving FZ's whole-tick rounding for the native skills.
+        let thresholds = |scale: u16| {
+            let frames = |i| 2. * f32::from(program::param(i) * scale / 100);
+            (frames(37), frames(36))
         };
-        let frames = |param| 2. * f32::from(program::param(param) * scale / 100);
-        let ready = frames(37);
+        let (ready, overcharge) = match unsafe { action::ChargeSkill::equipped(actor) } {
+            action::ChargeSkill::Focus => thresholds(80),
+            action::ChargeSkill::Slow => thresholds(120),
+            action::ChargeSkill::Normal => {
+                let params = weapon_modifiers(actor);
+                let (ready, overcharge) = thresholds(100);
+                (params.charge_time(ready), params.charge_time(overcharge))
+            }
+        };
         let start = 2. * ((ready * 0.5 * 0.066667) as u16 as f32);
-        if self.charge >= frames(36) {
+        if self.charge >= overcharge {
             3
         } else if self.charge >= ready {
             2
@@ -1084,8 +1093,7 @@ impl Battle {
                 )
             });
             if hits > 0 {
-                self.gauges
-                    .gain_light(scaled_gain(actor, 30).saturating_mul(hits));
+                self.gauges.gain_light(actor, 30, hits);
             }
             self.gauges.discharge_hits = self.gauges.discharge_hits.saturating_add(discharge);
             if !drawn {
@@ -1337,13 +1345,27 @@ unsafe fn is_forward_roll(actor: u32, current: (u16, u16)) -> bool {
     matches!(current, (1, 6 | 27)) && unsafe { native!(0x53a058, actor) == 28 }
 }
 
-unsafe fn scaled_gain(actor: u32, index: usize) -> u16 {
-    let factor = match unsafe { action::ChargeSkill::equipped(actor) } {
-        action::ChargeSkill::Normal => 1000,
-        action::ChargeSkill::Focus => program::param(46),
-        action::ChargeSkill::Slow => program::param(48),
-    };
-    (u32::from(program::param(index)) * u32::from(factor) / 1000) as u16
+impl Gauges {
+    unsafe fn gain_light(&mut self, actor: u32, index: usize, count: u16) {
+        let base = u32::from(program::param(index));
+        let count = u32::from(count);
+        // FZ truncates each contact. Only the independent light gauge carries
+        // fractional gains here; 11A7968 already handles the GU slash gauge.
+        let classic = |factor| base * u32::from(program::param(factor)) / 1000 * count;
+        let gain = match unsafe { action::ChargeSkill::equipped(actor) } {
+            action::ChargeSkill::Focus => classic(46),
+            action::ChargeSkill::Slow => classic(48),
+            action::ChargeSkill::Normal => {
+                weapon_modifiers(actor).gauge_gain_int(base * count, &mut self.light_remainder)
+            }
+        };
+        let total = u32::from(self.light) + gain;
+        if total >= u32::from(program::param(18)) {
+            self.fill_light();
+        } else {
+            self.light = total as u16;
+        }
+    }
 }
 
 static BATTLES: HunterStates<Option<Battle>> = HunterStates::new(|| None);

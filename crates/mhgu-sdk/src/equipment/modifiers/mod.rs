@@ -43,7 +43,9 @@ pub struct Modifiers {
 #[allow(unpredictable_function_pointer_comparisons)]
 pub struct Support {
     pub items: utility::Sharing,
-    pub melody: weapon::Melody,
+    /// The source's own controller parameters, including hunting horn melodies.
+    pub weapon: weapon::Params,
+    pub ordnance: impact::Ordnance,
     /// Replay this remote hunter's own weapon contacts using the departure profile.
     pub on_hit: Option<impact::HitFn>,
     /// Read-only remote clock. A reset with a zero actor ends the binding.

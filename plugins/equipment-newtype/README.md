@@ -56,6 +56,8 @@
 
 普通孔可装相同或更低孔级的珠子。一颗复合珠占一个 4 级孔，两个技能各自累加、独立封顶。这里只采用普通上限，不开放极意。无孔装备无法镶嵌，库存里的散珠也不会自行生效。
 
+「集中」缩短适用招式的蓄力时间，提高武器槽积累。「强化持续」延长普通武器强化，狩技充能与时长保持原值。「增弹珠」增加铳枪弹仓或盾斧普通瓶上限，弩的扩容使用「解放珠」。极之型及独立武器的具体效果见各[武器说明](../README.md#武器)。联机时按各猎人的出发配装结算。请配套更新 SDK、Newtype 和对应武器插件。
+
 条件技能实际生效或结束时会短暂显示消息。无伤在回满体力时发动，受到伤害时结束。精神抖擞在满耐持续 5 秒后发动，耗耐后的宽限期结束才会提示失效。重复触发只刷新时长。每条消息显示约 3 秒，同时最多 4 条。同一技能变化时只留最新一条，离场时清空。试穿、查阅队友装备和逐击会心判定均不会触发提示。
 
 ## 防具系列效果
@@ -188,7 +190,7 @@ python3 plugins/equipment-newtype/package.py
 - [特性定义](../../crates/equipment-newtype-core/src/feature.rs)保留在装备目录中。插件通过[特性参数](weapons.md#按实例客制)选择动作、视图或属性修改。面板和联机快照只带当前参数。
 - [公开配装](../../crates/equipment-newtype-core/src/profile.rs)只从已提交结果取值。[队友页](src/menu/panels/paint/peer.rs)与人物状态、装备箱共用[能力值](src/menu/panels/paint/status.rs)和[风格与狩技](src/menu/panels/paint/hunting.rs)，复用本机技能和武器专页。GU 收发、槽位和出发交接由 [SDK](../mhgu-sdk-runtime/docs/network.md#私有配装与队友详情)负责。
 - [系列模块](src/series/mod.rs)按已达成的档位接入[命中](src/series/hit.rs)、[动作与受击](src/series/actions.rs)、[怪物状态](src/series/targets.rs)和[特效](src/series/fx/player.rs)。持续增益与普通技能共用消息栏。计时、目标、层数和特效句柄均不写入角色文件。
-- [技能模块](src/skills/mod.rs)集中处理条件、防御、命中、机动、道具与武器效果。[武器相关结算](../../crates/equipment-newtype-core/src/loadout/weapon.rs)与配装预览、队友快照共用。新武器和风格如有独立蓄力、槽积累或强化计时，可读取 [SDK 的武器调整量](../../crates/mhgu-sdk/docs/equipment.md#私有配装参数)。
+- [技能模块](src/skills/mod.rs)集中处理条件、防御、命中、机动、道具与武器效果。[武器相关结算](../../crates/equipment-newtype-core/src/loadout/weapon.rs)与配装预览、队友快照共用。新武器和风格如有独立蓄力、槽积累、强化计时或炮击，可读取 [SDK 的武器与炮击调整量](../../crates/mhgu-sdk/docs/equipment.md#私有配装参数)。
 
 ## 离线回放
 
@@ -244,7 +246,7 @@ swift plugins/equipment-newtype/tests/render_panels.swift
 | [`branch`](tests/verify_world.py) | 碎光击剑的直接生产与破岩爆破大剑分支，核对跨行选择、缺前置武器、取消、扣料、原编号和穿戴状态 |
 | [`notices`、`condition`](tests/world_condition.py) | 无伤与精神抖擞的发动、耗耐宽限、结束与重新发动，同帧多条通知、重复刷新、超时和离场清理。对照原生加成，核对任务切换和换区 |
 | [`gauges`、`shots`](tests/verify_world.py)、[`defense`](tests/world_defense.py)、[`impact`](tests/world_impact.py)、[`movement`](tests/world_movement.py) | 体力上限与血条、受击与回复、弹与瓶、同帧不同猎人的破坏积蓄、耐力和动作 |
-| [`utility`](tests/world_utility.py)、[`sharing`](tests/world_sharing.py)、[`weapon`](tests/world_weapon.py) | 道具、采集和武器效果。两端按出发时的广域化和吹笛名人等级计算，对照 Classic、换装、断线与失效绑定 |
+| [`utility`](tests/world_utility.py)、[`sharing`](tests/world_sharing.py)、[`weapon`](tests/world_weapon.py) | 道具、采集和武器效果。两端按出发时的广域化、吹笛名人、集中与强化持续等级计算，对照 Classic、换装、断线与失效绑定 |
 | [`feedback`](tests/feedback_cases.py) | 执行 GU 系统音效分发和队列写入，核对手柄、鼠标、无效输入、退回原版、扣料失败和仅够生产一次时立即穿戴。实际音量与听感需在游戏中验证 |
 | [`mouse`](tests/mouse_cases.py) | 检查 NRO 弱导入，模拟完整和缺失接口。覆盖悬停、点击、滚轮、手柄优先、遮挡、扣费、原生返回和强制释放 |
 | [`status`](tests/status_scene.py) | 经任务开始菜单打开能力值，检查 Classic 的原生装备副本与 Newtype 的实时读数，确保展开、返回和重开时不会用原装备的旧猎人引用重算属性 |

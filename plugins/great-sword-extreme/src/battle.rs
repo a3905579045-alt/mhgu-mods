@@ -18,6 +18,7 @@ use mhgu_sdk::hunter::party::{self, HunterStates};
 use mhgu_sdk::weapon::controller::ExitReason;
 use mhgu_sdk::{
     combat::melee,
+    equipment_session::weapon_modifiers,
     motion::MotionFrame,
     weapon::style::{
         ActionRequest, Input, NATIVE_ACTION, PASS,
@@ -414,7 +415,7 @@ impl Battle {
                 self.charge_interval = match action::ChargeSkill::equipped(p) {
                     action::ChargeSkill::Focus => 16.,
                     action::ChargeSkill::Slow => 24.,
-                    action::ChargeSkill::Normal => 20.,
+                    action::ChargeSkill::Normal => weapon_modifiers(p).charge_time(20.),
                 };
             }
             self.poise = 0.;

@@ -162,6 +162,8 @@ def verify_peer(g, local, vtable, part, monster, status, collision, credit, set_
     enhanced_step_follow_up = capture(1)
     set_action(16, 0x8000 + 94)
     impact_bind = capture(1)
+    set_action(16, 0x8000 + 34)
+    impact_charge = capture(1)
     attraction_branches = []
     for follow in (61, 62, 71, 72):
         set_action(16, 0x8000 + follow)
@@ -483,13 +485,14 @@ def verify_peer(g, local, vtable, part, monster, status, collision, credit, set_
         # Independent replay; the previous scenario skipped the scene clock.
         for offset in (12320, 12504):
             g.run(0x1687A8, actor + offset)
-        receive(actor, packet)
-        assert g.half(actor + 9482) == 0x8000 + state
-        position(actor, snapshot)
-        frame(actor, 0.)
-        frame(actor, 60., ended=True)
-        frame(actor, contact)
-        assert g.half(actor + 12320 + 56) == power
+        with g.weapon_modifiers(local, charge=15, gain=20, duration=40):
+            receive(actor, packet)
+            assert g.half(actor + 9482) == 0x8000 + state
+            position(actor, snapshot)
+            frame(actor, 0.)
+            frame(actor, 60., ended=True)
+            frame(actor, contact)
+            assert g.half(actor + 12320 + 56) == power
 
     # Receiver-side sparks use the slower FZ interval and the actor's
     # weapon joint. The activation flash and larger pulses stay with the sender.
@@ -755,6 +758,23 @@ def verify_peer(g, local, vtable, part, monster, status, collision, credit, set_
     shock_contacts(g, collision)
     g.cpu.hook_del(g.traps.pop(g.originals[COLLISION_PASS]))
     g.cpu.mem_write(first + 4180, b"\0")
+
+    # Only the sender's Focus advances their cue. The receiver never
+    # selects a release action, even when playing 34 past overcharge.
+    for actor, equipped, threshold in ((first, local, 20), (second, second, 17)):
+        saved_delta = g.get(actor + 28)
+        with g.weapon_modifiers(equipped, charge=15):
+            receive(actor, impact_charge)
+            frame(actor, 0.)
+            frame(actor, 50.)
+            start = len(sounds)
+            g.cpu.mem_write(actor + 28, struct.pack("<f", 2.))
+            for i in range(36):
+                frame(actor, 52. + i)
+                cues = sum(row[:3] == (actor, "blade", 7) for row in sounds[start:])
+                assert cues == int(i >= threshold), (i, sounds[start:])
+            assert g.half(actor + 9482) == 0x8000 + 34
+        g.put(actor + 28, saved_delta)
 
     # The same spawn and peer slot survive in this fixture. A new hunt must
     # remove the old mark even though the local hunter has stock equipment.

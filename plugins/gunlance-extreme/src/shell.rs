@@ -1,7 +1,11 @@
 //! Use GU's ammunition storage and Wyvern Fire timer.
 use crate::{native, program, read, write};
 use alloc::vec::Vec;
-use mhgu_sdk::{hunter, weapon::style::action};
+use mhgu_sdk::{
+    equipment_session::{ordnance_modifiers, weapon_modifiers},
+    hunter,
+    weapon::style::action,
+};
 
 const AMMO: u32 = 11138;
 const MAX_AMMO: u32 = 11140;
@@ -63,22 +67,61 @@ pub unsafe fn ammo(actor: u32) -> u8 {
     unsafe { read(actor, AMMO) }
 }
 
-pub unsafe fn capacity(actor: u32) -> u8 {
+unsafe fn capacity(actor: u32) -> u8 {
     unsafe { read(actor, MAX_AMMO) }
 }
 
+// The SDK extends the controlled hunter's magazine. A peer can still have
+// GU's unmodified field 29 limit. Keep its native capacity and gear intact.
+unsafe fn peer_capacity(actor: u32, native: u8) -> u8 {
+    let extra = weapon_modifiers(actor).extra_shells;
+    if extra == 0 || native == 0 {
+        return native;
+    }
+    unsafe {
+        if native!(0x27c708, actor, 29) != u32::from(native)
+            || hunter::has_skill(actor, 137)
+            || hunter::has_skill(actor, 308)
+        {
+            return native;
+        }
+    }
+    native.saturating_add(extra)
+}
+
 pub unsafe fn sync_ammo(actor: u32, count: u8) {
-    unsafe { write(actor, AMMO, count.min(capacity(actor))) };
+    unsafe {
+        let native = capacity(actor);
+        let limit = if count > native {
+            peer_capacity(actor, native)
+        } else {
+            native
+        };
+        write(actor, AMMO, count.min(limit));
+    }
 }
 
 pub unsafe fn can_reload(actor: u32) -> bool {
     unsafe { ammo(actor) < capacity(actor) }
 }
 
-pub unsafe fn reload(actor: u32, full: bool) {
+pub unsafe fn reload(actor: u32, full: bool, controlled: bool) -> u8 {
     unsafe {
-        let add = if full { capacity(actor) } else { 1 };
-        native!(0x2ad4f4, actor, u32::from(add));
+        let before = ammo(actor);
+        let native = capacity(actor);
+        let limit = if controlled {
+            native
+        } else {
+            peer_capacity(actor, native)
+        };
+        let add = if full { limit } else { 1 };
+        if limit == native {
+            native!(0x2ad4f4, actor, u32::from(add));
+        } else {
+            // 2AD4F4 would clamp the peer back to its unextended magazine.
+            write(actor, AMMO, before.saturating_add(add).min(limit));
+        }
+        ammo(actor).saturating_sub(before)
     }
 }
 
@@ -108,13 +151,21 @@ pub(super) unsafe fn set_wyvern_cooldown(actor: u32, duration: f32) {
     unsafe {
         // 81206C9A truncates after each independent modifier.
         let mut ticks = (duration * 0.5) as u16;
-        if artillery_expert(actor) {
+        let expert = artillery_expert(actor);
+        let novice = hunter::has_skill(actor, 176);
+        if expert {
             ticks = (f32::from(ticks) * program::WYVERN_COOLDOWN_STRONG_REDUCTION) as u16;
         }
-        if hunter::has_skill(actor, 176) {
+        if novice {
             ticks = (f32::from(ticks) * program::WYVERN_COOLDOWN_WEAK_REDUCTION) as u16;
         }
-        write(actor, COOLDOWN, 2. * f32::from(ticks));
+        // AA Flare also replaces GU's timer here. Always start from the
+        // Frontier duration, never the already adjusted native remainder.
+        let mut cooldown = 2. * f32::from(ticks);
+        if !expert && !novice {
+            cooldown = ordnance_modifiers(actor).wyvern_cooldown(cooldown);
+        }
+        write(actor, COOLDOWN, cooldown);
     }
 }
 

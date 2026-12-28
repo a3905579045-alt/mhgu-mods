@@ -69,6 +69,13 @@ def number(word):
     return struct.unpack("<f", struct.pack("<I", word))[0]
 
 
+def weapon_params(g, actor):
+    service = find_service(g, b"mhgu::EquipmentProjectionV1", b"EPR1")
+    out = g.alloc(10)
+    g.run(g.get(service + 12), out, actor)
+    return struct.unpack("<H8B", g.cpu.mem_read(out, 10))
+
+
 class Hunt(Replay):
     grid_hooks = Replay.grid_hooks | HOOKS
     inline_hooks = Replay.inline_hooks | HOOKS
@@ -159,8 +166,7 @@ class Hunt(Replay):
         assert not any(self.skill(self.eq, skill) for skill in (89, 137, 152, 174))
 
     def params(self, actor=None):
-        self.run(self.get(self.service + 12), self.out, actor or self.actor)
-        return struct.unpack("<H8B", self.cpu.mem_read(self.out, 10))
+        return weapon_params(self, actor or self.actor)
 
     def protected(self):
         self.run(self.get(self.service + 16), self.out, self.actor)
@@ -582,8 +588,24 @@ def remote_melodies(image):
                 "armor_level": 1,
                 "sockets": {str(i + 1): "recovery_up" for i in range(recovery)},
             },
+            {
+                "id": 4,
+                "equipment": "weapon_test_arms",
+                "armor_level": 1,
+                "sockets": {
+                    "1": "focus",
+                    "2": "power_prolonger",
+                    "3": "focus" if level == 2 else "power_prolonger",
+                },
+            },
+            {
+                "id": 5,
+                "equipment": "weapon_test_waist",
+                "armor_level": 1,
+                "sockets": {str(i + 1): "artillery" for i in range(level)},
+            },
         ]
-        g.equip_file("iron_hh", extra=parts, armor={"head": 2, "chest": 3})
+        g.equip_file("iron_hh", extra=parts, armor={"head": 2, "chest": 3, "arms": 4, "waist": 5})
 
     def horn_route(peer):
         # Register netPlHornPowUp, then reuse this endpoint's synthetic route
@@ -681,12 +703,20 @@ def remote_melodies(image):
             eq = g.manager + 1500 + 1376 * slot
             assert g.get(g.manager + 28 + 4 * slot) == actor
             assert g.get(actor + 5060) == eq and g.get(eq + 1292) == actor
+            # Weapon controllers read their own departure profile even when
+            # the receiver is Classic or changed the lobby loadout mid-quest.
+            expected = ((0, 0, 0), (5, 5, 20), (10, 10, 10))[level]
+            assert weapon_params(g, actor)[1:4] == expected
+            assert g.ordnance_params(actor)[1::3] == (10 * level, 15 * level)
+            assert weapon_params(g, g.actor)[1:4] == ((5, 5, 20) if recovery else (0, 0, 0))
             check(slot, normal, 7200 + 720 * level, 10 + level)
             # GU's boosted duration wins. Its stronger heal still uses both bonuses.
             check(slot, boosted, 9000, 25 * (10 + level) // 10)
             if level == 2:
                 check(slot, away, 0, 0)
                 g.put(eq + 1292, 0)  # Stale Lv2 binding must fall back to GU.
+                assert weapon_params(g, actor) == (0,) * 9
+                assert g.ordnance_params(actor) == (0,) * 5
                 check(slot, normal, 7200, 10)
         print(
             f"Remote horn packets, frozen Classic/Lv1/Lv2 and Recovery Up Lv{recovery} passed"

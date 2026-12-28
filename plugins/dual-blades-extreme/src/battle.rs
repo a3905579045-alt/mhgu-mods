@@ -21,6 +21,7 @@ use mhgu_sdk::hunter::party::{self, HunterStates};
 use mhgu_sdk::weapon::controller::ExitReason;
 use mhgu_sdk::{
     combat::melee::{self, BLADE_CONTACT_OFFSETS},
+    equipment_session::weapon_modifiers,
     motion::MotionFrame,
     weapon::style::{
         ActionRequest, Input, NATIVE_ACTION, PASS,
@@ -113,6 +114,7 @@ fn single_attack_commands(buttons: u16, relative_yaw: u16) -> u32 {
 struct Demon {
     phase: u8,
     flame: u32,
+    flame_remainder: u8,
     hit: bool,
     polish: u32,
     contacts: [u32; 2],
@@ -122,7 +124,15 @@ static DEMONS: HunterStates<Demon> = HunterStates::new(Demon::default);
 
 fn add_flame(actor: u32, amount: u32) {
     DEMONS.with(actor, |d| {
-        d.flame = d.flame.saturating_add(amount).min(program::FLAME_MAX)
+        if d.flame == program::FLAME_MAX {
+            return;
+        }
+        // Timed and on-hit gains share one balance, independent of the 30 Hz clock.
+        let gain = weapon_modifiers(actor).gauge_gain_int(amount, &mut d.flame_remainder);
+        d.flame = d.flame.saturating_add(gain).min(program::FLAME_MAX);
+        if d.flame == program::FLAME_MAX {
+            d.flame_remainder = 0;
+        }
     });
 }
 
@@ -209,6 +219,7 @@ impl Battle {
             let previous = DEMONS.with(actor, |d| {
                 if phase < 2 {
                     d.flame = 0;
+                    d.flame_remainder = 0;
                 }
                 core::mem::replace(&mut d.phase, phase)
             });
@@ -521,7 +532,9 @@ impl Battle {
                     16 => {
                         self.effects.sharpen(actor);
                         sound::sharpen(actor);
-                        self.polish.activate(actor, 2. * f32::from(parameter));
+                        let duration = 2. * f32::from(parameter);
+                        self.polish
+                            .activate(actor, weapon_modifiers(actor).power_duration(duration));
                         self.effects.sharpen_glint(actor, true, 0.);
                         if !self.remote {
                             sound::PAD.play(actor, 0);

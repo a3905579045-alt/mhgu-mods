@@ -553,6 +553,7 @@ def replay():
                     (b"WeaponMeter", b"WMTR"),
                     (b"WeaponOffhand", b"WOFF"),
                     (b"StylePositionState", b"SPOS"),
+                    (b"StylePlaybackV1", b"SPB1"),
                 ):
                     bind = g.get(api_for(g, b"mhgu::" + name, magic))
                     g.cpu.hook_add(
@@ -603,14 +604,14 @@ def replay():
     g.stub(g.originals[CHANGE_ACTION], change)
     g.cpu.hook_del(g.traps.pop(0x53A06C))
 
-    def play(_, layer, request, flags):
+    def play(owner, layer, request, flags):
         motions.append(request)
-        g.put(actor + 1204, request & 0xFFFF)
-        g.put(actor + 1268, g.cpu.reg_read(UC_ARM_REG_S0))
+        g.put(owner + 1204, request & 0xFFFF)
+        g.put(owner + 1268, g.cpu.reg_read(UC_ARM_REG_S0))
         start = g.cpu.reg_read(UC_ARM_REG_S1)
-        g.put(actor + 1276, start)
-        g.put(actor + 1280, start)
-        g.cpu.mem_write(actor + 1206, bytes(1))
+        g.put(owner + 1276, start)
+        g.put(owner + 1280, start)
+        g.cpu.mem_write(owner + 1206, bytes(1))
         return 1
 
     g.stub(0x53A06C, play)
@@ -823,6 +824,22 @@ def replay():
     assert sprite(5) is None and charge() == 540
     dispatch_time(1)
     assert sprite(5) == 167 and sprite(3) == 138
+
+    # A 1:99 hitzone ratio gives one point after both source truncations.
+    # Only EX gets the fifth hit's extra point. C remains 528 + 9 + 48.
+    with g.weapon_modifiers(actor, gain=20):
+        g.cpu.mem_write(contact + 11, bytes([1, 35, 45, 99]))
+        for expected in (541, 542, 543, 544, 546, 547, 548, 549, 550):
+            g.run(callbacks["on_part"], actor, contact)
+            assert charge() == expected
+        g.cpu.mem_write(contact + 11, bytes([60, 35, 45, 60]))
+        g.run(callbacks["on_part"], actor, contact)
+        assert charge() == 622 and g.cpu.mem_read(meter + 8, 1)[0] == 23
+        g.cpu.mem_write(contact + 46, b"\0")
+        g.run(callbacks["on_part"], actor, contact)
+        assert charge() == 622
+        g.cpu.mem_write(contact + 46, b"\1")
+
     def evade_bonus():
         return bool(g.run(g.get(callbacks[b"StylePositionState"]), actor) & 0x100)
 
@@ -841,8 +858,17 @@ def replay():
     pad.poll(r | 0x10)
     pad.dispatch()
     assert changes[-1] == (16, 0x8000 + 77), changes
-    verify_evade(g, actor, callbacks["attack_pass"], evasion, charge, evade_bonus,
-                 serial=126, boosts=True, retire_first=True)
+    before = charge()
+    with g.weapon_modifiers(actor, gain=20, duration=40):
+        verify_evade(g, actor, callbacks["attack_pass"], evasion, charge, evade_bonus,
+                     serial=126, boosts=True, retire_first=True)
+    assert charge() == before + 180
+    set_action(1, 0)
+    pad.poll(0)
+    dispatch_time(1259)
+    assert evade_bonus()
+    dispatch_time(1)
+    assert not evade_bonus()
     # A locally controlled Rathian in slot zero. Twenty SDT 100:36 hits
     # contribute 400 points to GU stagger part zero.
     monster = g.alloc(48000)
@@ -941,6 +967,18 @@ def replay():
     assert sprite(2) == 135  # The HUD begins to empty on the following tick.
     dispatch_time(2)
     assert sprite(2) == 134 and sprite(4) == 164
+
+    # Resonance filled EX, discarding the previous 0.8. Pay a full cell,
+    # then the next 1.2 gain must still leave just one spendable point.
+    with g.weapon_modifiers(actor, gain=20):
+        pad.poll(r | 0x10)
+        pad.dispatch()
+        assert charge() == 2000
+        g.cpu.mem_write(contact + 11, bytes([1, 35, 45, 99]))
+        local_hit(36)
+        assert charge() == 2001
+        g.cpu.mem_write(contact + 11, bytes([60, 35, 45, 60]))
+
     def dance_hud(tier):
         if tier is None:
             set_action(1, 0)
@@ -965,7 +1003,29 @@ def replay():
     pad.poll(0)
     dispatch_time(2)
     assert sprite(11) is None
-    verify_network(g, actor, monster, elapsed, damage)
+    dispatch_time(10000)  # Expire all earlier local detonations.
+    assert not g.get(meter + 20)
+    with g.weapon_modifiers(actor, charge=15, gain=20, duration=40):
+        verify_network(g, actor, monster, elapsed, damage)
+        # The receiver's Focus must not accelerate the sender's charge.
+        peer = g.get(manager + 32)
+        g.put(peer + 240, g.alloc(128))
+        g.cpu.mem_write(peer + 9478, struct.pack("<H2xH", 16, 0x8000 | 46))
+        g.run(g.get(callbacks[b"StylePlaybackV1"]), peer, 46)
+        assert g.half(peer + 1204) == 1416 and g.get(peer + 5296) == 0x3f800000
+    with g.weapon_modifiers(peer, charge=15):
+        g.cpu.mem_write(peer + 5, b"\0")
+        g.run(g.get(callbacks[b"StylePlaybackV1"]), peer, 46)
+        assert math.isclose(struct.unpack("<f", g.cpu.mem_read(peer + 5296, 4))[0],
+                            1 / .85, rel_tol=1e-6)
+    # Two distinct single-part arms grant the local hunter 2 * 840 frames.
+    # Duplicate packets and control migration must not grant another duration.
+    dispatch_time(840)
+    assert g.cpu.mem_read(meter + 16, 1)[0] == 50 and charge() == 2500
+    dispatch_time(838)
+    assert g.get(meter + 20)
+    dispatch_time(2)
+    assert not g.get(meter + 20)
     verify_guard_points(g, actor, pad, set_action, clock, callbacks[b"GuardStanceV2"])
     verify_contact_stop(g, callbacks["hitstop"])
     tick = g.style_update(callbacks[b"descriptor"])
@@ -1734,6 +1794,24 @@ def verify_combat_inputs(g, actor, pad, set_action, clock, charge, motions, arch
         buttons(0, 16)
         assert strikes, (change, motions[-1])
         assert all(s[1] == reach and s[3][-1] == stop for s in strikes), strikes
+
+    # GU 28E538 resets the action rate on each transition. A second clip
+    # within the same charge must set the same rate, never multiply again.
+    def rate():
+        return struct.unpack("<f", g.cpu.mem_read(actor + 5296, 4))[0]
+
+    stub(0x2864C4, lambda owner, ident, *_: int(skill == ident))
+    for skill, cut, expected in ((0, 0, 1.), (152, 15, 1.25), (153, 15, 5/6), (0, 15, 1/.85)):
+        with g.weapon_modifiers(actor, charge=cut):
+            for action in (46, 59, 87, 91, 92, 93, 94, 140, 129, 14):
+                g.put(actor + 5296, 0x3f800000)
+                private(action, x)
+                assert math.isclose(rate(), 1. if action in (129, 14) else expected, rel_tol=1e-6)
+                if action == 91:
+                    buttons(x, 12)
+                    assert motions[-1] == 0x10000 | 1403
+                    assert math.isclose(rate(), expected, rel_tol=1e-6)
+    stub(0x2864C4, lambda *_: 0)
 
     # Hold throughout the charge, then add R after the last threshold. Run
     # two dispatcher samples per input poll as well as the physical release.

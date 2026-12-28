@@ -55,7 +55,7 @@ unsafe fn perform(manager: u32, first: u32, second: u32, area: u32, slot: i32) -
         local(|m| m.weapon.melody)
     } else if (0..4).contains(&slot) && manager != 0 {
         let source = unsafe { crate::gu::read::<u32>(manager, 28 + 4 * slot as u32) };
-        crate::weapon::profile::public::support(source).map(|p| p.melody)
+        crate::weapon::profile::public::support(source).map(|p| p.weapon.melody)
     } else {
         None
     };

@@ -17,6 +17,7 @@ pub(crate) fn health(s: &Snapshot) -> u16 {
 pub(crate) fn project(s: &Snapshot) -> Modifiers {
     let mut out = Modifiers {
         health: health(s),
+        weapon: weapon::params(|id| s.level(id)),
         sharpness: if s.weapon.sharpness.is_some() {
             s.sharpness_bonus() - s.native_sharpness()
         } else {
@@ -35,7 +36,6 @@ pub(crate) fn project(s: &Snapshot) -> Modifiers {
     impact::project(s, &mut out);
     movement::project(s, &mut out);
     utility::project(s, &mut out);
-    weapon::project(s, &mut out);
     crate::series::project(s, &mut out);
     out
 }
@@ -45,7 +45,8 @@ pub(crate) fn support(outfit: &EquipmentSnapshot) -> Support {
     let level = |id: &str| outfit.skills.get(id).copied().unwrap_or(0);
     Support {
         items: utility::sharing(level("wide_range"), level("mushroomancer")),
-        melody: weapon::melody(level("horn_maestro")),
+        weapon: weapon::params(level),
+        ordnance: impact::ordnance(level),
         ..Support::default()
     }
 }

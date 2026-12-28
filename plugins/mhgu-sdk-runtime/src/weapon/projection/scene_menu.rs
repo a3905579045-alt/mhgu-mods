@@ -103,6 +103,8 @@ extern "C" fn weapon_name(kind: u16) -> *const core::ffi::c_char {
 }
 
 pub(crate) fn publish_menus() {
+    static ORDNANCE: extern "C" fn(u32) -> mhgu_sdk::equipment::modifiers::impact::Ordnance =
+        super::modifiers::ordnance_modifiers;
     static SERVICE: api::MenuService = api::MenuService {
         enable,
         balance: trade::balance,
@@ -119,6 +121,7 @@ pub(crate) fn publish_menus() {
     unsafe {
         api::publish_menus(&SERVICE);
         api::publish_projection(&super::PROJECTION);
+        api::publish_ordnance(&ORDNANCE);
     }
 }
 

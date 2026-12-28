@@ -2,33 +2,29 @@
 //! adjustment sites below are on the fall-through path of those checks.
 use super::{inline, params};
 use crate::gu::read;
-use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
+use core::sync::atomic::{AtomicU8, Ordering::Relaxed};
 
 // One active hunter, one equipped gauge. Carry fractions across small gains
 // (notably passive switch-axe recovery) without ever writing a fractional
 // value to GU's integer gauge. Drop overflow at the cap and on rebind.
-static REMAINDER: AtomicU32 = AtomicU32::new(0);
+static REMAINDER: AtomicU8 = AtomicU8::new(0);
 
 pub(super) fn reset() {
     REMAINDER.store(0, Relaxed);
 }
 
 fn gain(actor: u32, amount: u32, offset: u32) -> u32 {
-    let pct = params(actor).map_or(0, |p| p.gauge_gain_pct);
-    if pct == 0 || amount == 0 || amount > 100 {
+    let p = params(actor).unwrap_or_default();
+    if p.gauge_gain_pct == 0 || amount == 0 || amount > 100 {
         return amount;
     }
-    let hundredths = amount * u32::from(pct) + REMAINDER.load(Relaxed);
-    let added = amount + hundredths / 100;
+    let mut remainder = REMAINDER.load(Relaxed);
+    let added = p.gauge_gain_int(amount, &mut remainder);
     let current = unsafe { read::<u32>(actor, offset) };
-    REMAINDER.store(
-        if current.saturating_add(added) >= 100 {
-            0
-        } else {
-            hundredths % 100
-        },
-        Relaxed,
-    );
+    if current.saturating_add(added) >= 100 {
+        remainder = 0;
+    }
+    REMAINDER.store(remainder, Relaxed);
     added
 }
 
@@ -47,21 +43,14 @@ fn slash(actor: u32, bits: u32) -> u32 {
     }
 }
 
-fn time_percent(actor: u32) -> u32 {
-    100 - u32::from(params(actor).map_or(0, |p| p.charge_time_reduction_pct.min(99)))
-}
-
 fn duration(actor: u32, bits: u32) -> u32 {
-    match time_percent(actor) {
-        100 => bits,
-        pct => (f32::from_bits(bits) * (pct as f32 / 100.)).to_bits(),
-    }
+    params(actor).map_or(bits, |p| p.charge_time(f32::from_bits(bits)).to_bits())
 }
 
 fn elapsed(actor: u32, ticks: u32) -> u32 {
-    match time_percent(actor) {
-        100 => ticks,
-        pct => ticks.saturating_mul(100) / pct,
+    match params(actor).map_or(0, |p| p.charge_time_reduction_pct) {
+        0 => ticks,
+        pct => ticks.saturating_mul(100) / u32::from(100 - pct.min(99)),
     }
 }
 

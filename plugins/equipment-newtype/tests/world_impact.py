@@ -495,6 +495,11 @@ def check_ordnance(g):
     g.stub(0x4A2ED0, lambda *_: g.cpu.reg_write(arm.UC_ARM_REG_S0, bits(1)))
     for owner in (g.actor, g.other):
         expected = artillery if owner == g.actor else 100
+        bonus = expected - 100
+        assert g.ordnance_params(owner) == (
+            siege - 100 if owner == g.actor else 0, bonus, bonus, bonus,
+            (0, 15, 30, 50)[g.level] if owner == g.actor else 0,
+        )
         for function, kind, category in (
             (0x462DA8, 0, 28),
             (0x466C54, 0, 31),
@@ -553,6 +558,7 @@ def check_native(image):
 def verify(image):
     stock = Replay(image, ["sdk"], fixtures=False)
     assert not (HOOKS | INLINE).intersection(stock.hooks)
+    assert stock.ordnance_params(stock.actor) == (0,) * 5
     check_native(image)
     print("Impact SDK alone and native-only equipment passed")
     for level in range(4):
@@ -566,6 +572,7 @@ def verify(image):
         # Release the quest binding and return to Classic with the same actor.
         g.run(0x27A858, g.actor)
         g.put(g.actor + 5060, g.classic)
+        assert g.ordnance_params(g.actor) == (0,) * 5
         assert g.strike(crit=100, jump=True, stun=50, exhaust=50) == (125, 50, 50)
         print(
             f"Impact Lv{level}: contacts, break, threat, shots, ordnance passed ({order})"

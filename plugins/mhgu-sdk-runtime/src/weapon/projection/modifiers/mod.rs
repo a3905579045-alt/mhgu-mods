@@ -3,7 +3,9 @@
 use super::{in_battle, inventory, private_weapon, public};
 use crate::gu::read;
 use core::sync::atomic::{AtomicBool, AtomicU8, Ordering::Relaxed};
-use mhgu_sdk::equipment::modifiers::{Active, Modifiers, Support};
+use mhgu_sdk::equipment::modifiers::{
+    Active, Modifiers, Support, impact::Ordnance, weapon::Params,
+};
 
 mod condition;
 pub(super) use condition::temporary_skills;
@@ -89,7 +91,7 @@ pub(in crate::weapon) fn enable_support(slot: usize, p: &Support) {
     if p.items.native_skill != 0 {
         utility::install_sharing(base);
     }
-    if p.melody != Default::default() {
+    if p.weapon.melody != Default::default() {
         weapon::install_melody(base);
     }
     if p.preparation {
@@ -320,8 +322,14 @@ pub(super) extern "C" fn active(actor: u32) -> Active {
     }
 }
 
-pub(super) extern "C" fn weapon_modifiers(
-    actor: u32,
-) -> mhgu_sdk::equipment::modifiers::weapon::Params {
-    with_actor(actor, |m| m.weapon).unwrap_or_default()
+pub(super) extern "C" fn weapon_modifiers(actor: u32) -> Params {
+    with_actor(actor, |m| m.weapon)
+        .or_else(|| public::support(actor).map(|p| p.weapon))
+        .unwrap_or_default()
+}
+
+pub(super) extern "C" fn ordnance_modifiers(actor: u32) -> Ordnance {
+    with_actor(actor, |m| m.impact.ordnance)
+        .or_else(|| public::support(actor).map(|p| p.ordnance))
+        .unwrap_or_default()
 }

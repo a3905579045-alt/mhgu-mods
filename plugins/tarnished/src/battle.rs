@@ -8,6 +8,7 @@ use crate::{
 };
 use mhgu_sdk::{
     combat::collision::hurt::HurtScene,
+    equipment_session::weapon_modifiers,
     hunter::{
         Hunter,
         party::{self, HunterStates, Role},
@@ -37,6 +38,7 @@ struct Playback {
     take: u8,
     previous: f32,
     elapsed: f32,
+    charge_rate: f32,
     queued: Option<Branch>,
     pull: Option<PullStep>,
 }
@@ -52,25 +54,32 @@ struct State {
 static STATES: HunterStates<State> = HunterStates::new(State::default);
 
 impl State {
-    fn stop(&mut self, actor: u32) {
-        if let Some(play) = self.playing.take() {
-            self.take = play.take;
-            unsafe {
-                play.blades.cancel(actor);
-                media::stop(play.index);
+    fn cancel(&mut self, actor: u32) -> Option<usize> {
+        let play = self.playing.take()?;
+        self.take = play.take;
+        unsafe {
+            // GU resets the rate on action change, but suspension can precede it.
+            if play.charge_rate > 1.
+                && action::current(actor) == (action::GROUP, action::slot(play.id))
+            {
+                action::set_motion_rate(actor, 1.);
             }
+            play.blades.cancel(actor);
+        }
+        Some(play.index)
+    }
+
+    fn stop(&mut self, actor: u32) {
+        if let Some(index) = self.cancel(actor) {
+            unsafe { media::stop(index) };
         }
     }
 
     fn select(&mut self, actor: u32, binding: Binding) -> bool {
         let replaced = self.weapon != 0 && self.weapon != binding.weapon;
         if replaced {
-            if let Some(play) = self.playing.take() {
-                self.take = play.take;
-                unsafe {
-                    play.blades.cancel(actor);
-                    media::stop_all(play.index);
-                }
+            if let Some(index) = self.cancel(actor) {
+                unsafe { media::stop_all(index) };
             }
             self.pad = Pad::default();
         }
@@ -272,6 +281,11 @@ unsafe fn start(
         if controlled && m.cost != 0 {
             movement::spend_stamina(actor, f32::from(m.cost), 0.);
         }
+        let charge_rate = binding
+            .set
+            .graph
+            .charge_for(m.slot)
+            .map_or(1., |_| weapon_modifiers(actor).charge_rate(1.));
         Some(Playback {
             index,
             id: m.slot,
@@ -280,6 +294,7 @@ unsafe fn start(
             take,
             previous: -1.,
             elapsed: 0.,
+            charge_rate,
             queued: None,
             pull: None,
         })
@@ -315,6 +330,25 @@ unsafe fn advance(
         return false;
     }
     let now = sample.frame;
+    let graph = &binding.set.graph;
+    if play.charge_rate > 1.
+        && sample.blend <= 0.
+        && let Some(charge) = graph.charge_for(m.slot)
+    {
+        // GU 951A80 advances from the next playhead. At the boundary only
+        // accelerate the remaining wind-up, then play the swing at unit rate.
+        let left = f32::from(charge.full) - sample.next.max(now);
+        let step = character.scene_frames();
+        let rate = if left <= 0. {
+            play.charge_rate = 1.;
+            1.
+        } else if left < step * play.charge_rate {
+            1. + (left - left / play.charge_rate) / step
+        } else {
+            play.charge_rate
+        };
+        unsafe { action::set_motion_rate(actor, rate) };
+    }
     for &(time, cue) in m.timeline.cues {
         let frame = f32::from(time);
         if play.previous < frame && now >= frame {
@@ -334,7 +368,6 @@ unsafe fn advance(
         return true;
     };
     play.elapsed += character.scene_frames();
-    let graph = &binding.set.graph;
     if let Some(release) = graph.release(m.slot, now, pad.holding_a()) {
         // Only the owner resolves release. Send the ordinary attack as an
         // action change so peers follow the same branch without reading A.

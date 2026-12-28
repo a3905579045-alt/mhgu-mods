@@ -1,6 +1,6 @@
 //! Optional equipment management page, character file and private cEquip projection.
 //! Register on the game thread via scene::when_ready. All borrowed buffers are call-scoped.
-use crate::equipment::modifiers::{Active, Modifiers, Support, weapon};
+use crate::equipment::modifiers::{Active, Modifiers, Support, impact::Ordnance, weapon};
 use crate::service;
 use crate::weapon::{native::NativeWeaponLevel, trade::Recipe};
 use alloc::{string::String, vec::Vec};
@@ -231,6 +231,8 @@ impl PeerEquipment {
     }
 }
 
+type SupportFn = unsafe extern "C" fn(data: *const u8, len: u32, slot: u32) -> Support;
+
 /// Optional public details for the GU roster. The format belongs to the provider.
 /// All callbacks run on the game thread. The snapshot sink must be used synchronously
 /// at most once. Both inspector pointers are valid for the call, or null on close.
@@ -247,15 +249,37 @@ pub struct Profile {
     ) -> bool,
     /// Decode a remote source's support effects on departure. The bytes are
     /// borrowed for this call only. Invalid profiles return the zero value.
-    pub support: Option<unsafe extern "C" fn(data: *const u8, len: u32, slot: u32) -> Support>,
+    pub support: Option<SupportFn>,
 }
 
 /// Size-delimited tail of the existing registration. No change to the V3 function table.
 #[doc(hidden)]
 #[repr(C)]
 pub struct OnlineListener {
-    pub listener: Listener,
-    pub profile: Profile,
+    listener: Listener,
+    profile: Profile,
+    // Support now returns all weapon parameters. A distinct, size-gated
+    // callback slot prevents writing a larger result into an older caller.
+    support: Option<SupportFn>,
+}
+
+impl OnlineListener {
+    /// # Safety
+    /// The registration must be readable for the byte count in its header.
+    pub unsafe fn profile(listener: *const Listener) -> Option<Profile> {
+        let size = unsafe { (*listener).size } as usize;
+        if size < core::mem::offset_of!(Self, support) {
+            return None;
+        }
+        let registration = listener.cast::<Self>();
+        let mut profile = unsafe { (*registration).profile };
+        profile.support = if size >= size_of::<Self>() {
+            unsafe { (*registration).support }
+        } else {
+            None
+        };
+        Some(profile)
+    }
 }
 
 #[doc(hidden)]
@@ -431,12 +455,16 @@ pub fn register(listener: &Listener, prefix: &CStr, extension: &CStr) -> bool {
 /// Opt in to online personal equipment and a single optional roster view.
 pub fn register_online(
     mut listener: Listener,
-    profile: Profile,
+    mut profile: Profile,
     prefix: &CStr,
     extension: &CStr,
 ) -> bool {
     listener.size = size_of::<OnlineListener>() as u32;
-    let registration = OnlineListener { listener, profile };
+    let registration = OnlineListener {
+        listener,
+        support: profile.support.take(),
+        profile,
+    };
     host().is_some_and(|s| unsafe {
         (s.register)(
             core::ptr::addr_of!(registration).cast(),
@@ -612,11 +640,32 @@ pub fn project_with(loadout: &Loadout, extra_style: u16, modifiers: &Modifiers) 
     }
 }
 
-/// For custom controllers implementing their own gauges and timers. Read at
-/// the point of use. GU's native calculations already include these adjustments.
+/// For self-managed gauges and timers. Remote playback reads only the matching
+/// hunter's frozen departure profile. GU's native calculations already include
+/// local adjustments.
 pub fn weapon_modifiers(actor: u32) -> weapon::Params {
     unsafe { PROJECTION.find_on_game_thread() }
         .map(|s| (s.weapon_modifiers)(actor))
+        .unwrap_or_default()
+}
+
+// EquipmentProjectionV1 has a fixed table and returns weapon::Params by value.
+// Keep independently resolved explosions optional without changing either ABI.
+const ORDNANCE: service::Endpoint<extern "C" fn(u32) -> Ordnance> =
+    service::Endpoint::new(c"mhgu::EquipmentOrdnanceV1", *b"EOR1");
+
+/// # Safety
+/// Publish the resident query once on the GU startup thread.
+#[doc(hidden)]
+pub unsafe fn publish_ordnance(query: &'static extern "C" fn(u32) -> Ordnance) -> bool {
+    unsafe { ORDNANCE.publish(query) }
+}
+
+/// For controllers resolving their own shelling or explosions. GU already
+/// adjusts native projectiles and the native Wyvern's Fire timer.
+pub fn ordnance_modifiers(actor: u32) -> Ordnance {
+    unsafe { ORDNANCE.find_on_game_thread() }
+        .map(|query| query(actor))
         .unwrap_or_default()
 }
 

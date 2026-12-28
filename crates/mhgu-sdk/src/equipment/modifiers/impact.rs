@@ -24,15 +24,28 @@ pub struct Params {
     pub power_shot: u8,
     pub arc_shot: u8,
     pub internal_ammo: u8,
-    /// Separate GU projectile or explosion stages, in percent.
+    pub ordnance: Ordnance,
+    /// Optional local weapon policy. Called on the game thread without a binding lock.
+    pub on_hit: Option<HitFn>,
+}
+
+/// Separate GU projectile or explosion stages, in percent. Kept together so
+/// controllers can read the same numbers without borrowing the hit callback.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Ordnance {
     pub siege: u8,
     pub shelling: u8,
     pub impact_phial: u8,
     pub crag_explosion: u8,
     /// Reduction in the newly started Wyvern's Fire cooldown, in percent.
     pub wyvern_cooldown_cut: u8,
-    /// Optional local weapon policy. Called on the game thread without a binding lock.
-    pub on_hit: Option<HitFn>,
+}
+
+impl Ordnance {
+    pub fn wyvern_cooldown(self, base: f32) -> f32 {
+        base * (f32::from(100u8.saturating_sub(self.wyvern_cooldown_cut)) / 100.)
+    }
 }
 
 /// Addresses and borrows are valid only during this call. Use `spawn` across frames.

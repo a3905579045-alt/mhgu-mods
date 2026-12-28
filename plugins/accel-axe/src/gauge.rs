@@ -2,6 +2,7 @@
 //! Author / Credit: knivesphere (Bilibili / B站ID: knivesphere)
 use mhgu_sdk::{
     combat::{collision::hurt::MonsterSpawn, melee::StrikePower},
+    equipment_session::weapon_modifiers,
     hunter::{
         self,
         party::{self, HunterStates, Role},
@@ -200,18 +201,20 @@ pub fn tick(actor: u32, raw_dt: f32, pause_fuel_regen: bool) {
             return;
         }
 
-        // Fuel passive regen (+2.0/s unconditionally except during Jet Dash)
+        let modifiers = weapon_modifiers(actor);
         if !pause_fuel_regen && g.fuel < FUEL_MAX {
-            g.fuel = (g.fuel + raw_dt * FUEL_REGEN_PER_FRAME).min(FUEL_MAX);
+            let regen = modifiers.gauge_gain(raw_dt * FUEL_REGEN_PER_FRAME);
+            g.fuel = (g.fuel + regen).min(FUEL_MAX);
         }
 
         // Accel Gauge decay rules
         if g.full_accel {
-            // Longsword-style 6s grace pause when bar is freshly maxed/activated; then -1.6/s decay!
+            // Both the grace period and the drain belong to Full Accel.
+            let elapsed = raw_dt / modifiers.power_duration(1.);
             if g.full_grace_frames > 0.0 {
-                g.full_grace_frames = (g.full_grace_frames - raw_dt).max(0.0);
+                g.full_grace_frames = (g.full_grace_frames - elapsed).max(0.0);
             } else {
-                g.accel = (g.accel - raw_dt * ACCEL_DECAY_FA_PER_FRAME).max(0.0);
+                g.accel = (g.accel - elapsed * ACCEL_DECAY_FA_PER_FRAME).max(0.0);
                 if g.accel <= 0.001 {
                     g.accel = 0.0;
                     g.full_accel = false;
@@ -249,15 +252,17 @@ pub extern "C" fn on_hit(
             g.accel = ACCEL_MAX;
             return;
         }
-        let prof = g.hit_profile;
-        if prof.fuel_per_hit > 0.0 {
-            g.fuel = (g.fuel + prof.fuel_per_hit).min(FUEL_MAX);
+        let modifiers = weapon_modifiers(actor);
+        let fuel = modifiers.gauge_gain(g.hit_profile.fuel_per_hit);
+        let accel = modifiers.gauge_gain(g.hit_profile.accel_per_hit);
+        if fuel > 0.0 {
+            g.fuel = (g.fuel + fuel).min(FUEL_MAX);
         }
-        if prof.accel_per_hit > 0.0 {
+        if accel > 0.0 {
             let prev = g.accel;
             if g.full_accel {
                 // Full Accel: 2.0x accel recovery; hitting 100.0 grants the 6s full-bar grace lock!
-                g.accel = (g.accel + prof.accel_per_hit * 2.0).min(ACCEL_MAX);
+                g.accel = (g.accel + accel * 2.0).min(ACCEL_MAX);
                 if g.accel >= 99.5 {
                     g.accel = ACCEL_MAX;
                     if prev < 99.5 {
@@ -265,7 +270,7 @@ pub extern "C" fn on_hit(
                     }
                 }
             } else {
-                g.accel = (g.accel + prof.accel_per_hit).min(ACCEL_MAX);
+                g.accel = (g.accel + accel).min(ACCEL_MAX);
                 if g.accel >= 99.5 {
                     g.accel = ACCEL_MAX;
                 }

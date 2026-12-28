@@ -4,6 +4,7 @@ import os
 import shutil
 import struct
 import subprocess
+from contextlib import contextmanager
 from pathlib import Path
 
 from unicorn import (
@@ -174,6 +175,34 @@ class Game:
         update = self.get(controls)
         self.controller_exits[update] = self.get(controls + 4)
         return update
+
+    @contextmanager
+    def weapon_modifiers(self, actor, *, charge=0, gain=0, duration=0, shells=0, phials=0,
+                         shelling=0, cooldown=0):
+        """Supply one hunter's weapon and ordnance adjustments to a packaged controller."""
+        from verify_equipment_registry import find_service
+
+        replaced = []
+        def replace(slot, params):
+            def query(out, hunter, *_):
+                self.cpu.mem_write(out, params if hunter == actor else bytes(len(params)))
+
+            stub = self.alloc(4)
+            replaced.append((slot, self.get(slot), stub))
+            self.stub(stub, query)
+            self.put(slot, stub)
+
+        try:
+            replace(find_service(self, b"mhgu::EquipmentProjectionV1", b"EPR1") + 12,
+                    struct.pack("<H8B", 0, charge, gain, duration, 0, shells, phials, 0, 0))
+            if shelling or cooldown:
+                replace(find_service(self, b"mhgu::EquipmentOrdnanceV1", b"EOR1"),
+                        bytes([0, shelling, 0, 0, cooldown]))
+            yield
+        finally:
+            for slot, original, stub in replaced:
+                self.put(slot, original)
+                self.cpu.hook_del(self.traps.pop(stub))
 
     def observe_controller(self, controls, callback):
         """Count SDK dispatches, not internal calls between controller methods."""

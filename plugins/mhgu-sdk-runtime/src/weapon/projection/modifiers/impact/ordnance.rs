@@ -30,16 +30,16 @@ extern "C" fn ordnance_rate(link: u32, rate: &mut f32, projectile: u32, hunter: 
     let owner = || unsafe { gu!(0x4a1b6c, projectile) };
     let bonus = match caller {
         // Ballista (Plcom_008) and cannon (Plcom_011). No Dragonator.
-        0x462ec0 | 0x466e18 => params(owner()).map(|p| p.siege),
+        0x462ec0 | 0x466e18 => params(owner()).map(|p| p.ordnance.siege),
         // Gunlance shells including Wyvern's Fire. The fire attribute
         // stays in GU's independent +5112 field.
-        0x4764b8 => params(owner()).map(|p| p.shelling),
+        0x4764b8 => params(owner()).map(|p| p.ordnance.shelling),
         // Element phials use 11E00C8 instead of 11E01A0.
-        0x11e0284 => params(hunter).map(|p| p.impact_phial),
+        0x11e0284 => params(hunter).map(|p| p.ordnance.impact_phial),
         // 4718CC is the explosion. Exclude the other GU artillery rounds
         // (internal cannon and chained blasts) as well as the initial bullet.
         0x471988 if matches!(unsafe { gu!(0x4a1b50, projectile) }, 9..=11) => {
-            params(owner()).map(|p| p.crag_explosion)
+            params(owner()).map(|p| p.ordnance.crag_explosion)
         }
         _ => None,
     };
@@ -65,13 +65,12 @@ unsafe extern "C" fn cooldown() {
 
 extern "C" fn wyvern_timer(actor: u32) -> u32 {
     if let Some(p) = params(actor)
-        && p.wyvern_cooldown_cut != 0
+        && p.ordnance.wyvern_cooldown_cut != 0
     {
-        let remaining = 100u8.saturating_sub(p.wyvern_cooldown_cut);
         unsafe {
             let ticks = read::<f32>(actor, 13096);
             if ticks > 0. && ticks.is_finite() {
-                set(actor, 13096, ticks * (f32::from(remaining) / 100.));
+                set(actor, 13096, p.ordnance.wyvern_cooldown(ticks));
             }
         }
     }

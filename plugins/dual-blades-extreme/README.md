@@ -24,6 +24,8 @@
 
 任务中，双剑槽上方的四枚短刃从左到右点亮，每枚对应一层生效中的刃打加成。下方的火焰槽在真／极鬼人解放中随时间和命中蓄积，真鬼人转极鬼人时继承进度。满槽后火焰变亮，后续斩击获得强化。退出解放时火焰槽清零。
 
+Newtype 的**集中**提高火焰槽的自然积累和命中收益，满级时每 5 个边境逻辑刻积累 6 点，每次刀身命中积累 72 点。**强化持续**延长刃打的防弹刀计时，站定刃打从 4 秒延至满级的 5.6 秒。离开连段仍清除攻击加成层数。鬼人阶段切换、耐力与体力消耗、饿狼和狩技槽按原规则处理。
+
 兽魂附身【饿狼】生效时，极型斩击的左、右手分别在命中后触发 GU 的延迟追击。极之型双剑的每次追击首次命中怪物时回复 1 点体力，左右手独立结算。持续时间、追击倍率和二次判定沿用原版。饿狼结束后，新挥出的刀恢复普通判定。
 
 真／极鬼人回避斩期间暂停自然回复耐力，连续回避时两段之间也不会回耐。回避距离 UP 按动作分别增加前、后、左右回避斩的位移。
@@ -77,6 +79,7 @@
 
 ```sh
 python3 plugins/dual-blades-extreme/package.py "$MHFZ_DAT" "$MHGU_ROMFS"
+python3 plugins/dual-blades-extreme/tests/verify_modifiers.py
 python3 plugins/mhgu-sdk-runtime/tests/verify_deflection.py
 python3 plugins/mhgu-sdk-runtime/tests/verify_gs_db_multiplayer.py
 ```

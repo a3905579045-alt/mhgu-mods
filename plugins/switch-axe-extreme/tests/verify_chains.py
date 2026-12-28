@@ -1,18 +1,14 @@
 """Mash w08 attacks through GU's mapped input and the shipped LMT loop clocks."""
 import math
 import struct
-import subprocess
 from unicorn import arm_const as arm
 from verify_style import BLOCK, COMMAND_UPDATE, DISPATCH, WEAPON_DISPATCH
 import hit_lifecycle as hits_api
-from verify_branches import Frontier
+from verify_branches import Frontier, hud_address
 
 
 def replay(g, root, actor, form, weapon, set_action, defer_transition):
-    elf = root / "target/armv7a-none-eabi/release/libswitch_axe_extreme.so"
-    symbols = subprocess.check_output(["nm", str(elf)], text=True).splitlines()
-    hud_symbol, = (line for line in symbols if line.split()[-1].split(".")[0].endswith("6battle3HUD"))
-    hud = 0x9200000 + int(hud_symbol.split()[0], 16)
+    hud = hud_address(root)
 
     def number(offset, value):
         g.cpu.mem_write(actor + offset, struct.pack("<f", value))
@@ -334,6 +330,29 @@ def replay(g, root, actor, form, weapon, set_action, defer_transition):
             for _ in range(3):
                 recover_stamina()
             assert stamina() > 0
+        # R keeps elapsed time across the standing-to-walking transition.
+        # The opener still waits until frame 56. Only the hold needs 51 ticks.
+        with g.weapon_modifiers(actor, charge=15):
+            refill_light()
+            for dt in (1, 2):
+                number(28, dt)
+                for sword, opener, hold, weak, strong in (
+                    (False, 139, 112, 121, 122), (True, 162, 163, 165, 157),
+                ):
+                    for elapsed, release in ((50, weak), (50 + dt, strong)):
+                        form(sword)
+                        number(5088, 1500)
+                        number(1284, 220)
+                        set_action(16, 0x8000 + opener)
+                        assert pad(8, 0x40) == opener
+                        assert pad(55, 0x40) == opener, (opener, dt, state())
+                        assert pad(56, 0x40) == hold, (opener, dt, state())
+                        for t in range(dt, 24, dt):
+                            assert pad(62 + t, 0x40) == hold
+                        assert pad(86, 0x40, stick=100) == hold + 1
+                        for t in range(dt, elapsed - 24, dt):
+                            assert pad(t, 0x40, stick=100) == hold + 1
+                        assert pad(elapsed - 24, stick=100) == release, (opener, dt, elapsed, state())
         number(28, 2)
         for sword in (False, True):
             if sword:

@@ -2082,6 +2082,38 @@ def verify_battle(g, callbacks, arc, *, sound_only=False):
     assert meter() == (0, 0)
     print("Native interaction, motion banks, X timing, A recovery, suspension, Full Accel and unequip passed")
 
+    # Re-equip with private weapon adjustments. Both openers and the loop
+    # share one charge clock. The threshold for the ZR chord stays in real time.
+    g.put(actor + 5060, manager + 124)
+    with g.weapon_modifiers(actor, charge=15, gain=20, duration=40):
+        for state, base in ((11, .8), (23, 1.2)):
+            set_action(1, 0)
+            press(0)
+            set_action(16, 0x8000 + state)
+            press(0x120)
+            for clip in (1415 if state == 11 else 1418, 1419):
+                assert g.half(actor + 1204) == clip
+                rate, = struct.unpack("<f", g.cpu.mem_read(actor + 5296, 4))
+                assert abs(rate - base / .85) < .001, (state, clip, rate)
+                g.cpu.mem_write(actor + 1280, struct.pack("<ff", 69., 69.))
+                press(0x120)
+        attack(0x100, 4, 1404)
+        assert meter() == (90, 0), meter()
+        for _ in range(3):
+            g.run(contact, actor, 21, 0x3F800000, 0)
+        assert meter() == (96, 12), meter()
+        for _ in range(22):
+            g.run(contact, actor, 21, 0x3F800000, 0)
+        attack(0x4000, 18, 1422)
+        set_action(1, 0)
+        for _ in range(120):
+            press(0, elapsed=4.)
+        assert meter()[1] == 100, meter()  # Still in the extended 8.4 s grace.
+        for _ in range(90):
+            press(0, elapsed=4.)
+        assert meter()[1] == 94, meter()  # 4 s of drain at 1.6 points/s.
+    print("XR charge, per-hit fuel and accel, Full Accel grace and drain passed")
+
 
 def replay():
     parser = argparse.ArgumentParser(description=__doc__)
