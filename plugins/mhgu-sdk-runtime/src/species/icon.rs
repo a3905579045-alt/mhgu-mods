@@ -1,5 +1,5 @@
 //! Extended quest icon codes (`>= 197`) and GU's monster sprite renderer.
-use super::DEFINITIONS;
+use super::REGISTRY;
 use core::{
     ffi::{CStr, c_void},
     sync::atomic::{AtomicBool, Ordering},
@@ -34,8 +34,10 @@ fn texture(tile: u32) -> Option<&'static CStr> {
     if tile < 196 {
         return None;
     }
-    DEFINITIONS.with(|defs| {
-        defs.values()
+    REGISTRY.with(|registry| {
+        registry
+            .defs
+            .values()
             .find(|d| d.data.icon == Some(tile))?
             .data
             .texture

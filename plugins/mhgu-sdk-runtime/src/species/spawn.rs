@@ -1,5 +1,5 @@
 //! GU 1.4 backing types for registered quest species and variants.
-use super::{DEFINITIONS, MonsterKind, templates::TEMPLATES};
+use super::{MonsterKind, REGISTRY, templates::TEMPLATES};
 use alloc::{boxed::Box, ffi::CString, format, vec::Vec};
 use core::{
     ffi::{c_char, c_void},
@@ -25,15 +25,23 @@ impl SpeciesActor {
     pub(super) fn actor_table(&self) -> *mut u32 {
         self.descriptor.actor_table as *mut u32
     }
+}
 
-    /// Register a DTI and vtable wrapper for `kind`.
-    /// `native_actor_row == None` uses GU's common large-monster base (`uFestaEnemy`);
-    /// `Some(row)` inherits the retail GU actor class at dense row `row`.
-    pub fn register(
+// Validate the complete group before GU's irreversible 7AEDCC DTI publication.
+pub(super) struct ActorPlan {
+    pub id: u32,
+    name: CString,
+    parent: u32,
+    table: u32,
+    slots: usize,
+    ignore_terrain: bool,
+}
+
+impl ActorPlan {
+    pub(super) fn prepare(
         kind: MonsterKind,
         native_actor_row: Option<u32>,
         ignore_terrain: bool,
-        on_create: Option<OnCreate>,
     ) -> Result<Self, i32> {
         let base = forge::mem::text_addr();
         let (parent, table, slots) = match native_actor_row {
@@ -41,8 +49,10 @@ impl SpeciesActor {
             Some(row) => {
                 let parent = unsafe { *((base + 0x1731e2c + 4 * row) as *const u32) };
                 let relative = parent.checked_sub(base).ok_or(2)?;
-                let &(_, table, slots) =
-                    TEMPLATES.iter().find(|entry| entry.0 == relative).ok_or(2)?;
+                let &(_, table, slots) = TEMPLATES
+                    .iter()
+                    .find(|entry| entry.0 == relative)
+                    .ok_or(2)?;
                 (parent, table, slots)
             }
         };
@@ -53,8 +63,8 @@ impl SpeciesActor {
             return Err(2);
         }
 
-        let name =
-            CString::new(format!("uEm{:03}_{:02}", kind.base_id(), kind.sub_id())).map_err(|_| 2)?;
+        let name = CString::new(format!("uEm{:03}_{:02}", kind.base_id(), kind.sub_id()))
+            .map_err(|_| 2)?;
         let crc: unsafe extern "C" fn(*const c_char, i32) -> u32 =
             unsafe { core::mem::transmute(base + 0x7cbdb4) };
         let find: unsafe extern "C" fn(u32) -> usize =
@@ -64,7 +74,37 @@ impl SpeciesActor {
             return Err(1);
         }
 
-        let source = (base + table) as *const u32;
+        let table = base + table;
+        if ignore_terrain
+            && (native_actor_row.is_some()
+                || unsafe { *((table + 680) as *const u32) } != base + 0x6c028)
+        {
+            return Err(2);
+        }
+        Ok(Self {
+            id,
+            name,
+            parent: parent as u32,
+            table,
+            slots,
+            ignore_terrain,
+        })
+    }
+
+    pub(super) fn publish(self, on_create: Option<OnCreate>) -> SpeciesActor {
+        let Self {
+            id,
+            name,
+            parent,
+            table,
+            slots,
+            ignore_terrain,
+        } = self;
+        let base = forge::mem::text_addr();
+        let parent = parent as *const u32;
+        let parent_methods = unsafe { *parent as *const u32 };
+        let meta = unsafe { *parent.add(6) };
+        let source = table as *const u32;
         let mut descriptor = Box::new(Descriptor {
             mt: [0; 8],
             actor_table: 0,
@@ -83,11 +123,7 @@ impl SpeciesActor {
         // A6298 resolves terrain. The normal behavior hook runs after A8138.
         // Only replace the common actor's no-op, never a retail implementation.
         if ignore_terrain {
-            let slot = &mut methods[3 + 680 / 4];
-            if native_actor_row.is_some() || *slot != base + 0x6c028 {
-                return Err(2);
-            }
-            *slot = skip_terrain as *const () as u32;
+            methods[3 + 680 / 4] = skip_terrain as *const () as u32;
         }
         descriptor.actor_table = methods.leak()[3..].as_ptr() as usize;
         let mt_methods = Box::leak(Box::new([
@@ -118,10 +154,10 @@ impl SpeciesActor {
             );
         }
         descriptor.mt[0] = mt_methods[2..].as_ptr() as u32;
-        Ok(Self {
+        SpeciesActor {
             descriptor: Box::leak(descriptor),
             on_create,
-        })
+        }
     }
 }
 
@@ -195,8 +231,17 @@ unsafe extern "C" fn spawn() {
 unsafe extern "C" fn select(row: u32, raw: u32) -> u64 {
     let base = forge::mem::text_addr();
     let registered = u16::try_from(raw).ok().and_then(|id| {
-        DEFINITIONS
-            .with(|defs| Some(defs.get(&MonsterKind(id))?.actor.descriptor.mt.as_ptr() as u32))
+        REGISTRY.with(|registry| {
+            Some(
+                registry
+                    .defs
+                    .get(&MonsterKind(id))?
+                    .actor
+                    .descriptor
+                    .mt
+                    .as_ptr() as u32,
+            )
+        })
     });
     let dti =
         registered.unwrap_or_else(|| unsafe { *((base + 0x1731e2c + 4 * row) as *const u32) });
@@ -214,9 +259,9 @@ unsafe fn initialize(
     extra: u32,
 ) -> u32 {
     let result = original!(actor, id, mode, context, set, flags, extra);
-    let callback = u16::try_from(id)
-        .ok()
-        .and_then(|id| DEFINITIONS.with(|defs| defs.get(&MonsterKind(id))?.actor.on_create));
+    let callback = u16::try_from(id).ok().and_then(|id| {
+        REGISTRY.with(|registry| registry.defs.get(&MonsterKind(id))?.actor.on_create)
+    });
     if let Some(callback) = callback
         && let Some(mut context) = unsafe { MonsterContext::from_raw(actor) }
     {

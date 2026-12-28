@@ -1,5 +1,10 @@
 //! Register independent quest species, custom variants, and their lifecycles.
-use super::{MonsterKind, context::MonsterContext};
+use super::{
+    MonsterEntity, MonsterKind,
+    context::MonsterContext,
+    services::{MonsterRegistryV1, MonsterRegistryV2, RegisterMany},
+};
+use alloc::{vec, vec::Vec};
 use core::{ffi::c_char, marker::PhantomData, ptr};
 pub mod notes;
 mod resources;
@@ -137,7 +142,7 @@ pub const ALERTS_FALSE: u8 = 1;
 #[doc(hidden)]
 pub const ALERTS_TRUE: u8 = 2;
 
-/// FFI payload passed across the `mhgu::MonsterRegistryV1` (`MGR1`) ABI boundary.
+/// Shared FFI payload for MGR1 registration and MGR2 batch registration.
 #[repr(C)]
 #[doc(hidden)]
 pub struct SpeciesRegistration {
@@ -177,22 +182,31 @@ pub enum Error {
 
 /// Game-thread handle to `mhgu-sdk-runtime`'s species service.
 #[derive(Clone, Copy)]
-pub struct SpeciesManager(&'static Service, PhantomData<*const ()>);
+pub struct SpeciesManager {
+    registry: &'static MonsterRegistryV1,
+    register_many: Option<RegisterMany>,
+    thread: PhantomData<*const ()>,
+}
 
 impl SpeciesManager {
     /// Acquire the species manager on GU's game thread.
     pub fn current() -> Option<Self> {
-        crate::monster::services::MonsterRegistryV1::species().map(|api| Self(api, PhantomData))
+        let (registry, register_many) = MonsterRegistryV2::current()?;
+        Some(Self {
+            registry,
+            register_many,
+            thread: PhantomData,
+        })
     }
 
     /// Return whether `kind` belongs to GU's native species table (including retail variants).
     pub fn is_native(&self, kind: MonsterKind) -> bool {
-        (self.0.is_native)(kind)
+        (self.registry.species.is_native)(kind)
     }
 
     /// Return whether `kind` has been registered via `SpeciesManager`.
     pub fn is_registered(&self, kind: MonsterKind) -> bool {
-        (self.0.is_registered)(kind)
+        (self.registry.species.is_registered)(kind)
     }
 
     /// Return whether `kind` is an unoccupied custom large-monster species or variant ID
@@ -204,20 +218,53 @@ impl SpeciesManager {
     /// Read the active character's hunting record for a registered species or variant.
     pub fn hunting_record(&self, kind: MonsterKind) -> Option<HuntingRecord> {
         let mut record = HuntingRecord::default();
-        unsafe { (self.0.hunting_record)(kind, &mut record) }.then_some(record)
+        unsafe { (self.registry.species.hunting_record)(kind, &mut record) }.then_some(record)
     }
 
     /// Register a custom large-monster species or variant.
-    /// Re-registering the exact same definition is idempotent.
+    /// Re-registering the exact same definition is idempotent. Native resource
+    /// reuse with inherited name and rank points consumes no custom layout.
     pub fn register(&self, def: &SpeciesDefinition) -> Result<(), Error> {
-        let (base_kind, base_template) = match def.base {
+        let mut keys = ResourceKeys::EMPTY;
+        let payload = def.payload(&mut keys)?;
+        status(unsafe { (self.registry.species.register)(&payload) })
+    }
+
+    pub(super) fn register_entities(
+        &self,
+        entities: &[MonsterEntity],
+    ) -> Result<(), (MonsterKind, Error)> {
+        let Some(register) = self.register_many.filter(|_| entities.len() > 1) else {
+            for entity in entities {
+                self.register(entity.species)
+                    .map_err(|e| (entity.species.id, e))?;
+            }
+            return Ok(());
+        };
+
+        // Finish allocating the key storage before taking any pointers into it.
+        let mut keys = vec![ResourceKeys::EMPTY; entities.len()];
+        let mut entries = Vec::with_capacity(entities.len());
+        for (entity, keys) in entities.iter().zip(&mut keys) {
+            let def = entity.species;
+            entries.push(def.payload(keys).map_err(|e| (def.id, e))?);
+        }
+        let mut failed = 0;
+        let result = unsafe { register(entries.as_ptr(), entries.len(), &mut failed) };
+        status(result).map_err(|e| (entries.get(failed).unwrap_or(&entries[0]).id, e))
+    }
+}
+
+impl SpeciesDefinition {
+    fn payload(&self, keys: &mut ResourceKeys) -> Result<SpeciesRegistration, Error> {
+        let (base_kind, base_template) = match self.base {
             MonsterBase::CommonLarge => (BASE_KIND_COMMON_LARGE, MonsterKind(0)),
             MonsterBase::CommonLargeNoTerrain => {
                 (BASE_KIND_COMMON_LARGE_NO_TERRAIN, MonsterKind(0))
             }
             MonsterBase::Native(template) => (BASE_KIND_NATIVE, template),
         };
-        let (resource_kind, resource_template, keys) = match def.resources {
+        let (resource_kind, resource_template, compiled) = match self.resources {
             ResourceSource::Custom(list) => (
                 RESOURCE_KIND_CUSTOM,
                 MonsterKind(0),
@@ -229,7 +276,7 @@ impl SpeciesManager {
                 ResourceKeys::compile(overrides).ok_or(Error::InvalidDefinition)?,
             ),
         };
-        let (name_kind, names) = match def.name {
+        let (name_kind, names) = match self.name {
             SpeciesName::Inherit => (NAME_KIND_INHERIT, [ptr::null(); LANGUAGE_SLOTS]),
             SpeciesName::Single(s) => (NAME_KIND_LOCALIZED, [s.as_ptr(); LANGUAGE_SLOTS]),
             SpeciesName::Localized(list) => {
@@ -242,7 +289,7 @@ impl SpeciesManager {
                 (NAME_KIND_LOCALIZED, out)
             }
         };
-        let (icon_kind, icon_tile, icon_texture) = match def.icon {
+        let (icon_kind, icon_tile, icon_texture) = match self.icon {
             SpeciesIcon::Inherit => (ICON_KIND_INHERIT, 0, ptr::null()),
             SpeciesIcon::Atlas(tile) => (ICON_KIND_ATLAS, tile, ptr::null()),
             SpeciesIcon::Texture { code, path } => (
@@ -251,17 +298,18 @@ impl SpeciesManager {
                 path.as_ptr(),
             ),
         };
-        let (has_hunter_rank_points, hunter_rank_points) = match def.hunter_rank_points {
+        let (has_hunter_rank_points, hunter_rank_points) = match self.hunter_rank_points {
             Some(pts) => (true, pts),
             None => (false, 0),
         };
-        let alerts_mode = match def.alerts_hunters {
+        let alerts_mode = match self.alerts_hunters {
             None => ALERTS_INHERIT,
             Some(false) => ALERTS_FALSE,
             Some(true) => ALERTS_TRUE,
         };
-        let payload = SpeciesRegistration {
-            id: def.id,
+        *keys = compiled;
+        Ok(SpeciesRegistration {
+            id: self.id,
             base_template,
             resource_template,
             hunter_rank_points,
@@ -275,10 +323,9 @@ impl SpeciesManager {
             icon_tile,
             icon_texture,
             names,
-            keys: &keys,
-            on_create: def.on_create,
-        };
-        status(unsafe { (self.0.register)(&payload) })
+            keys,
+            on_create: self.on_create,
+        })
     }
 }
 
