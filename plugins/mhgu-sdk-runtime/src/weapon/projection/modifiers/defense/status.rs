@@ -162,6 +162,9 @@ unsafe extern "C" fn damage<const SITE: u32>() {
 }
 
 extern "C" fn apply_damage<const SITE: u32>(actor: u32, delta: i32, saved: u32, mode: u32) -> u64 {
+    if SITE == IMPACT {
+        direct::finish_damage(actor);
+    }
     let amount = params(actor).map_or(delta, |p| adjusted(SITE, delta, p));
     let result = if amount == 0 && delta < 0 {
         0

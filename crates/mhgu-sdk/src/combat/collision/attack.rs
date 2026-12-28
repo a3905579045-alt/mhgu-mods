@@ -14,7 +14,8 @@ pub struct AttackScene<'a> {
 impl AttackScene<'_> {
     /// # Safety
     /// Call with the live local quest hunter and manager after GU 16ABAC has
-    /// expanded the attack list, before GU 16B15C starts settling hits.
+    /// expanded the attack list, while its current pass is still live. During
+    /// 16B15C only inspect the current contact before GU settles it.
     #[doc(hidden)]
     pub unsafe fn from_raw(manager: u32, hunter: u32) -> Option<Self> {
         Some(Self {
@@ -68,19 +69,55 @@ impl AttackScene<'_> {
         })
     }
 
+    /// Test one expanded contact against GU's evaluated hunter capsule.
+    /// Geometry only. The caller selects a contact from the same collision
+    /// pass and checks activity, targeting and hit history before calling.
+    pub fn overlaps_body(&self, hit: super::Contact<'_>) -> bool {
+        self.body_capsule()
+            .is_some_and(|capsule| self.intersects_body(hit.0, &capsule))
+    }
+
+    fn body_capsule(&self) -> Option<[f32; 9]> {
+        let index = self.hunter.get::<usize>(Field::at(12896));
+        if index > 255 {
+            return None;
+        }
+        let body = unsafe { self.manager.embedded(28 + 32 * index) };
+        if body.get::<u8>(Field::at(0)) != 2 {
+            return None;
+        }
+        Some(volume(body))
+    }
+
+    fn intersects_body(&self, hit: Object<'_>, capsule: &[f32; 9]) -> bool {
+        self.any_shape(hit, |index| {
+            let shape = unsafe { self.manager.embedded(8240 + 32 * index) };
+            let kind = shape.get::<u8>(Field::at(0));
+            let offset = match kind {
+                1 => 0x168198,
+                2 => 0x167b5c,
+                3 => 0x1683dc,
+                _ => return false,
+            };
+            // 16BB38 dispatches sphere/capsule, capsule/capsule and cylinder/capsule.
+            let mut attack = volume(shape);
+            if kind == 1 {
+                attack[3] = attack[8];
+            }
+            let mut point = [0.; 4];
+            let intersect: unsafe extern "C" fn(*const f32, *const f32, *mut f32) -> u32 =
+                unsafe { core::mem::transmute(entry(offset)) };
+            unsafe { intersect(attack.as_ptr(), capsule.as_ptr(), point.as_mut_ptr()) != 0 }
+        })
+    }
+
     /// Visit attacks overlapping GU's own evaluated hunter capsule, once per
     /// contact regardless of how many attacking shapes touch it. The arguments
     /// are GU's contact serial and the power copied from its HDP record.
     pub fn visit_body_hits(&self, mut visit: impl FnMut(u16, u16)) {
-        let index = self.hunter.get::<usize>(Field::at(12896));
-        if index > 255 {
+        let Some(capsule) = self.body_capsule() else {
             return;
-        }
-        let body = unsafe { self.manager.embedded(28 + 32 * index) };
-        if body.get::<u8>(Field::at(0)) != 2 {
-            return;
-        }
-        let capsule = volume(body);
+        };
         self.any_active_strike(|hit| {
             let serial = hit.get(Field::at(52));
             if hit.get::<f32>(Field::at(96)) <= 0. {
@@ -93,25 +130,7 @@ impl AttackScene<'_> {
             if unsafe { seen(0, history.addr(), serial) } {
                 return false;
             }
-            if self.any_shape(hit, |index| {
-                let shape = unsafe { self.manager.embedded(8240 + 32 * index) };
-                let kind = shape.get::<u8>(Field::at(0));
-                let offset = match kind {
-                    1 => 0x168198,
-                    2 => 0x167b5c,
-                    3 => 0x1683dc,
-                    _ => return false,
-                };
-                // 16BB38 dispatches sphere/capsule, capsule/capsule and cylinder/capsule.
-                let mut attack = volume(shape);
-                if kind == 1 {
-                    attack[3] = attack[8];
-                }
-                let mut point = [0.; 4];
-                let intersect: unsafe extern "C" fn(*const f32, *const f32, *mut f32) -> u32 =
-                    unsafe { core::mem::transmute(entry(offset)) };
-                unsafe { intersect(attack.as_ptr(), capsule.as_ptr(), point.as_mut_ptr()) != 0 }
-            }) {
+            if self.intersects_body(hit, &capsule) {
                 visit(serial, hit.get(Field::at(56)));
             }
             false

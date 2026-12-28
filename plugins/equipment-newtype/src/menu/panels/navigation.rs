@@ -256,10 +256,11 @@ impl Panels {
                                 socket: *hole,
                                 jewel: None,
                             };
-                            self.preview = Some(session.preview(cmd, &Game)?);
+                            self.preview = Some(session.preview(cmd, &self.game)?);
                             return self.commit(session, catalog);
                         } else if self.has_equipped_jewels(session) {
-                            let preview = session.preview(Command::ClearSockets(None), &Game)?;
+                            let preview =
+                                session.preview(Command::ClearSockets(None), &self.game)?;
                             self.preview = Some(preview);
                             self.question = Some(ConfirmModal::new(
                                 "transaction",
@@ -378,10 +379,10 @@ impl Panels {
                     self.current.candidate = None;
                     self.draft.clear();
                     self.draft_preset = None;
-                    self.preview = Some(
-                        session
-                            .preview(Command::ArmorAppearances(ArmorAppearances::new()), &Game)?,
-                    );
+                    self.preview = Some(session.preview(
+                        Command::ArmorAppearances(ArmorAppearances::new()),
+                        &self.game,
+                    )?);
                     return self.commit(session, catalog);
                 }
                 (WeaponLook, X) => {

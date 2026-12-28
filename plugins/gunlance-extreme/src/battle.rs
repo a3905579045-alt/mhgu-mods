@@ -309,7 +309,7 @@ impl Battle {
             }
             native!(0x2a2560, a, 1);
             if self.controlled && program::common_hop(state) {
-                movement::stamina(a, -150., false);
+                movement::spend_evade_stamina(a, 150., 0.);
                 movement::defer_stamina_recovery(a);
                 movement::set_evade_invulnerability(a, GU_EVADE_BASE_FRAMES + evade_bonus_frames(a));
                 movement::record_drawn_evade(a, movement::DrawnEvade::LanceHop);

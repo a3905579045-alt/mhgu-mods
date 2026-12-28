@@ -58,7 +58,7 @@ impl Panels {
             keycap(c, px + 36 + pw, 87, ZR);
         }
         let first = page * PAGE;
-        let mut ready = affordability(d);
+        let mut ready = workshop::affordability(&self.game, d.session);
         for (i, line) in grid.lines.iter().enumerate().skip(first).take(PAGE) {
             let y = 166 + (i - first) as i32 * LINE;
             if selected == i {
@@ -185,7 +185,8 @@ impl Panels {
         }
         // Price heading, fee and margin, plus an optional 34 px warning.
         let space = if self.problem.is_some() { 114 } else { 80 };
-        let price_top = (r.1 + r.3 - space - 30 * recipe.cost.materials.len() as i32).min(476);
+        let cost = self.game.forge_cost(recipe);
+        let price_top = (r.1 + r.3 - space - 30 * cost.materials.len() as i32).min(476);
         let reserved = d
             .catalog
             .series
@@ -197,6 +198,6 @@ impl Panels {
         if reserved > 0 {
             Self::series_detail(c, d, key, Rect(x, end, w, price_top - end));
         }
-        self.price(c, x, price_top, w, recipe);
+        self.price(c, x, price_top, w, cost);
     }
 }

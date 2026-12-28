@@ -48,6 +48,8 @@
 
 **立即穿戴**　工房或装备商店直接生产武器、防具、护石后，新装备先入库，再询问「是否立即穿戴？」。默认选中「否」。选「是」穿戴弹窗所示编号的那一件，需要卸下不兼容狩技时会在弹窗中提示。选「否」或按 B 保留原配装，已生产的装备仍在库存。强化、派生、客制和制作装饰品跳过这一步。
 
+**免费生产**　在 Forge 菜单展开 `Plugin UI → Newtype`，勾选 `Free crafting`。本机 Newtype 的武器、防具、护石、装饰品生产及派生、强化、客制均免金钱和素材，装备商店的生产入口也生效。仍需满足配方解锁、派生前置和库存容量等条件。售价与 Classic 不变。切换时会取消待确认的生产报价，已入库的装备保留。开关默认关闭，重启游戏后恢复关闭。
+
 ## 技能与制珠
 
 在「铁匠工房 → 生产装饰品」按用途选择分类。按 ZR 浏览右栏，进入清单后按左右翻页。两处都会用暗色标出暂时无法生产的珠子，仍可选中查看技能、费用和所需素材。按 A 确认，每次生产一颗散珠。用料见[单技能珠](../../docs/design/newtype-world/single.md)和[复合珠](../../docs/design/newtype-world/compound.md)。不消耗成品珠或 Classic 装饰品。
@@ -55,6 +57,15 @@
 普通孔可装相同或更低孔级的珠子。一颗复合珠占一个 4 级孔，两个技能各自累加、独立封顶。这里只采用普通上限，不开放极意。无孔装备无法镶嵌，库存里的散珠也不会自行生效。
 
 条件技能实际生效或结束时会短暂显示消息。无伤在回满体力时发动，受到伤害时结束。精神抖擞在满耐持续 5 秒后发动，耗耐后的宽限期结束才会提示失效。重复触发只刷新时长。每条消息显示约 3 秒，同时最多 4 条。同一技能变化时只留最新一条，离场时清空。试穿、查阅队友装备和逐击会心判定均不会触发提示。
+
+## 防具系列效果
+
+[完整效果表](../../docs/design/newtype-armor-effects.html)可按技能、怪物和件数筛选。**48 个系列共 66 档**，覆盖 160 款、800 件防具。按实际穿戴的头、身、腕、腰、脚计件。同一系列列出的型号和 α、β 可混穿。武器、护石、珠子与幻化不计件。18 种二名穿三件或四件发动Ⅰ，五件升到Ⅱ，整套只结算最高档。
+
+- 装备详情、个人状态和队友页显示达标的系列。工房可在生产前查看各档门槛。常驻的技能和能力值随配装一起结算。临时增益在任务中判定，力尽或离场时清除。
+- 连击按同一只大型怪物实际收到的武器伤害计数，间隔至少 0.2 秒。间隔超过 5 秒或换目标后从头计数。大雪主、千刃龙和泡狐龙看回避动作，霞龙、白疾风和天眼要求确实避开大型怪物的攻击。
+- 宝缠在同区部位破坏时立即叠层，按部破门槛和断尾等独立阶段计数，满层后仍会请求额外掉落，无需拾取。额外掉落保留怪物的普通掉落次数，放置受 GU 原生地面和同时存在的拾取点限制。
+- [猎境的 26 组特效](../../tools/mhgu-viewer/README.md#防具系列特效)由实际战斗事件驱动，随身效果使用猎人关节，命中效果使用接触位置。系列技能均不改变狩技积累和消耗，天眼和祖龙的追击不会再次触发连击或增加狩技槽。
 
 ## 联机与队友装备
 
@@ -64,13 +75,13 @@
 
 上下选部位，左右在「能力值」、单件详情和武器专页之间切换，ZL / ZR 浏览技能，X 切随从，B 返回。队友页只读，数值取自对方已确认的配装，不含食事或临时效果。缺少本地定义时只显示能确认的内容。
 
-双方安装 Newtype 时，广域化和吹笛名人的共享效果取决于出发时使用者的技能等级，使用 Classic 的队友也能受益。没有可用的配装详情时沿用 GU 原有效果。
+双方安装 Newtype 时，广域化和吹笛名人的共享效果取决于出发时使用者的技能等级，使用 Classic 的队友也能受益。系列件数和装备本体同样取自出发时的 v1 详情。接收端分槽记录[可确认的命中、回避和整备](../../docs/design/equipment-newtype-network.md#队友的防具系列)，只有怪物当前的控制端提交额外伤害和昏厥。没有可用的配装详情时沿用 GU 原有效果。
 
 普通队友依然能收到 GU 可表达的武器、防具、改造和总攻防。查看 Classic 队友、使用固定斗技配装，或详情缺失、损坏、超出消息预算时，显示 GU 原页。独立武器的模型与动作仍需对应武器插件。游戏按原有流程保存，不传角色存档、库存或组合。
 
 ## 防具生产
 
-**所有武器都能穿同一套防具。** 名称中的 α 提示技能偏近战，β 提示偏远程。可以混穿、分别强化、按同系列累计件数。换武器会保留防具、珠子与幻化。两款都沿用同系列 GU 剑士行的防御成长和五耐性，各自保留原模型和孔数。原生通用款保留原名。孔级与技能见[逐件清单](content/armor/stats/)，三件和五件奖励见[系列清单](content/armor/series.yaml)。
+**所有武器都能穿同一套防具。** 名称中的 α 提示技能偏近战，β 提示偏远程。可以混穿、分别强化、按同系列累计件数。换武器会保留防具、珠子与幻化。两款都沿用同系列 GU 剑士行的防御成长和五耐性，各自保留原模型和孔数。原生通用款保留原名。孔级与技能见[逐件清单](content/armor/stats/)，各档奖励见[系列清单](content/armor/series.yaml)。
 
 在工房或装备商店选择「生产防具」。2,536 件均可直接生产，包括活动素材款和全部 18 种二名。列表按当前猎人能使用的男女模型显示，每页七行。上下换组，左右选部位，ZL / ZR 或滚轮翻页。缺件留空，光标自动跳过，切回完整分组时恢复原来选的部位。生产只收指定素材和金钱。白疾风等原来从 Lv.11 进入 G 位的二名防具，可直接用该阶段素材和加工费生产 Newtype 的 Lv.1。
 
@@ -142,9 +153,11 @@ python3 plugins/equipment-newtype/package.py
 将下列两个成品目录分别放入 MHGURecomp 的 `mods/`。角色会话使用 `EquipmentSessionV3`，配装、风格和技能参数使用 `EquipmentProjectionV1`，图标和扩展武器类型名查询使用 `EquipmentMenuV3`。请配套更新 SDK 和 Newtype，保留一份 `mhgu-sdk.nro`。不需要额外的 UI 插件。安装后下次启动游戏生效。
 
 - `plugins/mhgu-sdk-runtime/dist/mhgu-sdk/` 提供 [GU 装备会话](../../crates/mhgu-sdk/docs/equipment.md#可选装备会话)。
-- `plugins/equipment-newtype/dist/equipment-newtype/` 包含 `romfs/nativeNX/plugins/equipment_newtype.nro` 和 `romfs/nativeNX/equipment-newtype/{base,skills,weapons,armor}.ntc`。四份清单均为 v1。打包脚本在临时目录中合并 [base.yaml](content/base.yaml)、[skills.yaml](content/skills.yaml)、[weapons.yaml](content/weapons.yaml)、[armor.yaml](content/armor.yaml) 各自同名目录中的定义。[武器导入器](gu_weapons.py)按武器类型生成清单，[防具导入器](gu_armor.py)从本地原表生成防御、耐性、模型、生产和强化配方，按装备 ID 合并手写技能与孔级。缺少原版生产行的 36 件使用普通 YAML 配方。
+- `plugins/equipment-newtype/dist/equipment-newtype/` 包含 `romfs/nativeNX/plugins/equipment_newtype.nro`、`romfs/nativeNX/equipment-newtype/{base,skills,weapons,armor}.ntc` 和 `romfs/nativeNX/effect/nt_armor/` 下的游戏特效。四份清单均为 v1。打包脚本在临时目录中合并 [base.yaml](content/base.yaml)、[skills.yaml](content/skills.yaml)、[weapons.yaml](content/weapons.yaml)、[armor.yaml](content/armor.yaml) 各自同名目录中的定义。[武器导入器](gu_weapons.py)按武器类型生成清单，[防具导入器](gu_armor.py)从本地原表生成防御、耐性、模型、生产和强化配方，按装备 ID 合并手写技能与孔级。缺少原版生产行的 36 件使用普通 YAML 配方。
 
 使用[整合包](../../docs/build.md#整合包与归档)时，给合包器和验收脚本同时传入 `--include-newtype`。整合包沿用 `equipment-newtype` 目录名，独立安装过的玩家直接替换原目录。只需保留一份 SDK 和一份 Newtype。
+
+如果已安装极之型双剑、片手剑、铳枪、穿龙棍或磁斩锤，请同步更新对应武器插件，让白疾风「疾风Ⅱ」的耗耐减免也能用于这些武器的风格回避。
 
 装备与装饰品共用[结构化基础属性](../../docs/design/equipment-newtype.md#统一属性)。例如 `stats: {skills: {guard: 1}, sockets: {1: 2}}` 表示装备提供 1 级防御性能和一个 2 级孔。普通孔默认 1–4 级。强化和客制用 `stat: {socket: 1}` 指向 1 号孔，用 `stat: {skill: guard}` 指向防御性能。
 
@@ -174,6 +187,7 @@ python3 plugins/equipment-newtype/package.py
 - [GU 接入](src/game.rs)提交私有配装，[战斗](src/combat.rs)处理技能和表现，[存档](src/storage.rs)验证独立文件。装备定义、库存与配方由[核心库](../../crates/equipment-newtype-core/README.md)处理。
 - [特性定义](../../crates/equipment-newtype-core/src/feature.rs)保留在装备目录中。插件通过[特性参数](weapons.md#按实例客制)选择动作、视图或属性修改。面板和联机快照只带当前参数。
 - [公开配装](../../crates/equipment-newtype-core/src/profile.rs)只从已提交结果取值。[队友页](src/menu/panels/paint/peer.rs)与人物状态、装备箱共用[能力值](src/menu/panels/paint/status.rs)和[风格与狩技](src/menu/panels/paint/hunting.rs)，复用本机技能和武器专页。GU 收发、槽位和出发交接由 [SDK](../mhgu-sdk-runtime/docs/network.md#私有配装与队友详情)负责。
+- [系列模块](src/series/mod.rs)按已达成的档位接入[命中](src/series/hit.rs)、[动作与受击](src/series/actions.rs)、[怪物状态](src/series/targets.rs)和[特效](src/series/fx/player.rs)。持续增益与普通技能共用消息栏。计时、目标、层数和特效句柄均不写入角色文件。
 - [技能模块](src/skills/mod.rs)集中处理条件、防御、命中、机动、道具与武器效果。[武器相关结算](../../crates/equipment-newtype-core/src/loadout/weapon.rs)与配装预览、队友快照共用。新武器和风格如有独立蓄力、槽积累或强化计时，可读取 [SDK 的武器调整量](../../crates/mhgu-sdk/docs/equipment.md#私有配装参数)。
 
 ## 离线回放
@@ -185,6 +199,10 @@ python3 plugins/equipment-newtype/package.py
 ```sh
 python3 plugins/equipment-newtype/tests/test_gu_weapons.py
 python3 plugins/equipment-newtype/tests/test_gu_armor.py
+python3 plugins/equipment-newtype/tests/series_catalog.py
+python3 plugins/equipment-newtype/tests/verify_series_skill_cards.py
+python3 plugins/equipment-newtype/tests/verify_series_fx.py
+cargo test --locked --manifest-path plugins/equipment-newtype/Cargo.toml
 python3 plugins/equipment-newtype/tests/verify_world.py
 cargo test --manifest-path crates/equipment-newtype-core/Cargo.toml
 cargo test --manifest-path crates/equipment-newtype-core/Cargo.toml --test flow -- --ignored
@@ -210,6 +228,7 @@ python3 plugins/equipment-newtype/tests/verify_newtype.py --case draw
 python3 plugins/equipment-newtype/tests/verify_newtype.py --case showcase
 python3 plugins/equipment-newtype/tests/verify_newtype.py --case weapon-pages
 python3 plugins/equipment-newtype/tests/verify_newtype.py --case smithy
+python3 plugins/equipment-newtype/tests/verify_newtype.py --case free-crafting
 python3 plugins/equipment-newtype/tests/verify_newtype.py --case tree
 python3 plugins/equipment-newtype/tests/verify_newtype.py --case icons
 swift plugins/equipment-newtype/tests/render_panels.swift
@@ -217,6 +236,9 @@ swift plugins/equipment-newtype/tests/render_panels.swift
 
 | 用例 | 验收结果 |
 | --- | --- |
+| [`free-crafting`](tests/verify_newtype.py) | 操作 Forge 复选框，核对零金钱、零素材时的生产、派生、强化、客制、缺少前置、报价切换、立即穿戴、出售和恢复扣费 |
+| [`series`](tests/world_series.py) | 按正式门槛核对病毒、龙气、临时技能、补给、部破、掉落和混队时的控制权、动作与整备。连击和光鳞同时核对命中、通知、实际特效与力尽清理。红盔混搭天廻龙检查回复与攻防在同一帧生效。可单跑 `verify_world.py series` |
+| [系列清单](tests/series_catalog.py)与[特效](tests/verify_series_fx.py) | 对照效果表核对成员、门槛和固有技能。[技能详情](tests/verify_series_skill_cards.py)检查红龙和金雷公的实际等级、说明和试穿取消。用 ARM 探针验证游戏 PEL、各层绘制数据、跟随、换区和清理。实际 GPU 显示、多人延迟和资源峰值仍需进游戏确认 |
 | [`production`、`party`](tests/verify_world.py) | 19 件贝鲁纳赠装、14 把武器换装、六类制珠、阁螳螂大剑三步扣料、镶嵌、读档及轻重弩六个节点的特殊射击和装填开关。制珠核对缺钱、缺料和生产后的明暗变化，以及库存原色。Classic 队友读取单件镶嵌、整套技能和锋利度 |
 | [`charms`](tests/verify_world.py) | 攻击护石Ⅰ的生产与穿戴、Ⅱ的原位派生、无击护石的两种取得方式、费用与素材、图标明暗、重读及 Classic 队友查看 |
 | [`branch`](tests/verify_world.py) | 碎光击剑的直接生产与破岩爆破大剑分支，核对跨行选择、缺前置武器、取消、扣料、原编号和穿戴状态 |

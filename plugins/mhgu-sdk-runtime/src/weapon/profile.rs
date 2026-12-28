@@ -106,6 +106,30 @@ impl EquipmentProfile {
     fn identity(&self, manager: u32) -> Option<WeaponIdentity> {
         self.identity.filter(|_| self.manager == manager)
     }
+
+    // A disconnect can remove the party member before GU destroys its actor.
+    // Retire the observer outside the room lock, even without an actor pointer.
+    fn stop_observing(&self, slot: usize) {
+        if self.support.is_some() {
+            let last = ROOM.with(|room| {
+                room.iter().all(|member| {
+                    member.departure.as_ref().is_none_or(|p| p.support.is_none())
+                })
+            });
+            super::projection::modifiers::stop_support(slot, last);
+        }
+        reset_observer(slot, self.support);
+    }
+}
+
+fn reset_observer(slot: usize, support: Option<Support>) {
+    if let Some(observe) = support.and_then(|s| s.observe) {
+        observe(&mhgu_sdk::equipment::modifiers::condition::Sample {
+            slot: slot as u8,
+            reset: true,
+            ..Default::default()
+        });
+    }
 }
 
 #[derive(Default)]
@@ -220,14 +244,18 @@ pub(super) unsafe fn copy_departure(dest: u32, source: u32) {
     }
     let from_room = source == manager + 7004 + offset;
     let index = (offset / 1376) as usize;
-    let mut frozen = ROOM.with(|room| {
+    let (mut frozen, previous) = ROOM.with(|room| {
         let profile = &room[index].profile;
-        if from_room && profile.manager == manager {
+        let next = if from_room && profile.manager == manager {
             profile.clone()
         } else {
             EquipmentProfile::default()
-        }
+        };
+        (next, room[index].departure.take())
     });
+    if let Some(old) = previous {
+        old.stop_observing(index);
+    }
     // Decode once per departure, outside the room lock. Later lobby changes
     // do not affect a running quest or grant a replacement slot its old effects.
     frozen.support = frozen.details.as_ref().and_then(public::resolve_support);
@@ -493,10 +521,11 @@ fn clear_slot(manager: u32, slot: usize) {
     }
     super::projection::close_roster(Some(slot as u32));
     let old = ROOM.with(|room| core::mem::take(&mut room[slot]));
-    if let Some(frozen) = old.departure
-        && frozen.identity(manager).and_then(|p| p.display).is_some()
-    {
-        records::remember(manager + 1500 + slot as u32 * 1376, None);
+    if let Some(frozen) = old.departure {
+        frozen.stop_observing(slot);
+        if frozen.identity(manager).and_then(|p| p.display).is_some() {
+            records::remember(manager + 1500 + slot as u32 * 1376, None);
+        }
     }
 }
 

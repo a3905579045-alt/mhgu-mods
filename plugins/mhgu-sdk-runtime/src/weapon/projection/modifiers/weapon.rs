@@ -1,11 +1,17 @@
 //! Per-hunter changes at the corresponding GU weapon calculation sites.
-use super::inline;
+use super::{inline, resume};
 use crate::gu::{gu, read, set};
-use mhgu_sdk::equipment::modifiers::weapon::Params;
+use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use mhgu_sdk::equipment::modifiers::weapon::{self, Params, Resource};
 
 mod charge;
 mod duration;
 mod melody;
+mod preparation;
+mod resource;
+
+pub(in crate::weapon) use preparation::peer_action;
+pub(super) use preparation::restore;
 
 fn params(actor: u32) -> Option<Params> {
     super::with_actor(actor, |m| m.weapon)
@@ -13,11 +19,28 @@ fn params(actor: u32) -> Option<Params> {
 
 pub(super) fn install(base: u32) {
     forge::install_hook!(base, sharpen);
-    inline(base, 0x2d6870, sharpened);
+    install_sharpened(base);
     forge::install_hook!(base, change_ammo);
     charge::install(base);
     duration::install(base);
     install_melody(base);
+}
+
+pub(super) fn install_sharpened(base: u32) {
+    static INSTALLED: AtomicBool = AtomicBool::new(false);
+    if !INSTALLED.swap(true, Relaxed) {
+        inline(base, 0x2d6870, sharpened);
+    }
+}
+
+pub(super) fn enable_resource(p: Resource) {
+    let base = forge::mem::text_addr();
+    resource::install(base, p);
+    static PREPARATION: AtomicBool = AtomicBool::new(false);
+    if p.preparation && !PREPARATION.swap(true, Relaxed) {
+        install_sharpened(base);
+        preparation::install(base);
+    }
 }
 
 /// A recipient may have a healing bonus without any weapon adjustments.
@@ -89,6 +112,7 @@ extern "C" fn start_lock(actor: u32) -> u32 {
     {
         unsafe { set(actor, LOCK, f32::from(p.sharpness_lock_ticks)) };
     }
+    preparation::notify(actor, weapon::SHARPENED);
     forge::mem::text_addr() + 0x2d6878
 }
 

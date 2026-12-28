@@ -4,7 +4,7 @@ use alloc::sync::Arc;
 use core::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 use forge::{
     imgui::{self, DrawList},
-    sys::imgui::{ImDrawFlags, ImVec2},
+    sys::imgui::{ImDrawFlags, ImGuiTreeNodeFlags, ImVec2},
 };
 use mhgu_sdk::sync::Shared;
 use mhgu_ui::{
@@ -20,6 +20,21 @@ static VIEWPORT: Shared<Viewport> = Shared::new(Viewport {
 static READY: AtomicBool = AtomicBool::new(false);
 static FRAME: Shared<Option<Arc<Canvas>>> = Shared::new(None);
 static IDLE: AtomicU32 = AtomicU32::new(0);
+static FREE_CRAFTING: AtomicBool = AtomicBool::new(false);
+
+pub fn free_crafting() -> bool {
+    FREE_CRAFTING.load(Relaxed)
+}
+
+pub fn settings() {
+    if imgui::tree_node_ex(c"Newtype", ImGuiTreeNodeFlags::Framed) {
+        let mut enabled = free_crafting();
+        if imgui::checkbox(c"Free crafting", &mut enabled) {
+            FREE_CRAFTING.store(enabled, Relaxed);
+        }
+        imgui::tree_pop();
+    }
+}
 
 pub fn ready() -> bool {
     READY.load(Relaxed) && crate::font::ready()

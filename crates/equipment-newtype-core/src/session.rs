@@ -5,7 +5,7 @@ use crate::{
         ArmorAppearances, ArmorPreset, Counts, Id, Instance, Preset, Save, Slot, System, grant,
         take,
     },
-    content::{Catalog, Cost, Panel, Product},
+    content::{Catalog, Cost, Panel, Product, Recipe},
     loadout::{Panels, Snapshot},
 };
 use alloc::{collections::BTreeMap, format, string::String, sync::Arc, vec::Vec};
@@ -92,6 +92,10 @@ pub trait World {
     fn allows_art(&self, kind: u16, art: u16) -> bool;
     fn weapon_slots(&self, _model: crate::content::Model, _style: u16) -> Result<u8> {
         Ok(3)
+    }
+    /// Quote the same price for browsing and confirmation without changing the catalog.
+    fn forge_cost<'a>(&self, recipe: &'a Recipe) -> &'a Cost {
+        &recipe.cost
     }
     fn check(&self, cost: &Cost) -> Result<()>;
     fn activate(&mut self, next: Option<&Snapshot>) -> Result<()>;

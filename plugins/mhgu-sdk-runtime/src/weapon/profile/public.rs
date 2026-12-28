@@ -9,7 +9,7 @@ use alloc::sync::Arc;
 use mhgu_sdk::{
     equipment::modifiers::Support,
     equipment_session::{PeerEquipment, Profile},
-    hunter::party::Role,
+    hunter::party::{Member, Role},
     sync::Shared,
 };
 
@@ -214,19 +214,23 @@ pub(super) fn incoming(update: &Incoming) -> Option<Received> {
     Some((peer, bytes))
 }
 
-pub(super) fn resolve_support((_, bytes): &Received) -> Option<Support> {
+pub(super) fn resolve_support((peer, bytes): &Received) -> Option<Support> {
     let resolve = PROVIDER.with(|p| p.as_ref()?.support)?;
-    let effects = unsafe { resolve(bytes.as_ptr(), bytes.len() as u32) };
+    let effects = unsafe { resolve(bytes.as_ptr(), bytes.len() as u32, peer.slot) };
     if effects == Support::default() {
         return None;
     }
-    projection::modifiers::enable_support(&effects);
+    projection::modifiers::enable_support(peer.slot as usize, &effects);
     Some(effects)
 }
 
 /// Only a remote actor bound to the matching, frozen GU quest record can
 /// originate a shared effect. A lobby profile alone grants no gameplay state.
 pub(in crate::weapon) fn support(actor: u32) -> Option<Support> {
+    supported_member(actor).map(|(_, support, _)| support)
+}
+
+pub(in crate::weapon) fn supported_member(actor: u32) -> Option<(Member, Support, u16)> {
     use crate::weapon::{inventory, party, quest_equipment};
     if !mhgu_sdk::service::on_game_thread() {
         return None;
@@ -245,7 +249,14 @@ pub(in crate::weapon) fn support(actor: u32) -> Option<Support> {
     }
     ROOM.with(|room| {
         let frozen = room[member.index()].departure.as_ref()?;
-        frozen.support.filter(|_| frozen.manager == manager)
+        let support = frozen.support?;
+        if frozen.manager != manager {
+            return None;
+        }
+        // A peer can be using a different style of the very same weapon.
+        // Do not consult the receiving player's saved style preferences.
+        let style = frozen.details.as_ref()?.0.style;
+        Some((member, support, style))
     })
 }
 

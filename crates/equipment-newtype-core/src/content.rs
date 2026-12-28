@@ -196,6 +196,21 @@ pub struct Series {
     pub bonuses: BTreeMap<u16, Bonus>,
 }
 
+impl Series {
+    /// Number of thresholds reached, independent of their piece counts.
+    pub fn level(&self, count: u16) -> u16 {
+        self.bonuses.range(..=count).count() as u16
+    }
+
+    /// A higher tier describes the entire effect, including any skills it retains.
+    pub fn active(&self, count: u16) -> Option<(u16, &Bonus)> {
+        self.bonuses
+            .range(..=count)
+            .next_back()
+            .map(|(&n, b)| (n, b))
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Cost {
@@ -729,7 +744,7 @@ impl Catalog {
         for (id, set) in &self.series {
             for (&pieces, bonus) in &set.bonuses {
                 if pieces == 0
-                    || pieces > 7
+                    || pieces > 5
                     || bonus
                         .skills
                         .keys()

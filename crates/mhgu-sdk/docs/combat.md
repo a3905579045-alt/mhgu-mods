@@ -32,7 +32,7 @@ GU 在任务中持续维护怪物管理器的 10 个槽。SDK 直接读取 `5CEB
 
 `Monster::stun_parts` 返回受击肉质含气绝系数的部位掩码，`part_has_cut_break` 读取当前破坏阶段是否使用 GU 的切断通道。`Monster::stagger_limit` 读取 GU 任务和怪物倍率计算后的部位硬直上限。`queue_cut_buildup` 调用怪物的切断积蓄入口。`grant_hit_stun` 为指定怪物开启限时零眩晕补值，由该怪物的模拟端结算。`hunter::apply_attack_bonus` 和 `restore_sharpness` 分别使用 GU 的限时攻击加成和斩味恢复入口。
 
-`Monster::hurt_part_joints` 遍历当前有效碰撞行的硬直部位与关节。`drop_material` 在指定世界坐标请求这只怪物的原版掉落物，由 GU 的 rHagi 表、剩余掉落次数和地面检测决定结果。
+`Monster::hurt_part_joints` 遍历当前有效碰撞行的硬直部位与关节。`drop_material` 在指定世界坐标请求这只怪物的原版掉落物，由 GU 的 rHagi 表、剩余掉落次数和地面检测决定结果。`drop_bonus_material` 在相同位置请求一份额外掉落，调用后恢复普通掉落次数。两者都受同时存在的拾取点数量和场地限制，放置失败返回 `false`。
 
 本地或队员的怪物命中回调可以调用 [VolumeAnchor::from_hit](../src/combat/collision/hurt.rs)，取得命中点和可跨帧保存的受击行挂点。`position_for` 重新核对同区活体、出生身份和受击行，再按 GU 当前姿势展开形状。双关节胶囊按命中点在两端之间的比例跟随，径向偏移限制在当前半径内。挂点失效时返回 `None`。`restrict_contact` 通过 GU `169188` 将已构造的攻击限制到原怪物，部位相交和伤害仍由 GU 判定。
 

@@ -26,7 +26,7 @@ viewer=tools/mhgu-viewer/target/release/mhgu-viewer
 
 ## 防具系列特效
 
-[Newtype 防具系列效果设计稿](../../docs/design/newtype-armor-effects.html)中已有 [15 组专属特效](#专属特效) 和 [11 组轻量特效](#轻量特效) 可以单独播放。预览每秒 30 帧，时长和动作经过剪辑。技能条件、倍率与冷却以设计稿为准。
+[Newtype 防具系列效果表](../../docs/design/newtype-armor-effects.html)中已有 [15 组专属特效](#专属特效) 和 [11 组轻量特效](#轻量特效) 可以单独播放。预览每秒 30 帧，时长和动作经过剪辑。技能条件、倍率与冷却见效果表。
 
 准备本地 GU RomFS 后，在仓库根目录生成预设，再按上节启动猎境。已有预设时可直接打开。下表链接使用默认端口，使用随机端口时可从 **场景 → 本地预设** 进入。
 
@@ -37,7 +37,15 @@ cargo run --manifest-path tools/mhgu-viewer/Cargo.toml --locked --release --exam
 - 在左侧 **预设** 搜索系列或技能名，点选即循环播放。点击视口下方的阶段名暂停在指定帧，左右方向键逐帧检查。右侧可单独隐藏某层，或调节挂点、起始帧和外观。
 - 只更新部分效果时，在生成命令后追加场景名，如 `-- gold chain`。点 **刷新资源** 保留当前编辑、镜头和播放位置。改动场景的层序、挂点或阶段标记后，重新点选预设载入新布局。
 - [生成器](examples/armor_fx/main.rs)从本机读取大剑粒子模板和太刀动作，生成模型、材质、贴图、EFL 和 PEL，写入 `dist/mhgu-viewer/scenes/armor/` 的公共包、各效果 ARC 和同名 `.scene.json`。防具、武器和怪物由猎境按资源键读取。重生成会覆盖同名文件，手调版本可用 **保存预设** 另存。
-- [场景表](examples/armor_fx/scenes.rs)安排演员、镜头和事件时间。[武器模型](examples/armor_fx/scenes/props.rs)和[动作剪辑](examples/armor_fx/action.rs)只用于演示。命中位置由场景给定，播放时不计算碰撞，可能有滑步或穿插。生成和播放仅在本地进行，不写入游戏或插件。
+- [场景表](examples/armor_fx/scenes.rs)安排演员、镜头和事件时间。[武器模型](examples/armor_fx/scenes/props.rs)和[动作剪辑](examples/armor_fx/action.rs)只用于演示。命中位置由场景给定，播放时不计算碰撞，可能有滑步或穿插。默认命令只更新猎境预设。
+
+[Newtype 打包脚本](../../plugins/equipment-newtype/package.py)调用同一生成器的 `--game <输出.arc>` 入口，将 [游戏分段](examples/armor_fx/game.rs)解包到 `romfs/nativeNX/effect/nt_armor/`。游戏使用 128 像素贴图，预览保留 256 像素。两者共用图层和挂点。游戏包不带演员、演示动作和镜头，按实际发动、维持、命中与解除分段播放。修改图层后可用下列命令检查两端。
+
+```sh
+cargo test --locked --manifest-path tools/mhgu-viewer/Cargo.toml --example armor_fx -- --include-ignored
+python3 plugins/equipment-newtype/package.py
+python3 plugins/equipment-newtype/tests/verify_series_fx.py
+```
 
 ### 武器对照
 

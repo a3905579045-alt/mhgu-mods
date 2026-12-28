@@ -44,7 +44,7 @@ impl Panels {
         let first = index / PAGE * PAGE;
         let scrollable = rows.len() > PAGE;
         let inset_r = if scrollable { 28 } else { 24 };
-        let mut ready = affordability(d);
+        let mut ready = workshop::affordability(&self.game, d.session);
         for (j, row) in rows.iter().enumerate().skip(first).take(PAGE) {
             let y = y + 56 + (j - first) as i32 * line;
             let selected = j == index && (focused || !matches!(role, List::Secondary));
@@ -140,8 +140,12 @@ impl Panels {
                 c.label(Rect(right, y + 35, width, 29), 17, tint, Right, badge);
                 continue;
             }
+            let price;
             let badge = if row.current {
                 if tuning { "已客制" } else { "当前" }
+            } else if !tuning && let Some(key) = row.recipe() {
+                price = format!("{} z", self.game.forge_cost(&d.catalog.recipes[key]).money);
+                &price
             } else {
                 row.badge.as_str()
             };

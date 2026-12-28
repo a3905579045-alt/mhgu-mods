@@ -1,16 +1,60 @@
-//! Hunter-local changes at GU's stamina, movement and action entry points.
-use super::{Scope, has_ailment, inline, stamina_reduction, with_actor};
+//! Local adjustments and read-only observations of GU's replayed movements.
+use super::{Scope, has_ailment, inline, peer_support, stamina_reduction, with_actor};
 use crate::gu::{gu, read, set};
-use mhgu_sdk::{equipment::modifiers::movement::Params, sync::Shared, weapon::style::action};
+use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use mhgu_sdk::{
+    equipment::modifiers::Support,
+    equipment::modifiers::movement::{Adjustment, Art, Evade, Params, Sample},
+    sync::Shared,
+    weapon::style::action,
+};
 
+mod events;
 mod locomotion;
 mod stamina;
 
+pub(super) fn evade_id(actor: u32) -> Option<u32> {
+    events::evade_id(actor)
+}
+
 pub(super) fn install(base: u32) {
+    install_actions(base);
+    events::install_style(base);
     stamina::install(base);
     locomotion::install(base);
-    forge::install_hook!(base, evade);
     forge::install_hook!(base, sheathe);
+}
+
+fn install_actions(base: u32) {
+    static INSTALLED: AtomicBool = AtomicBool::new(false);
+    if !INSTALLED.swap(true, Relaxed) {
+        events::install(base);
+        forge::install_hook!(base, evade);
+    }
+}
+
+pub(super) fn enable_peer(base: u32, slot: usize, motion: bool) {
+    install_actions(base);
+    if motion {
+        locomotion::install_motion(base);
+    }
+    events::enable_peer(slot);
+}
+
+pub(super) fn stop_peer(slot: usize) {
+    events::stop_peer(slot);
+}
+
+pub(super) fn unbind_peer(equipment: u32, next: u32) -> Option<usize> {
+    events::unbind_peer(equipment, next)
+}
+
+pub(super) fn peer_tick(scope: Scope, support: Support, leaving: bool) {
+    events::peer_tick(scope, support, leaving);
+}
+
+pub(super) fn peer_attempt(actor: u32) -> Option<(u8, u32, Support)> {
+    events::peer_attempt(actor)
 }
 
 fn params(actor: u32) -> Option<Params> {
@@ -34,10 +78,11 @@ pub(super) fn active(actor: u32) -> bool {
 
 pub(super) fn reset() {
     COST.with(|slot| *slot = None);
+    events::reset();
 }
 
 pub(super) fn tick(actor: u32) {
-    let Some(p) = params(actor).filter(|p| p.low_health_frames != 0) else {
+    let Some(p) = params(actor) else {
         reset();
         return;
     };
@@ -52,6 +97,27 @@ pub(super) fn tick(actor: u32) {
             read::<f32>(actor, 28),
         )
     };
+    if hp <= 0 || max <= 0 {
+        reset();
+        return;
+    }
+    if !elapsed.is_finite() || elapsed <= 0. {
+        return;
+    }
+    if let Some(update) = p.update {
+        events::observe(
+            scope,
+            update,
+            Sample {
+                elapsed,
+                ..Default::default()
+            },
+        );
+    }
+    if p.low_health_frames == 0 {
+        COST.with(|slot| *slot = None);
+        return;
+    }
     COST.with(|slot| {
         let s = slot.get_or_insert(TimedCost {
             scope,
@@ -63,18 +129,13 @@ pub(super) fn tick(actor: u32) {
             s.below = false;
             s.remaining = 0.;
         }
-        if hp <= 0 || max <= 0 {
-            s.remaining = 0.;
-            s.below = false;
-        } else if elapsed > 0. && elapsed.is_finite() {
-            let below = i32::from(hp) * 100 <= i32::from(max) * i32::from(p.low_health_percent);
-            s.remaining = if below && !s.below {
-                f32::from(p.low_health_frames)
-            } else {
-                (s.remaining - elapsed).max(0.)
-            };
-            s.below = below;
-        }
+        let below = i32::from(hp) * 100 <= i32::from(max) * i32::from(p.low_health_percent);
+        s.remaining = if below && !s.below {
+            f32::from(p.low_health_frames)
+        } else {
+            (s.remaining - elapsed).max(0.)
+        };
+        s.below = below;
     });
 }
 
@@ -84,6 +145,7 @@ pub(super) fn tick(actor: u32) {
 #[forge::hook(offset = 0x2a6844)]
 unsafe fn evade(actor: u32, kind: u32) -> u32 {
     let out = original!(actor, kind);
+    events::native_evade(actor, kind);
     if matches!(kind, 0 | 4 | 7)
         && let Some(p) = params(actor)
         && unsafe { locomotion::ground_evade(actor) }
@@ -92,11 +154,26 @@ unsafe fn evade(actor: u32, kind: u32) -> u32 {
         if p.ailment_evade_frames > extra && has_ailment(actor) {
             extra = p.ailment_evade_frames;
         }
-        if extra != 0 {
-            let window = unsafe { read::<f32>(actor, 11072) };
-            if window > 0. {
-                unsafe { set(actor, 11072, window + f32::from(extra)) };
+        let minimum = events::adjustment(actor).evade_frames;
+        let window = unsafe { read::<f32>(actor, 11072) };
+        if window > 0. && (extra != 0 || minimum != 0) {
+            let mut adjusted = window + f32::from(extra);
+            if minimum > extra {
+                // 2A6934/2A6960 select row 30 without GU Evasion.
+                // 2A699C selects row 117 for the heavy bowgun roll.
+                // Compare against GU's existing bonus instead of adding to it.
+                let base: f32;
+                unsafe {
+                    core::arch::asm!(
+                        "blx {lookup}",
+                        lookup = in(reg) forge::mem::text_addr() + 0x282828,
+                        in("r0") actor, in("r1") if kind == 7 { 117u32 } else { 30 },
+                        lateout("s0") base, clobber_abi("C"),
+                    );
+                }
+                adjusted = adjusted.max(base.min(window) + f32::from(minimum));
             }
+            unsafe { set(actor, 11072, adjusted) };
         }
     }
     out

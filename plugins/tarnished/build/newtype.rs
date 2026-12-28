@@ -271,6 +271,7 @@ fn add_weapon(catalog: &mut Catalog, kind: u16, weapon: Weapon) {
             group: group.clone(),
             slot: Slot::Weapon,
             name: format!("{name}{suffix}"),
+            sell_price: 0,
             rarity: Some(rarity),
             model: Some(Model {
                 registered: true,

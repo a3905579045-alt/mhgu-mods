@@ -25,7 +25,7 @@ impl Panels {
         });
         let switching = preview.system() != session.active();
         let wearing = matches!(question.map(|q| q.command), Some(Question::Wear { .. }));
-        if let Err(error) = session.confirm(&preview, &mut Game) {
+        if let Err(error) = session.confirm(&preview, &mut self.game) {
             if wearing {
                 // The item was already delivered. Refresh ownership even
                 // when GU refuses to activate its model.
@@ -47,7 +47,7 @@ impl Panels {
                 "{} #{id:02}",
                 rows::equipment_name(catalog, &gear.equipment)
             );
-            match session.preview(Command::Equip(id), &Game) {
+            match session.preview(Command::Equip(id), &self.game) {
                 Ok(wear) => {
                     self.question = Some(
                         ConfirmModal::new(
@@ -171,8 +171,8 @@ impl Panels {
                     return Err(reason.clone());
                 }
                 let preset = self.fitting_preset();
-                let edit = session.preview(Command::ArmorAppearances(set.clone()), &Game)?;
-                session.confirm(&edit, &mut Game)?;
+                let edit = session.preview(Command::ArmorAppearances(set.clone()), &self.game)?;
+                session.confirm(&edit, &mut self.game)?;
                 self.saved_revision = session.revision();
                 self.draft_preset = preset;
                 self.draft = set;

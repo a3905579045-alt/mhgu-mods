@@ -71,7 +71,7 @@ def tuning(*keys):
     return {p["group"]: p["modifiers"] for p in products}
 
 
-def test_equipment(namespace, equipment, groups=None):
+def test_equipment(namespace, equipment, groups=None, *, series=None):
     """Install synthetic equipment through the content API before character selection."""
     from verify_newtype import find_service
 
@@ -81,6 +81,8 @@ def test_equipment(namespace, equipment, groups=None):
         "manifest": {"namespace": namespace, "version": 1},
         "definitions": {"groups": groups, "equipment": equipment},
     }
+    if series:
+        pack["definitions"]["series"] = series
     with tempfile.TemporaryDirectory() as directory:
         source = Path(directory) / "equipment.yaml"
         source.write_text(yaml.safe_dump(pack, allow_unicode=True))

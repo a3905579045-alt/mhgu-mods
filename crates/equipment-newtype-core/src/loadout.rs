@@ -1,4 +1,5 @@
 //! Resolve only the equipped instances. The cache belongs to one session and one immutable catalog.
+mod armor;
 mod weapon;
 
 use crate::{
@@ -49,6 +50,8 @@ pub struct Snapshot {
     pub native_skills: BTreeSet<u16>,
     pub hit_affinity: Vec<crate::content::HitAffinity>,
     pub counts: Table<u16>,
+    /// Active tiers of the worn armor. Only the piece counts travel over the wire.
+    pub set_levels: Table<u16>,
     pub effects: Vec<Binding>,
 }
 
@@ -93,6 +96,10 @@ impl Snapshot {
     /// Effective level after stacking all sources and applying the skill cap.
     pub fn level(&self, id: &str) -> u16 {
         self.skills.get(id).map_or(0, |level| level.active)
+    }
+
+    pub fn set_level(&self, id: &str) -> u16 {
+        self.set_levels.get(id).copied().unwrap_or(0)
     }
 
     /// None means the part displays its own model.
@@ -169,9 +176,11 @@ impl Snapshot {
                     Contributor::Decoration(slot, socket),
                 )?;
             }
-            for (series, set) in &catalog.series {
-                if set.members.contains(&item.equipment) {
-                    *result.counts.entry(series.clone()).or_default() += 1;
+            if slot.is_armor() {
+                for (series, set) in &catalog.series {
+                    if set.members.contains(&item.equipment) {
+                        *result.counts.entry(series.clone()).or_default() += 1;
+                    }
                 }
             }
             let selected = if slot == Slot::Weapon {
@@ -212,7 +221,9 @@ impl Snapshot {
         }
         let mut caps = Table::<u16>::new();
         for (id, count) in &result.counts {
-            for (&threshold, bonus) in catalog.series[id].bonuses.range(..=*count) {
+            let set = &catalog.series[id];
+            if let Some((threshold, bonus)) = set.active(*count) {
+                result.set_levels.insert(id.clone(), set.level(*count));
                 for (name, &n) in &bonus.skills {
                     result
                         .skills
@@ -234,6 +245,7 @@ impl Snapshot {
                 }
             }
         }
+        result.apply_charm_skills(catalog)?;
         for (id, level) in &mut result.skills {
             let skill = catalog
                 .skills
@@ -291,6 +303,7 @@ impl Snapshot {
                 *attack = attack.checked_add(delta).ok_or("攻击力超出范围")?;
             }
         }
+        result.apply_armor_skills()?;
         result.apply_weapon_skills()?;
         // An invalid draw would otherwise be discovered only after the old loadout had been released.
         settle(

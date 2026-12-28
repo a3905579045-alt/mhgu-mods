@@ -607,7 +607,7 @@ impl Battle {
         self.hop_follow = None;
         if local && program::hop_clip(id).is_some() {
             unsafe {
-                movement::spend_stamina(actor, 150., 150.);
+                movement::spend_evade_stamina(actor, 150., 150.);
                 movement::grant_evade_invulnerability(
                     actor,
                     GU_EVADE_BASE_FRAMES + evade_bonus_frames(actor),

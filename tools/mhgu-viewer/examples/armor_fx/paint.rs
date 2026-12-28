@@ -79,10 +79,11 @@ impl Fx {
             vertices,
             strips: [(0, indices)].into(),
         };
-        let mut rgba = Vec::with_capacity(256 * 256 * 4);
-        for y in 0..256 {
-            for x in 0..256 {
-                let color = pixel((x as f32 + 0.5) / 256., (y as f32 + 0.5) / 256.);
+        let n = self.texture_size;
+        let mut rgba = Vec::with_capacity((n * n * 4) as usize);
+        for y in 0..n {
+            for x in 0..n {
+                let color = pixel((x as f32 + 0.5) / n as f32, (y as f32 + 0.5) / n as f32);
                 assert!(
                     color.into_iter().all(f32::is_finite),
                     "{name}: invalid texel ({x}, {y})"
@@ -108,7 +109,7 @@ impl Fx {
 }
 
 impl Surface {
-    pub(super) fn write(&self, path: &str, assets: &mut Vec<arc::Asset>) -> Result<()> {
+    pub(super) fn write(&self, path: &str, size: u32, assets: &mut Vec<arc::Asset>) -> Result<()> {
         let mat = mrl::EffectMaterial {
             name: "fx",
             atlas: path.to_owned(),
@@ -123,7 +124,7 @@ impl Surface {
                 model::particle_mesh(&self.mesh, &[mat.name.into()], None)?,
             ),
             (arc::MATERIAL, mrl::encode_effects(&[mat])?),
-            (arc::TEXTURE, tex::rgba8(256, 256, &self.rgba)?),
+            (arc::TEXTURE, tex::rgba8(size, size, &self.rgba)?),
         ] {
             assets.push(arc::Asset {
                 name: path.into(),
@@ -147,8 +148,8 @@ fn noise(p: Vec2) -> f32 {
     row(0) * (1. - t[1]) + row(1) * t[1]
 }
 
-pub(super) fn common() -> Fx {
-    let mut fx = Fx::default();
+pub(super) fn common(size: u32) -> Fx {
+    let mut fx = Fx::new(size);
     let point = |u, v| vec2(2. * u - 1., 2. * v - 1.);
     let white = |a| [1., 1., 1., a];
     fx.sprite("glow", |u, v| {

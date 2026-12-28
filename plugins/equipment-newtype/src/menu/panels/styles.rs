@@ -246,7 +246,7 @@ impl Panels {
             }
             _ => return Ok(host::OVERLAY),
         };
-        self.preview = Some(session.preview(setup.command(setup.equipped, arts, sp), &Game)?);
+        self.preview = Some(session.preview(setup.command(setup.equipped, arts, sp), &self.game)?);
         self.commit(session, catalog)
     }
 }

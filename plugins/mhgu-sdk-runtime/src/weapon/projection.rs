@@ -565,7 +565,15 @@ pub(super) unsafe fn after_base(stats: u32) {
             set(skills, 928, view.skills);
             set(skills, 968, [0xffu8; 20]);
             let mut bits = [0u32; 11];
-            for id in view.skills.into_iter().filter(|&id| id != 0) {
+            // A base recalculation can happen in the middle of a temporary
+            // effect. Rebuild its bits without adding it to the permanent list.
+            let active = modifiers::temporary_skills(stats - 4);
+            for id in view
+                .skills
+                .into_iter()
+                .chain(active)
+                .filter(|&id| id != 0 && id < 352)
+            {
                 bits[usize::from(id / 32)] |= 1u32 << (id % 32);
             }
             set(skills, 988, bits);

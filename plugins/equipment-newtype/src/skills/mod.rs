@@ -2,7 +2,7 @@
 use equipment_newtype_core::{loadout::Snapshot, profile::EquipmentSnapshot, weapon::WeaponKind};
 use mhgu_sdk::equipment::modifiers::{Attribute, Modifiers, Support};
 
-mod condition;
+pub(crate) mod condition;
 mod defense;
 mod impact;
 mod movement;
@@ -36,19 +36,16 @@ pub(crate) fn project(s: &Snapshot) -> Modifiers {
     movement::project(s, &mut out);
     utility::project(s, &mut out);
     weapon::project(s, &mut out);
+    crate::series::project(s, &mut out);
     out
 }
 
-/// GU replays shared actions on the recipient. Use the same level tables as
-/// the sender, without simulating the rest of another player's loadout.
-pub(crate) unsafe extern "C" fn support(data: *const u8, len: u32) -> Support {
-    let bytes = unsafe { core::slice::from_raw_parts(data, len as usize) };
-    let Some(outfit) = EquipmentSnapshot::decode(bytes) else {
-        return Support::default();
-    };
+/// GU replays shared actions on the recipient. Resolve them once at departure.
+pub(crate) fn support(outfit: &EquipmentSnapshot) -> Support {
     let level = |id: &str| outfit.skills.get(id).copied().unwrap_or(0);
     Support {
         items: utility::sharing(level("wide_range"), level("mushroomancer")),
         melody: weapon::melody(level("horn_maestro")),
+        ..Support::default()
     }
 }

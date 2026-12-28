@@ -2,6 +2,13 @@ use mhgu_sdk::equipment::modifiers::condition::*;
 
 const SECOND: f32 = 60.;
 
+pub(crate) fn heroics_bonus(level: u8) -> (u16, i16) {
+    (
+        [0, 0, 5, 5, 10, 15][level as usize],
+        if level < 3 { 50 } else { 100 },
+    )
+}
+
 #[derive(Default)]
 pub(super) struct Timers {
     combat: f32,
@@ -16,7 +23,13 @@ pub(super) struct Timers {
 }
 
 impl Timers {
-    pub(super) fn advance(&mut self, params: &Params, s: &Sample) -> Adjustment {
+    pub(super) fn advance(
+        &mut self,
+        params: &Params,
+        s: &Sample,
+        heroics_line: u8,
+        charged: bool,
+    ) -> Adjustment {
         let [
             agitator,
             peak,
@@ -44,15 +57,18 @@ impl Timers {
             out.active |= RED_HEALTH;
             out.attack += 5 * i16::from(resentment);
         }
-        if heroics > 0 && i32::from(s.health) * 100 <= i32::from(s.max_health) * 35 {
+        if heroics > 0
+            && i32::from(s.health) * 100 <= i32::from(s.max_health) * i32::from(heroics_line)
+        {
             out.active |= LOW_HEALTH;
-            out.attack_bp = [0, 0, 500, 500, 1000, 1500][heroics as usize];
-            out.defense = if heroics < 3 { 50 } else { 100 };
+            let (attack, defense) = heroics_bonus(heroics);
+            out.attack_bp = 100 * attack;
+            out.defense = defense;
         }
         if params.watch & FAINTED != 0 && s.faints != 0 {
             out.active |= FAINTED; // GU 189 applies the two capped multipliers.
         }
-        if latent > 0 && self.latent(s) {
+        if latent > 0 && self.latent(s, charged) {
             out.active |= COMBAT_BONUS;
             out.affinity += 10 * i16::from(latent);
             out.stamina_reduction = if latent < 3 { 30 } else { 50 };
@@ -76,7 +92,7 @@ impl Timers {
         out
     }
 
-    fn latent(&mut self, s: &Sample) -> bool {
+    fn latent(&mut self, s: &Sample, charged: bool) -> bool {
         if self.latent > 0. {
             self.latent = (self.latent - s.elapsed).max(0.);
         } else {
@@ -84,7 +100,7 @@ impl Timers {
                 self.combat += s.elapsed;
             }
             self.damage = self.damage.saturating_add(s.damage);
-            if self.combat >= 300. * SECOND || self.damage >= 180 {
+            if charged || self.combat >= 300. * SECOND || self.damage >= 180 {
                 self.latent = 120. * SECOND;
                 self.combat = 0.;
                 self.damage = 0;

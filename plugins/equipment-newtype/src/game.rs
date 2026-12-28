@@ -2,7 +2,7 @@
 use equipment_newtype_core::{
     Result,
     character::Slot,
-    content::{Cost, Model},
+    content::{Cost, Model, Recipe},
     loadout::Snapshot,
     session::{Session, World},
     stat::{Ailment, Element, Stat, Stats},
@@ -12,7 +12,7 @@ use mhgu_sdk::{
     equipment_session as host,
     weapon::{
         Element as GuElement,
-        trade::{Material, Recipe},
+        trade::{Material, Recipe as GuRecipe},
     },
 };
 
@@ -191,6 +191,9 @@ fn view(snapshot: &Snapshot) -> Result<host::Loadout> {
             .ok_or("affinity overflow")?;
     }
     use equipment_newtype_core::battle::Trigger;
+    if crate::series::enabled(snapshot) {
+        loadout.events |= host::ENTER | host::LEAVE | host::DRAW | host::SHEATHE;
+    }
     if crate::skills::notices::enabled(snapshot) {
         loadout.events |= host::ENTER | host::LEAVE | host::TICK;
     }
@@ -244,7 +247,7 @@ fn transact(cost: &Cost, apply: bool) -> Result<()> {
     if cost.materials.len() > 4 {
         return Err("配方素材过多".into());
     }
-    let mut recipe = Recipe::EMPTY;
+    let mut recipe = GuRecipe::EMPTY;
     for (dst, (&item, &n)) in recipe.materials.iter_mut().zip(&cost.materials) {
         *dst = Material {
             item,
@@ -289,7 +292,10 @@ fn style_limit(kind: u16, style: u16) -> Result<host::ArtLimit> {
         .ok_or_else(|| "当前武器不支持该风格，或风格插件未启用".into())
 }
 
-pub struct Game;
+#[derive(Default)]
+pub struct Game {
+    pub free_crafting: bool,
+}
 impl World for Game {
     fn allows_art(&self, kind: u16, id: u16) -> bool {
         host::allows_art(kind, id)
@@ -307,6 +313,17 @@ impl World for Game {
     }
     fn rank(&self) -> u16 {
         host::progress()
+    }
+    fn forge_cost<'a>(&self, recipe: &'a Recipe) -> &'a Cost {
+        static FREE: Cost = Cost {
+            money: 0,
+            materials: alloc::collections::BTreeMap::new(),
+        };
+        if self.free_crafting {
+            &FREE
+        } else {
+            &recipe.cost
+        }
     }
     fn check(&self, cost: &Cost) -> Result<()> {
         transact(cost, false)

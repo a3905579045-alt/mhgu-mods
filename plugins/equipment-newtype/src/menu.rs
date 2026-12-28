@@ -92,9 +92,10 @@ pub(super) fn unavailable(
         return host::PASS;
     }
     if !changed && keys & A != 0 {
+        let mut game = Game::default();
         match session
-            .preview(Command::Switch(System::Classic), &Game)
-            .and_then(|preview| session.confirm(&preview, &mut Game))
+            .preview(Command::Switch(System::Classic), &game)
+            .and_then(|preview| session.confirm(&preview, &mut game))
         {
             Ok(()) => return host::DISMISS,
             Err(reason) => page.push(&reason),

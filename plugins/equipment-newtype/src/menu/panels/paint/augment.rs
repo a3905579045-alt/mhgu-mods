@@ -20,7 +20,9 @@ impl Panels {
         };
         let Some(piece) = d.equipment(id) else { return };
         let Some(row) = self.selected() else { return };
-        let offer = row.recipe().and_then(|k| d.catalog.recipes.get(k));
+        let cost = row
+            .recipe()
+            .map(|k| self.game.forge_cost(&d.catalog.recipes[k]));
         let changes = &self.changes;
         let pages = changes.len().div_ceil(6);
         let lines = changes.iter().skip(self.detail_page * 6).take(6);
@@ -30,7 +32,7 @@ impl Panels {
                 .preview
                 .as_ref()
                 .is_some_and(|p| !p.returned().is_empty());
-        let materials = offer.map_or(0, |r| r.cost.materials.len()) as i32;
+        let materials = cost.map_or(0, |cost| cost.materials.len()) as i32;
         let cost_h =
             48 + if materials == 0 {
                 0
@@ -102,8 +104,8 @@ impl Panels {
         if let Some(change) = bars {
             y = change.draw(c, x, y, w, row.current);
         }
-        if let Some(recipe) = offer {
-            self.price(c, x, y + 3, w, recipe);
+        if let Some(cost) = cost {
+            self.price(c, x, y + 3, w, cost);
         } else {
             c.label(Rect(x, y, w, 39), 18, PALE, Left, "没有对应的撤销配方");
         }

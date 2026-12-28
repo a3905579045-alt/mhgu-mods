@@ -6,6 +6,7 @@ use mhgu_sdk::{
 };
 
 mod rules;
+pub(crate) use rules::heroics_bonus;
 
 pub(super) fn project(s: &Snapshot, out: &mut Modifiers) {
     let mut watch = 0;
@@ -31,6 +32,7 @@ pub(super) fn project(s: &Snapshot, out: &mut Modifiers) {
     let mut params = Params {
         watch,
         data,
+        frenzy_growth_cut: 0,
         update: (watch != 0).then_some(update),
     };
     if s.native_skills.contains(&183) {
@@ -45,14 +47,17 @@ pub(super) fn project(s: &Snapshot, out: &mut Modifiers) {
 // The SDK dispatches only the local quest actor, and resets on every handoff.
 static TIMERS: Shared<Option<rules::Timers>> = Shared::new(None);
 
-extern "C" fn update(params: &Params, sample: &Sample) -> Adjustment {
-    TIMERS.with(|slot| {
-        if sample.reset || sample.health <= 0 || sample.max_health <= 0 {
-            *slot = None;
-        }
-        if sample.health <= 0 || sample.max_health <= 0 {
-            return Adjustment::default();
-        }
-        slot.get_or_insert_default().advance(params, sample)
+pub(crate) extern "C" fn update(params: &Params, sample: &Sample) -> Adjustment {
+    crate::series::update(sample, |threshold, charged| {
+        TIMERS.with(|slot| {
+            if sample.reset || sample.health <= 0 || sample.max_health <= 0 {
+                *slot = None;
+            }
+            if sample.health <= 0 || sample.max_health <= 0 {
+                return Adjustment::default();
+            }
+            slot.get_or_insert_default()
+                .advance(params, sample, threshold, charged)
+        })
     })
 }

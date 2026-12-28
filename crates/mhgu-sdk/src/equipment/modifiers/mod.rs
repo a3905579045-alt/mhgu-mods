@@ -17,6 +17,7 @@ pub struct Attribute {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[allow(unpredictable_function_pointer_comparisons)]
 pub struct Modifiers {
     /// Additional capacity after GU applies its meal and item limits.
     pub health: u16,
@@ -30,15 +31,34 @@ pub struct Modifiers {
     pub movement: movement::Params,
     pub utility: utility::Params,
     pub weapon: weapon::Params,
+    pub resource: weapon::Resource,
+    /// Changes only the score compared for a new target, never stored threat.
+    pub target_weight_cut: Option<impact::TargetWeightFn>,
 }
 
 /// Source adjustments for GU actions evaluated on a teammate's machine.
 /// Derived from the provider's frozen profile, never a second network payload.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[allow(unpredictable_function_pointer_comparisons)]
 pub struct Support {
     pub items: utility::Sharing,
     pub melody: weapon::Melody,
+    /// Replay this remote hunter's own weapon contacts using the departure profile.
+    pub on_hit: Option<impact::HitFn>,
+    /// Read-only remote clock. A reset with a zero actor ends the binding.
+    pub observe: Option<extern "C" fn(&condition::Sample)>,
+    /// Deliver confirmed weapon preparation to the same observer at zero elapsed time.
+    pub preparation: bool,
+    /// Read-only movement clock and action edges from this slot's GU replay.
+    /// Edges have zero elapsed time. The receiver never applies hunter commands.
+    pub movement: Option<extern "C" fn(slot: u8, sample: &movement::Sample)>,
+    /// First overlapping large monster attack rejected by the live evade clock.
+    /// No inference from a remote counter animation or invulnerability alone.
+    pub on_evade:
+        Option<extern "C" fn(slot: u8, actor: u32, attacker: crate::entity::MonsterSpawn)>,
+    /// Same query for this hunter's frozen departure profile.
+    pub target_weight_cut: Option<impact::TargetWeightFn>,
 }
 
 /// Already evaluated by GU and the active controller. Read-only, no timers advance.

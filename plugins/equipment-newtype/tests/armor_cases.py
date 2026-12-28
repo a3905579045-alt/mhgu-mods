@@ -46,7 +46,7 @@ def verify_g_armor(image, replay, player, file, unpack, capture=None):
         g.put(g.chest + 26 + 4 * index, item | 15 << 16)
     step(g, 0, A)
     swap = choose(g, "#07")
-    assert "将军镰蟹X 3/3" in swap, swap
+    assert "火龙 2/2" in swap and "将军镰蟹X 3/3" not in swap, swap
     check(17, 762)
     step(g, L, L)
     assert "贝鲁纳花箍" not in choose(g, "防具强化")
@@ -70,18 +70,19 @@ def verify_g_armor(image, replay, player, file, unpack, capture=None):
     deviant = step(g, UP, UP, UP, UP, *([ZL] * 6))
     assert {
         "白疾风头盔α", "白疾风狩猎之证11", "27720 z", "看破", "超会心",
-        "白疾风", "1/3", "回避性能+2", "1/5", "看破+2、潜伏+1",
+        "白疾风", "1/3", "疾风Ⅰ", "1/5", "疾风Ⅱ",
     } <= set(deviant), deviant
     assert deviant.count("系列效果") == 1
     if capture:
         capture("g-armor-deviant", g.ui.commands)
-    # Two descriptions must fit above four materials and the shortage warning.
+    # Retain both ranks and the new series even with four materials and a warning.
     dense = step(g, ZL, ZL, ZL, LEFT)
     assert "红龙鞋子β" in dense, dense
     if capture:
         capture("g-armor-dense", g.ui.commands)
     for page in (dense, step(g, X)):
-        assert "内藏弹除外。" in "".join(page) and "耐力消耗 −15%。" in "".join(page), page
+        assert {"属性解放／装填扩充", "跑者", "火场怪力强化", "1/3", "金钱或素材不足"} <= set(page), page
+        assert page.count("+1") >= 2, page
     step(g, B)
     # GU grants these pieces via conversation. The private box obtains one
     # through an ordinary paid craft, then uses the native upgrade recipe.

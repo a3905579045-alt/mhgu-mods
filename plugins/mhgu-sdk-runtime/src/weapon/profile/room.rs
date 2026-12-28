@@ -11,6 +11,10 @@ pub(in crate::weapon) fn forget_hunter(actor: u32) {
 }
 
 pub(in crate::weapon) unsafe fn bind_room(equipment: u32, actor: u32) {
+    if let Some(slot) = crate::weapon::projection::modifiers::unbind_peer(equipment, actor) {
+        let support = ROOM.with(|room| room[slot].departure.as_ref()?.support);
+        super::reset_observer(slot, support);
+    }
     unsafe {
         if actor == 0 || read::<u32>(actor + 5064) != 1 {
             return;

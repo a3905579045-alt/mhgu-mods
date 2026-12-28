@@ -131,6 +131,9 @@ class Hunt(Replay):
         self.stub(noop, lambda *_: 0)
         for i in range(0, 2400, 4):
             self.put(self.table + i, noop)
+        self.prepare_target()
+
+    def prepare_target(self):
         self.put(self.table + 148, self.alloc(4))
         self.put(self.actor + 12, 1)
         self.put(self.actor + 11120, 100)

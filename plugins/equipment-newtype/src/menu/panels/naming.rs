@@ -20,8 +20,8 @@ impl Panels {
             name: self.name.clone(),
             parts,
         };
-        let edit = session.preview(Command::SaveArmorPreset { index, preset }, &Game)?;
-        session.confirm(&edit, &mut Game)?;
+        let edit = session.preview(Command::SaveArmorPreset { index, preset }, &self.game)?;
+        session.confirm(&edit, &mut self.game)?;
         self.saved_revision = session.revision();
         if index.is_some() {
             self.back(session, catalog)
@@ -44,9 +44,9 @@ impl Panels {
                 index,
                 name: self.name.clone(),
             },
-            &Game,
+            &self.game,
         )?;
-        session.confirm(&edit, &mut Game)?;
+        session.confirm(&edit, &mut self.game)?;
         self.saved_revision = session.revision();
         self.back(session, catalog)
     }

@@ -117,6 +117,7 @@ impl Panels {
         let Some(offer) = d.catalog.recipes.get(recipe) else {
             return;
         };
+        let cost = self.game.forge_cost(offer);
         let name = match &offer.product {
             Product::Craft { equipment } => equipment_name(d.catalog, equipment).to_string(),
             Product::Decorate { jewel } => jewel_name(d.catalog, jewel).to_string(),
@@ -162,8 +163,8 @@ impl Panels {
             y += 34;
             // Show the jewel's skill description right inside the crafting panel.
             let space = if self.problem.is_some() { 114 } else { 80 };
-            let price_top = (right.1 + right.3 - space - 30 * offer.cost.materials.len() as i32)
-                .clamp(y + 10, 476);
+            let price_top =
+                (right.1 + right.3 - space - 30 * cost.materials.len() as i32).clamp(y + 10, 476);
             let desc_h = (price_top - y - 10).min(126);
             if desc_h >= 46 {
                 well(c, Rect(x, y, w, desc_h));
@@ -183,7 +184,7 @@ impl Panels {
                     }
                 }
             }
-            self.price(c, x, price_top, w, offer);
+            self.price(c, x, price_top, w, cost);
             return;
         } else {
             header(c, right, &name, "");
@@ -225,6 +226,6 @@ impl Panels {
                 rule(c, x, y, w);
             }
         }
-        self.price(c, x, y + 7, w, offer);
+        self.price(c, x, y + 7, w, cost);
     }
 }

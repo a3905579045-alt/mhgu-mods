@@ -115,7 +115,7 @@ impl Panels {
             cur = i;
             from = graph.nodes[cur].routes.iter().find_map(|r| r.from);
         }
-        let mut ready_to_make = affordability(d);
+        let mut ready_to_make = workshop::affordability(&self.game, d.session);
         for (_, lane) in lanes {
             for &i in lane {
                 let node = &graph.nodes[i];
@@ -317,6 +317,6 @@ impl Panels {
         let Some(recipe) = d.catalog.recipes.get(&route.recipe) else {
             return;
         };
-        self.price(c, x, source_y + 54, w, recipe);
+        self.price(c, x, source_y + 54, w, self.game.forge_cost(recipe));
     }
 }

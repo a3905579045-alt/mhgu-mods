@@ -61,9 +61,9 @@ pub(super) fn project(s: &Snapshot, out: &mut Modifiers) {
     };
     if level("hasten_recovery") != 0
         && let Some(model) = s.equipment_models.get(&Slot::Weapon)
-        && !model.registered
-        && let Some((hits, hp)) = recovery_chain(model.kind)
+        && s.set_level("s1050") == 0
     {
+        let (hits, hp) = crate::series::recovery(if model.registered { 0 } else { model.kind });
         p.hits_per_heal = hits;
         p.hit_heal = hp;
         p.hit_window = 5 * 60;
@@ -79,17 +79,5 @@ fn reaction(level: u16, wind: bool) -> [u8; 2] {
         4 => [0, 50],
         5 if wind => [0, 100],
         _ => [0, 0],
-    }
-}
-
-// GU cEquip categories, never appearance rows or independent weapon IDs.
-// Keep the three healing amounts and adapt the contact count to GU's cadence.
-fn recovery_chain(kind: u16) -> Option<(u8, u8)> {
-    match kind {
-        7 | 9 | 16 | 19 => Some((4, 20)), // GS, hammer, gunlance, horn
-        10 | 14 | 15 | 20 | 21 => Some((5, 10)), // lance, LS, SA, IG, CB
-        8 | 11 | 13 | 17 => Some((6, 5)), // SnS, bowguns, bow
-        18 => Some((7, 5)),               // dual blades
-        _ => None,
     }
 }

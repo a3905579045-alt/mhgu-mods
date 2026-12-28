@@ -6,9 +6,9 @@ use equipment_newtype_core::{content::Catalog, loadout::Snapshot};
 use mhgu_sdk::{equipment::modifiers::condition::*, equipment_session as host, sync::Shared};
 use mhgu_ui::canvas::{Align::Left, Canvas, Rect};
 
-const POLISH: u32 = 1 << 16;
-const ADRENALINE: u32 = 1 << 17;
-const AFFLICTED: u32 = 1 << 18;
+const POLISH: u32 = 1 << 29;
+const ADRENALINE: u32 = 1 << 30;
+const AFFLICTED: u32 = 1 << 31;
 const EFFECTS: [(u32, &str); 12] = [
     (ENRAGED, "agitator"),
     (FULL_HEALTH, "peak_performance"),
@@ -26,6 +26,8 @@ const EFFECTS: [(u32, &str); 12] = [
 
 pub(crate) fn enabled(s: &Snapshot) -> bool {
     EFFECTS.iter().any(|(_, id)| s.level(id) != 0)
+        || s.set_level("s635") != 0
+        || crate::series::timed(s).next().is_some()
 }
 
 static FRAME: Shared<Option<Arc<Canvas>>> = Shared::new(None);
@@ -56,7 +58,7 @@ impl Notices {
         drop(FRAME.with(Option::take));
     }
 
-    pub fn tick(&mut self, actor: u32, elapsed: f32, catalog: &Catalog) {
+    pub fn tick(&mut self, actor: u32, elapsed: f32, snapshot: &Snapshot, catalog: &Catalog) {
         if !self.enabled {
             return;
         }
@@ -83,18 +85,24 @@ impl Notices {
         // A quick heal can reactivate a skill while its end notice is still visible.
         self.lines
             .retain(|n| n.remaining > 0. && changed & n.bit == 0);
-        for (bit, id) in EFFECTS {
+        let skills = EFFECTS.into_iter().filter_map(|(bit, id)| {
+            let name = &catalog.skills.get(id)?.name;
+            Some((bit, name))
+        });
+        let series = crate::series::timed(snapshot).filter_map(|(bit, id)| {
+            let count = *snapshot.counts.get(id)?;
+            let (_, bonus) = catalog.series.get(id)?.active(count)?;
+            Some((bit, &bonus.name))
+        });
+        for (bit, name) in skills.chain(series) {
             if changed & bit == 0 {
                 continue;
             }
-            let Some(skill) = catalog.skills.get(id) else {
-                continue;
-            };
             let started = active & bit != 0;
             let verb = if started { "发动" } else { "效果结束" };
             self.lines.push_back(Notice {
                 bit,
-                text: format!("「{}」{}", skill.name, verb),
+                text: format!("「{name}」{verb}"),
                 started,
                 remaining: 180.,
             });

@@ -4,7 +4,7 @@ use crate::{features::sharpness, game::RESISTS, menu::widgets::*};
 use alloc::{collections::BTreeMap, sync::Arc};
 use equipment_newtype_core::weapon::offhand::Attribute;
 use equipment_newtype_core::{
-    content::{Equipment as Definition, Panel, Recipe},
+    content::{Cost, Equipment as Definition, Panel, Recipe},
     stat::Stats,
 };
 use mhgu_ui::canvas::{
@@ -98,8 +98,8 @@ fn ownership_legend(c: &mut Canvas, Rect(x, y, w, _): Rect, show_forge: bool) {
     c.label(Rect(x + w - 58, y + 9, 52, 35), 16, PALE, Left, "装备");
 }
 
-// Both the charm tree and armor grid show skills from the selected item,
-// independent of the hunter's total skill ranks.
+// Rank pips belong to the selected item. Only active series effects use
+// the fitted outfit's rank when explaining what the skill will do.
 fn smithy_skills(
     c: &mut Canvas,
     d: &Data,
@@ -167,7 +167,10 @@ fn smithy_skills(
                 .get(id)
                 .and_then(|s| s.levels.get(&(n as u16)))
         {
-            let lines = Canvas::lines(&reward.description, w, font);
+            let fitted = d.snapshot.and_then(|s| {
+                crate::series::skill_description(d.catalog, &s.counts, id, s.level(id))
+            });
+            let lines = Canvas::lines(fitted.as_deref().unwrap_or(&reward.description), w, font);
             if lines.len() as i32 * line <= space {
                 for text in lines {
                     c.label(Rect(x, y, w, line), font, PALE, Left, text);
@@ -177,23 +180,6 @@ fn smithy_skills(
         }
     }
     y
-}
-
-fn affordability(d: &Data) -> impl FnMut(&Recipe) -> bool {
-    let room = d.save().is_some_and(Save::has_equipment_space);
-    let mut wallet = None;
-    let mut stock = BTreeMap::new();
-    move |recipe| {
-        let (balance, rank) = *wallet.get_or_insert_with(|| (host::balance(), host::progress()));
-        (room || !matches!(recipe.product, Product::Craft { .. }))
-            && recipe.rank <= rank
-            && recipe.cost.money <= balance
-            && recipe
-                .cost
-                .materials
-                .iter()
-                .all(|(&id, &n)| *stock.entry(id).or_insert_with(|| host::stock(id)) >= n)
-    }
 }
 
 fn panel(c: &mut Canvas, r: Rect) {
@@ -369,15 +355,13 @@ impl Panels {
             &format!("{} z", host::balance()),
         );
     }
-    fn price(&self, c: &mut Canvas, x: i32, top: i32, w: i32, recipe: &Recipe) {
+    fn price(&self, c: &mut Canvas, x: i32, top: i32, w: i32, cost: &Cost) {
         let mut y = top;
-        if !recipe.cost.materials.is_empty()
-            || !matches!(self.view(), Modify(_, Operation::Augment))
-        {
+        if !cost.materials.is_empty() {
             heading(c, x, y, w, "所需素材");
             y += 33;
         }
-        for (&id, &n) in &recipe.cost.materials {
+        for (&id, &n) in &cost.materials {
             let have = host::stock(id);
             field(
                 c,
@@ -388,13 +372,16 @@ impl Panels {
             );
             y += 30;
         }
-        let cost = recipe.cost.money;
         field(
             c,
             Rect(x, y, w, 33),
             "费用",
-            &format!("{cost} z"),
-            if cost > host::balance() { RED } else { GOLD },
+            &format!("{} z", cost.money),
+            if cost.money > host::balance() {
+                RED
+            } else {
+                GOLD
+            },
         );
         if let Some(err) = &self.problem {
             c.label(Rect(x, y + 36, w, 34), 17, RED, Left, err);

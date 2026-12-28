@@ -361,7 +361,7 @@ V1 没有给原生装备保存独立指纹。第一次迁移只能按当时的�
 
 ### 私有配装的原生结算
 
-[配装服务](../../../crates/mhgu-sdk/docs/equipment.md#私有配装参数)复制提供方提交的参数，和风格一起随私有 `cEquip` 绑定、刷新和释放。[分派入口](../src/weapon/projection/modifiers/mod.rs)按参数启用所需模块。零参数不会安装额外的结算挂钩。安装后仍逐次核对所属装备或任务猎人，未命中时使用 GU 的原值。入场时只为需要观察条件、累计命中回复或计算低体力减耗时间的模块启用逐帧更新。离场时清理采样、连击与计时。战斗状态不参与预览、角色保存或队友资料交换。
+[配装服务](../../../crates/mhgu-sdk/docs/equipment.md#私有配装参数)复制提供方提交的参数，和风格一起随私有 `cEquip` 绑定、刷新和释放。[分派入口](../src/weapon/projection/modifiers/mod.rs)按参数启用所需模块。零参数不会安装额外的结算挂钩。安装后仍逐次核对所属装备或任务猎人，未命中时使用 GU 的原值。入场时只为需要观察条件、累计命中回复、计算低体力减耗时间或观察移动的模块启用逐帧更新。离场时清理采样、连击与计时。战斗状态不参与预览、角色保存或队友资料交换。远端角色只由[已冻结的出发资料](network.md#私有配装与队友详情)选择可用的观察和命中回调，保留原来的角色控制权。
 
 | 模块 | GU 1.4 入口与范围 |
 | --- | --- |
@@ -372,6 +372,14 @@ V1 没有给原生装备保存独立指纹。第一次迁移只能按当时的�
 | [机动与耐力](../src/weapon/projection/modifiers/movement.rs) | `0x2A3E50` 持续扣耐与回复，`0x2A6080` 单次扣耐，`0x29C03C` 指定动作的水平位移。保留免耗、食事和动作本身的特殊判定 |
 | [武器](../src/weapon/projection/modifiers/weapon.rs) | 分别调整蓄力时间、武器槽、强化时长、弹仓和瓶容量。磨刀成功走 `0x2D6870`，演奏期间由 `0x12AD80` 读取旋律副本，不改全局表 |
 | [道具与场地](../src/weapon/projection/modifiers/utility.rs) | 道具使用、同区支援、采集点和怪物目标判定。按使用者、采集者或本机管理的怪物匹配，保留原有归属和同步 |
+
+[条件采样](../src/weapon/projection/modifiers/condition.rs)区分配装重置和猎人首次存活。临时技能写入私有技能位表，重算基础值时保留，结束时只清除临时贡献。正向病毒进度在 `0x2F4648` 按比例保留余数。已存在的原生轻泡沫到期后由剩余效果接续，保留原生重度状态。GU 先算攻击再算防御。订阅 `DEFENSE_CHANGE` 时，防御重算有变化会补一次零时间采样。
+
+[直接伤害](../src/weapon/projection/modifiers/defense/direct.rs)在 `0x2EE508` 的单次接触范围跟踪实际扣血，避免把场地伤害算入。普通回避在 `0x16B3D0` 用原生碰撞体核实本次攻击，被动回避按实际动作转换判定。回避完成、主动移动、狩技和实扣耐力由[移动事件](../src/weapon/projection/modifiers/movement/events.rs)分别上报。风格回避的显式费用标记不建立回避动作。
+
+[武器资源](../src/weapon/projection/modifiers/weapon/resource.rs)在 `0x2AD320`、`0x301738` 处理斩味与弹瓶扣除。正会心免消耗延迟原本的扣费到同一次会心结果确定后。手动[整备](../src/weapon/projection/modifiers/weapon/preparation.rs)要求实际完成，原生回避装填和自动装填不触发。
+
+[武器接触](../src/monster/damage/weapon.rs)复用 `0x170968` 的本次伤害上下文。动作入口和弹体绑定赋予招式标识，追加伤害经 `0x9D6F8` 结算任务防御率，跳过 `0x1722C0` 狩技积累。选敌时可按猎人临时降低 `0xC60D0` 参与比较的分数，保留仇恨累计和当前动作。专项回放位于 [命中](../tests/verify_impact.py)、[受击与回避](../tests/verify_defense_contacts.py)、[动作与耗耐](../tests/verify_movement_events.py)和[武器消耗](../tests/verify_weapon_resources.py)。
 
 [部位破坏](../src/weapon/projection/modifiers/impact/parts.rs)按怪物生成记录、伤害批次、部位和伤害类型区分本机与原生技能 177 的贡献。`0x97DDC` 结算时只调整可破坏部位的倍率，沿用原有阈值。测试中两人各命中 100 点，本机增加 10% 或 20%，另一人有 177 时累计 240 或 250。交换命中顺序结果相同，总体力伤害均为 200。
 

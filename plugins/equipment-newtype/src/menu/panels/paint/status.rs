@@ -1,6 +1,5 @@
 use super::*;
 use details::attack_compare;
-use equipment_newtype_core::session::World;
 
 // The owner supplies the weapon lines because a teammate's sharpness is
 // already settled, while a local outfit still needs its active skills.
@@ -85,7 +84,8 @@ impl Panels {
         if let Some(&weapon) = s.equipment_models.get(&Slot::Weapon) {
             let outfit = &s.outfit;
             let kind = if weapon.registered { 0 } else { weapon.kind };
-            let slots = Game
+            let slots = self
+                .game
                 .weapon_slots(weapon, outfit.style)
                 .unwrap_or(outfit.arts.len() as u8);
             hunting::summary(c, body, kind, outfit.style, slots, &outfit.arts, outfit.sp);

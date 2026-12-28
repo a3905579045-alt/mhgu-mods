@@ -67,6 +67,10 @@
 
 ## 构建与验证
 
+用[双剑动作回放](../mhgu-sdk-runtime/tests/verify_deflection.py)核对真／极鬼人的步法。事件 9 仅在状态 36–40、73–75、83–88 用 [`spend_evade_stamina`](../../crates/mhgu-sdk/docs/style.md#命令运动与退出) 扣耐，随后照旧登记鬼人步。状态 76–78 的受身和空舞连斩保留普通费用及原有无敌时间，不计回避。
+
+[移动回放](../mhgu-sdk-runtime/tests/verify_movement_events.py)分别检查原生和极之型鬼人步。原生用 `2A6844` 的计时类型 4 登记，极之型用 `2DF834` 的类别 3 登记。`2DF9D0` 的类别 6 处理刃鳞。验收精准回避时，同一步的无敌期内多次接触大型怪物攻击只触发一次。
+
 [本插件的控制器](src/lib.rs)随[边境装备组](../../docs/porting/weapons.md#控制器组接入)登记。暂停时清除派生输入和刀身判定，保留鬼人化阶段与积累值。变更控制器后请一并重建运行时，并运行[多组回放](../mhgu-sdk-runtime/tests/verify_controllers.py)。
 
 按[构建说明](../../docs/build.md#本地输入和构建)准备环境并构建运行时。在仓库根目录执行。

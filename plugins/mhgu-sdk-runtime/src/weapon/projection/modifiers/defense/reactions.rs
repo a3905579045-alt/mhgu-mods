@@ -1,14 +1,31 @@
 //! GU 2EE508 selects the reaction after guard, HP and ailment processing.
 use super::*;
 use mhgu_sdk::{
-    equipment::modifiers::defense::{IGNORE_TRIP, SOFTEN_TRIP},
+    equipment::modifiers::defense::{
+        FLINCH, IGNORE_TRIP, LAUNCH, ROAR, SOFTEN_TRIP, STAGGER, TRIP, WIND,
+    },
     weapon::style::action,
 };
 
 pub(super) fn install(base: u32) {
     forge::install_hook!(base, wind);
+    forge::install_hook!(base, roar);
     forge::install_hook!(base, reaction);
     forge::install_hook!(base, dispatch);
+}
+
+// Check before GU can consume a disposable earplug. The same predicate is
+// used for the airborne fallback and the mounted hunter's roar check.
+#[forge::hook(offset = 0x2f1918)]
+unsafe fn roar(actor: u32, kind: u32, mounted: u32, consume: u32) -> u32 {
+    if (37..=47).contains(&kind)
+        && with_actor(actor, |m| m.defense.immunity)
+            .flatten()
+            .is_some_and(|query| query(actor) & ROAR != 0)
+    {
+        return 1;
+    }
+    original!(actor, kind, mounted, consume)
 }
 
 // GU's small wind types are 4 and 5. Type 6 is large, 7 dragon. Check the
@@ -16,49 +33,66 @@ pub(super) fn install(base: u32) {
 #[forge::hook(offset = 0x2f2874)]
 unsafe fn wind(actor: u32, kind: u32) -> u32 {
     let result = original!(actor, kind);
-    let index = match kind {
-        4 | 5 => 0,
-        6 => 1,
-        _ => return result,
-    };
-    if with_actor(actor, |m| m.defense.wind_cut[index]).is_some_and(|cut| cut >= 100) {
+    if (4..=7).contains(&kind)
+        && let Some(p) = params(actor)
+        && (p.immunity.is_some_and(|query| query(actor) & WIND != 0)
+            || kind != 7 && p.wind_cut[usize::from(kind == 6)] >= 100)
+    {
         return 0;
     }
     result
 }
 
+// 2EE508's launch pairs are 4/5, 25/36 (short), 6/7, 117/118 and
+// 141/142. 2F1C60 selects 0/1 vs 2/3 by impact and 137/138 for kind 72.
+// 2BEE4C launches vertically (38) and 2BBC1C propels the hunter back (67).
+// Captures, forced knockdowns and ailments can share the initial motion.
+pub(super) fn category(kind: u8, slot: u16) -> u8 {
+    match (kind, slot) {
+        (37..=47, _) => ROAR,
+        (1 | 15 | 16 | 34..=36 | 72 | 73, 0 | 1 | 137 | 138) => FLINCH,
+        (1 | 15 | 16 | 34..=36 | 72 | 73, 2 | 3) => TRIP,
+        (2 | 3 | 10 | 13 | 30 | 31 | 74, 4..=7 | 25 | 36 | 117 | 118 | 141 | 142)
+        | (24, 38)
+        | (49, 67) => LAUNCH,
+        _ => STAGGER,
+    }
+}
+
 // The two slot arguments are alternatives for opposite attack directions.
-// Leave forced, airborne and status reactions with GU, even when they use
-// a short flinch as their lead-in.
+// Leave forced and status reactions with GU, even when they use a short
+// flinch as their lead-in. Static flinch/trip modifiers remain grounded.
 #[forge::hook(offset = 0x2f22e8)]
 unsafe fn reaction(actor: u32, angle: u32, front: u32, back: u32, facing: u32, forced: u32) -> u32 {
     let Some(p) = params(actor) else {
         return original!(actor, angle, front, back, facing, forced);
     };
-    if forced == 0 && unsafe { read::<i16>(actor, 5078) > 0 && read::<u8>(actor, 9477) != 2 } {
+    if forced == 0 && unsafe { read::<i16>(actor, 5078) > 0 } {
         let kind = unsafe { read::<u8>(actor, 12822) };
-        match (front, back) {
-            (21, 21) if kind == 18 && p.tremor_cut[0] >= 100 => return 0,
-            (22, 22) if kind == 19 && p.tremor_cut[1] >= 100 => return 0,
-            (0, 1) | (2, 3) | (137, 138)
-                if matches!(kind, 1 | 15 | 16 | 34..=36 | 72 | 73)
-                    && unsafe {
-                        read::<u32>(actor, 10392) < 50
-                            && read::<i32>(actor, 10404) <= 0
-                            && read::<i32>(actor, 10412) <= 0
-                    } =>
-            {
-                if front == 2 {
-                    match p.trip_response {
-                        IGNORE_TRIP => return 0,
-                        SOFTEN_TRIP => return original!(actor, angle, 0, 1, facing, forced),
-                        _ => {}
+        let grounded = unsafe { read::<u8>(actor, 9477) } != 2;
+        if grounded
+            && matches!((kind, front, back), (18, 21, 21) | (19, 22, 22))
+            && p.tremor_cut[usize::from(kind - 18)] >= 100
+        {
+            return 0;
+        }
+        let reaction = category(kind, front as u16);
+        if matches!(reaction, FLINCH | TRIP | LAUNCH)
+            && !unsafe { mhgu_sdk::hunter::is_restrained(actor) }
+        {
+            if p.before_hit.is_some() && direct::ignored(actor) & reaction != 0 {
+                return 0;
+            }
+            if grounded {
+                match (front, back) {
+                    (0, 1) | (137, 138) if p.ignore_flinch != 0 => return 0,
+                    (2, 3) if p.trip_response == IGNORE_TRIP => return 0,
+                    (2, 3) if p.trip_response == SOFTEN_TRIP => {
+                        return original!(actor, angle, 0, 1, facing, forced);
                     }
-                } else if p.ignore_flinch != 0 {
-                    return 0;
+                    _ => {}
                 }
             }
-            _ => {}
         }
     }
     original!(actor, angle, front, back, facing, forced)

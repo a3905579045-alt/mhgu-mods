@@ -1,6 +1,9 @@
 #![cfg_attr(all(target_arch = "arm", target_endian = "little"), no_std)]
 extern crate alloc;
 
+#[cfg(any(test, all(target_arch = "arm", target_endian = "little")))]
+mod series;
+
 #[cfg(all(target_arch = "arm", target_endian = "little"))]
 mod combat;
 #[cfg(all(target_arch = "arm", target_endian = "little"))]
@@ -56,6 +59,11 @@ mod entry {
         overlay::draw();
     }
 
+    #[forge::imgui_render]
+    fn settings() {
+        overlay::settings();
+    }
+
     extern "C" fn ready() {
         if let Err(reason) = initialize() {
             error!("equipment-newtype: {reason}");
@@ -99,7 +107,7 @@ mod entry {
             tag: profile::TAG,
             snapshot: publish_outfit,
             inspect,
-            support: Some(crate::skills::support),
+            support: Some(support),
         };
         if !host::register_online(listener, profile, c"equipment-newtype", c"json.zst") {
             return Err("equipment provider already registered".into());
@@ -229,6 +237,25 @@ mod entry {
         if let Some(Some(bytes)) = bytes {
             unsafe { sink(ctx, bytes.as_ptr(), bytes.len() as u32) };
         }
+    }
+
+    unsafe extern "C" fn support(
+        data: *const u8,
+        len: u32,
+        slot: u32,
+    ) -> mhgu_sdk::equipment::modifiers::Support {
+        let bytes = unsafe { core::slice::from_raw_parts(data, len as usize) };
+        let Some(outfit) = EquipmentSnapshot::decode(bytes) else {
+            return Default::default();
+        };
+        let mut effects = crate::skills::support(&outfit);
+        let catalog = STATE
+            .try_with(|s| s.as_ref()?.definitions.clone())
+            .flatten();
+        if let Some(catalog) = catalog {
+            crate::series::peer::bind(slot as usize, &outfit, &catalog, &mut effects);
+        }
+        effects
     }
 
     unsafe extern "C" fn inspect(

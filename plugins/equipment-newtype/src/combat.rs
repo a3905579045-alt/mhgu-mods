@@ -132,6 +132,7 @@ impl Combat {
             self.notices.clear();
             self.notices.enabled = crate::skills::notices::enabled(snapshot);
             reply.ticking = self.notices.enabled;
+            crate::series::enter(snapshot);
             return self.enter(actor, snapshot);
         }
         if self.output.actor != actor {
@@ -139,6 +140,7 @@ impl Combat {
         }
         let event = match kind {
             host::LEAVE => {
+                crate::series::leave();
                 self.notices.clear();
                 self.battle.clear(&mut self.output);
                 self.output.actor = 0;
@@ -147,7 +149,7 @@ impl Combat {
             host::DRAW if !self.battle.is_drawn() => Event::Draw,
             host::SHEATHE if self.battle.is_drawn() => Event::Sheathe,
             host::TICK => {
-                self.notices.tick(actor, reply.elapsed, catalog);
+                self.notices.tick(actor, reply.elapsed, snapshot, catalog);
                 self.battle.advance(reply.elapsed, &mut self.output);
                 reply.ticking = self.notices.enabled || self.battle.ticking();
                 reply.element_damage_bonus = self.battle.element_damage_bonus();
@@ -157,6 +159,9 @@ impl Combat {
             host::MELEE => Event::MeleeHit,
             _ => return false,
         };
+        if matches!(event, Event::Draw | Event::Sheathe) {
+            crate::series::stance(matches!(event, Event::Draw));
+        }
         self.output.restore = 0;
         self.battle.event(event, &mut self.output);
         reply.restore_sharpness = self.output.restore;

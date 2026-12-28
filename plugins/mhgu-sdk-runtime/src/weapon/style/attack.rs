@@ -151,6 +151,7 @@ pub(super) fn begin_hunt() {
     stop::reset();
     stun::reset();
     lifecycle::reset();
+    crate::weapon::projection::modifiers::impact::begin_hunt();
     for entry in super::registered_entries() {
         if let Some(begin) = entry.hit.with(|b| b.hooks.begin_hunt) {
             begin();
@@ -307,6 +308,12 @@ pub(super) unsafe fn contact(actor: u32, hit: u32, target: u32, part: u32, facto
 
 pub(crate) unsafe fn receipt(actor: u32, hit: u32, target: u32) -> Option<Recipient> {
     Some(unsafe { Candidate::find(actor, hit, target) }?.recipient)
+}
+
+/// Registered detached strikes have their own lifetime and serial, even if
+/// the launching hunter is already playing a different action.
+pub(crate) unsafe fn detached(actor: u32, hit: u32, target: u32) -> bool {
+    blade_hand(actor, hit).is_none() && unsafe { Candidate::find(actor, hit, target) }.is_some()
 }
 
 unsafe fn notify_contact(actor: u32, hit: u32, target: u32, part: u32, affinity: *const f32) {

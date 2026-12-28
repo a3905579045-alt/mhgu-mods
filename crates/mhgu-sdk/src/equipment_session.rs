@@ -247,7 +247,7 @@ pub struct Profile {
     ) -> bool,
     /// Decode a remote source's support effects on departure. The bytes are
     /// borrowed for this call only. Invalid profiles return the zero value.
-    pub support: Option<unsafe extern "C" fn(data: *const u8, len: u32) -> Support>,
+    pub support: Option<unsafe extern "C" fn(data: *const u8, len: u32, slot: u32) -> Support>,
 }
 
 /// Size-delimited tail of the existing registration. No change to the V3 function table.

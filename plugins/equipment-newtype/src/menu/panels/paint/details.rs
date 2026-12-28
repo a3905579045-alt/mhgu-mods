@@ -696,11 +696,14 @@ impl Panels {
                 &series.name,
             );
             ly += 38;
+            let active = series.active(count).map(|b| b.0);
+            let mut reserved = 28 * series.bonuses.len() as i32;
             for (min, bonus) in &series.bonuses {
+                reserved -= 28;
                 if ly + 28 > y + h {
                     break;
                 }
-                let is_met = count >= *min;
+                let is_met = active == Some(*min);
                 let color = if is_met { LIME } else { DIM };
                 c.label(Rect(x, ly, w - 48, 28), 18, color, Left, &bonus.name);
                 c.label(
@@ -712,7 +715,7 @@ impl Panels {
                 );
                 ly += 28;
                 for text in Canvas::lines(&bonus.description, w, 17) {
-                    if ly + 22 > y + h - 7 {
+                    if ly + 22 + reserved > y + h - 7 {
                         break;
                     }
                     c.label(

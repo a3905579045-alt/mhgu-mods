@@ -31,14 +31,16 @@ pub(in crate::weapon) fn enter(actor: u32, dest: u32) {
     clear_effects();
     EVENTS.store(events, Relaxed);
     HUNTER.store(actor, Relaxed);
-    modifiers::enter(actor, timers);
     event(actor, api::ENTER);
+    // The first condition sample can already call the bound provider.
+    modifiers::enter(actor, timers);
     if unsafe { mhgu_sdk::weapon::style::action::weapon_drawn(actor) } {
         event(actor, api::DRAW);
     }
 }
 pub(in crate::weapon) fn leave(actor: u32) {
     if !in_battle(actor) {
+        modifiers::peer_clock(actor, true);
         return;
     }
     event(actor, api::LEAVE);
@@ -56,6 +58,7 @@ fn clear_effects() {
 /// GU ticks the hunter's timers once, before dispatching one or more actions.
 pub(crate) fn tick(actor: u32) {
     if !in_battle(actor) {
+        modifiers::peer_clock(actor, false);
         return;
     }
     modifiers::tick(actor);
@@ -155,17 +158,39 @@ fn event(actor: u32, kind: u32) {
 /// GU 17885C reads the signed affinity at hit+144 and its existing roll at +146.
 /// Change only the former for the duration of that call.
 pub(crate) unsafe fn before_affinity(actor: u32, hit: u32, target: u32, part: u32) -> Option<i16> {
-    if !in_battle(actor) || hit == 0 || target == 0 || part == 0 {
+    if actor == 0 || hit == 0 || target == 0 || part == 0 {
         return None;
     }
     unsafe {
-        let eq = inventory::actor_equipment(actor);
-        let (zone, bonus) = private_weapon::get(eq, |v| (v.view.min_zone, v.view.hit_affinity))?;
-        if zone == 0
-            || bonus == 0
-            || read::<u8>(hit, 50) & 2 == 0
-            || crate::monster::damage::physical_zone(actor, hit, target, part) < zone
+        let (zone, bonus, callback) = if in_battle(actor) {
+            let eq = inventory::actor_equipment(actor);
+            private_weapon::get(eq, |v| {
+                (
+                    v.view.min_zone,
+                    v.view.hit_affinity,
+                    v.modifiers.impact.on_hit,
+                )
+            })?
+        } else {
+            (0, 0, Some(modifiers::peer_hit(actor)?))
+        };
+        // Fixed contacts also need the Before phase, independently of GU's
+        // eligibility for affinity and the optional Weakness Exploit bonus.
+        let adjustment = callback.map_or(0, |callback| {
+            crate::monster::damage::before(actor, hit, target, part, callback)
+        });
+        if read::<u8>(hit, 50) & 2 == 0 {
+            return None;
+        }
+        let bonus = if zone != 0
+            && bonus != 0
+            && crate::monster::damage::physical_zone(actor, hit, target, part) >= zone
         {
+            bonus.saturating_add(adjustment)
+        } else {
+            adjustment
+        };
+        if bonus == 0 {
             return None;
         }
         let old = read::<i16>(hit, 144);

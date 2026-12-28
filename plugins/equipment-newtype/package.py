@@ -1,5 +1,6 @@
 """Build Newtype independently of Classic's equipment scanner and content packs."""
 
+import os
 import shutil
 import subprocess
 import sys
@@ -14,7 +15,7 @@ from gu_weapons import KINDS, weapon_type
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parents[1]
 sys.path.insert(0, str(REPO / "tools"))
-from frontier_package import build_forge, resource_root, stage_overlay
+from frontier_package import EFFECT, build_forge, resource_root, stage_overlay, unpack_arc
 
 
 def write_definitions(path: Path, definitions: dict):
@@ -48,6 +49,24 @@ def compile_content(output: Path, romfs: Path):
             )
 
 
+def compile_armor_fx(nx: Path, romfs: Path):
+    # Load only the equipped series. Loose PEL dependencies can be released
+    # with their last GU unit, unlike a process-lifetime registered archive.
+    with tempfile.TemporaryDirectory() as tmp:
+        archive = Path(tmp) / "armor.arc"
+        subprocess.run(
+            [
+                "cargo", "run", "--quiet", "--locked", "--release",
+                "--manifest-path", "tools/mhgu-viewer/Cargo.toml",
+                "--example", "armor_fx", "--", "--game", archive,
+            ],
+            check=True,
+            cwd=REPO,
+            env={**os.environ, "MHGU_ROMFS": str(romfs)},
+        )
+        unpack_arc(archive, nx, "effect/nt_armor/", EFFECT)
+
+
 def package():
     romfs = resource_root(None, "MHGU_ROMFS")
     build_forge(ROOT)
@@ -59,6 +78,7 @@ def package():
         output = nx / "equipment-newtype"
         output.mkdir()
         compile_content(output, romfs)
+        compile_armor_fx(nx, romfs)
 
     return stage_overlay(ROOT / "dist/equipment-newtype", populate)
 

@@ -498,10 +498,12 @@ impl Battle {
                     }
                     8 => self.keep_evade = true,
                     9 if !self.remote => {
-                        stamina(actor, -EVADE_STAMINA_COST, false);
                         if demon_step {
+                            movement::spend_evade_stamina(actor, EVADE_STAMINA_COST, 0.);
                             // GU w11 11C17DC uses category 6 on entry to its demon step.
                             movement::record_drawn_evade(actor, movement::DrawnEvade::DemonStep);
+                        } else {
+                            stamina(actor, -EVADE_STAMINA_COST, false);
                         }
                     }
                     10 if !self.remote => mhfz_sdk::feedback::camera(actor, parameter),

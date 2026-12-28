@@ -43,7 +43,9 @@ impl Snapshot {
         };
         let level = usize::from(self.level(id));
         if matches!(stat, Stat::Element(_)) {
-            [(0, 0), (0, 3), (0, 6), (0, 10), (5, 10), (10, 10), (20, 10)][level.min(6)]
+            let (percent, add) =
+                [(0, 0), (0, 3), (0, 6), (0, 10), (5, 10), (10, 10), (20, 10)][level.min(6)];
+            (percent, add + self.resistance_bonus())
         } else {
             [(0, 0), (5, 1), (10, 1), (20, 1), (30, 1)][level.min(4)]
         }

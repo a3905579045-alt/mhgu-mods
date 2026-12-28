@@ -233,21 +233,7 @@ impl Panels {
         if len == 0 {
             return false;
         }
-        let room = session.saved().is_some_and(Save::has_equipment_space);
-        let balance = host::balance();
-        let rank = host::progress();
-        let can_pay = |recipe_key: &str| {
-            catalog.recipes.get(recipe_key).is_some_and(|recipe| {
-                (room || !matches!(recipe.product, Product::Craft { .. }))
-                    && recipe.rank <= rank
-                    && recipe.cost.money <= balance
-                    && recipe
-                        .cost
-                        .materials
-                        .iter()
-                        .all(|(&id, &n)| host::stock(id) >= n)
-            })
-        };
+        let mut ready = workshop::affordability(&self.game, session);
         for offset in 1..=len {
             let idx = (self.current.index + offset) % len;
             let node = &self.tree.graph.nodes[idx];
@@ -255,7 +241,7 @@ impl Panels {
                 route
                     .from
                     .is_none_or(|parent| !self.tree.owned[parent].is_empty())
-                    && can_pay(&route.recipe)
+                    && catalog.recipes.get(&route.recipe).is_some_and(&mut ready)
             });
             if let Some((route_idx, route)) = ready_route {
                 let is_direct = route.from.is_none();

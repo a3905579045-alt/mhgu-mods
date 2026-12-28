@@ -54,6 +54,8 @@ FZ 单手剑为武器 4（`motion/w04.mot`），在 GU 对应武器 1，自定�
 
 ## 构建与验证
 
+[动作交接回放](tests/verify_lifecycle.py)覆盖小后跳和三个方向的回避斩。核对耐力时，状态 57 和 37–39 在登记回避前用 [`spend_evade_stamina`](../../crates/mhgu-sdk/docs/style.md#命令运动与退出) 扣费。状态 40、41 也有事件 11，仍按普通费用结算。
+
 [本插件的控制器](src/lib.rs)随[边境装备组](../../docs/porting/weapons.md#控制器组接入)登记。暂停时清除派生输入、刀轨和真空波。变更控制器后请一并重建运行时，并运行[多组回放](../mhgu-sdk-runtime/tests/verify_controllers.py)。
 
 按[构建说明](../../docs/build.md#本地输入和构建)准备环境并构建运行时。在仓库根目录执行。

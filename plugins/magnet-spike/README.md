@@ -125,6 +125,8 @@
 
 ## 构建与验证
 
+用[战斗回放](tests/verify_battle.py)对照两种形态的地面回避、磁界脱离和磁力强袭。事件 11、45 共用扣耐入口，只有原本会登记回避的动作调用 [`spend_evade_stamina`](../../crates/mhgu-sdk/docs/style.md#命令运动与退出)。状态 135 的事件 29 等待混合结束，事件 45 因此在登记回避后才扣耐。磁力强袭、受身等其他动作仍按普通费用结算。检查强走免耗时也要核对剩余时间。
+
 修改 [Newtype 清单](newtype.yaml)后重建本插件。按 [Newtype 离线回放](../equipment-newtype/README.md#离线回放)运行 `verify_coexistence.py --all-weapons`，核对八个节点的生产与派生、扣料、混队和读档。
 
 [本插件的控制器](src/lib.rs)随[边境装备组](../../docs/porting/weapons.md#控制器组接入)登记。暂停时结束移动、磁力弹和磁缚镜头，保留形态与磁力资源。变更控制器后请一并重建运行时，并运行[多组回放](../mhgu-sdk-runtime/tests/verify_controllers.py)。

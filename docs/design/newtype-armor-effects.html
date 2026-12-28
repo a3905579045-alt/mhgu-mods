@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Newtype v1 防具系列效果设计稿</title>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Newtype v1 防具系列效果表</title>
 <style>
 
 :root{--ink:#1b302e;--dim:#596966;--acid:#135e56;--line:#dce4de;--tan:#89521e;--bg:#f7f8f4;--white:#fff;--bar:#edf3ef}
@@ -32,15 +32,15 @@ main{max-width:1390px;padding-top:23px}header section{max-width:1390px}header p{
 @media(max-width:780px){.switch{gap:2px;justify-content:space-between;width:100%}.switch button{padding:6px 8px;flex-grow:1}#count{margin-left:2px}#guide{gap:2px 15px;font-size:13px}#grid td{padding:0}td+td{margin-top:9px}.key{display:inline-block;font-size:13px;font-weight:600;color:var(--dim);margin-right:9px}.key.pill{display:inline-flex}td .name{display:inline-block;font-size:18px}.rowname{align-items:baseline;column-gap:12px}.group,.muted{display:inline-block;margin-top:0}.skill{font-size:16px}#grid td{font-size:14px}.label,.power{font-size:14px}h1{margin-bottom:5px}.metrics{flex-wrap:wrap;gap:4px 18px}#guide span{white-space:normal}header section{padding:20px 16px}.tools{margin-top:8px}.info{margin-top:5px}main .layout{gap:6px}.switch button{padding:6px 4px}}
 @media print{#grid td{padding:6px 8px}#guide,header small,.metrics{display:none}.info,.group,.label,.power,.skill,.name{font-size:11px}thead{display:table-header-group}.flexline+.flexline{margin-top:3px;padding-top:3px}header section{padding:8px}.pill{font-size:10px}.switch{display:none}}
 </style></head>
-<body><header><section><div class="head"><div><small>NEWTYPE v1　设计稿</small><h1>防具系列效果</h1></div><div class="metrics"><span><b>48</b>系列</span><span><b>66</b>奖励档位</span><span><b>18</b>二名系列</span></div></div>
-<p>系列技能不加速狩技槽、不返还槽值，也不降低发动消耗。泡沫和落雷等追加伤害不会再次积累狩技槽。</p></section></header>
+<body><header><section><div class="head"><div><small>NEWTYPE v1</small><h1>防具系列效果</h1></div><div class="metrics"><span><b>48</b>系列</span><span><b>66</b>奖励档位</span><span><b>18</b>二名系列</span></div></div>
+</section></header>
 <main>
 <div class="layout"><div class="switch" aria-label="切换表格"><button data-tab="all">系列效果</button><button data-tab="two">二名对照</button><button data-tab="rules">判定说明</button><button data-tab="off">取消项</button></div><span id="count" aria-live="polite"></span></div>
 <div class="layout tools"><input id="q" type="search" placeholder="搜索怪物、装备名、技能或效果" aria-label="搜索怪物、装备名、技能或效果"><select id="kind" aria-label="分类"></select><select id="tier" aria-label="筛选发动档位"></select><button id="reset">重置</button></div>
 <p class="hint" id="hint"></p>
 <table id="grid"><colgroup></colgroup><thead></thead><tbody></tbody></table>
 <p id="empty" hidden>没有匹配的记录，可更换关键词或重置筛选。</p>
-<footer>该稿只调整系列奖励。α、β 可以混穿，单件技能、孔位、防御和耐性保持现状。各项数值供设计评审，尚未实装。</footer></main>
+<footer>α、β 可以混穿。只统计实际穿戴的防具。单件技能、孔位、防御和耐性保持不变。</footer></main>
 <dialog id="info" aria-labelledby="skillname"><div class="head"><h2 id="skillname"></h2><button id="close">关闭</button></div><div id="details"></div></dialog>
 <script id="db" type="application/json">
 {
@@ -53,7 +53,7 @@ main{max-width:1390px;padding-top:23px}header section{max-width:1390px}header p{
       "cond": "正会心命中",
       "n": 2,
       "power": "元素伤害倍率随武器变化。大剑 ×1.20，片手剑、双剑和弓 ×1.35，轻重弩 ×1.30，其余武器 ×1.25。",
-      "note": "只放大已有元素。独立武器暂按 ×1.25 试算。"
+      "note": "只放大已有元素。独立武器按 ×1.25 计算。"
     },
     {
       "name": "迅龙",
@@ -432,7 +432,7 @@ main{max-width:1390px;padding-top:23px}header section{max-width:1390px}header p{
       "cond": "自己或队友破坏同区大型怪物的部位时",
       "lv1": "每个破坏阶段额外生成 1 个掉落物，立即叠 1 层。每层攻击 +5、防御 +15。满 3 层时攻击 +15、防御 +45。",
       "lv2": "每个破坏阶段额外生成 1 个掉落物，立即叠 1 层。每层攻击 +8、防御 +25。满 3 层时攻击 +24、防御 +75。",
-      "note": "沿用目标的原生掉落表，满层后仍额外掉落。无需拾取，拾取不加层。力尽或任务结束时清空。",
+      "note": "沿用目标的原生掉落表，满层后仍可额外掉落。不消耗普通掉落次数，受原生拾取点容量限制。无需拾取，拾取不加层。力尽或任务结束时清空。",
       "base": [
         "地质学 3、饥饿耐性 3、破坏王 3、耐震 1、击晕术 2、跑者 1",
         "地质学 3、饥饿耐性 3、破坏王 3、耐震 1、特殊射击强化 2、体术 1"
@@ -641,12 +641,12 @@ main{max-width:1390px;padding-top:23px}header section{max-width:1390px}header p{
       "回复",
       "怒食恐暴龙",
       "大剑、大锤、铳枪、狩猎笛每 4 击回 20。长枪、太刀、斩斧、操虫棍、盾斧每 5 击回 10。",
-      "片手剑、轻弩、重弩、弓每 6 击回 5。双剑每 7 击回 5。独立武器暂按 5 击回 10 试算。"
+      "片手剑、轻弩、重弩、弓每 6 击回 5。双剑每 7 击回 5。独立武器每 5 击回 10。"
     ],
     [
       "资源",
       "利刃／弹丸节约",
-      "普通版近战单点斩味消耗有 50% 概率免除，多点减半向下取整。弓弩按 20% 免耗试算。",
+      "普通版近战单点斩味消耗有 50% 概率免除，多点减半向下取整。弓弩有 20% 概率免耗弹药或瓶。",
       "真版近战 75%、远程 30% 免耗。直接恢复斩味不超过当前上限，补弹从库存取，不超过弹仓容量。"
     ],
     [
@@ -776,7 +776,7 @@ const tabConfig={
  all:[['防具系列','系列技能','发动条件','件数与完整效果','限制与联动'],[17,15,17,31,20],'只统计实际穿戴的头、身、腕、腰、脚。点击技能名可查看计件款式和完整判定。二名五件直接使用强化后的数值。'],
  two:[['二名与技能','发动条件','三件效果','五件完整效果','限制与联动'],[15,19,21,25,20],'三件和四件取得一级效果，五件替换为二级效果。点击技能名可查看 α、β 各自五件的固有技能。'],
  rules:[['类别','判定对象','结算规则','适用范围与例子'],[11,16,38,35],'同一技能重复发动时只刷新时长。表内单独注明的层数和冷却优先。'],
- off:[['防具系列','计件款式','处理方式','此前奖励','保留的来源或变更说明'],[15,16,16,19,34],'本轮拟移除 5 项现有奖励，并撤回 7 项旧提案。防具本身仍保留。']
+ off:[['防具系列','计件款式','处理方式','此前奖励','保留的来源或变更说明'],[15,16,16,19,34],'已移除 5 项旧奖励，并撤回 7 项提案。防具本身仍保留。']
 }
 function setTab(t){
  tab=t

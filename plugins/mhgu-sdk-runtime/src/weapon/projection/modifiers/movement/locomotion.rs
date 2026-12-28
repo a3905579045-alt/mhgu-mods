@@ -1,44 +1,79 @@
 //! Change only the movement produced by a particular GU action.
-use super::{action, gu, inline, params, read, set, shorten_motion};
+use super::{Evade, action, events, gu, inline, params, read, set, shorten_motion};
+use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
 pub(super) fn install(base: u32) {
     forge::install_hook!(base, dive);
     forge::install_hook!(base, landing);
     forge::install_hook!(base, airborne);
-    // Leave the motion vtable target available to styles.
-    inline(base, 0x29c03c, motion_call);
+    install_motion(base);
     inline(base, 0x2ec130, dive_skill);
 }
 
-// 2CBFCC -> 2CF8A4, vtable+1916/+1936 and weapon step handlers.
-// 1169A7C, 117F3B8 and 118D334 dispatch weapon-local grounded evasions.
-// Do not scale wall jumps, Aerial vaults, Adept follow-ups or Hunter Arts.
+pub(super) fn install_motion(base: u32) {
+    static INSTALLED: AtomicBool = AtomicBool::new(false);
+    if !INSTALLED.swap(true, Relaxed) {
+        // Leave the motion vtable target available to styles.
+        inline(base, 0x29c03c, motion_call);
+    }
+}
+
+// 2CBFCC -> 2CF8A4, vtable+1916/+1936 and weapon-specific handlers.
+// The long-window roll and Aerial vaults have their own GU timers.
 pub(super) unsafe fn ground_evade(actor: u32) -> bool {
+    !matches!(unsafe { action::current(actor) }, (1, 27))
+        && matches!(unsafe { evade_kind(actor) }, Evade::Roll | Evade::Step)
+}
+
+pub(super) unsafe fn evade_kind(actor: u32) -> Evade {
+    let weapon = || unsafe { read::<u8>(read(actor, 5060), 1236) };
     match unsafe { action::current(actor) } {
-        (
-            1,
-            6
-            | 7
-            | 55..=67
-            | 158..=160
-            | 196
-            | 198
-            | 204
-            | 207
-            | 232
-            | 265
-            | 283..=285
-            | 314
-            | 382..=384,
-        ) => true,
-        (16, slot) => {
-            let kind = unsafe { read::<u8>(read(actor, 5060), 1236) };
-            matches!((kind, slot),
-                (1, 25) | (4, 53 | 54 | 74..=76 | 86 | 112 | 114 | 119 | 120)
-                    | (5, 82..=87 | 94..=96))
+        (1, 6 | 7 | 27 | 158 | 196 | 232 | 314) => Evade::Roll,
+        // 2DA61C variants 0 and 4 and dual blades' 11C1E30 spend once
+        // and set a second timer after takeoff. The free follow-ups don't.
+        (1, 166 | 187 | 198) => Evade::Aerial,
+        (1, 64..=67 | 204 | 207 | 265 | 283..=285 | 382..=384) => Evade::Step,
+        // 2DFCE8 / 1195884 call 2DF630 with type 1. Match GU's actual
+        // roll/step split for blight recovery, including the stance switch
+        // in vtable+860 (11DD71C) and the native light bowgun styles.
+        (1, 13 | 14 | 55..=63 | 159 | 160) => match weapon() {
+            0 | 1 | 2 | 4 | 7 | 11..=13 => Evade::Roll,
+            6 if matches!(unsafe { read::<u8>(read(actor, 5060), 1241) }, 1 | 3) => Evade::Roll,
+            14 if unsafe { read::<u32>(actor, 13096) } != 1 => Evade::Roll,
+            _ => Evade::Step,
+        },
+        // 1169A7C, 117F3B8 and 118D334 dispatch weapon-local evasions.
+        (16, slot) => match (weapon(), slot) {
+            (1, 25) | (6, 82..=87 | 94..=96) => Evade::Step,
+            (4, 53 | 54 | 74..=76 | 86 | 112 | 114 | 119 | 120) => Evade::Roll,
+            _ => Evade::None,
+        },
+        _ => Evade::None,
+    }
+}
+
+// 2E5810 selects the drawn gait (including bowgun 5042/5043 and 5034).
+// 2C5B18 binds guard walk 5011. Hammer 11714F8 and bow 11B484C use
+// 5131 and 5005 with analog steering, unlike stationary charges and recoil.
+unsafe fn walking(actor: u32) -> bool {
+    let current = unsafe { action::current(actor) };
+    let gait = match current {
+        (2, 0..=2 | 5..=7 | 9 | 11..=16 | 18 | 20 | 22 | 24 | 30 | 47..=50) | (32, 6) => true,
+        (16, action::FIRST..) => {
+            // SDK bind_drawn_ground uses GU's walk + sprint flags.
+            unsafe { read::<u32>(actor, 9488) & 0x180 == 0x180 }
+        }
+        (16, slot @ (13 | 17 | 41)) => {
+            let eq = unsafe { read::<u32>(actor, 5060) };
+            eq != 0
+                && matches!(
+                    (unsafe { read::<u8>(eq, 1236) }, slot),
+                    (2, 17 | 41) | (10, 13)
+                )
         }
         _ => false,
-    }
+    };
+    gait && unsafe { read::<u8>(actor, 9477) != 2 }
 }
 
 // 29C03C: mov r0,r4 / blx r1. The next instruction reloads r0 from r4.
@@ -48,32 +83,48 @@ unsafe extern "C" fn motion_call() {
 }
 
 extern "C" fn motion(actor: u32, advance: unsafe extern "C" fn(u32)) -> u32 {
-    let gain = params(actor).map_or(0, |p| {
+    let p = params(actor);
+    // 27C97C clears a peer's input before dispatch. Both roles use GU's
+    // gait and actual root displacement. Only local input can be sampled.
+    let on_move = match p {
+        Some(p) => p.update.is_some() && unsafe { walking(actor) && gu!(0x27e608, actor, 0) != 0 },
+        None => events::enabled_peer(actor) && unsafe { walking(actor) },
+    };
+    let gain = p.map_or(0, |p| {
         // The sheathed crouch table (1002) binds slow and fast walk, not
         // the bowgun's weapon-specific crouch or the transition to standing.
         if p.crouch_speed != 0 && matches!(unsafe { action::current(actor) }, (2, 6 | 7)) {
             p.crouch_speed
         } else if p.evade_distance != 0 && unsafe { ground_evade(actor) } {
             p.evade_distance
+        } else if on_move && unsafe { action::weapon_drawn(actor) } {
+            events::adjustment(actor).drawn_speed
         } else {
             0
         }
     });
     unsafe {
-        if gain == 0 {
+        if gain == 0 && !on_move {
             advance(actor);
         } else {
             // 281EF8 integrates the clip including blends. Add only its X/Z
             // delta before 2E7AA0 checks walls. Never amplify external pushes.
             let before: [f32; 3] = read(actor, 64);
             advance(actor);
+            let mut moved = false;
             for (offset, start) in [(64, before[0]), (72, before[2])] {
                 let end = read::<f32>(actor, offset);
-                set(
-                    actor,
-                    offset,
-                    end + (end - start) * (f32::from(gain) / 100.),
-                );
+                moved |= end != start;
+                if gain != 0 {
+                    set(
+                        actor,
+                        offset,
+                        end + (end - start) * (f32::from(gain) / 100.),
+                    );
+                }
+            }
+            if moved && on_move {
+                events::moved(actor);
             }
         }
     }

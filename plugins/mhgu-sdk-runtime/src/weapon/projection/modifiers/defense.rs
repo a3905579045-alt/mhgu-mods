@@ -1,11 +1,21 @@
 //! GU 1.4 hunter defense. Only a live, locally bound hunter supplies adjustments.
 use super::{inline, resume, with_actor};
 use crate::gu::{gu, read, set};
-use mhgu_sdk::{equipment::modifiers::defense::Params, sync::Shared};
+use core::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
+use mhgu_sdk::{
+    combat::collision::hurt::HurtScene, entity::MonsterSpawn,
+    equipment::modifiers::defense::Params, monster::MonsterKind, sync::Shared,
+};
 
+mod direct;
+mod evade;
 mod reactions;
 mod recovery;
 mod status;
+
+pub(super) fn install_contacts(base: u32) {
+    evade::install_contacts(base);
+}
 
 fn params(actor: u32) -> Option<Params> {
     with_actor(actor, |m| m.defense)
@@ -21,13 +31,164 @@ pub(super) fn install(base: u32) {
 }
 
 pub(super) fn enter(actor: u32) {
+    static DIRECT: AtomicBool = AtomicBool::new(false);
+    static EVADE: AtomicBool = AtomicBool::new(false);
+    if let Some(p) = params(actor) {
+        let base = forge::mem::text_addr();
+        if (p.before_hit.is_some() || p.on_damage.is_some() || p.on_reaction.is_some())
+            && !DIRECT.swap(true, Relaxed)
+        {
+            direct::install(base);
+        }
+        if p.on_evade.is_some() && !EVADE.swap(true, Relaxed) {
+            evade::install(base);
+        }
+    }
+    evade::reset();
     status::reset();
     recovery::enter(actor);
 }
 
 pub(super) fn leave(actor: u32) {
+    bubbles(actor, false);
+    evade::reset();
     status::reset();
     recovery::leave(actor);
+}
+
+// A request can coexist with GU's own light bubbles. Only the held timer
+// belongs to us. 53AA84 leaves this finite value unchanged at game speed.
+static BUBBLES: AtomicU32 = AtomicU32::new(0);
+const HELD: f32 = f32::MAX;
+const LIGHT: u32 = 0x4000;
+const LIGHTS: u32 = 0x1c000;
+const HEAVY: u64 = 0x6_0020_0000;
+
+// 29EDF4 puts the two tiers in different status words. Group them in the
+// observation only, so changing tier or colour never reports a recovery.
+pub(super) fn group_bubbles((ailments, blights): (u64, u32)) -> (u64, u32) {
+    if ailments & HEAVY != 0 || blights & LIGHTS != 0 {
+        (ailments | HEAVY, blights | LIGHTS)
+    } else {
+        (ailments, blights)
+    }
+}
+
+fn can_hold_bubbles(actor: u32) -> bool {
+    // 29CC40 includes the heavy bubble actions after the counter clears.
+    // Skill 167 supplies its own bonuses in 2A69DC / 2A5EBC.
+    with_actor(actor, |_| ()).is_some()
+        && unsafe {
+            read::<i16>(actor, 5078) > 0
+                && read::<u64>(actor, 10304) & HEAVY == 0
+                && gu!(0x29cc40, actor) == 0
+                && gu!(0x2864c4, actor, 167) == 0
+        }
+}
+
+fn hold_bubbles(actor: u32) {
+    // 2DF834 sets the type, timer and immediate status bit. 29EDF4 rebuilds
+    // the bit every frame for the native effect selectors 44D260 / 4590D8.
+    unsafe {
+        set(actor, 10592, 0u32);
+        set(actor, 10596, HELD);
+        set(actor, 10600, 0u32);
+        set(actor, 10320, (read::<u32>(actor, 10320) & !LIGHTS) | LIGHT);
+    }
+}
+
+pub(super) fn bubbles(actor: u32, active: bool) {
+    static INSTALLED: AtomicBool = AtomicBool::new(false);
+    if actor == 0 {
+        return;
+    }
+    if active {
+        if !can_hold_bubbles(actor) {
+            return;
+        }
+        let timer = unsafe { read::<f32>(actor, 10596) };
+        if timer == HELD {
+            return;
+        }
+        if timer <= 0. {
+            if unsafe { read::<u32>(actor, 10320) & LIGHTS != 0 } {
+                return;
+            }
+            hold_bubbles(actor);
+        }
+        if !INSTALLED.swap(true, Relaxed) {
+            inline(forge::mem::text_addr(), 0x29d2c0, bubble_timer);
+        }
+        BUBBLES.store(actor, Relaxed);
+    } else if BUBBLES.compare_exchange(actor, 0, Relaxed, Relaxed).is_ok() {
+        unsafe {
+            let timer = read::<f32>(actor, 10596);
+            if timer == HELD {
+                set(actor, 10596, 0f32);
+            } else if timer != 0. || read::<i32>(actor, 10560) > 0 {
+                // 2F4258 clears the timer before 29EDF4 replaces the light
+                // bit with heavy bubbles. Leave GU's transition intact.
+                return;
+            }
+            // 2F22E8 may already have zeroed the timer on a hit.
+            set(actor, 10320, read::<u32>(actor, 10320) & !LIGHT);
+        }
+    }
+}
+
+// 29CEC4 decrements +10596 after condition sampling. Take over on the
+// exact expiring step so neither 29EDF4 nor the next sample sees a cure.
+// A hit, cleanse or upgrade to heavy bubbles already set the timer to zero.
+#[unsafe(naked)]
+unsafe extern "C" fn bubble_timer() {
+    core::arch::naked_asm!(
+        "mov r0,r4",
+        "vmov r1,s16",
+        "bl {step}",
+        "vmov.f32 s0,s16",
+        "bx r1",
+        step = sym bubble_step,
+    );
+}
+
+extern "C" fn bubble_step(actor: u32, rate: u32) -> u64 {
+    if BUBBLES.load(Relaxed) == actor {
+        let left = unsafe { read::<f32>(actor, 10596) };
+        if left > 0.
+            && left != HELD
+            && left <= unsafe { read::<f32>(actor, 28) } * f32::from_bits(rate)
+            && can_hold_bubbles(actor)
+        {
+            hold_bubbles(actor);
+        }
+    }
+    // Replay MOVW R0,#0x2964. GU still calls 53AA84 with its original rate.
+    resume(0x29d2c8, 10596)
+}
+
+// 178B00 and 175FF4 copy a monster's set ID for a body attack or its projectile.
+// Never resolve a stale ID from a different incoming source category.
+fn attacker(actor: u32) -> Option<MonsterSpawn> {
+    let id = unsafe { read::<u16>(actor, 12826) };
+    if id == u16::MAX || !matches!(unsafe { read::<u8>(actor, 12886) }, 2 | 8) {
+        return None;
+    }
+    large_monster(actor, |_, spawn| spawn.set_id == id)
+}
+
+fn large_monster(actor: u32, matches: impl Fn(u32, MonsterSpawn) -> bool) -> Option<MonsterSpawn> {
+    let scene = unsafe { HurtScene::from_raw(actor) }?;
+    scene.monsters().find_map(|monster| {
+        let spawn = monster.spawn();
+        (MonsterKind::new(spawn.kind).is_valid_large() && matches(monster.actor_address(), spawn))
+            .then_some(spawn)
+    })
+}
+
+// GU 2F2ABC marks support effects. 16B15C also filters non-hunter attacks.
+// Wind pressure, tremors and roars have separate reaction paths in 2EE508.
+fn attack(kind: u8) -> bool {
+    !matches!(kind, 4..=9 | 18 | 19 | 25..=29 | 37..=47 | 52 | 58 | 65 | 67..=70)
 }
 
 pub(super) fn tick(actor: u32) {
@@ -114,7 +275,25 @@ unsafe extern "C" fn protect() {
 }
 
 extern "C" fn protection(actor: u32, damage: u32) -> u64 {
-    let cut = with_actor(actor, |m| m.defense.protection_cut).unwrap_or(0);
+    let Some(p) = params(actor) else {
+        return resume(0x2f0ffc, damage);
+    };
+    let cut = p.protection_cut;
+    if p.before_hit.is_some() && damage > 0 {
+        if cut == 0 {
+            // Run exactly 2F0FFC..2F1040's equipment checks. A later meal
+            // or melody roll must not be mistaken for equipment protection.
+            if [208, 268, 286, 307]
+                .into_iter()
+                .any(|skill| unsafe { gu!(0x2864c4, actor, skill) != 0 })
+            {
+                direct::protected(actor, damage, 30);
+                return resume(0x2f1044, damage);
+            }
+            return resume(0x2f1418, damage);
+        }
+        direct::protected(actor, damage, cut);
+    }
     if cut == 0 || damage == 0 {
         return resume(0x2f0ffc, damage);
     }

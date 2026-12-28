@@ -142,13 +142,30 @@ impl Category {
     }
 }
 
-fn crafts(catalog: &Catalog) -> impl Iterator<Item = (&str, &Recipe, &str, &Definition)> {
+pub(super) fn affordability(game: &Game, session: &Session) -> impl FnMut(&Recipe) -> bool {
+    let room = session.saved().is_some_and(Save::has_equipment_space);
+    let mut wallet = None;
+    let mut stock = BTreeMap::new();
+    move |recipe| {
+        let (balance, rank) = *wallet.get_or_insert_with(|| (host::balance(), host::progress()));
+        let cost = game.forge_cost(recipe);
+        (room || !matches!(recipe.product, Product::Craft { .. }))
+            && recipe.rank <= rank
+            && cost.money <= balance
+            && cost
+                .materials
+                .iter()
+                .all(|(&id, &n)| *stock.entry(id).or_insert_with(|| host::stock(id)) >= n)
+    }
+}
+
+fn crafts(catalog: &Catalog) -> impl Iterator<Item = (&str, &str, &Definition)> {
     catalog.recipes.iter().filter_map(|(key, recipe)| {
         let Product::Craft { equipment } = &recipe.product else {
             return None;
         };
         let piece = catalog.equipment.get(equipment)?;
-        Some((key.as_str(), recipe, equipment.as_str(), piece))
+        Some((key.as_str(), equipment.as_str(), piece))
     })
 }
 
@@ -285,17 +302,14 @@ pub(super) fn categories(
         .unzip())
 }
 
-fn offer(label: &str, key: &str, recipe: &Recipe, target: Option<Id>) -> Entry {
-    Entry {
-        badge: format!("{} z", recipe.cost.money),
-        ..Entry::plan(
-            label,
-            Command::Forge {
-                recipe: key.into(),
-                target,
-            },
-        )
-    }
+fn offer(label: &str, key: &str, target: Option<Id>) -> Entry {
+    Entry::plan(
+        label,
+        Command::Forge {
+            recipe: key.into(),
+            target,
+        },
+    )
 }
 
 // The category preview and shop list follow the same group order as the tree.
@@ -304,11 +318,11 @@ pub(super) fn products(
     include: impl Fn(&Definition) -> bool,
 ) -> impl Iterator<Item = (Category, Entry)> {
     let mut rows: Vec<_> = crafts(catalog)
-        .filter(|(_, _, _, piece)| include(piece) && available(piece))
+        .filter(|(_, _, piece)| include(piece) && available(piece))
         .collect();
-    rows.sort_by_cached_key(|(_, _, _, p)| (catalog.groups[&p.group].order, &p.group));
+    rows.sort_by_cached_key(|(_, _, p)| (catalog.groups[&p.group].order, &p.group));
     rows.into_iter()
-        .map(|(key, recipe, _, piece)| (Category::of(piece), offer(&piece.name, key, recipe, None)))
+        .map(|(key, _, piece)| (Category::of(piece), offer(&piece.name, key, None)))
 }
 
 #[derive(Clone, Copy)]
@@ -341,7 +355,7 @@ impl ArmorGrid {
             .collect();
         let mut groups = BTreeMap::<(u32, &str), Vec<[Option<_>; 5]>>::new();
         let mut count = 0;
-        for (key, _, equipment, piece) in crafts(catalog) {
+        for (key, equipment, piece) in crafts(catalog) {
             if !piece.slot.is_armor() || !available(piece) {
                 continue;
             }
@@ -489,7 +503,7 @@ fn jewel_offers(catalog: &Catalog, keys: Vec<&str>) -> Vec<Entry> {
             continue;
         };
         let gem = &catalog.decorations[jewel];
-        let mut row = offer(jewel_name(catalog, jewel), key, recipe, None);
+        let mut row = offer(jewel_name(catalog, jewel), key, None);
         row.jewel = Some(jewel.clone());
         rows.push(((gem.level, gem.stats.len()), row));
     }
@@ -531,7 +545,6 @@ pub(super) fn offers(
             rows.push(offer(
                 recipe.name.as_deref().unwrap_or("强化"),
                 key,
-                recipe,
                 Some(id),
             ));
         }

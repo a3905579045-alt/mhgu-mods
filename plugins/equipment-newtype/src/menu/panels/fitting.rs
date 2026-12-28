@@ -141,7 +141,7 @@ impl Panels {
             {
                 let request = Command::ArmorAppearances(self.fitting_parts(save).clone());
                 self.display = session
-                    .preview(request, &Game)
+                    .preview(request, &self.game)
                     .ok()
                     .and_then(|p| p.snapshot().cloned());
             }
@@ -157,9 +157,9 @@ impl Panels {
                         .flatten()
                         .filter_map(|cell| self.rows.get(cell.index)?.recipe())
                         .collect();
-                    self.display = session.inspect_armor_set(&recipes, &Game).ok();
+                    self.display = session.inspect_armor_set(&recipes, &self.game).ok();
                 } else {
-                    self.display = session.inspect_armor(recipe, &Game).ok();
+                    self.display = session.inspect_armor(recipe, &self.game).ok();
                 }
             }
             if matches!(self.view(), SetMenu)
@@ -175,16 +175,16 @@ impl Panels {
                 && let Some(id) = self.box_item
             {
                 self.display = session
-                    .preview(Command::Equip(id), &Game)
+                    .preview(Command::Equip(id), &self.game)
                     .ok()
                     .and_then(|p| p.snapshot().cloned());
             }
-            match session.preview(cmd, &Game) {
+            match session.preview(cmd, &self.game) {
                 Ok(p) => {
                     if p.item().is_some()
                         && matches!(self.view(), Workshop(..) | Modify(..) | Craft(_) | Tree(_))
                     {
-                        self.display = session.fitting_snapshot(&p, &Game).ok();
+                        self.display = session.fitting_snapshot(&p, &self.game).ok();
                     }
                     self.preview = Some(p);
                 }
@@ -201,7 +201,7 @@ impl Panels {
             && let Some(node) = self.tree.graph.nodes.get(self.current.index)
         {
             self.display = session
-                .inspect_node(&node.equipment, self.inspected_copy(), &Game)
+                .inspect_node(&node.equipment, self.inspected_copy(), &self.game)
                 .ok();
         }
     }

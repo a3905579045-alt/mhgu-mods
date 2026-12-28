@@ -1,6 +1,9 @@
 use super::*;
-use equipment_newtype_core::{loadout::Contributor, pack::Registry, profile::EquipmentSnapshot};
+use equipment_newtype_core::{pack::Registry, profile::EquipmentSnapshot};
 use std::collections::BTreeSet;
+
+#[path = "armor/series.rs"]
+mod series;
 
 // Index once by equipment and source level. Zero denotes a new craft.
 type Routes = BTreeMap<String, BTreeMap<u16, String>>;
@@ -40,9 +43,11 @@ fn packaged_g_rank_armor() {
     s.set_place(Place::Village);
     run(&mut s, &mut Gu::default(), Switch(System::Newtype));
     let starter = s.saved().unwrap().clone();
+    series::tiers(&c, &mut s, &routes);
     drop(s);
 
     all_rows(&c, &starter, &routes);
+    series::alatreon(&c, &starter);
     let original = mixed_outfit(&c, &starter, &routes);
     // Deliberately make display names indistinguishable, including the two models.
     let catalog = Arc::get_mut(&mut c).unwrap();
@@ -55,6 +60,7 @@ fn packaged_g_rank_armor() {
         set.name = "系列".into();
     }
     assert_eq!(mixed_outfit(&c, &starter, &routes), original);
+    series::charm(&mut c, &starter);
 }
 
 fn resistances(stats: &Stats) -> [i32; 5] {
@@ -202,7 +208,7 @@ fn mixed_outfit(c: &Arc<Catalog>, starter: &Save, routes: &Routes) -> (Save, Sna
         run(s, w, Equip(id));
         id
     };
-    // Silverwind: both bonuses stack at five pieces. Removing one keeps the first.
+    // Silverwind grants a single conditional tier. It never changes the ordinary skills.
     let skills = [
         "critical_eye",
         "critical_boost",
@@ -215,12 +221,15 @@ fn mixed_outfit(c: &Arc<Catalog>, starter: &Save, routes: &Routes) -> (Save, Sna
     for name in ["a627_0", "a628_1", "a627_2"] {
         wear(&mut s, &mut w, name);
     }
-    assert_eq!(levels(&s), [3, 2, 4, 1, 0, 0]);
+    assert_eq!(levels(&s), [3, 2, 2, 1, 0, 0]);
+    assert_eq!(s.snapshot().unwrap().set_level("s627"), 1);
     wear(&mut s, &mut w, "a628_3");
     wear(&mut s, &mut w, "a627_4");
-    assert_eq!(levels(&s), [7, 3, 5, 1, 1, 1]);
+    assert_eq!(levels(&s), [5, 3, 3, 1, 1, 0]);
+    assert_eq!(s.snapshot().unwrap().set_level("s627"), 2);
     run(&mut s, &mut w, Equip(starter.outfit.equipped[&Slot::Legs]));
-    assert_eq!(levels(&s), [5, 2, 5, 1, 0, 0]);
+    assert_eq!(levels(&s), [5, 2, 3, 1, 0, 0]);
+    assert_eq!(s.snapshot().unwrap().set_level("s627"), 1);
 
     for (name, jewels) in [
         ("a916_0", &["weakness_exploit"][..]),
@@ -245,6 +254,7 @@ fn mixed_outfit(c: &Arc<Catalog>, starter: &Save, routes: &Routes) -> (Save, Sna
         }
     }
     let counts = s.snapshot().unwrap().counts.clone();
+    assert_eq!(counts, [("s916".into(), 2)].into());
     run(
         &mut s,
         &mut w,
@@ -254,12 +264,9 @@ fn mixed_outfit(c: &Arc<Catalog>, starter: &Save, routes: &Routes) -> (Save, Sna
         },
     );
     let before = s.snapshot().unwrap().clone();
-    let [(Contributor::Set(set, 3), 1)] = before.skills["razor_sharp"].contributions.as_slice()
-    else {
-        panic!("expected the three-piece Shogun Ceanataur bonus")
-    };
     assert_eq!(before.counts, counts);
-    assert_eq!(before.counts[set], 3);
+    series::rewards(&before, "s916", Some(2));
+    assert_eq!(before.level("razor_sharp"), 0);
     assert_eq!(before.models[&Slot::Head].row, 627);
     assert_eq!(before.equipment_models[&Slot::Head].row, 916);
     assert_eq!(

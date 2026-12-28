@@ -20,7 +20,7 @@ fn travel_changes_direction_on_the_authored_frame() {
 #[test]
 fn light_cues_land_on_visible_bursts_that_fade_out() {
     for spec in scenes::LIGHT {
-        let mut fx = Fx::default();
+        let mut fx = Fx::new(256);
         (spec.make)(&mut fx);
         let mut live = [false; 90];
         for g in &fx.groups {
@@ -54,7 +54,7 @@ fn comparison_reuses_the_same_tracks_without_weapon_or_monster_parents() {
     use serde_json::Value;
     let mut seen = BTreeSet::new();
     for (dir, frames, spec) in scenes::studies() {
-        let mut fx = Fx::default();
+        let mut fx = Fx::new(256);
         (spec.make)(&mut fx);
         let (solo, Some(comparison)) = scenes::build(dir, frames, spec, &fx) else {
             continue;
@@ -124,12 +124,12 @@ fn all_shots_round_trip_with_their_own_geometry_and_cues() -> Result<()> {
         assert_eq!(clip.tracks.len(), 20);
         assert!(clip.warnings.is_empty());
     }
-    let common = paint::common();
+    let common = paint::common(256);
     let shared = common.assets("common")?;
     let mut names = BTreeSet::new();
     for (dir, frames, spec) in scenes::studies() {
         assert!(names.insert(spec.id));
-        let mut fx = Fx::default();
+        let mut fx = Fx::new(256);
         (spec.make)(&mut fx);
         let assets = fx.pack(spec.id, &common, &template)?;
         let (shot, _) = scenes::build(dir, frames, spec, &fx);
@@ -213,5 +213,126 @@ fn all_shots_round_trip_with_their_own_geometry_and_cues() -> Result<()> {
         }
     }
     assert_eq!(names.len(), 26);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires local GU hunter models and w00.arc"]
+fn game_tracks_fit_native_bones_and_reference_only_effect_assets() -> Result<()> {
+    use mhgu_resource::model::skeleton::Skeleton;
+    let romfs = std::env::var_os("MHGU_ROMFS")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../game_resources/mhgu"));
+    let template = template(&romfs)?;
+    let common = paint::common(128);
+    let shared = common.surfaces(r"effect\nt_armor\common")?;
+    let mut studies = BTreeSet::new();
+    for track in clips::TRACKS {
+        let base = track.path.to_str()?;
+        let id = base.strip_prefix(r"effect\nt_armor\").unwrap();
+        assert!(studies.insert(id));
+        let (_, _, spec) = scenes::studies().find(|(_, _, s)| s.id == id).unwrap();
+        for body in ["m", "f"] {
+            let path = format!("nativeNX/arc/player/com/{body}/{:03}/body.arc", spec.armor);
+            let raw = fs::read(romfs.join(&path))?;
+            let bytes = arc::entries(&raw)?
+                .into_iter()
+                .find(|e| e.kind == arc::MODEL)
+                .unwrap()
+                .unpack()?;
+            let skeleton = Skeleton::parse(&bytes)?;
+            for (anchor, parent) in [
+                (Chest, 1),
+                (Eye, 3),
+                (LeftArm, 6),
+                (RightArm, 10),
+                (LeftHand, 7),
+                (RightHand, 11),
+                (LeftFoot, 15),
+                (RightFoot, 18),
+            ] {
+                let joint = anchor.joint().unwrap() as u8;
+                let row = usize::from(skeleton.remap[usize::from(joint)]);
+                let bone = &skeleton.joints[row];
+                assert_eq!(bone.logical_id, joint, "{path}");
+                assert_eq!(bone.parent, skeleton.remap[parent], "{path}");
+                if matches!(anchor, LeftHand | RightHand) {
+                    let x = skeleton.local[row][12];
+                    assert!(if anchor == LeftHand { x > 0. } else { x < 0. }, "{path}");
+                }
+            }
+        }
+        let mut fx = Fx::new(common.texture_size);
+        (spec.make)(&mut fx);
+        let assets = game::pack(&fx, &common, track, &template)?;
+        let all = assets.iter().chain(&shared);
+        // Raw bytes including every common texture and all stages. GU
+        // generator pools and per-frame draws are checked in ARM replay.
+        let bytes = all.clone().map(|a| a.data.len()).sum::<usize>();
+        assert!(bytes < 3 * 1024 * 1024, "{id}: {bytes}");
+        let mut files = BTreeMap::new();
+        for a in all {
+            assert!(a.name.starts_with(r"effect\nt_armor\"));
+            assert!(matches!(
+                a.kind,
+                particle::EFL | particle::PEL | arc::MODEL | arc::MATERIAL | arc::TEXTURE
+            ));
+            assert!(files.insert((a.name.as_str(), a.kind), &a.data).is_none());
+        }
+        let refs = preview::references(files[&(base, particle::PEL)])?;
+        let layers = track
+            .clips
+            .iter()
+            .flat_map(|c| c.anchors.iter().map(move |&a| (c, a)));
+        assert_eq!(refs.len(), layers.clone().count());
+        for (i, (r, (clip, anchor))) in refs.iter().zip(layers).enumerate() {
+            assert_eq!((r.group, usize::from(r.selector), r.attachment), (1, i, 0));
+            assert_eq!(r.joint, anchor.joint().and_then(|j| u16::try_from(j).ok()));
+            assert_eq!(r.rotation[1], if anchor == RightArm { PI } else { 0. });
+            let efl = files[&(r.path.as_str(), particle::EFL)];
+            let effect = preview::decode_for(efl, r)?;
+            assert!(effect.warnings.is_empty(), "{id} {:?}", effect.warnings);
+            assert_eq!(effect.fps, 60.);
+            assert_eq!(
+                effect.layers.len(),
+                u16::from_le_bytes([efl[16], efl[17]]) as usize
+            );
+            let body = &efl[48..];
+            for row in body.chunks_exact(16).take(effect.layers.len()) {
+                let travel = u32::from_le_bytes(row[12..16].try_into()?);
+                if travel as u8 == 1 {
+                    let follows = body[(travel >> 8) as usize] & 8 != 0;
+                    assert_eq!(follows, anchor.joint().is_some(), "{id}/{i}");
+                }
+            }
+            for layer in &effect.layers {
+                assert!(layer.start + layer.duration <= clip.ticks() as f32, "{id}");
+                assert_eq!((layer.kind, layer.count, layer.repeats), (5, 1, 1));
+                for kind in [arc::MODEL, arc::MATERIAL, arc::TEXTURE] {
+                    assert!(
+                        files.contains_key(&(layer.model.as_str(), kind)),
+                        "{}",
+                        layer.model
+                    );
+                }
+            }
+        }
+        for item in assets
+            .iter()
+            .chain(&shared)
+            .filter(|a| a.kind == arc::MODEL)
+        {
+            let name = item.name.as_str();
+            let mesh = model::decode(&item.data)?;
+            let surface = texture::materials(files[&(name, arc::MATERIAL)])?;
+            assert_eq!(surface[0].texture.as_deref(), Some(name));
+            assert_eq!(
+                surface[0].hash,
+                texture::material_hash(&mesh.meshes[0].material)
+            );
+            texture::png(files[&(name, arc::TEXTURE)])?;
+        }
+    }
+    assert_eq!(studies.len(), 26);
     Ok(())
 }

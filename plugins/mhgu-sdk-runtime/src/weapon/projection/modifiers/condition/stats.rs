@@ -12,6 +12,53 @@ pub(super) fn install(base: u32) {
     forge::install_hook!(base, affinity);
 }
 
+// E0DA0 and 2864C4 query this bitset directly. Do not change the native
+// skill list or clear a skill already supplied by the outfit.
+pub(super) fn skills(equipment: u32, old: [u16; 2], new: [u16; 2]) {
+    let Some(base) = super::super::private_weapon::get(equipment, |p| p.view.skills) else {
+        return;
+    };
+    unsafe {
+        let table = read::<u32>(equipment + 4, 392);
+        if table == 0 {
+            return;
+        }
+        // 29D740 refreshes Dragonheart's dragonblight while active but normally
+        // leaves up to 30 ticks after it ends. Keep a temporary grant and its
+        // own status in sync. Permanent skills and other blights stay with GU.
+        if !base.contains(&185) && old.contains(&185) != new.contains(&185) {
+            let actor = read::<u32>(equipment, 1292);
+            if actor != 0 {
+                let flags = read::<u32>(actor, 10320);
+                if new.contains(&185) {
+                    set(actor, 10496, 30f32);
+                    set(actor, 10320, (flags & !0x300) | 0x200);
+                } else if flags & 0x300 == 0x200 {
+                    set(actor, 10496, 0f32);
+                    set(actor, 10320, flags & !0x300);
+                }
+            }
+        }
+        for id in old.into_iter().chain(new) {
+            if id == 0 || id >= 352 || base.contains(&id) {
+                continue;
+            }
+            let offset = 988 + 4 * u32::from(id / 32);
+            let bits = read::<u32>(table, offset);
+            let mask = 1 << (id % 32);
+            set(
+                table,
+                offset,
+                if new.contains(&id) {
+                    bits | mask
+                } else {
+                    bits & !mask
+                },
+            );
+        }
+    }
+}
+
 pub(super) fn refresh(actor: u32, equipment: u32) {
     unsafe {
         let style = gu!(0xe79a0, u32::from(read::<u8>(equipment, 1241)));

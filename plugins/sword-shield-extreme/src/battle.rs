@@ -122,7 +122,7 @@ impl Battle {
         self.play_step();
         if id == BACKSTEP && !self.remote && self.cursor.is_some() {
             unsafe {
-                movement::stamina(a, -150., false);
+                movement::spend_evade_stamina(a, 150., 0.);
                 movement::record_drawn_evade(a, movement::DrawnEvade::Step);
                 movement::set_evade_invulnerability(a, GU_EVADE_BASE_FRAMES + evade_bonus_frames(a));
             }
@@ -217,9 +217,11 @@ impl Battle {
                         (GU_EVADE_BASE_FRAMES + evade_bonus_frames(a) - late).max(0.),
                     ),
                     11 if local => {
-                        movement::stamina(a, -150., false);
                         if matches!(c.state, 37..=39) {
+                            movement::spend_evade_stamina(a, 150., 0.);
                             movement::record_drawn_evade(a, movement::DrawnEvade::Step);
+                        } else {
+                            movement::stamina(a, -150., false);
                         }
                     }
                     12 => {

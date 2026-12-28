@@ -419,9 +419,10 @@ def verify_roster(rx, results, classic, request):
     page = frame()
     check_abilities(page, peer=True)
     assert page[0] == "队友装备    " + "猎人" * 5 + "A", page
-    assert {"冰", "12", "毒", "10", "攻击护石Ⅰ", "Lv.4", "火龙", "2 件", "匠"} <= set(
+    assert {"冰", "12", "毒", "10", "攻击护石Ⅰ", "Lv.4", "会心击【属性】", "火龙 2/2", "匠"} <= set(
         page
-    )
+    ), page
+    assert "铠裂 1/3" not in page
     # The gauge includes Handicraft once (Lv.4 + 1), even with a Classic viewer.
     check_sharpness(g, 275)
     assert "攻击珠" in frame(DOWN)

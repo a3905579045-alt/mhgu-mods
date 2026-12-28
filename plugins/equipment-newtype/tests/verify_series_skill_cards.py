@@ -1,0 +1,75 @@
+"""Read ordinary skill cards from local, fitting and remote Newtype draw lists."""
+
+from inspect_room_profile import ROOT, Endpoint, roster
+from panel_cases import DOWN, ZL, ZR, A, B, step
+from world_series import SLOTS, armor
+
+
+def verify(image):
+    options = {"fixtures": False, "weapons": False, "before_select": armor()}
+    tx = Endpoint(image, ["sdk", "plugin"], **options)
+    rx = Endpoint(image, ["plugin", "sdk"], **options)
+    frame, _ = roster(rx)
+    assert not frame()
+    g = tx.g
+
+    def wear(row, count, level):
+        # Leave the other pieces in the box so a trial can cross a threshold
+        # without changing the skill points on the helmet.
+        pieces = [
+            {"id": i + 2, "equipment": f"a{row}_{i}", "armor_level": 1}
+            for i in range(5)
+        ]
+        if row == 635:
+            pieces[0]["modifiers"] = [
+                {
+                    "stat": {"skill": "latent_power"},
+                    "operations": [{"op": "Add", "value": level}],
+                }
+            ]
+        g.equip_file(
+            "bherna_great_sword", extra=pieces, armor=zip(SLOTS, range(2, count + 2))
+        )
+        g.open_menu()
+        rx.receive(tx.send(), transport=True)
+
+    def card(lines, level, effect, trigger):
+        # The focused ordinary card follows its unchanged level badge.
+        start = lines.index(f"Lv.{level}/5") + 1
+        text = "".join(lines[start : start + 4])
+        assert effect in text and trigger in text, lines
+
+    for row, count, level, effect, trigger, preview in [
+        (
+            1074,
+            2,
+            2,
+            "体力不超过 35%",
+            "攻击力 +5%，防御力 +50",
+            ("体力不超过 45%", "防御力 +50"),
+        ),
+        (1074, 3, 2, "体力不超过 45%", "攻击力 +5%，防御力 +50", None),
+        (635, 2, 1, "会心率 +10%", "耗耐 −30%", ("会心率 +30%", "耗耐 180 点")),
+        (635, 3, 4, "会心率 +40%", "耗耐 180 点", None),
+        (635, 4, 3, "会心率 +30%", "耗耐 180 点", ("会心率 +50%", "耗耐 120 点")),
+        (635, 5, 3, "会心率 +50%", "耗耐 120 点", None),
+    ]:
+        wear(row, count, level)
+        card(step(g, 0), level, effect, trigger)
+        card(frame(), level, effect, trigger)
+        assert f"a{row}_0 +{level}" in step(g, ZR, A)
+        step(g, A, ZL)
+        if preview:
+            before = g.snapshot()
+            lines = step(g, *([DOWN] * (count + 1)), A, ZR, DOWN)
+            card(lines, level, *preview)
+            card(step(g, ZL, B), level, effect, trigger)
+            assert g.snapshot() == before
+        step(g, B)
+    print(
+        "Series-aware skill cards, unchanged contributions and cancelled fittings passed"
+    )
+
+
+if __name__ == "__main__":
+    verify((ROOT / "research/mhgu/main.elf").read_bytes())

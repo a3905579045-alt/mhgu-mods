@@ -1,5 +1,4 @@
-//! Bake original GU model-particle studies and matching viewer scenes offline.
-//! No runtime, game installation or skill callbacks are involved.
+//! Bake the viewer scenes, or only the game assets with `--game <output.arc>`.
 use Anchor::*;
 use Blend::{Add, Alpha};
 use anyhow::{Context, Result, ensure};
@@ -18,10 +17,13 @@ use std::{
 mod action;
 mod aura;
 mod breeze;
+#[path = "../../../../plugins/equipment-newtype/src/series/fx/clips.rs"]
+mod clips;
 mod counter;
 mod crystal;
 mod flashes;
 mod flurry;
+mod game;
 mod impact;
 mod ore;
 mod paint;
@@ -32,24 +34,10 @@ mod surge;
 mod tests;
 use paint::{card, grid, radial, rgba, ridge, spot};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Anchor {
-    Root,
-    Chest,
-    Back,
-    Eye,
-    LeftArm,
-    RightArm,
-    LeftHand,
-    RightHand,
-    LeftFoot,
-    RightFoot,
-    Impact,
-    Target,
-}
+use clips::Anchor;
 
-#[derive(Default)]
 struct Fx {
+    texture_size: u32,
     shapes: BTreeMap<String, paint::Surface>,
     groups: Vec<Group>,
 }
@@ -107,6 +95,19 @@ fn key(frame: u32, pos: Vec3, rotation: Vec3, scale: Vec3, rgb: u32, alpha: f32)
     }
 }
 
+fn interpolate(a: Key, b: Key, frame: u32, t: f32) -> Key {
+    let lerp = |x: f32, y: f32| x + (y - x) * t;
+    let vec = |x: [f32; 3], y: [f32; 3]| std::array::from_fn(|i| lerp(x[i], y[i]));
+    Key {
+        frame,
+        position: vec(a.position, b.position),
+        rotation: vec(a.rotation, b.rotation),
+        scale: vec(a.scale, b.scale),
+        color: std::array::from_fn(|i| lerp(a.color[i] as f32, b.color[i] as f32).round() as u8),
+        uv: a.uv,
+    }
+}
+
 // A four-second shot fits in EFL's 255 keys. Resample moving tracks at
 // every 60 Hz tick: GU interpolates polar velocity, so even a straight
 // segment can make a full turn when its direction crosses ±π.
@@ -127,18 +128,7 @@ fn bake_keys(keys: &[Key]) -> Vec<Key> {
         assert!(a.frame < b.frame);
         for frame in 2 * a.frame..2 * b.frame {
             let t = (frame - 2 * a.frame) as f32 / (2 * (b.frame - a.frame)) as f32;
-            let lerp = |x: f32, y: f32| x + (y - x) * t;
-            let vec = |x: [f32; 3], y: [f32; 3]| std::array::from_fn(|i| lerp(x[i], y[i]));
-            result.push(Key {
-                frame,
-                position: vec(a.position, b.position),
-                rotation: vec(a.rotation, b.rotation),
-                scale: vec(a.scale, b.scale),
-                color: std::array::from_fn(|i| {
-                    lerp(a.color[i] as f32, b.color[i] as f32).round() as u8
-                }),
-                uv: [0.; 2],
-            });
+            result.push(interpolate(a, b, frame, t));
         }
     }
     result.push(Key {
@@ -149,6 +139,14 @@ fn bake_keys(keys: &[Key]) -> Vec<Key> {
 }
 
 impl Fx {
+    fn new(texture_size: u32) -> Self {
+        Self {
+            texture_size,
+            shapes: BTreeMap::new(),
+            groups: Vec::new(),
+        }
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn emit(
         &mut self,
@@ -190,9 +188,13 @@ impl Fx {
     }
 
     fn assets(&self, id: &str) -> Result<Vec<arc::Asset>> {
+        self.surfaces(&format!(r"effect\armor\{id}"))
+    }
+
+    fn surfaces(&self, prefix: &str) -> Result<Vec<arc::Asset>> {
         let mut assets = Vec::new();
         for (name, shape) in &self.shapes {
-            shape.write(&format!(r"effect\armor\{id}\{name}"), &mut assets)?;
+            shape.write(&format!(r"{prefix}\{name}"), self.texture_size, &mut assets)?;
         }
         Ok(assets)
     }
@@ -274,20 +276,25 @@ fn template(romfs: &Path) -> Result<Template> {
 
 fn main() -> Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let romfs = std::env::var_os("MHGU_ROMFS")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| repo.join("game_resources/mhgu"));
+    let template = template(&romfs)?;
+    if let [command, output] = args.as_slice()
+        && command == "--game"
+    {
+        return game::write(Path::new(output), &template);
+    }
     for id in &args {
         ensure!(
             scenes::studies().any(|(_, _, s)| s.id == id),
             "未知场景 {id}"
         );
     }
-    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let romfs = std::env::var_os("MHGU_ROMFS")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| repo.join("game_resources/mhgu"));
-    let template = template(&romfs)?;
     let root = repo.join("dist/mhgu-viewer/scenes/armor");
     fs::create_dir_all(&root)?;
-    let common = paint::common();
+    let common = paint::common(256);
     let mut shared = common.assets("common")?;
     shared.push(action::cuts(&romfs)?);
     fs::write(root.join("common.arc"), arc::encode(&shared)?)?;
@@ -295,7 +302,7 @@ fn main() -> Result<()> {
         if !args.is_empty() && !args.iter().any(|id| id == spec.id) {
             continue;
         }
-        let mut fx = Fx::default();
+        let mut fx = Fx::new(256);
         (spec.make)(&mut fx);
         let assets = fx.pack(spec.id, &common, &template)?;
         let (scene, compare) = scenes::build(dir, frames, spec, &fx);

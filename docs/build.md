@@ -66,7 +66,7 @@ python3 plugins/em090-dalamadur/package.py "$MHGU_ROMFS" --dat "$MH4U_DAT"
 
 先运行 `uv sync --frozen`、`source .venv/bin/activate`，将 `MHGU_ROMFS` 设为包含 `nativeNX` 的本地 GU 1.4 资源目录。按[Newtype 构建说明](../plugins/equipment-newtype/README.md#构建与安装)运行 `python3 plugins/equipment-newtype/package.py`，同时更新运行时。安装已有整合包时直接更新 `0-mhgu-sdk` 内的 NRO，另装 `equipment-newtype` 目录。不要重复安装 SDK。
 
-给合包器和验收脚本同时加 `--include-newtype`，即可收录独立的 NRO、贝鲁纳赠装与[护石](design/newtype-charms.md) `base.ntc`、[技能与制珠配方](design/newtype-world/README.md) `skills.ntc`、[14 类 G 位武器](design/newtype-weapons.md)与弩炮、猎虫配方 `weapons.ntc`，以及 [G 位防具与系列奖励](design/newtype-armor.md) `armor.ntc`。不传该参数时不带 Newtype。修改主包清单时重建 Newtype。选入穿龙棍、磁斩锤或褪色者时，对应 NRO 会登记各自的 Newtype 路线。修改这些配方只需重建所属武器插件。爆速斧只提供 Classic 内容。
+给合包器和验收脚本同时加 `--include-newtype`，即可收录独立的 NRO、贝鲁纳赠装与[护石](design/newtype-charms.md) `base.ntc`、[技能与制珠配方](design/newtype-world/README.md) `skills.ntc`、[14 类 G 位武器](design/newtype-weapons.md)与弩炮、猎虫配方 `weapons.ntc`，以及 [G 位防具与系列奖励](design/newtype-armor.md) `armor.ntc` 和 [26 组防具特效](../tools/mhgu-viewer/README.md#防具系列特效)的 `effect/nt_armor/` 资源。不传该参数时不带 Newtype。修改主包清单时重建 Newtype。选入穿龙棍、磁斩锤或褪色者时，对应 NRO 会登记各自的 Newtype 路线。修改这些配方只需重建所属武器插件。爆速斧只提供 Classic 内容。
 
 ## 整合包与归档
 

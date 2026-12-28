@@ -93,6 +93,9 @@ class Hunt(Replay):
         self.eq = enter_quest(self)
         if full_set:
             assert HOOKS <= self.hooks.keys()
+        self.prepare_hunter()
+
+    def prepare_hunter(self):
         service = find_service(self, b"mhgu::EquipmentProjectionV1", b"EPR1")
         self.query = self.get(service + 16)
         self.out = self.alloc(8)

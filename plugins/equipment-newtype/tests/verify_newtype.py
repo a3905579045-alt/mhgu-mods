@@ -507,6 +507,99 @@ def verify(image):
     return g
 
 
+def verify_free_crafting(image):
+    from panel_cases import install_localized_tables
+    from smithy_scene import check_icon, check_offer
+
+    # Click the actual Forge checkbox, including when GU has no pad input.
+    class Workshop(Replay):
+        def load(self, path, base, host=None):
+            if path != PLUGIN:
+                return super().load(path, base, host)
+
+            def click(label, ptr, *_):
+                assert self.string(label) == "Free crafting"
+                self.cpu.mem_write(ptr, bytes([self.cpu.mem_read(ptr, 1)[0] ^ 1]))
+                return 1
+
+            host.update(
+                igTreeNodeEx_Str=lambda label, *_: int(self.string(label) == "Newtype"),
+                igTreePop=lambda *_: 0,
+                igCheckbox=click,
+            )
+            exports = super().load(path, base, host)
+            self.settings = exports["forge_onImGuiRender"]
+            return exports
+
+        def toggle(self):
+            self.run(self.settings)
+            return step(self, 0)
+
+    g = Workshop(image, ["plugin", "sdk"])
+    install_localized_tables(g)
+    start_ui(g)
+    g.equip_file("starter_blade")
+    step(g, 0, L, L)
+    g.put(PLAYER + 36, 0)
+    g.put(g.chest + 26, RUBY)
+    g.put(g.chest + 30, ORE)
+    choose(g, "生产防具")
+    paid = step(g, RIGHT)
+    assert {"300 z", "0 / 2", "金钱或素材不足"} <= set(paid)
+    check_icon(g, 250, 176, 46, dark=True)
+    free = g.toggle()
+    assert "生产" in free and "所需素材" not in free and "300 z" not in free
+    check_icon(g, 250, 176, 46, dark=False)
+    assert "确认" in step(g, A)
+    assert g.toggle() == paid  # The free confirmation must no longer be valid.
+    assert "操作未完成" in step(g, A)
+    assert g.toggle() == free
+    assert "是否立即穿戴？" in step(g, A, A)
+    assert "是否立即穿戴？" in g.toggle()  # Already delivered.
+    step(g, B)
+    g.toggle()
+    step(g, B)
+    choose(g, "防具强化", "身体")
+    assert "强化  Lv.2 → 3" in step(g, A, A)
+    step(g, B, B)
+    choose(g, "装备客制", "身体")
+    assert "已客制" in step(g, A, A, A)
+    step(g, B, B, B)
+    choose(g, "生产护石")
+    missing = step(g, RIGHT)
+    assert "A" not in missing and step(g, A) == missing
+    assert "是否立即穿戴？" in step(g, Y, A, A)
+    assert "派生  攻击护石Ⅰ #03" in step(g, B, Y)
+    step(g, A, A, B)
+    choose(g, "生产武器", "大剑")
+    assert "是否立即穿戴？" in step(g, A, A)
+    step(g, B, B, B)
+    choose(g, "生产装饰品")
+    check_offer(g, "攻击珠", right=False, dark=False, jewel_level=1)
+    assert "空闲 1  ·  已镶 0" in step(g, A, A)
+    assert (g.get(PLAYER + 36), g.ruby(), g.half(g.chest + 32)) == (0, 0, 0)
+    g.save()
+    state = unpack(g.files[FILE])
+    _, chest, charm, sword = state["instances"]
+    assert chest["armor_level"] == 2 and chest["tuning"]
+    assert charm["equipment"] == "attack_charm_ii"
+    assert sword["equipment"] == "rathalos_great_sword"
+    assert state["version"] == 1 and state["decorations"] == {"attack": 1}
+
+    # Sale income still uses the catalog. Turning off restores the normal debit.
+    assert "出售装饰品" in step(g, B, L, A)
+    step(g, A, R)
+    assert g.get(PLAYER + 36) == 20
+    choose(g, "生产装饰品")
+    assert "100 z" in g.toggle()
+    check_offer(g, "攻击珠", right=False, dark=True, jewel_level=1)
+    g.put(PLAYER + 36, 300)
+    g.put(g.chest + 30, ORE | 2 << 16)
+    step(g, A, A)
+    assert (g.get(PLAYER + 36), g.half(g.chest + 32)) == (200, 1)
+    print("Forge checkbox, zero stock, recipe targets, live repricing, sales and normal debit passed")
+
+
 def verify_trade_save(image, g):
     from panel_cases import install_localized_tables
 
@@ -1740,6 +1833,7 @@ if __name__ == "__main__":
         "--case",
         choices=[
             "flow",
+            "free-crafting",
             "draw",
             "menu",
             "panels",
@@ -1837,6 +1931,7 @@ if __name__ == "__main__":
         verify_battle(image, files)
         verify_interruptions(image, files)
     for name, check in [
+        ("free-crafting", verify_free_crafting),
         ("menu", verify_menu),
         ("scenes", verify_scenes),
         (

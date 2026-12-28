@@ -30,3 +30,29 @@ pub struct Melody {
     pub duration_pct: u8,
     pub healing_pct: u8,
 }
+
+/// Successful GU actions reported in the condition sample. Automatic refills
+/// and changes to a gauge or magazine alone do not generate these events.
+pub const SHARPENED: u8 = 1;
+pub const RELOADED: u8 = 2;
+pub const BLAST_COATED: u8 = 3;
+
+/// Overrides at GU's point of consumption. Leave an override at zero to keep
+/// the native decision. These do not change the style controller's Params.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Resource {
+    /// Probability of waiving a sharpness charge, in percent.
+    pub sharpness_save_pct: u8,
+    /// Probability of sparing a round or coating when charged to the pouch.
+    pub ammo_save_pct: u8,
+    /// Waive the current melee hit's charge on a positive affinity roll.
+    pub critical_sharpness: bool,
+    /// Minimum physical multiplier as a percentage for close-range coating.
+    pub close_coating_pct: u8,
+    /// Observe successful sharpening, manual reloads and blast coating.
+    pub preparation: bool,
+    /// Minimum progress per evade as a percentage of GU's melee repair
+    /// threshold, rounded up to whole points. Requires a native counter.
+    pub evade_sharpness_pct: u8,
+}

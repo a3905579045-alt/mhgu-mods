@@ -221,9 +221,18 @@ SDK 实例的工房列表预留一行同名强化，另有七个派生目标。�
 [`mhgu::EquipmentProjectionV1`](../src/equipment_session.rs)（`EPR1`）把风格查询和私有配装提交放在同一张服务表中。`EquipmentSessionV3` 的 `Loadout`、事件和回复布局保持不变。调用均在游戏线程进行。
 
 - 装备提供方用 `project_with(&loadout, extra_style, &modifiers)` 一次提交部位、风格和[调整量](../src/equipment/modifiers/mod.rs)。原版风格和独立武器传 `extra_style = 0`。没有额外参数时可直接用 `project(Some(&loadout))`。用 `project(None)` 撤销。
-- 使用 `register_online` 的提供方可选填 `Profile.support`。SDK 在 GU 复制出发配装时传入该队友的详情字节，由提供方返回 [Support](../src/equipment/modifiers/mod.rs) 中的道具共享与旋律调整量。返回默认值即可保留 GU 原处理。接收端不执行对方的计时回调。
+- 使用 `register_online` 的提供方可选填 `Profile.support`。SDK 在 GU 复制出发配装时传入详情字节和队友槽位，由提供方返回 [Support](../src/equipment/modifiers/mod.rs) 中的道具共享、旋律调整量与可选的命中和观察回调。接收端按冻结资料匹配任务猎人。`observe` 只能观察本机回放的角色，角色释放时会收到重置信号。默认值保留 GU 原处理。
 - 运行时复制参数。若提供[条件回调](../src/equipment/modifiers/condition.rs)，函数必须在整段绑定期间可调用。由提供方根据采样决定触发条件、数值和计时，收到重置信号时清除旧状态。用 `active_effects(actor)` 读取已生效的状态，查询本身不推进计时。
 - 使用原生蓄力、槽或强化计时的武器和风格沿用 GU 的结算。自己管理这些机制时，可直接读取 [`weapon_modifiers(actor)`](../src/equipment/modifiers/weapon.rs)。没有该服务、没有绑定或查询其他猎人时，调整量为零。无需登记武器适配表。
+
+同一版 SDK 和配装提供方须配套构建。新增字段放在私有配装参数及回调里，公开配装字节与角色文件格式由提供方管理。按照实际需求填写下列字段，未提供的回调和零调整量均保留原生行为。
+
+| 输入 | 回调时机和结果 |
+| --- | --- |
+| [条件](../src/equipment/modifiers/condition.rs) | `Sample.reset` 清理旧计时，`spawned` 表示任务或力尽后的首次存活采样。临时原生技能只影响当前私有装备的技能位。`Actions` 中的回复、装填、病毒等请求只执行一次。即时事件的 `elapsed` 可为零。`DEFENSE_CHANGE` 让依赖防御的能力在同次重算时读到最终防御 |
+| [命中](../src/equipment/modifiers/impact.rs) | `Before` 可被多次查询，不能消耗机会。`Applied` 提供已确认的武器命中，允许请求独立追加伤害。`Blast` 表示实际引爆。物理百分比、属性、异常、硬直、破坏和昏厥分别结算。额外伤害绕过武器命中和狩技积累。`threat` 调整新增仇恨，`target_weight_cut` 只降低选敌时的临时权重 |
+| [防御](../src/equipment/modifiers/defense.rs)与[移动](../src/equipment/modifiers/movement.rs) | 区分直接接触、实际扣血、硬直和有效回避。移动观察携带实际耗耐、完成的回避、狩技发动或自动纳刀结束。移动速度只影响主动移动 |
+| [武器资源](../src/equipment/modifiers/weapon.rs) | 在原生扣除斩味、弹药和瓶时作一次决策。完成磨刀、手动装填或装爆破瓶才发送整备事件。回避回复与固有效果协调，普通装填仍受库存和弹仓限制 |
 
 例如自管蓄力的控制器可按下式计算目标时间。若已调用原生蓄力计算，跳过这一步，避免重复应用。
 

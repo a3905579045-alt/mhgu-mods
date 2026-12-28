@@ -31,5 +31,6 @@ pub(super) fn project(s: &Snapshot, out: &mut Modifiers) {
         impact_phial: artillery,
         crag_explosion: artillery,
         wyvern_cooldown_cut: tier("artillery", &[0, 15, 30, 50]),
+        on_hit: None,
     };
 }

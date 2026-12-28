@@ -1,5 +1,5 @@
-//! Optional policy for the local hunter's battle conditions. Only values cross
-//! the plugin boundary. The callback never receives a GU object or owns a timer in GU.
+//! Optional policy for the local hunter's battle conditions. The hunter handle
+//! is borrowed for the duration of a game-thread callback.
 
 pub const ENRAGED: u32 = 1 << 0;
 pub const FULL_HEALTH: u32 = 1 << 1;
@@ -10,6 +10,12 @@ pub const COMBAT_BONUS: u32 = 1 << 5;
 pub const FULL_STAMINA: u32 = 1 << 6;
 pub const TIMED_GUARD: u32 = 1 << 7;
 pub const RECOVERED: u32 = 1 << 8;
+/// Observe the hunter clock even without a built-in condition to watch.
+pub const CLOCK: u32 = 1 << 9;
+/// Also sample an actual change to current HP, without advancing the clock.
+pub const HEALTH_CHANGE: u32 = 1 << 10;
+/// Sample the final GU defense after a stat refresh on the same clock tick.
+pub const DEFENSE_CHANGE: u32 = 1 << 11;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -19,7 +25,19 @@ pub struct Params {
     pub watch: u32,
     /// Opaque, copied with the loadout. Never interpreted by the runtime.
     pub data: [u8; 8],
+    /// Percent reduction of positive increments to a running GU infection.
+    pub frenzy_growth_cut: u8,
     pub update: Option<extern "C" fn(&Params, &Sample) -> Adjustment>,
+}
+
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Frenzy {
+    #[default]
+    Clear,
+    Infected,
+    Sick,
+    Overcome,
 }
 
 /// One observation on the game thread. Only the hunter timer advances elapsed
@@ -27,6 +45,13 @@ pub struct Params {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Sample {
+    pub actor: u32,
+    pub slot: u8,
+    pub defense: i16,
+    pub drawn: bool,
+    pub frenzy: Frenzy,
+    /// One of weapon::{SHARPENED, RELOADED, BLAST_COATED}, or zero.
+    pub preparation: u8,
     /// GU status words with tiers of the same ailment grouped together.
     pub ailments: u64,
     pub blights: u32,
@@ -44,8 +69,25 @@ pub struct Sample {
     pub engaged: bool,
     pub guarding: bool,
     pub guarded: bool,
+    /// First live sample at quest start or after a faint. Rebinding gear alone
+    /// resets the provider's state without spawning a hunter.
+    pub spawned: bool,
     /// Discard previous observations on entry, a different quest, faint or exit.
     pub reset: bool,
+}
+
+/// Commands consumed once, separate from the cached stat adjustment.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Actions {
+    pub heal: u16,
+    /// Stamina in displayed points.
+    pub stamina: u16,
+    pub refill: bool,
+    pub infect: bool,
+    pub restore_sharpness: u8,
+    pub reload: u8,
+    pub evade_repair: bool,
 }
 
 /// Deltas to the current weapon stance, before GU applies food, inventory and
@@ -62,4 +104,9 @@ pub struct Adjustment {
     pub element: i16,
     pub status_percent: u16,
     pub stamina_reduction: u16,
+    /// Temporarily enable these native skills on the private cEquip.
+    pub skills: [u16; 2],
+    /// Request mild bubbles for this interval. GU retains stronger ailments.
+    pub bubbles: bool,
+    pub actions: Actions,
 }

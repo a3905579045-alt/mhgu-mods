@@ -117,6 +117,8 @@ C 槽计时向左扫过半圆。持刀冲刺和普通格挡受击反应以四分
 
 ## 构建与验证
 
+用[战斗回放](tests/verify_port.py)核对四向跳步和第二次跳步（202–209）。起手用 [`spend_evade_stamina`](../../crates/mhgu-sdk/docs/style.md#命令运动与退出) 结算，再缩短强走时间，片段成功起播后才登记回避。检查免耗时，本次耐力应保持不变，强走药或旋律仍按原时长扣减。
+
 修改 [Newtype 清单](newtype.yaml)后重建本插件。按 [Newtype 离线回放](../equipment-newtype/README.md#离线回放)运行 `verify_coexistence.py --all-weapons`，核对八个节点的生产与派生、扣料、混队和读档。
 
 [本插件的控制器](src/lib.rs)随[边境装备组](../../docs/porting/weapons.md#控制器组接入)登记。暂停时清除蓄力、飞行和派生输入，保留棍形态与槽值。变更控制器后请一并重建运行时，并运行[多组回放](../mhgu-sdk-runtime/tests/verify_controllers.py)。

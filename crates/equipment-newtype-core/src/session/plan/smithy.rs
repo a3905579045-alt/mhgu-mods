@@ -11,11 +11,14 @@ impl Draft<'_> {
     ) -> Result<()> {
         let recipe = self.catalog.recipes.get(recipe).ok_or("missing recipe")?;
         self.request.rank = recipe.rank;
-        self.request.cost = recipe.cost.clone();
         if self.request.rank != 0 && world.rank() < self.request.rank {
             return Err("尚未解锁配方".into());
         }
-        world.check(&self.request.cost)?;
+        let cost = world.forge_cost(recipe);
+        if cost != &Cost::default() {
+            world.check(cost)?;
+            self.request.cost = cost.clone();
+        }
         let mut previous_panel = None;
         let next = match (&recipe.product, target) {
             (Product::Craft { equipment }, None) => {

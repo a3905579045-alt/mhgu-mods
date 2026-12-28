@@ -7,7 +7,7 @@ pub(super) struct Study {
     pub id: &'static str,
     pub title: &'static str,
     pub make: fn(&mut Fx),
-    armor: u16,
+    pub armor: u16,
     yaw: f32,
     distance: u32,
     pub cues: &'static [(u32, &'static str)],
@@ -176,24 +176,15 @@ fn shot(spec: &Study, frames: u32) -> (Vec<Value>, Value, [i32; 3]) {
 
 fn attach(state: &mut Value, anchor: Anchor, actor: usize, contact: [i32; 3]) {
     state["parent"] = json!(actor);
+    if let Some(joint) = anchor.joint().filter(|&j| j >= 0) {
+        state["bone"] = json!(joint);
+    }
+    if let Some(offset) = anchor.offset() {
+        state["pos"] = json!(offset);
+    }
     match anchor {
-        Root => (),
-        Chest | Back => state["bone"] = json!(2),
-        Eye => {
-            state["bone"] = json!(4);
-            state["pos"] = json!([-3.35, 6.1, 11.7]);
-        }
-        // GU's left/right forearms run along +X/-X respectively. Both
-        // effects use the same elbow-to-wrist local axis.
-        LeftArm => state["bone"] = json!(7),
-        RightArm => {
-            state["bone"] = json!(11);
-            state["rot"] = json!([0, 180, 0]);
-        }
-        LeftHand => state["bone"] = json!(8),
-        RightHand => state["bone"] = json!(12),
-        LeftFoot => state["bone"] = json!(16),
-        RightFoot => state["bone"] = json!(19),
+        // Right forearm runs along -X, opposite the authored elbow-to-wrist axis.
+        RightArm => state["rot"] = json!([0, 180, 0]),
         // World-space impacts stay at contact. Target effects follow a monster.
         Impact => {
             state["parent"] = Value::Null;
@@ -204,6 +195,7 @@ fn attach(state: &mut Value, anchor: Anchor, actor: usize, contact: [i32; 3]) {
             state["bone"] = json!(2);
             state["pos"] = json!(contact);
         }
+        _ => (),
     }
 }
 
@@ -232,10 +224,7 @@ pub(super) fn build(dir: &str, frames: u32, spec: &Study, fx: &Fx) -> (Value, Op
         for (slot, group) in fx.groups.iter().enumerate() {
             // PEL follows a joint's position. Direct EFL also inherits rotation.
             let mut state = layer(layers.len() + 1, format!("{path}_{slot:02}.efl"));
-            if matches!(
-                group.anchor,
-                Chest | LeftHand | RightHand | LeftFoot | RightFoot | Target
-            ) {
+            if !group.anchor.follows_pose() && group.anchor != Impact {
                 state["key"] = json!(format!("{path}.pel"));
                 state["slot"] = json!(slot);
             }

@@ -11,6 +11,36 @@ pub(crate) const MONSTER_ID: Field<u16> = Field::at(46576);
 pub(crate) const SET_ID: Field<u16> = Field::at(438);
 pub(crate) const REVISION: Field<u8> = Field::at(23744);
 
+impl Monster {
+    /// Count completed DTP stages per part against this snapshot's stagger
+    /// counters. Query the matching live actor's table on the game thread.
+    /// A reward slot may cover several parts or omit an intermediate stage.
+    pub fn stagger_break_stages(&self) -> Option<[u8; 8]> {
+        if !crate::service::on_game_thread() || self.spawn.set_id == u16::MAX {
+            return None;
+        }
+        let roster = unsafe { singleton(ROSTER) }?;
+        if roster.get::<u8>(Field::at(9492)) & 1 == 0 {
+            return None;
+        }
+        let actor = roster_actor(roster, self.slot).filter(|&actor| initialized(actor))?;
+        let ctx = unsafe { MonsterContext::from_raw(actor.addr()) }?;
+        if ctx.spawn() != self.spawn {
+            return None;
+        }
+        let mut stages = [0u16; 8];
+        for (part, threshold) in ctx.stagger_break_thresholds() {
+            let i = usize::from(part);
+            // 99D64 caps stagger at 14. Duplicate rows at the same count
+            // describe one crossing, even when several rewards refer to it.
+            if i < 8 && (1..=14).contains(&threshold) && self.parts[i].break_state >= threshold {
+                stages[i] |= 1 << threshold;
+            }
+        }
+        Some(stages.map(|mask| mask.count_ones() as u8))
+    }
+}
+
 impl MonsterSpawn {
     pub(crate) fn from_live(actor: Object<'_>, status: Object<'_>) -> Self {
         Self {

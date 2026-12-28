@@ -22,6 +22,8 @@
 
 [命令预览](src/session/plan.rs)读取当前库存，仅生成修改清单。工房在[配方处理](src/session/plan/smithy.rs)中校验派生来源、防具等级、素材与客制组，并将不适配的珠子计入同一次返还。[试穿](src/session/fitting.rs)和[配装组合查询](src/session/presets.rs)不提交修改。只有 `Session::confirm` 持有可修改的 `World`，负责重新核对、应用和失败回滚。存档和内容包均为 v1。
 
+`World::forge_cost` 默认返回原配方费用。工房显示和预览共用这一报价，确认时按 `Preview::cost()` 复核并扣款。报价变化时由调用方取消旧预览。零费用、零素材的配方跳过扣费，照常检查前置、等级和容量。出售仍以原始清单为准。
+
 ## 首次启用与赠装
 
 [基础清单](../../plugins/equipment-newtype/content/base.yaml)用 `definitions.starter` 声明两份有序的装备 ID 列表。下面只列出一部分赠装。
@@ -61,7 +63,7 @@ definitions:
 
 `Session::preset_snapshot(index)` 可查看缺珠方案，`Session::missing_decorations(index)` 返回各缺货 ID 和数量。两者只读，不产生或替换确认令牌。预览和套用均读取当前角色防具幻化和目标武器自己的最新外观。用 `Snapshot::appearance(slot)` 查询已穿戴部位的外观 ID，返回 `None` 表示显示本体。`Snapshot.definitions` 按部位记录候选装备定义 ID，包括试穿且尚未入库的装备。技能来源记录部位及孔位，界面根据同一份快照查名称和系列成员。实际型号取自 `equipment_models`，显示型号取自 `models`。
 
-每件防具只提供一个固定的 `model`。同部位的装备各有独立 ID、名称、配方、成长和客制。α、β 仅是样例名称的一部分。战斗系列由 `series.members` 指定。
+每件防具只提供一个固定的 `model`。同部位的装备各有独立 ID、名称、配方、成长和客制。α、β 仅是样例名称的一部分。战斗系列由 `series.members` 指定。只统计实际穿戴的五个防具部位。按 `Series::active(count)` 取达到的最高门槛，高档奖励完整覆盖低档。快照的 `counts` 记录件数，`set_level(id)` 返回已达到的档数。v1 联机资料仍只携带件数。
 
 `Save.armor_presets` 是角色自己保存的幻化组合。未保存组合时省略该空列表。每条 `ArmorPreset` 只记录名称和选定的防具外观 ID。缺省部位跟随本体。读取时保留缺少内容包的组合，选用时检查部件，不会静默删去缺失部位。
 
@@ -91,7 +93,9 @@ definitions:
 
 ## 技能与系列说明
 
-技能显示名读取 `Skill.name`，当前说明读取 `skill.levels[&level.active].description`。有效等级和贡献来源取自当前或候选 `Snapshot.skills`。系列按 `Series.name`、`Snapshot.counts` 和 `Series.bonuses` 的件数门槛显示 `Bonus.name` 与 `Bonus.description`。未凑齐时也可读取说明。
+技能显示名读取 `Skill.name`，当前说明读取 `skill.levels[&level.active].description`。有效等级和贡献来源取自当前或候选 `Snapshot.skills`。系列按 `Series.name`、`Snapshot.counts` 和 `Series.bonuses` 的件数门槛显示 `Bonus.name` 与 `Bonus.description`。单件详情可读取未达标档位的说明，整套和队友面板只显示当前生效的一档。
+
+[防具结算](src/loadout/armor.rs)在合并上限前复制护石固有技能，孔位和珠子不参与。红盔按当前防御分档增加攻击，战斗中只补防御变化产生的差额。煌黑龙取五项耐性的正值之和，为已有元素增加 3 至 10 点。主手、副手与独立属性弹共用这一计算。
 
 火龙大剑和拔属珠都在 `stats.skills` 中提供 1 级 `draw_element`，合计上限 3 级。「拔刀术【属性】」按最终等级绑定一次。拔刀后 5 秒内，属性伤害分别提高 10%、20%、30%，提前收刀立即结束。物理伤害、异常积蓄和面板保持原值。光纹跟随外观。
 

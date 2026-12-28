@@ -12,7 +12,7 @@ use equipment_newtype_core::{
     character::{ArmorAppearances, ArmorPreset, Id, Save, Slot, System as Ruleset},
     content::{Catalog, Decoration, Product},
     loadout::Snapshot,
-    session::{Command, Preview, Session},
+    session::{Command, Preview, Session, World},
     stat::Stat,
 };
 use mhgu_sdk::equipment_session as host;
@@ -182,6 +182,7 @@ fn removes_arts(session: &Session, preview: &Preview) -> bool {
 
 #[derive(Default)]
 pub(crate) struct Panels {
+    game: Game,
     extensions: extensions::Registry,
     icons: gear::Icons,
     peer: Option<paint::peer::Peer>,
@@ -443,8 +444,13 @@ impl Panels {
         let place = place(flags);
         session.set_place(place);
         let changed = self.saved_revision != session.revision();
-        let pointer = overlay::pointer(keys != 0 || event != host::INPUT || changed);
-        if event == host::INPUT && !changed && keys == 0 && pointer.is_none() {
+        // Sample Forge once on the game thread. A changed price invalidates
+        // the current quote, never the separate equip prompt after delivery.
+        let free = overlay::free_crafting();
+        let repriced = free != self.game.free_crafting;
+        self.game.free_crafting = free;
+        let pointer = overlay::pointer(keys != 0 || event != host::INPUT || changed || repriced);
+        if event == host::INPUT && !changed && !repriced && keys == 0 && pointer.is_none() {
             if self.refresh_status() {
                 overlay::show(self.paint(session, catalog));
             } else {
@@ -484,12 +490,21 @@ impl Panels {
             } else {
                 host::OVERLAY
             })
+        } else if repriced
+            && self.selected().and_then(Entry::recipe).is_some()
+            && !matches!(
+                self.question.as_ref().map(|q| &q.command),
+                Some(Question::Wear { .. })
+            )
+        {
+            self.question = None;
+            self.notice = None;
+            self.refresh(session, catalog);
+            Ok(host::OVERLAY)
+        } else if let Some(action) = pointer {
+            self.point(action, session, catalog)
         } else {
-            if let Some(action) = pointer {
-                self.point(action, session, catalog)
-            } else {
-                self.navigate(key, session, catalog)
-            }
+            self.navigate(key, session, catalog)
         };
         if event == host::OPEN && matches!(result, Ok(host::OVERLAY)) {
             mhgu_sdk::sound::MenuSound::Open.play();

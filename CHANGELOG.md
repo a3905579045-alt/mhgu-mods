@@ -5,6 +5,8 @@
 ## 2026-12-28
 
 - 整合包加入 [Newtype 装备系统](plugins/equipment-newtype/README.md#切换与操作)。首次加载默认使用 Classic，可在「道具箱 → 装备管理 → 切换装备系统」切换。两套系统可混队，装备分别保存，金钱和普通素材共用。
+- Newtype 新增 [48 个防具系列的 66 档效果](docs/design/newtype-armor-effects.html)和 26 组战斗特效。同系列 α、β 可混穿，18 种二名穿三件发动Ⅰ，五件升至Ⅱ。
+- Forge 菜单新增 `Plugin UI → Newtype → Free crafting`。开启后，Newtype 生产、派生、防具强化和客制免金钱与素材。开关默认关闭，重启游戏后恢复关闭。
 - 精简猎人笔记和暂停菜单中的武器手册，只保留招式、按键、派生和出招条件。
 
 ## 2026-12-27

@@ -100,6 +100,11 @@ impl MonsterSpawn {
 
 pub use crate::scene::QuestRank;
 
+pub(crate) fn material_tables_ready(actor: Object<'_>) -> bool {
+    actor.get::<u32>(Field::at(30184)) != 0
+        && (0..5).all(|i| actor.get::<u32>(Field::at(30260 + 4 * i)) != 0)
+}
+
 pub(crate) fn drop_material(actor: Object<'_>, position: [f32; 3]) -> bool {
     let drop: unsafe extern "C" fn(u32, &[f32; 3], u32, u32) -> u32 =
         unsafe { core::mem::transmute(entry(0xac0ec)) };
@@ -150,6 +155,22 @@ impl Monster<'_> {
     /// AC0EC uses the quest's rHagi row, monster quota, floor and native pickup pool.
     pub fn drop_material(&self, position: [f32; 3]) -> bool {
         drop_material(self.actor, position)
+    }
+
+    /// Request one additional shiny without using up an ordinary quest drop.
+    /// GU still owns the three active pickup slots, terrain and item selection.
+    pub fn drop_bonus_material(&self, position: [f32; 3]) -> bool {
+        if !position.into_iter().all(f32::is_finite) || !material_tables_ready(self.actor) {
+            return false;
+        }
+        // AC0EC checks and debits this signed count synchronously. It still
+        // checks the active-slot records at +23868 and can reject a placement.
+        const REMAINING: Field<i8> = Field::at(23892);
+        let ordinary = self.status.get(REMAINING);
+        self.status.set(REMAINING, 1);
+        let placed = self.drop_material(position);
+        self.status.set(REMAINING, ordinary);
+        placed
     }
 
     /// Initial stagger threshold for this part at the current quest scaling,

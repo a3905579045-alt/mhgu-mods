@@ -202,6 +202,11 @@ def package(
             if not src.is_file():
                 raise ValueError(f"Build {NEWTYPE} before assembling the release (missing {relative})")
             equipment_files.append((src, native / relative))
+        fx = native / "effect/nt_armor"
+        source = PLUGINS / NEWTYPE / "dist" / fx
+        if not any(source.glob("*.pel")):
+            raise ValueError(f"Build {NEWTYPE} before assembling the release (missing {fx})")
+        equipment_files.extend((p, fx / p.relative_to(source)) for p in sorted(source.rglob("*")) if p.is_file())
     manifests_by_path = {}
     for name, enabled, folder, namespace in (
         (FRONTIER_EQUIPMENT, include_frontier_equipment, WEAPONS_FOLDER, "frontier"),

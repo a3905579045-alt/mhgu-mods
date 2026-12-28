@@ -747,6 +747,7 @@ if __name__ == "__main__":
     import world_defense
     import world_impact
     import world_movement
+    import world_series
     import world_sharing
     import world_utility
     import world_weapon
@@ -763,6 +764,7 @@ if __name__ == "__main__":
         "defense": world_defense.verify,
         "impact": world_impact.verify,
         "movement": world_movement.verify,
+        "series": world_series.verify,
         "utility": world_utility.verify,
         "sharing": world_sharing.verify,
         "weapon": world_weapon.verify,

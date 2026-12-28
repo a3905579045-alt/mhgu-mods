@@ -42,5 +42,6 @@ pub(super) fn project(s: &Snapshot, out: &mut Modifiers) {
         low_health_percent: 40 * low_health,
         low_health_cost_cut: 50 * low_health,
         low_health_frames: 90 * 60 * u16::from(low_health),
+        update: None,
     };
 }
