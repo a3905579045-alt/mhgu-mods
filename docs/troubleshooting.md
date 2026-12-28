@@ -84,6 +84,7 @@
 
 ### 扩展武器偶尔播放底层武器动作
 
+- **Newtype 极之型大剑持刀后回退到公会动作**。用胧隐三件触发命中统计，在任务中站定后依次按 X、A、X+A。MHGURecomp 开启 `MHGU_LOG_MOVES=1` 后，检查 `[moves]` 的 `is` 记录。武器组 `0010` 应分别进入槽 32787、32768、32816。若实际是 19、0、1，且日志显示 `main+2ab9c4` 使 `main+2ab670` 转入解释器，更新 [SDK 命中来源](../plugins/mhgu-sdk-runtime/src/weapon/projection/modifiers/impact/source.rs)。步行拔刀横扫还应进入槽 32806，过滤原版指令行会干扰这条路线。
 - **GP 后跳到大剑防御、掉斩味或扣耐力**：核对 `2F2BA0` 可防结果、`2F0670` 结算与 `2AB670` 切招，确认 GP 返回 `Decision::InPlace`（规则见[注册与动作交接](reference/weapon-runtime.md#注册与动作交接)）。用[大剑](../plugins/great-sword-extreme/tests/verify_style.py)、[太刀](../plugins/long-sword-extreme/tests/verify_fidelity.py)、[斩斧](../plugins/switch-axe-extreme/tests/verify_port.py)与[铳枪](../plugins/gunlance-extreme/tests/verify_port.py)回放检查 GP 与普通格挡。
 - **GP 成功后被连续爆点击飞**：沿 GU `16B15C` 核对后续接触序号与猎人 `+11072` 的保护余量（4 刻格挡保护 + 下一次武器更新的 7 刻入场保护，见[受击恢复](reference/weapon-runtime.md#受击后的公共恢复)），并对照[极吼接触日志](../plugins/em057_11-howling-zinogre/docs/validation.md#实机复现)与[斩斧回放](../plugins/switch-axe-extreme/tests/verify_port.py)。
 - **私有动作误播原版片段**：检查 `29B7D4` 后私有 LMT 是否绑定至空闲槽 8–15，缺片或槽满时应返回 `0xffff`（`action::NO_MOTION`）而非误落入原生库（见[扩展动作库预读](reference/weapon-runtime.md#扩展动作库预读)与[双武器回放](../plugins/mhgu-sdk-runtime/tests/verify_expanded_motion.py)）。

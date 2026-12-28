@@ -1101,11 +1101,19 @@ def verify_battle(g, p, remote, resources):
         for _ in range(30):
             tick(held=0x10)
         assert g.half(p + 9482) == 2
-    for button, expected in [(0x100, 6), (32, 1), (0x120, 37)]:
-        neutral()
-        tick(0, held=button, pressed=button)
-        assert clip() == expected
-        assert g.half(p + 9482) == 0x8000 + {0x100: 0, 32: 19, 0x120: 48}[button]
+    # The ground action may already own input while the previous clip is visible.
+    for group, slot, stage, motion in (
+        (1, 0, 1, 5001), (2, 30, 1, 5004),
+        (1, 0, 0, 5002), (2, 30, 0, 5002), (1, 46, 1, 5002), (2, 0, 1, 5002),
+    ):
+        for button, state, expected in ((0x20, 19, 1), (0x100, 0, 6), (0x120, 48, 37)):
+            action(group, slot)
+            phase(stage)
+            h(1204, g.run(g.hooks[ENCODE], p, motion))
+            tick(0, held=button, pressed=button)
+            assert (g.half(p + 9478), g.half(p + 9482), clip()) == (
+                16, 0x8000 + state, expected
+            ), (group, slot, stage, motion, button)
     # Replay the real combination resolver: X then A and A then X must both
     # wait on the first edge and enter draw uppercut on the next frame.
     g.stub(0x27D5C4, lambda *_: 0)
@@ -2265,10 +2273,10 @@ def verify_battle(g, p, remote, resources):
     for _ in range(12):
         assert not ready_pulse()
     assert ready_pulse() == list(ready)
-    g.stub(0x2A2444, lambda *_: 0)
+    g.run(0x2A2560, p, 0)
     for _ in range(13):
         assert not ready_pulse()
-    g.stub(0x2A2444, lambda *_: 1)
+    g.run(0x2A2560, p, 1)
     assert ready_pulse() == list(ready)
     for _ in range(11):
         assert not ready_pulse()

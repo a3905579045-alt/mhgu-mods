@@ -225,8 +225,8 @@ def reply(affinity=0, floor=0, physical=0, element=0, critical_status=0, status=
                        thunder, stun, fixed, extra_thunder)
 
 
-INLINE = {0x2AB9C4, 0x1770CC, 0x1772AC, 0x17733C, 0x98640, 0x981CC, 0x9D6BC, 0x9D98C, 0xAACAC}
-HOOKS = {0x170968, 0x17885C, 0x9D6F8, 0x97DDC, 0x4A24F8}
+INLINE = {0x1770CC, 0x1772AC, 0x17733C, 0x98640, 0x981CC, 0x9D6BC, 0x9D98C, 0xAACAC}
+HOOKS = {0x170968, 0x17885C, 0x9D6F8, 0x97DDC, 0x4A24F8, 0x2F6458}
 
 
 class Hunt(StrictGame):
@@ -352,10 +352,12 @@ class Hunt(StrictGame):
 
 def contacts(g):
     g.bind(False)
-    assert not (INLINE | {0x4A24F8}) & g.hooks.keys()
+    assert not (INLINE | {0x4A24F8, 0x2F6458}) & g.hooks.keys()
     assert g.strike(crit=100) == 125 and not g.events
     g.bind()
     assert INLINE | HOOKS <= g.hooks.keys()
+    # Recomp must keep 2AB670's style detour reachable from weapon plugins.
+    assert not any(0x2AB670 < pc < 0x2AC4BC for pc in g.hooks)
     assert 0xC60D0 not in g.hooks
     for pc in INLINE | {0x177290, 0x177334, 0x1774F8, 0x177C84, 0x9E2C4}:
         g.put(pc + 4, 0xE7F000F0)
@@ -416,8 +418,8 @@ def contacts(g):
     action = g.events[-1].attack
     g.strike(serial=21)
     assert g.events[-1].attack == action
-    g.cpu.reg_write(arm.UC_ARM_REG_R4, g.actor)
-    g.run(0x2AB9C4, until=0x2AB9CC)
+    g.run(0x2F6458, g.actor, 16, 19)
+    assert g.half(g.actor + 12902) == 0xFFFF
     g.strike()
     assert g.events[-1].attack != action
     # A positive roll that never reaches 9D6F8 cannot consume a trigger.
@@ -676,8 +678,7 @@ def peer_ownership(g):
     local_action = g.events[-1].attack
     assert g.strike(owner=g.peer, crit=100) == 135
     peer_action = g.events[-1].attack
-    g.cpu.reg_write(arm.UC_ARM_REG_R4, g.peer)
-    g.run(0x2AB9C4, until=0x2AB9CC)
+    g.run(0x2F6458, g.peer, 16, 19)
     g.strike()
     assert g.events[-1].attack == local_action
     g.strike(owner=g.peer)

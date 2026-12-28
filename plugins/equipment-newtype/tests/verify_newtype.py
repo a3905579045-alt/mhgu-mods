@@ -1149,7 +1149,7 @@ def verify_extra_styles(image, capture):
     assert selected() == 10 and eq != g.classic
     assert [g.run(0xE79C8, eq + 4, i) for i in range(3)] == [11, 1, 0]
     assert g.run(0xE7A6C, eq + 4, 0)
-    vt = 0x174D838
+    vt = 0x1749A88  # uPlayerQuest00
     g.put(g.run(g.get(vt + 20)) + 16, 0x1886BB8)
     g.put(a, vt)
     g.put(a + 240, g.alloc(128))
@@ -1174,6 +1174,14 @@ def verify_extra_styles(image, capture):
     )
     g.stub(0x282DA8, lambda *_: 0)
     g.run(g.hooks[0x282DA8], a)
+    assert calls == [a]
+    g.run(0x2A2560, a, 1)
+    assert selected() == 10
+    # Classic stays on Guild. The projected GS must still reject its three
+    # native ground attacks after the draw event.
+    g.stub(0x2AB670, lambda *_: calls.append("stock"))
+    for slot in (19, 0, 1):
+        g.run(g.hooks[0x2AB670], a, 16, slot, 0)
     assert calls == [a]
 
     mouse = Mouse()

@@ -1,6 +1,5 @@
 //! Contact +52 changes when GU reopens a piercing shot or multi-hit blade.
 //! Count action entries and projectile lifetimes instead of motion frames.
-use super::inline;
 use crate::{
     gu::{gu, read},
     weapon::party,
@@ -20,32 +19,21 @@ pub(crate) fn begin_hunt() {
 }
 
 pub(super) fn install(base: u32) {
-    inline(base, 0x2ab9c4, action_entry);
+    forge::install_hook!(base, action_entry);
     forge::install_hook!(base, bind_shell);
 }
 
-// 2AB670 has committed the action, including a re-entry of the same slot.
-// The style dispatcher already owns the function entry.
-#[unsafe(naked)]
-unsafe extern "C" fn action_entry() {
-    core::arch::naked_asm!(
-        "mov r0,r4",
-        "bl {record}",
-        "mov ip,r0",
-        "movw r0,#0x274a",
-        "mov r1,r4",
-        "bx ip",
-        record = sym advance,
-    );
-}
-
-extern "C" fn advance(actor: u32) -> u32 {
+// 2ABD58 calls this once per committed action, even on same-slot re-entry.
+// An inline patch inside 2AB670 makes Recomp interpret the whole function,
+// bypassing its style hook on calls from an interpreted weapon controller.
+#[forge::hook(offset = 0x2f6458)]
+unsafe fn action_entry(actor: u32, group: u32, slot: u32) -> u32 {
     if on_game_thread()
         && let Some(member) = party::find(actor)
     {
         ACTION[member.index()].fetch_add(1, Relaxed);
     }
-    forge::mem::text_addr() + 0x2ab9cc
+    original!(actor, group, slot)
 }
 
 // 4A24F8 binds a fresh setup record to the pooled shell at +4972.
