@@ -4,6 +4,7 @@
 
 ## 2026-12-28
 
+- Newtype 的「发动技能」按实际等级从高到低排列，同级时满级技能优先。换装和镶珠预览中失效的技能移到普通技能末尾。
 - 修复 MHGURecomp 中部分 [Newtype 配装](plugins/equipment-newtype/README.md#防具系列效果)的技能计时和受击判定。胧隐的隐袭和紫羽特效会正常发动，拔刀术【技】按时结束。修复达人艺、精准回避类技能与武器命中处理的冲突，以及体力增强时秘药可能回不满的问题。
 - 修复 MHGURecomp 中 Newtype 命中统计可能让[极之型大剑](plugins/great-sword-extreme/README.md)持刀攻击回退到公会动作的问题。保留步行拔刀横扫，刚收招时也能接续攻击。请配套更新 `mhgu-sdk.nro` 和 `great_sword_extreme.nro`。
 - [Newtype 拔刀术【技】](plugins/equipment-newtype/README.md#技能与制珠)改为拔刀后 5 秒内会心率 +10%／25%／40%。拔刀防御也能发动，后续反击和连段均可受益，纳刀时结束。请配套更新 SDK 和 Newtype。

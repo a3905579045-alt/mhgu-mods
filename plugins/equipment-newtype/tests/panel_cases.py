@@ -481,6 +481,7 @@ def showcase(image, replay, capture=None):
     assert "火龙头盔α +2" in "".join(sources) and "攻击护石Ⅰ +1" in "".join(sources), (
         sources
     )
+    assert "Lv.2/3" in step(g, DOWN)  # Weakness Exploit precedes Critical Eye.
     assert "第2孔 +1" in "".join(step(g, DOWN))
     check_abilities(step(g, X, ZL))
     assert "第2孔 +1" in "".join(step(g, B))
@@ -544,6 +545,9 @@ def showcase(image, replay, capture=None):
     three = take("draw-level-3", 0)
     piece_rows("拔刀术【属性】 +3", "本体·拔属珠×2")
     assert "属性伤害提高 30%。" in three and "Lv.2 → 3" in three, three
+    # A capped Lv.3 precedes an uncapped Lv.3. Lost skills stay above the series.
+    skills = three[three.index("发动技能") + 2 : three.index("系列效果")]
+    assert skills[::2] == ["拔刀术【属性】", "攻击", "弱点特效", "防御性能", "看破"], skills
     step(g, B)
     piece_rows("拔刀术【属性】 +2", "本体·拔属珠", *eye)
     # Y in Slots immediately removes the jewel from socket 1!

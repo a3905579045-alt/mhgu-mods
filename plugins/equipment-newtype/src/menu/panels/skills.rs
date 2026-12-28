@@ -50,6 +50,10 @@ fn skill_description(
     )
 }
 
+fn sort_skills(rows: &mut [SkillRow]) {
+    rows.sort_by_key(|row| core::cmp::Reverse((row.level, row.level == row.max_level)));
+}
+
 pub(super) fn peer_rows(
     catalog: &Catalog,
     snapshot: &equipment_newtype_core::profile::EquipmentSnapshot,
@@ -72,6 +76,7 @@ pub(super) fn peer_rows(
             ..SkillRow::default()
         });
     }
+    sort_skills(&mut rows);
     rows.extend(
         snapshot
             .series
@@ -168,6 +173,7 @@ fn skill_rows(catalog: &Catalog, before: Option<&Snapshot>, s: &Snapshot) -> Vec
             parts,
         });
     }
+    sort_skills(&mut out);
     if let Some(previous) = before {
         let prev_name = |slot: &Slot| equipment_name(catalog, &previous.definitions[slot]);
         let prev_parts_of = |series: &str| {

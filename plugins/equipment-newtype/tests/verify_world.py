@@ -402,6 +402,11 @@ def party(image):
             "1": "stamina_thief_attack_boost",
             "2": "attack_boost_2",
             "3": "handicraft",
+            "4": "critical_boost",
+            "5": "critical_boost",
+            "6": "critical_boost",
+            "7": "critical_eye_2",
+            "8": "critical_eye_2",
         },
     }
     tx.g.equip_file("bherna_great_sword", extra=[head], armor={"head": 2})
@@ -412,10 +417,14 @@ def party(image):
     frame, native = roster(rx)
     assert not frame() and native
     rx.receive(msg, transport=True)
-    assert {"攻击", "Lv.3", "69", "夺取耐力", "匠"} <= set(frame())
+    page = frame()
+    assert {"Lv.3", "69"} <= set(page)
+    # Lv.4, capped Lv.3, uncapped Lv.3, and two equally ranked Lv.1 skills.
+    start = page.index("发动技能") + 2
+    assert page[start : start + 10 : 2] == ["看破", "超会心", "攻击", "匠", "夺取耐力"], page
     check_sharpness(g, 160)
     assert {"夺气·攻击珠", "攻击珠Ⅱ", "匠珠"} <= set(frame(DOWN))
-    # Fill the rest of this in-memory helmet. A list that scrolls must
+    # Swap in compound jewels. A list that scrolls must
     # keep its position visible even when the last skill fits on screen.
     head["sockets"].update(
         {
