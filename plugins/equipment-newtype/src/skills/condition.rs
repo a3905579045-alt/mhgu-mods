@@ -24,7 +24,8 @@ pub(super) fn project(s: &Snapshot, out: &mut Modifiers) {
         level("heroics", LOW_HEALTH, 5),
         level("latent_power", COMBAT_BONUS, 5),
         level("maximum_might", FULL_STAMINA, 3),
-        level("offensive_guard", TIMED_GUARD, 3),
+        // Both levels fit in one byte of the existing v1 condition payload.
+        level("offensive_guard", TIMED_GUARD, 3) | (level("critical_draw", STANCE_CHANGE, 3) << 4),
         level("coalescence", RECOVERED, 3),
     ];
     level("fortify", FAINTED, 1);

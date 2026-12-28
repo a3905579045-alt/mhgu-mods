@@ -23,9 +23,8 @@ pub(super) fn project(s: &Snapshot, out: &mut Modifiers) {
     let spread = tier("spread_shots", &[0, 10, 15]);
     let special = tier("special_ammo_boost", &[0, 10, 20]);
     out.impact = Params {
-        // The last tiers use 91, 150 and 177. Element, status and mounting
+        // The last tiers use 150 and 177. Element, status and mounting
         // use 149, 148 and 197. Extend 148 to cover the fourth ailment.
-        draw_affinity: i16::from(tier("critical_draw", &[0, 30, 60])),
         positive_critical: tier("critical_boost", &[0, 130, 135]),
         critical_blast: tier("critical_status", &[0, 1]),
         part_break: tier("partbreaker", &[0, 10, 20]),
@@ -41,6 +40,6 @@ pub(super) fn project(s: &Snapshot, out: &mut Modifiers) {
         arc_shot: special,
         internal_ammo: special,
         ordnance: ordnance(|id| s.level(id)),
-        on_hit: None,
+        ..Default::default()
     };
 }

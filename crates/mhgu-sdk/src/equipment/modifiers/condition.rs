@@ -16,6 +16,8 @@ pub const CLOCK: u32 = 1 << 9;
 pub const HEALTH_CHANGE: u32 = 1 << 10;
 /// Sample the final GU defense after a stat refresh on the same clock tick.
 pub const DEFENSE_CHANGE: u32 = 1 << 11;
+/// Observe draw and sheathe transitions immediately, without advancing the clock.
+pub const STANCE_CHANGE: u32 = 1 << 12;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

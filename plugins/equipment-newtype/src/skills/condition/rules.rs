@@ -17,6 +17,7 @@ pub(super) struct Timers {
     full: f32,
     grace: f32,
     guard_age: Option<f32>,
+    draw_age: Option<f32>,
     offensive: f32,
     ailments: (u64, u32),
     recovery: f32,
@@ -37,9 +38,11 @@ impl Timers {
             heroics,
             latent,
             might,
-            guard,
+            guard_and_draw,
             recovery,
         ] = params.data;
+        let guard = guard_and_draw & 0xf;
+        let draw = guard_and_draw >> 4;
         let mut out = Adjustment::default();
         if agitator > 0 && s.enraged {
             out.active |= ENRAGED;
@@ -76,6 +79,20 @@ impl Timers {
         if might > 0 && self.might(s, might) {
             out.active |= FULL_STAMINA;
             out.affinity += 10 * i16::from(might);
+        }
+        if !s.drawn {
+            self.draw_age = None;
+        } else if draw > 0 {
+            // Keep the expired timer until a real sheathe. A rebind is not a draw.
+            let duration = 5. * SECOND;
+            let age = self
+                .draw_age
+                .get_or_insert(if s.reset { duration } else { 0. });
+            *age += s.elapsed;
+            if *age < duration {
+                out.active |= STANCE_CHANGE;
+                out.affinity += [0, 10, 25, 40][draw as usize];
+            }
         }
         if guard > 0 && self.guard(s) {
             out.active |= TIMED_GUARD;

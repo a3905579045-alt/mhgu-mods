@@ -80,8 +80,14 @@ pub(crate) fn melee(actor: u32) {
 
 #[forge::hook(offset = 0x2a2560)]
 unsafe fn stance(actor: u32, drawn: u32) -> u32 {
+    let changed = in_battle(actor)
+        && modifiers::watches_stance()
+        && unsafe { mhgu_sdk::weapon::style::action::weapon_drawn(actor) } != (drawn & 1 != 0);
     let out = original!(actor, drawn);
     if in_battle(actor) {
+        if changed {
+            modifiers::stance_changed(actor);
+        }
         event(
             actor,
             if drawn & 1 != 0 {

@@ -8,7 +8,6 @@ from verify_newtype import QUEST, ROOT, Replay, arm, damage_target, enter_quest
 
 JEWELS = (
     "critical_boost",
-    "critical_draw",
     "partbreaker",
     "slugger",
     "stamina_thief",
@@ -37,7 +36,6 @@ INLINE = {
 }
 NATIVE = {
     "critical_boost": 3,
-    "critical_draw": 3,
     "partbreaker": 3,
     "normal_shots": 1,
     "piercing_shots": 1,
@@ -99,9 +97,9 @@ class Hunt(Replay):
             for pc in INLINE:
                 self.put(pc + 4, 0xE7F000F0)
         expected = {148, 149, 197} if level else set()
-        expected.update({1: {112, 113, 173}, 3: {91, 150, 177}}.get(level, set()))
+        expected.update({1: {112, 113, 173}, 3: {150, 177}}.get(level, set()))
         if only == NATIVE:
-            expected = {91, 112, 113, 149, 150, 173, 177, 197}
+            expected = {112, 113, 149, 150, 173, 177, 197}
         skills = (
             91,
             112,
@@ -214,12 +212,12 @@ def check_contacts(g):
     positive = (125, 130, 135, 140)[level]
     buildup = (50, 60, 65, 70)[level]
     aerial = 130 if level else 100
-    # The draw path should add to a negative starting value and keep the roll.
+    # The draw flag alone must not change affinity or the roll.
     g.stub(0x2AD190, lambda *_: 0xFFFFFFEC)
     g.stub(0x3021F4, lambda *_: 37)
     row = g.alloc(64)
     for owner, flags, expected in (
-        (g.actor, 0x14, (0, 30, 60, 100)[level] - 20),
+        (g.actor, 0x14, -20),
         (g.actor, 4, -20),
         (g.other, 0x14, -20),
     ):

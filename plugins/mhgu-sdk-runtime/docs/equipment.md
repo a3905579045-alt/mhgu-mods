@@ -375,7 +375,7 @@ V1 没有给原生装备保存独立指纹。第一次迁移只能按当时的�
 | [武器](../src/weapon/projection/modifiers/weapon.rs) | 分别调整蓄力时间、武器槽、强化时长、弹仓和瓶容量。磨刀成功走 `0x2D6870`，演奏期间由 `0x12AD80` 读取旋律副本，不改全局表 |
 | [道具与场地](../src/weapon/projection/modifiers/utility.rs) | 道具使用、同区支援、采集点和怪物目标判定。按使用者、采集者或本机管理的怪物匹配，保留原有归属和同步 |
 
-[条件采样](../src/weapon/projection/modifiers/condition.rs)区分配装重置和猎人首次存活。临时技能写入私有技能位表，重算基础值时保留，结束时只清除临时贡献。正向病毒进度在 `0x2F4648` 按比例保留余数。已存在的原生轻泡沫到期后由剩余效果接续，保留原生重度状态。GU 先算攻击再算防御。订阅 `DEFENSE_CHANGE` 时，防御重算有变化会补一次零时间采样。
+[条件采样](../src/weapon/projection/modifiers/condition.rs)区分配装重置和猎人首次存活。临时技能写入私有技能位表，重算基础值时保留，结束时只清除临时贡献。正向病毒进度在 `0x2F4648` 按比例保留余数。已存在的原生轻泡沫到期后由剩余效果接续，保留原生重度状态。GU 先算攻击再算防御。订阅 `DEFENSE_CHANGE` 时，防御重算有变化会补一次零时间采样。订阅 `STANCE_CHANGE` 时，`0x2A2560` 切换持刀状态后也会立即采样，重复设置同一状态不触发。
 
 [直接伤害](../src/weapon/projection/modifiers/defense/direct.rs)在 `0x2EE508` 的单次接触范围跟踪实际扣血，避免把场地伤害算入。普通回避在 `0x16B3D0` 用原生碰撞体核实本次攻击，被动回避按实际动作转换判定。回避完成、主动移动、狩技和实扣耐力由[移动事件](../src/weapon/projection/modifiers/movement/events.rs)分别上报。风格回避的显式费用标记不建立回避动作。
 

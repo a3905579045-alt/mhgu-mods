@@ -1,4 +1,4 @@
-"""Replay the nine conditional skills with the release packs and in-memory hunters."""
+"""Replay conditional skills with the release packs and in-memory hunters."""
 
 import struct
 from functools import cache
@@ -8,6 +8,7 @@ from verify_newtype import QUEST, ROOT, Replay, arm, enter_quest, find_service
 
 HOOKS = {0xE23C8, 0xE2DB4, 0xE2F50, 0xE3FF8, 0x2A451C, 0x2A3E50}
 RAGE, FULL, RED, LOW, FAINT, LATENT, MIGHT, GUARD, CURE = (1 << n for n in range(9))
+DRAW = 1 << 12
 
 
 def jewels(dual):
@@ -267,9 +268,48 @@ def ranged_recovery(image):
     assert not g.tick(5400) and arrow(5) == poison
 
 
+def critical_draw(image):
+    for level, (weapon, bonus) in enumerate(
+        [("condition_db", 10), ("iron_bow", 25), ("condition_gs", 40)], 1
+    ):
+        gems = ["critical_draw"] * level
+        if weapon == "condition_gs":
+            gems += ["offensive_guard"] * 3
+        order = ["plugin", "sdk"] if level == 2 else ["sdk", "plugin"]
+        g = Hunt(image, order, weapon, gems)
+        a = g.actor
+        base = g.recalc()[1]
+        assert not g.skill(g.eq, 91) and 0x2B7C48 not in g.hooks and not g.active()
+        g.run(g.ui.init, 0, 0, 0)
+        g.run(0x2A2560, a, 1)
+        assert g.active() == DRAW and g.stats()[1] == base + bonus
+        assert g.tick(299) == DRAW and g.recalc()[1] == base + bonus
+        assert "「拔刀术【技】」发动" in g.draw_ui()
+        g.run(0x2A2560, a, 1)
+        assert not g.tick() and g.stats()[1] == base
+        assert "「拔刀术【技】」效果结束" in g.draw_ui()
+        g.run(0x2A2560, a, 1)
+        assert not g.active()
+        g.run(0x2A2560, a, 0)
+        g.run(0x2A2560, a, 1)
+        assert g.tick() == DRAW and g.stats()[1] == base + bonus
+        g.run(0x2A2560, a, 0)
+        assert not g.active() and g.stats()[1] == base
+        if weapon == "condition_gs":
+            # Settle a guard without a draw attack. Both effects have their own clocks.
+            hit = g.alloc(16)
+            g.put(a + 9488, 16)
+            g.run(0x2A2560, a, 1)
+            assert g.run(0x2F0670, a, 0, hit, hit + 4) == 1
+            assert g.active() == DRAW | GUARD and g.stats()[1] == base + bonus
+            assert g.tick(300) == GUARD and g.stats()[1] == base
+    print("Critical Draw: dual blades, bow, great sword, guard, sheathe and 299/300 passed")
+
+
 def verify(image):
     stock = Replay(image, ["sdk"])
     assert not HOOKS.intersection(stock.hooks)
+    critical_draw(image)
     native_controls(image)
     g = Hunt(image, ["sdk", "plugin"], "condition_gs")
     a, e = g.actor, g.eq
@@ -405,7 +445,7 @@ def verify(image):
     g.run(0x27A858, a)
     assert not g.draw_ui()
     print(
-        "Nine conditional skills, cached indications, native stats, timers and actor isolation passed"
+        "Conditional skills, cached indications, native stats, timers and actor isolation passed"
     )
     ranged_recovery(image)
     print("Coalescence rounds, coatings and inherited bow attributes passed")

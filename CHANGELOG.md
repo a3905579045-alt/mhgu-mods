@@ -4,6 +4,7 @@
 
 ## 2026-12-28
 
+- [Newtype 拔刀术【技】](plugins/equipment-newtype/README.md#技能与制珠)改为拔刀后 5 秒内会心率 +10%／25%／40%。拔刀防御也能发动，后续反击和连段均可受益，纳刀时结束。请配套更新 SDK 和 Newtype。
 - [Newtype 风格与狩技](plugins/equipment-newtype/README.md#切换与操作)现在按武器插件的登记显示「褪色者」「极之型穿龙棍」「极之型磁斩锤」。可打开风格列表查看说明，配置通用狩技和 SP。个人状态与队友装备同步显示风格名。请配套更新 SDK 和 Newtype。
 - [Newtype 18 种二名防具](docs/design/newtype-armor.md#二名防具)每套新增③②②①四个孔，同部位 α、β 孔位相同，固有技能和系列效果不变。
 - [阁螳螂王座](docs/design/newtype-armor.md#阁螳螂王座和贪婪-xr)五件效果改为「技能加点」。已有普通技能各升 1 级，仍受技能上限限制。无需佩戴护石，原有孔位不变。

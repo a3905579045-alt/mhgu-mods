@@ -27,7 +27,7 @@ const TIMED: &[(&str, Active)] = &[
 // The low bits belong to the shared condition flags. These are local HUD
 // transitions only. They are never included in outfits or saved data.
 fn bit(index: usize) -> u32 {
-    1 << (12 + index)
+    1 << (13 + index)
 }
 
 pub(crate) fn timed(s: &Snapshot) -> impl Iterator<Item = (u32, &'static str)> + '_ {

@@ -89,9 +89,9 @@ skills:
     name: 拔刀术【技】
     cap: 3
     levels:
-      1: {description: 拔刀攻击的会心率 +30%。}
-      2: {description: 拔刀攻击的会心率 +60%。}
-      3: {description: 拔刀攻击的会心率 +100%。, native_skills: [91]}
+      1: {description: 拔刀后 5 秒内会心率 +10%，纳刀时结束。}
+      2: {description: 拔刀后 5 秒内会心率 +25%，纳刀时结束。}
+      3: {description: 拔刀后 5 秒内会心率 +40%，纳刀时结束。}
 
   agitator:
     name: 挑战者

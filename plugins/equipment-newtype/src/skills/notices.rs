@@ -9,7 +9,7 @@ use mhgu_ui::canvas::{Align::Left, Canvas, Rect};
 const POLISH: u32 = 1 << 29;
 const ADRENALINE: u32 = 1 << 30;
 const AFFLICTED: u32 = 1 << 31;
-const EFFECTS: [(u32, &str); 12] = [
+const EFFECTS: [(u32, &str); 13] = [
     (ENRAGED, "agitator"),
     (FULL_HEALTH, "peak_performance"),
     (RED_HEALTH, "resentment"),
@@ -18,6 +18,7 @@ const EFFECTS: [(u32, &str); 12] = [
     (COMBAT_BONUS, "latent_power"),
     (FULL_STAMINA, "maximum_might"),
     (TIMED_GUARD, "offensive_guard"),
+    (STANCE_CHANGE, "critical_draw"),
     (RECOVERED, "coalescence"),
     (POLISH, "protective_polish"),
     (ADRENALINE, "adrenaline"),

@@ -231,7 +231,7 @@ SDK 实例的工房列表预留一行同名强化，另有七个派生目标。�
 
 | 输入 | 回调时机和结果 |
 | --- | --- |
-| [条件](../src/equipment/modifiers/condition.rs) | `Sample.reset` 清理旧计时，`spawned` 表示任务或力尽后的首次存活采样。临时原生技能只影响当前私有装备的技能位。`Actions` 中的回复、装填、病毒等请求只执行一次。即时事件的 `elapsed` 可为零。`DEFENSE_CHANGE` 让依赖防御的能力在同次重算时读到最终防御 |
+| [条件](../src/equipment/modifiers/condition.rs) | `Sample.reset` 清理旧计时，`spawned` 表示任务或力尽后的首次存活采样。临时原生技能只影响当前私有装备的技能位。`Actions` 中的回复、装填、病毒等请求只执行一次。即时事件的 `elapsed` 可为零。`STANCE_CHANGE` 在拔刀或纳刀时立即采样 `drawn`，不推进时钟。`DEFENSE_CHANGE` 让依赖防御的能力在同次重算时读到最终防御 |
 | [命中](../src/equipment/modifiers/impact.rs) | `Before` 可被多次查询，不能消耗机会。`Applied` 提供已确认的武器命中，允许请求独立追加伤害。`Blast` 表示实际引爆。物理百分比、属性、异常、硬直、破坏和昏厥分别结算。额外伤害绕过武器命中和狩技积累。`threat` 调整新增仇恨，`target_weight_cut` 只降低选敌时的临时权重 |
 | [防御](../src/equipment/modifiers/defense.rs)与[移动](../src/equipment/modifiers/movement.rs) | 区分直接接触、实际扣血、硬直和有效回避。移动观察携带实际耗耐、完成的回避、狩技发动或自动纳刀结束。移动速度只影响主动移动 |
 | [武器资源](../src/equipment/modifiers/weapon.rs) | 在原生扣除斩味、弹药和瓶时作一次决策。完成磨刀、手动装填或装爆破瓶才发送整备事件。回避回复与固有效果协调，普通装填仍受库存和弹仓限制 |

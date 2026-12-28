@@ -8,7 +8,7 @@ use mhgu_sdk::equipment::modifiers::{
 };
 
 mod condition;
-pub(super) use condition::temporary_skills;
+pub(super) use condition::{stance_changed, temporary_skills};
 mod defense;
 mod gauges;
 pub(crate) use gauges::{health_bar, init_sharpness};
@@ -259,10 +259,14 @@ fn stamina_reduction(actor: u32) -> u16 {
 const CONDITIONS: u8 = 1;
 const RECOVERY: u8 = 2;
 const STAMINA: u8 = 4;
+const STANCE: u8 = 8;
 static TIMERS: AtomicU8 = AtomicU8::new(0);
 
 pub(super) fn timers(m: &Modifiers) -> u8 {
     (u8::from(m.condition.watch != 0) * CONDITIONS)
+        | (u8::from(
+            m.condition.watch & mhgu_sdk::equipment::modifiers::condition::STANCE_CHANGE != 0,
+        ) * STANCE)
         | (u8::from(m.defense.hits_per_heal != 0) * RECOVERY)
         | (u8::from(m.movement.low_health_frames != 0 || m.movement.update.is_some()) * STAMINA)
 }
@@ -302,6 +306,10 @@ pub(super) fn guarded(actor: u32) {
     if TIMERS.load(Relaxed) & CONDITIONS != 0 {
         condition::guarded(actor);
     }
+}
+
+pub(super) fn watches_stance() -> bool {
+    TIMERS.load(Relaxed) & STANCE != 0
 }
 
 pub(crate) fn sharpness_protected(actor: u32) -> bool {

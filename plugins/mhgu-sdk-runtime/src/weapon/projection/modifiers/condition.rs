@@ -96,6 +96,10 @@ pub(super) fn guarded(actor: u32) {
     observe(actor, 0., true, 0);
 }
 
+pub(in crate::weapon::projection) fn stance_changed(actor: u32) {
+    observe(actor, 0., false, 0);
+}
+
 // GU 2A451C is the common signed HP change (hunter vtable +1264). Count
 // actual reductions after GU's immunity, mitigation, floors and clamping.
 #[forge::hook(offset = 0x2a451c)]
