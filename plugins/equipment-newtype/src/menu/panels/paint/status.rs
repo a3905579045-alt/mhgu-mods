@@ -83,12 +83,13 @@ impl Panels {
         }
         if let Some(&weapon) = s.equipment_models.get(&Slot::Weapon) {
             let outfit = &s.outfit;
-            let kind = if weapon.registered { 0 } else { weapon.kind };
+            let style = styles::name(weapon, outfit.style)
+                .unwrap_or_else(|| format!("风格 #{}", outfit.style));
             let slots = self
                 .game
-                .weapon_slots(weapon, outfit.style)
-                .unwrap_or(outfit.arts.len() as u8);
-            hunting::summary(c, body, kind, outfit.style, slots, &outfit.arts, outfit.sp);
+                .weapon_style(weapon, outfit.style)
+                .map_or(outfit.arts.len() as u8, |(_, slots)| slots);
+            hunting::summary(c, body, &style, slots, &outfit.arts, outfit.sp);
         }
     }
 

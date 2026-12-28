@@ -29,17 +29,15 @@ fn art_row(
 pub(super) fn summary(
     c: &mut Canvas,
     Rect(x, y, w, h): Rect,
-    kind: u16,
-    style: u16,
+    style: &str,
     slots: u8,
     arts: &[u16],
     sp: u8,
 ) {
-    let style = styles::name(kind, style).unwrap_or_else(|| format!("风格 #{style}"));
     let line = 38;
     let y = y + h - 4 * line;
     c.label(Rect(x, y, 90, line), 18, GOLD, Left, "狩猎风格");
-    c.label(Rect(x + 100, y, w - 100, line), 20, WHITE, Left, &style);
+    c.label(Rect(x + 100, y, w - 100, line), 20, WHITE, Left, style);
     rule(c, x, y + line, w);
     // An outfit may omit trailing empty slots. GU always supplies three IDs.
     for i in 0..usize::from(slots) {
@@ -69,10 +67,6 @@ impl Panels {
         let left = self.view() == Style;
         let focused = self.parent(Style);
         let (current, _, limit) = self.setup.info(None);
-        let fixed = !matches!(
-            overview.first().map(|row| &row.intent),
-            Some(Intent::Go(PickStyle))
-        );
         let box_rect = Rect(24, 74, 438, 570);
         panel(c, box_rect);
         header(c, box_rect, "风格与狩技", "");
@@ -111,26 +105,15 @@ impl Panels {
                 );
             }
         };
-        if !fixed {
-            section(Rect(39, 191, 408, 55), 0);
-        }
+        section(Rect(39, 191, 408, 55), 0);
         for i in 0..usize::from(limit.slots) {
-            section(
-                Rect(39, 257 + i as i32 * 52, 408, 49),
-                i + usize::from(!fixed),
-            );
+            section(Rect(39, 257 + i as i32 * 52, 408, 49), i + 1);
         }
         let tone = |i: usize| if focused == i && left { LIME } else { WHITE };
         c.label(Rect(54, 191, 90, 55), 18, GOLD, Left, "狩猎风格");
-        c.label(
-            Rect(154, 191, 260, 55),
-            22,
-            if fixed { WHITE } else { tone(0) },
-            Left,
-            current,
-        );
+        c.label(Rect(154, 191, 260, 55), 22, tone(0), Left, current);
         for i in 0..usize::from(limit.slots) {
-            let row = i + usize::from(!fixed);
+            let row = i + 1;
             let y = 257 + i as i32 * 52;
             let art = &overview[row].label;
             let removed = i >= usize::from(next.slots);

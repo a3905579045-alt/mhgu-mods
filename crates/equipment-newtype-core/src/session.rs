@@ -90,8 +90,9 @@ pub enum Command {
 pub trait World {
     fn rank(&self) -> u16;
     fn allows_art(&self, kind: u16, art: u16) -> bool;
-    fn weapon_slots(&self, _model: crate::content::Model, _style: u16) -> Result<u8> {
-        Ok(3)
+    /// Resolve the weapon's default (0) or a selected style to its ID and Hunter Art capacity.
+    fn weapon_style(&self, _model: crate::content::Model, style: u16) -> Result<(u16, u8)> {
+        Ok((style, 3))
     }
     /// Quote the same price for browsing and confirmation without changing the catalog.
     fn forge_cost<'a>(&self, recipe: &'a Recipe) -> &'a Cost {

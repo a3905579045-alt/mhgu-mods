@@ -578,7 +578,7 @@ def verify_commit(image, results):
     tx.receive(registered, transport=True)
     frame, _ = roster(tx)
     page = frame()
-    assert definition["name"] in page and "专用风格" in page and not frame(B)
+    assert definition["name"] in page and "极之型磁斩锤" in page and not frame(B), page
     tx.receive(results["extra"][1])
     page = frame(slot=1)
     assert "极之型大剑" in page and "狩技 3" in page and "#11" in page, page

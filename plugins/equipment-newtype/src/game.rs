@@ -87,6 +87,16 @@ pub fn registered_slots(model: Model) -> Option<u8> {
     )
 }
 
+pub fn registered_style(model: Model, style: u16) -> Result<host::ExtraStyle> {
+    let entry = registered_slots(model)
+        .and_then(|_| host::registered_style(model.kind))
+        .ok_or("请启用对应扩展武器插件")?;
+    if style != 0 && style != entry.id {
+        return Err("当前武器不支持该风格".into());
+    }
+    Ok(entry)
+}
+
 fn view(snapshot: &Snapshot) -> Result<host::Loadout> {
     let number = |stat| {
         i16::try_from(snapshot.stats.get(&stat).copied().unwrap_or(0))
@@ -122,13 +132,13 @@ fn view(snapshot: &Snapshot) -> Result<host::Loadout> {
             return Err("该防具无法用于当前角色".into());
         }
         if model.registered {
-            if i != 0 || snapshot.outfit.style != 0 {
-                return Err("扩展武器使用专用风格".into());
+            if i != 0 {
+                return Err("扩展武器部位不匹配".into());
             }
             // The SDK supplies the model and controller. Stats come from the
             // node's own resolved data, never from Classic progression.
-            if registered_slots(model).is_none() || (skin != 0 && registered_slots(look).is_none())
-            {
+            registered_style(model, snapshot.outfit.style)?;
+            if skin != 0 && registered_slots(look).is_none() {
                 return Err("请启用对应扩展武器插件".into());
             }
             loadout.parts[0] = host::Part { kind: 7, row: 1 };
@@ -262,7 +272,8 @@ fn transact(cost: &Cost, apply: bool) -> Result<()> {
 pub fn activate(snapshot: Option<&Snapshot>) -> Result<()> {
     let applied = if let Some(s) = snapshot {
         let data = view(s)?;
-        let extra = if s.outfit.style >= 10 {
+        // A registered weapon already binds its controller through its weapon type.
+        let extra = if data.weapon.registered_kind == 0 && s.outfit.style >= 10 {
             style_limit(data.parts[0].kind, s.outfit.style)?;
             s.outfit.style
         } else {
@@ -300,15 +311,12 @@ impl World for Game {
     fn allows_art(&self, kind: u16, id: u16) -> bool {
         host::allows_art(kind, id)
     }
-    fn weapon_slots(
-        &self,
-        model: equipment_newtype_core::content::Model,
-        style: u16,
-    ) -> Result<u8> {
+    fn weapon_style(&self, model: Model, style: u16) -> Result<(u16, u8)> {
         if model.registered {
-            registered_slots(model).ok_or_else(|| "请启用对应扩展武器插件".into())
+            let entry = registered_style(model, style)?;
+            Ok((entry.id, entry.limit.slots))
         } else {
-            Ok(style_limit(model.kind, style)?.slots)
+            Ok((style, style_limit(model.kind, style)?.slots))
         }
     }
     fn rank(&self) -> u16 {

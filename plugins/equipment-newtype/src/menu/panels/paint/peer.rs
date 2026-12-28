@@ -191,15 +191,15 @@ fn overview(
         view.and_then(|v| v.weapon.offhand.as_ref()),
         |c, r| weapon_summary(c, s, view, r),
     );
-    hunting::summary(
-        c,
-        body,
-        member.kind,
-        member.style,
-        member.slots,
-        &member.arts,
-        member.sp,
-    );
+    let style = if member.kind == 0 {
+        view.filter(|v| v.model.registered)
+            .and_then(|v| styles::name(v.model, member.style))
+            .unwrap_or_else(|| "未知风格".into())
+    } else {
+        styles::native_name(member.kind, member.style)
+            .unwrap_or_else(|| format!("风格 #{}", member.style))
+    };
+    hunting::summary(c, body, &style, member.slots, &member.arts, member.sp);
 }
 
 fn piece(

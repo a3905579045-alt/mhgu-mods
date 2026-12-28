@@ -515,7 +515,7 @@ pub fn progress() -> u16 {
 pub fn art_limit(style: u8) -> ArtLimit {
     host().map_or_else(ArtLimit::default, |s| (s.art_limit)(style))
 }
-/// An extra style registered for a native weapon. Names are owned by the
+/// A registered style. Names are owned by the
 /// registry and remain valid until exit.
 #[doc(hidden)]
 #[repr(C)]
@@ -529,6 +529,7 @@ pub struct StyleRecord {
 #[doc(hidden)]
 #[repr(C)]
 pub struct ProjectionService {
+    /// (GU category, ordinal) or (0, registered weapon type).
     pub get: unsafe extern "C" fn(u16, u32, *mut StyleRecord) -> bool,
     pub art_description: extern "C" fn(u16) -> *const c_char,
     pub project: unsafe extern "C" fn(*const Loadout, u16, *const Modifiers) -> bool,
@@ -554,14 +555,11 @@ pub struct ExtraStyle {
     pub details: &'static CStr,
 }
 
-/// Enumerate extra styles by GU equipment kind. Independent weapons have
-/// their own dedicated style and are never returned here.
-pub fn extra_styles(kind: u16) -> impl Iterator<Item = ExtraStyle> {
-    let api = unsafe { PROJECTION.find_on_game_thread() };
-    (0..).map_while(move |index| {
+impl ProjectionService {
+    fn style(&self, kind: u16, index: u32) -> Option<ExtraStyle> {
         let mut out = core::mem::MaybeUninit::uninit();
         unsafe {
-            if !(api?.get)(kind, index, out.as_mut_ptr()) {
+            if !(self.get)(kind, index, out.as_mut_ptr()) {
                 return None;
             }
             let row = out.assume_init();
@@ -572,7 +570,18 @@ pub fn extra_styles(kind: u16) -> impl Iterator<Item = ExtraStyle> {
                 details: CStr::from_ptr(row.details),
             })
         }
-    })
+    }
+}
+
+/// Enumerate extra styles by GU equipment category.
+pub fn extra_styles(kind: u16) -> impl Iterator<Item = ExtraStyle> {
+    let api = unsafe { PROJECTION.find_on_game_thread() };
+    (0..).map_while(move |index| api?.style(kind, index))
+}
+
+/// The style registered with this weapon type. Type IDs can overlap GU categories.
+pub fn registered_style(kind: u16) -> Option<ExtraStyle> {
+    unsafe { PROJECTION.find_on_game_thread() }?.style(0, kind.into())
 }
 
 // 62FB78 uses a block of four strings per Hunter Art. Reading the name of

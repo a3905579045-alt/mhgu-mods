@@ -450,11 +450,14 @@ def verify_registration(image, game, player, file, sdk_file, unpack):
     assert "更换装备" in step(g, B, B, B, B, R, R)
     step(g, RIGHT)
     lines = choose(g, "风格与狩技")
-    assert any("专用风格" in line for line in lines), lines
+    assert {"极之型穿龙棍", "双腕操纵的打击武器。", "选择风格"} <= set(lines), lines
     assert all(f"狩技 {i}" in lines for i in range(1, 4)) and lines.count("空") == 3
-    assert "选择风格" not in lines and "公会" not in lines
+    assert "公会" not in lines and "当前" in step(g, A)
+    assert "选择狩技  1" in step(g, A, DOWN)
     g.save()
-    first, second = unpack(g.files[file])["instances"][-2:]
+    data = unpack(g.files[file])
+    assert data["style"] == 17
+    first, second = data["instances"][-2:]
     assert first["equipment"] == "tonfa_4353_ii" and list(first["tuning"]) == ["tonfa_ex"]
     assert second["equipment"] == "tonfa_4353" and "tuning" not in second
     assert all("level" not in item and "armor_level" not in item for item in (first, second))
@@ -482,6 +485,13 @@ def verify_registration(image, game, player, file, sdk_file, unpack):
         value,
     )
     assert restored.get(value) == 150
+    # GU's Bow category and the registered Tonfa type both use 17.
+    start_ui(restored)
+    restored.equip_file("iron_bow", style=1, extra=[dict(id=2, equipment="tonfa_4353")])
+    assert "强袭风格" in step(restored, 0, A)
+    assert "极之型穿龙棍" in choose(restored, "#02")
+    step(restored, A)
+    assert "公会风格" in choose(restored, "#01")
     print(
         "Fixture NTC: both startup orders, duplicate copies, forge, derive, independent groups, save, disabled plugin and re-enable"
     )

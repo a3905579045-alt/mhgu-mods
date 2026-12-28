@@ -255,7 +255,15 @@ pub(super) static PROJECTION: api::ProjectionService = api::ProjectionService {
 };
 
 unsafe extern "C" fn style_record(kind: u16, index: u32, out: *mut api::StyleRecord) -> bool {
-    let Some(entry) = extra_styles(kind).nth(index as usize) else {
+    let entry = if kind == 0 {
+        u16::try_from(index)
+            .ok()
+            .and_then(inventory::weapon_type)
+            .map(|(entry, _)| entry)
+    } else {
+        extra_styles(kind).nth(index as usize)
+    };
+    let Some(entry) = entry else {
         return false;
     };
     let Some(out) = core::ptr::NonNull::new(out) else {

@@ -80,11 +80,31 @@ def workshop(image):
         assert params(g, g.actor) == (1, 0, 1, 1, 0, 0, 0, 0)
     g.save()
     data = unpack(g.files[FILE])
-    assert data["version"] == 1 and data["next_id"] == 3
+    assert data["version"] == 1 and data["next_id"] == 3 and data["style"] == 100
     assert data["instances"][1] == dict(id=2, equipment="er_40002_8", tuning=tuning(1))
     g.select()
     assert g.snapshot()[-3] == 390 and params(g, g.actor)[:4] == (1, 0, 1, 1)
     print("Direct forge, seven derivations, exact costs, Lion's Claw, Heavy and v1 reload passed")
+
+    # Unlock a common art and a Great Sword art. Only the common one belongs here.
+    g.put(PLAYER + 3364, (1 << 1) | (1 << 11))
+    assert "褪色者" in step(g, 0, RIGHT)
+    lines = choose(g, "风格与狩技")
+    assert {"选择风格", "褪色者", "狩技 3"} <= set(lines) and "公会" not in lines, lines
+    assert "招式与派生随装备改变。" in "".join(lines), lines
+    assert "当前" in step(g, A)
+    lines = step(g, A, DOWN, A)
+    assert "#1" in lines and "#11" not in lines, lines
+    assert "设为 SP" in choose(g, "#1")
+    assert "取消 SP" in step(g, X)
+    g.save()
+    data = unpack(g.files[FILE])
+    assert (data["style"], data["arts"], data["sp"]) == (100, [1, 0, 0], 1)
+    g.select()
+    eq = g.get(g.actor + 5060)
+    assert g.run(0xE79C8, eq + 4, 0) == 1 and g.run(0xE7A6C, eq + 4, 0)
+    assert params(g, g.actor)[:4] == (1, 0, 1, 1)
+    print("Tarnished style, common Hunter Arts, SP and v1 reload passed")
 
 
 def mixed_party(image):
@@ -100,7 +120,7 @@ def mixed_party(image):
         (40002, 2, 300, "尸横遍野"), (40002, 1, 390, "尸横遍野"),
     ]:
         g.equip_file(f"er_{row}_8", tuning=tuning(inf))
-        step(g, 0, X)
+        assert "褪色者" in step(g, 0, X)
         local = step(g, RIGHT)
         step(g, B)
         rx.receive(tx.send(), transport=True)
@@ -109,6 +129,7 @@ def mixed_party(image):
         assert params(peer, actor) == (1, 0, inf, int(row == 40002), 0, 0, 0, 0)
         overview = frame()
         assert overview[0] == "队友装备    霜月" and str(attack) in overview, overview
+        assert "褪色者" in overview and "狩技 3" in overview, overview
         for detail in (local, frame(LEFT)):
             assert {skill, "狮子斩", "质变"} <= set(detail), detail
             assert ("出血基础值" in detail) == (row == 40002), detail

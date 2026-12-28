@@ -13,16 +13,18 @@ impl Outfit {
         if def.slot == Slot::Weapon
             && let Some(model) = def.model
         {
-            let old_kind = previous
+            let same_kind = previous
                 .and_then(|s| s.equipment_models.get(&Slot::Weapon))
-                .and_then(|m| m.native_kind());
-            // Extra styles belong to one class. Independent weapons have a dedicated style.
-            if model.registered || self.style > 5 && old_kind != Some(model.kind) {
+                .is_some_and(|m| m.registered == model.registered && m.kind == model.kind);
+            // Only GU styles are shared across native weapon types.
+            if !same_kind && (model.registered || self.style > 5) {
                 self.style = 0;
-                // Keep only the first SP slot when switching back to Guild.
+                // The default style allows one SP art.
                 self.sp &= self.sp.wrapping_neg();
             }
-            let slots = world.weapon_slots(model, self.style)?.min(3);
+            let (style, slots) = world.weapon_style(model, self.style)?;
+            self.style = style;
+            let slots = slots.min(3);
             self.arts.truncate(usize::from(slots));
             self.sp &= (1 << slots) - 1;
             let kind = model.native_kind().unwrap_or_default();

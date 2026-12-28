@@ -186,12 +186,13 @@ SDK 实例的工房列表预留一行同名强化，另有七个派生目标。�
 | `vitals`、`status_values` | 在游戏线程读取体力、耐力上限和本机猎人当前私有副本的 GU 结算结果。攻击、会心、防御、双属性与五耐性均为有符号值。没有有效副本时 `status_values` 返回 `None`。村庄或集会所可以用 `native_status` 单独读取原穿戴的武器名及状态，无需解除私有副本。耐性依次为火、水、雷、冰、龙，武器属性编号仍按 GU 编码 |
 | `balance`、`stock`、`credit` | 查询钱包与素材，预检或实际发放一笔款项。超过钱包上限时拒绝整笔入账 |
 | `progress`、`cost` | 查询角色进度，按 GU 钱包和至多四种普通素材分别预检或扣除。不允许以原生装饰品充当共用素材 |
-| `art_limit`、`hunter_arts`、`allows_art` | 按 GU 风格取得狩技栏和 SP 上限，按原生装备类别查询当前猎人已解锁且可用的狩技 |
-| `extra_styles(kind)`、`project_with(loadout, extra_style, modifiers)` | 可选的 [配装服务](#私有配装参数)按原生装备类别列出已注册风格、说明、狩技槽和 SP 上限。额外风格通过 `u16` 单独提交，`Loadout.style` 保持公会索引 0。缺服务、类别不符或独立武器均不会绑定额外风格 |
+| `art_limit`、`hunter_arts`、`allows_art` | 按 GU 风格取得狩技栏和 SP 上限，按原生装备类别查询当前猎人已解锁且可用的狩技。类别 0 只查询通用狩技 |
+| `extra_styles(kind)`、`registered_style(kind)` | [配装服务](#私有配装参数)分别按 GU 装备类别列出追加风格、按扩展武器类型查询随武器登记的风格。两类编号可重叠。返回风格编号、名称、说明、狩技槽和 SP 上限。未注册时分别返回空列表或 `None` |
+| `project_with(loadout, extra_style, modifiers)` | 原版武器的追加风格通过 `u16` 单独提交，`Loadout.style` 保持公会索引 0。扩展武器按类型绑定风格，`extra_style` 和 `Loadout.style` 均传 0 |
 | `art_name(id)` | 从 GU 消息表读取狩技名，不检查本机解锁进度。缺少文本时显示编号 |
 | `art_description(id)` | 从同一可选服务复制 GU 狩技的本地化简短说明。无服务或无法读取时返回 `None` |
 | `project`、`projected` | 提交已计算的 `Loadout` 或传入 `None` 恢复原装备。检查模型表行、风格、狩技和弹种，匹配时仅改猎人的私有副本。固定斗技配装、猎猫及其他猎人不应用个人副本。联机使用须通过 `register_online` 启用 |
-| `registered(kind, id, upgrade)` | 通过注册器核对具有可用模型的独立近战武器，返回此风格的狩技栏位数。强化从 0 开始，缺定义或类型不匹配返回 `None`。狩技查询类别 0 只返回通用狩技 |
+| `registered(kind, id, upgrade)` | 通过注册器核对具有可用模型的独立近战武器，返回此风格的狩技栏位数。强化从 0 开始，缺定义或类型不匹配返回 `None` |
 | `parameter(actor, tag)` | 只读取当前猎人所绑定的私有装备参数。键是四字节，值是有符号 32 位整数。其他猎人、普通装备、未提交参数时返回 `None`。参数的含义由提交者和使用方约定 |
 | `Listener::battle` | 仅派发已订阅的事件。拔收刀时设置 `BattleReply.update_stats` 才提交返回的绝对属性值。成功格挡及近战命中后可请求一次锋利度回复。内容方负责条件、数值和资源清理 |
 

@@ -52,7 +52,7 @@ definitions:
 | `Command::ArmorAppearances(looks)` | 一次替换 `Save.armor_appearances`。键限头、身、腕、腰、脚，值为同部位装备定义 ID。省略部位显示本体，空表全部还原。换装、强化或暂时空出部位时保留选择 |
 | `Command::WeaponAppearance { item, definition }` | 按实例 ID 写入 `Instance.weapon_appearance`。仅接受同类外观，`None` 还原本体。可单独设置备用武器 |
 | `Command::Appearance { slot, definition }` | 单部位入口。防具修改角色对应部位，武器修改当前穿戴的实例。护石不接受外观 |
-| `Command::Style { style, arts, sp }` | `Outfit.style` 保留完整的 16 位风格编号。原版武器换同类时保留扩展风格，换类别时回到公会。独立武器固定使用专用风格。由 `World::weapon_slots` 校验当前类型和槽数 |
+| `Command::Style { style, arts, sp }` | `Outfit.style` 保存 16 位风格编号。`World::weapon_style` 按武器本体校验并返回风格编号和狩技槽数。换同类武器保留风格，跨类型时只保留可共用的 GU 风格。默认值 0 在原版武器上表示公会，在扩展武器上解析为该类型登记的风格 |
 | `Command::Remember(name)` | 追加当前实际穿戴、风格、狩技、SP 和镶嵌方案。同名组合可并存，按列表索引区分。组合只引用实例，既不保存外观也不占有珠子 |
 | `Command::OverwritePreset { index, name }` | 用当前穿戴、风格、狩技、SP 和镶嵌覆盖指定索引的装备组合；`name` 省略时保留原名称 |
 | `Command::RenamePreset { index, name }` | 仅修改指定装备组合的名称，不改变其配装与镶嵌 |

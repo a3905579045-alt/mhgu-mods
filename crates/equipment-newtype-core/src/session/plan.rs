@@ -345,28 +345,22 @@ impl<'a> Draft<'a> {
             && let Some(&model) = snapshot.equipment_models.get(&Slot::Weapon)
             && (model.registered || snapshot.outfit.style > 5)
         {
-            let kind = if model.registered { 0 } else { model.kind };
-            let slots = world.weapon_slots(model, snapshot.outfit.style)?;
-            if (model.registered && snapshot.outfit.style != 0)
-                || snapshot.outfit.arts.len() > usize::from(slots)
+            let kind = model.native_kind().unwrap_or_default();
+            let (_, slots) = world.weapon_style(model, snapshot.outfit.style)?;
+            if snapshot.outfit.arts.len() > usize::from(slots)
                 || snapshot
                     .outfit
                     .arts
                     .iter()
                     .any(|&a| a != 0 && !world.allows_art(kind, a))
             {
-                return Err(if model.registered {
-                    "扩展武器限专用风格及通用狩技"
-                } else {
-                    "风格与狩技不兼容"
-                }
-                .into());
+                return Err("风格与狩技不兼容".into());
             }
             if model.registered
                 && let Some(&look) = snapshot.models.get(&Slot::Weapon)
                 && look != model
             {
-                world.weapon_slots(look, 0)?;
+                world.weapon_style(look, 0)?;
             }
         }
         Ok(())

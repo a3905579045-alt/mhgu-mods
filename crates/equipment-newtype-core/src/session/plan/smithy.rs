@@ -98,7 +98,7 @@ impl Draft<'_> {
             .model
             .filter(|m| m.registered)
         {
-            world.weapon_slots(model, 0)?;
+            world.weapon_style(model, 0)?;
         }
         let panel = self.panels.get(self.catalog, &edited)?;
         if previous_panel == Some(&panel) {

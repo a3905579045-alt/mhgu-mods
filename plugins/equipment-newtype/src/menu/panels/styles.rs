@@ -1,12 +1,24 @@
 //! The left pane edits the equipped style and its slots. Only the focused
 //! picker creates a transaction. Hovering the overview never equips anything.
 use super::*;
+use equipment_newtype_core::content::Model;
 
 struct StyleInfo {
     id: u16,
     name: String,
     description: String,
     limit: host::ArtLimit,
+}
+
+impl From<host::ExtraStyle> for StyleInfo {
+    fn from(s: host::ExtraStyle) -> Self {
+        Self {
+            id: s.id,
+            name: s.name.to_string_lossy().into_owned(),
+            description: s.details.to_string_lossy().into_owned(),
+            limit: s.limit,
+        }
+    }
 }
 
 pub(super) struct Choice<'a> {
@@ -34,25 +46,27 @@ const NATIVE: [(u8, &str, &str); 6] = [
     (4, "炼金", "使用炼金桶调合特殊道具，为同伴提供支援。"),
 ];
 
-const DEDICATED: &str = "专用风格";
-
 // The equipped row follows the committed weapon, even while trying on
 // another type. Reading its label does not enumerate unlocked Hunter Arts.
 pub(super) fn equipped_name(loadout: &Snapshot) -> Option<String> {
     let weapon = loadout.equipment_models.get(&Slot::Weapon)?;
     let id = loadout.outfit.style;
-    let kind = if weapon.registered { 0 } else { weapon.kind };
-    let mut label = name(kind, id)?;
+    let mut label = name(*weapon, id)?;
     if !weapon.registered && id <= 5 {
         label.push_str("风格");
     }
     Some(label)
 }
 
-pub(super) fn name(kind: u16, id: u16) -> Option<String> {
-    if kind == 0 {
-        return Some(DEDICATED.into());
+pub(super) fn name(model: Model, id: u16) -> Option<String> {
+    if model.registered {
+        let style = host::registered_style(model.kind)?;
+        return Some(style.name.to_string_lossy().into_owned());
     }
+    native_name(model.kind, id)
+}
+
+pub(super) fn native_name(kind: u16, id: u16) -> Option<String> {
     if let Some((_, name, _)) = NATIVE.iter().find(|(n, _, _)| u16::from(*n) == id) {
         return Some((*name).into());
     }
@@ -69,16 +83,11 @@ impl Setup {
             .get(&Slot::Weapon)
             .ok_or("请先装备武器")?;
         let mut styles = Vec::new();
-        let kind = if weapon.registered {
-            let mut limit = host::art_limit(0);
-            limit.slots = crate::game::registered_slots(*weapon).ok_or("请启用对应扩展武器插件")?;
-            styles.push(StyleInfo {
-                id: 0,
-                name: DEDICATED.into(),
-                description: "可装备通用狩技。".into(),
-                limit,
-            });
-            0
+        let (kind, selected) = if weapon.registered {
+            let style = crate::game::registered_style(*weapon, loadout.outfit.style)?;
+            let id = style.id;
+            styles.push(style.into());
+            (0, id)
         } else {
             styles.extend(NATIVE.iter().map(|&(id, name, description)| StyleInfo {
                 id: id.into(),
@@ -86,17 +95,12 @@ impl Setup {
                 description: description.into(),
                 limit: host::art_limit(id),
             }));
-            styles.extend(host::extra_styles(weapon.kind).map(|s| StyleInfo {
-                id: s.id,
-                name: s.name.to_string_lossy().into_owned(),
-                description: s.details.to_string_lossy().into_owned(),
-                limit: s.limit,
-            }));
-            weapon.kind
+            styles.extend(host::extra_styles(weapon.kind).map(StyleInfo::from));
+            (weapon.kind, loadout.outfit.style)
         };
         let equipped = styles
             .iter()
-            .position(|s| s.id == loadout.outfit.style)
+            .position(|s| s.id == selected)
             .ok_or("该风格不可用")?;
         let mut arts = loadout.outfit.arts.clone();
         arts.resize(usize::from(styles[equipped].limit.slots), 0);
@@ -110,10 +114,7 @@ impl Setup {
     }
 
     pub(super) fn overview(&self) -> Vec<Entry> {
-        let mut rows = Vec::new();
-        if self.styles.len() > 1 {
-            rows.push(Entry::go(&self.styles[self.equipped].name, PickStyle));
-        }
+        let mut rows = vec![Entry::go(&self.styles[self.equipped].name, PickStyle)];
         for (i, &art) in self.arts.iter().enumerate() {
             let label = self
                 .unlocked

@@ -4,6 +4,7 @@
 
 ## 2026-12-28
 
+- [Newtype 风格与狩技](plugins/equipment-newtype/README.md#切换与操作)现在按武器插件的登记显示「褪色者」「极之型穿龙棍」「极之型磁斩锤」。可打开风格列表查看说明，配置通用狩技和 SP。个人状态与队友装备同步显示风格名。请配套更新 SDK 和 Newtype。
 - [Newtype 18 种二名防具](docs/design/newtype-armor.md#二名防具)每套新增③②②①四个孔，同部位 α、β 孔位相同，固有技能和系列效果不变。
 - [阁螳螂王座](docs/design/newtype-armor.md#阁螳螂王座和贪婪-xr)五件效果改为「技能加点」。已有普通技能各升 1 级，仍受技能上限限制。无需佩戴护石，原有孔位不变。
 - [Newtype 武器技能](plugins/equipment-newtype/README.md#技能与制珠)适配极之型和扩展武器。集中加快对应蓄力和武器槽积累，强化持续延长对应武器强化，极之型铳枪支持增弹和炮术。联机按各自的出发配装生效。请配套更新 SDK、Newtype 和武器插件。
