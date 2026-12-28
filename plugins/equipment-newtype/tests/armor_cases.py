@@ -44,14 +44,15 @@ def verify_g_armor(image, replay, player, file, unpack, capture=None):
     for index, item in enumerate((352, 1215, 529, 1786, 524, 536, 1780, 1347, 349)):
         g.cpu.mem_write(records + 56 * item + 14, b"\x63")
         g.put(g.chest + 26 + 4 * index, item | 15 << 16)
-    step(g, 0, A, A)
+    step(g, 0, A)
     swap = choose(g, "#07")
     assert "将军镰蟹X 3/3" in swap, swap
     check(17, 762)
     step(g, L, L)
     assert "贝鲁纳花箍" not in choose(g, "防具强化")
     preview = step(g, A)
-    assert {"防御力 148 → 158", "真铠玉", "火龙的天鳞", "35280 z"} <= set(preview), preview
+    assert "防御力 148 → 158" in " ".join(preview), preview
+    assert {"真铠玉", "火龙的天鳞", "35280 z"} <= set(preview), preview
     upgraded = step(g, A, A)
     assert {"Lv.6", "本体·痛击珠"} <= set(upgraded), upgraded
     check(17, 772)

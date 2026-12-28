@@ -530,7 +530,7 @@ def verify_trade_save(image, g):
     assert "火龙胸甲α #07" in g.draw_ui()
     assert "是否立即穿戴？" not in step(g, B) and g.snapshot()[5] == 3
     assert g.ruby() == 5 and g.get(PLAYER + 36) == 4700
-    g.check([B, R, R, DOWN, DOWN, A, A], "初始胸甲")
+    g.check([B, R, R, DOWN, DOWN, A], "初始胸甲")
     assert "装备详情" in choose(g, "#07")
     assert g.snapshot()[5] == 7 and g.snapshot()[-2] == 68, g.snapshot()
     g.check([L], "切换装备系统")
@@ -1034,7 +1034,9 @@ def verify_extra_styles(image, capture):
     assert "将卸下不兼容的狩技" in choose(g, "#03")
     step(g, A)
     assert selected() == 0
-    step(g, R, R, A, A)
+    g.check([R, R, A, A], "套用装备组合")
+    assert selected() == 0
+    step(g, A)
     assert selected() == 10
     g.save()
     original = g.files[FILE]
@@ -1660,7 +1662,7 @@ def verify_ammo(image):
     g.check([A, B, A, A, B, B, B, R, R], "装备详情")
 
     def equip(number, count):
-        step(g, A, A)
+        step(g, A)
         choose(g, f"#{number:02}")
         rows = step(g, X, RIGHT)
         assert rows[rows.index("通常弹2") + 1 : rows.index("通常弹2") + 3] == [

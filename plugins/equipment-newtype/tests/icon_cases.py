@@ -4,7 +4,7 @@ import json
 import struct
 import subprocess
 
-from panel_cases import A, B, DOWN, start_ui, step
+from panel_cases import A, B, DOWN, RIGHT, start_ui, step
 from status_scene import verify_status
 from verify_equipment_registry import find_service
 
@@ -152,8 +152,8 @@ def verify_icons(image, replay, file, uid, capture=None):
 
     verify_status(g, on_open=status_icon)
     g.open_menu()
-    step(g, 0, A, DOWN, A, DOWN, A)
-    assert "试作型爆速斧Ⅰ" in step(g, A, DOWN, A)
+    step(g, 0, RIGHT, DOWN, A, DOWN, A)
+    assert "试作型爆速斧Ⅰ" in step(g, RIGHT, DOWN, A)
     g.save()
     saved = json.loads(
         subprocess.run(
@@ -163,7 +163,7 @@ def verify_icons(image, replay, file, uid, capture=None):
     assert saved["instances"][5]["weapon_appearance"] == "accel_axe_4609"
     step(g, B, B)
     assert pixels(48, 98, 42) == original
-    step(g, A, A)
+    step(g, A)
     symbols = [pixels(379, 146 + 72 * i, 40) for i in range(4)]
     assert all(symbols) and len({tuple(p) for p in symbols}) == 4
     if capture:

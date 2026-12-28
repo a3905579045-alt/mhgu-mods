@@ -504,7 +504,7 @@ def showcase(image, replay, capture=None):
     choices = take("replace", A)
     assert "#01" in choices and "#08" in choices and "当前" in choices
     # Verify MHW sort/filter in Replace.
-    assert "更换装备 · 仅同类" in step(g, Y)
+    assert "更换 · 仅同类" in step(g, Y)
     assert "火龙轻弩" not in g.draw_ui()
     step(g, Y, Y, Y, Y)  # cycle back to default
     candidate = step(g, DOWN)
