@@ -17,7 +17,7 @@
 
 | 主题 | 实现与格式 | 调用与例子 |
 | --- | --- | --- |
-| Newtype 装备 | [操作与回放](../plugins/equipment-newtype/README.md) · [独立核心](../crates/equipment-newtype-core/README.md) · [内容接口](../crates/equipment-newtype-api/README.md) | [装备设计](design/equipment-newtype.md) · [G 位武器派生树](design/newtype-weapons.md) · [G 位防具](design/newtype-armor.md) · [护石派生树](design/newtype-charms.md) · [《世界》《冰原》技能与制珠清单](design/newtype-world/README.md) · [通用 UI](../crates/mhgu-ui/README.md) · [交互稿](design/newtype-ui/README.md) · [混队与装备同步](design/equipment-newtype-network.md) |
+| Newtype 装备 | [操作与回放](../plugins/equipment-newtype/README.md) · [独立核心](../crates/equipment-newtype-core/README.md) · [内容接口](../crates/equipment-newtype-api/README.md) | [装备设计](design/equipment-newtype.md) · [G 位武器派生树](design/newtype-weapons.md) · [G 位防具](design/newtype-armor.md) · [防具系列效果设计稿](design/newtype-armor-effects.html) · [护石派生树](design/newtype-charms.md) · [《世界》《冰原》技能与制珠清单](design/newtype-world/README.md) · [通用 UI](../crates/mhgu-ui/README.md) · [交互稿](design/newtype-ui/README.md) · [混队与装备同步](design/equipment-newtype-network.md) |
 | GU 公共入口 | [Rust SDK](../crates/mhgu-sdk/README.md) · [Forge 运行时](../plugins/mhgu-sdk-runtime/README.md) | [扩展清单与回调示例](../plugins/mhgu-sdk-runtime/examples/README.md) |
 | 边境试作武器 | [穿龙棍配方](../plugins/tonfa/README.md#newtype-生产与派生) · [磁斩锤配方](../plugins/magnet-spike/README.md#newtype-生产与派生) | [Newtype 生产、派生与混队回放](../plugins/equipment-newtype/tests/verify_coexistence.py) |
 | 边境动作、判定、表现 | [边境共用库](../crates/mhfz-sdk/README.md) · [资源库](../tools/mhfz-resource/README.md) · [武器转换器](../tools/mhfz-weapon-port/README.md) | [武器时钟、命令与表现](reference/weapon-runtime.md) |

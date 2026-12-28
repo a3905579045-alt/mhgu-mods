@@ -1,0 +1,831 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Newtype v1 防具系列效果设计稿</title>
+<style>
+
+:root{--ink:#1b302e;--dim:#596966;--acid:#135e56;--line:#dce4de;--tan:#89521e;--bg:#f7f8f4;--white:#fff;--bar:#edf3ef}
+*{box-sizing:border-box} body{margin:0;font:15px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);font-variant-numeric:tabular-nums}
+main{max-width:1350px;margin:auto;padding:34px clamp(16px,3vw,42px)} h1,h2,h3,p{margin:0}h1{font-size:clamp(25px,3vw,36px);letter-spacing:.025em;line-height:1.3;margin-bottom:12px}h2{font-size:22px}h3{font-size:16px}header{background:#123b38;color:#fff;border-bottom:4px solid #d4ae68}
+header section{max-width:1350px;margin:auto;padding:27px clamp(16px,3vw,42px) 25px}
+header small{font-weight:650;font-size:13px;letter-spacing:.12em;color:#dfc086}header p{color:#d9e8e4;font-size:14px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:24px} .metrics{display:flex;gap:clamp(16px,3.2vw,48px)}.metrics span{display:flex;flex-direction:column;color:#cee5de;font-size:13px;white-space:nowrap}.metrics b{color:white;font-size:27px;font-weight:580;line-height:1.25}
+button,input,select{border-radius:7px;padding:8px 12px;font:inherit;color:inherit;line-height:1.5;background:white;border:1px solid #ccd8d3;cursor:pointer}input{min-width:100px;flex:1;cursor:text}
+button:hover,select:hover{background:#edf5f2; color:var(--acid)}
+:focus-visible{outline:3px solid #e3992a;outline-offset:3px}.layout{display:flex;align-items:center;flex-wrap:wrap;gap:12px}.switch{display:flex;border-radius:7px;background:#e5ebe7;padding:3px;gap:3px}.switch button{border:0;background:none;font-weight:600;padding:6px 16px}.switch [aria-pressed=true]{background:var(--acid);color:white}
+#count{margin-left:auto;color:var(--dim);font-size:14px}.tools{margin:15px 0 12px}.hint{color:var(--dim);font-size:14px;margin:0 0 16px}
+table{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;background:var(--white);border:1px solid var(--line);border-radius:9px}
+thead th{position:sticky;top:0;background:#e4ede8;font-weight:600;text-align:left;color:#244843;font-size:14px;z-index:2}th,td{padding:13px 16px;vertical-align:top;overflow-wrap:anywhere;border-bottom:1px solid var(--line)}th:first-child{border-radius:8px 0 0 0}th:last-child{border-radius:0 8px 0 0}
+tbody tr:last-child td{border-bottom:0}tbody tr:hover{background:#fbfdfb}td b{font-size:16px}td p+p{margin-top:5px}.dim{color:var(--dim);font-size:13px}.badge{display:inline-block;color:#18644f;background:#ecf5ee;font-size:12px;font-weight:550;padding:1px 8px;border-radius:4px}.trial{background:#f9f0dd;color:#855218}.rowname{display:flex;flex-direction:column;align-items:flex-start;gap:5px}.award{display:grid;grid-template-columns:42px 1fr;gap:8px;align-items:baseline}.award+.award{margin-top:7px}.tier{font-size:13px;font-weight:650;color:var(--dim)}.skill{background:transparent;color:var(--acid);font-weight:620;padding:0;border:0;text-align:left;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#bbd6ce}
+aside{margin-top:8px;color:var(--tan);font-size:13px} a{color:var(--acid)}.limits{margin-top:6px;color:var(--dim);font-size:13px}
+dialog{color:var(--ink);padding:24px;border-radius:14px;border:1px solid #d5ded7;width:min(590px,95%);max-height:90vh;box-shadow:0 20px 80px #123b3826}dialog::backdrop{background:#0f242383}dialog .head{margin-bottom:15px}dialog p{margin:10px 0}dialog article{padding:11px;border-bottom:1px solid var(--line)}dialog article.chosen{background:#e5f3ed;border-radius:6px;font-weight:600}dialog article b{display:inline-block;color:var(--acid);margin-right:10px}dialog footer{padding-top:12px}
+#empty{padding:40px 0;text-align:center}footer{border-top:1px solid var(--line);color:var(--dim);margin-top:17px;padding:17px 0;font-size:13px}
+[hidden]{display:none!important}@media(max-width:780px){.head{align-items:flex-start;flex-wrap:wrap;gap:10px}.metrics b{font-size:20px}.metrics span{flex-direction:row;gap:5px;align-items:baseline} header p{margin-top:13px}main{padding-top:18px}.layout{gap:8px}.switch button{padding:7px 10px;font-size:14px}#count{font-size:12px}input{flex-basis:100%}select,#reset{font-size:13px;padding:7px 8px;flex-grow:1}table,tbody,tr,td{display:block;width:100%;border:0;background:none}thead,colgroup{display:none}tr{border:1px solid var(--line);padding:14px 16px;background:white;margin-bottom:12px;border-radius:9px}td{padding:0}td+td{margin-top:8px}.rowname{flex-direction:row;align-items:center;gap:10px}.rowname b{font-size:17px}.rowname .badge{margin-left:auto}.limits{margin-top:5px}.award{grid-template-columns:36px 1fr}.hint{font-size:13px}dialog{padding:18px}dialog .head button{padding:4px 8px}dialog h2{font-size:18px}}
+@media print{body{background:#fff;font-size:11px}header{background:none;color:var(--ink)}header p,header small,.metrics span,.metrics b{color:var(--dim)}.layout,#count,.hint{display:none}main,header section{padding:8px}tr{break-inside:avoid}thead th{position:static}td,th{padding:6px}.skill{text-decoration:none}.dim,aside,.limits,.tier{font-size:10px}td b{font-size:13px}}
+
+main{max-width:1390px;padding-top:23px}header section{max-width:1390px}header p{max-width:1020px}.switch{flex-wrap:wrap}.switch button{padding:7px 15px}.metrics b{font-weight:650}
+#guide{display:flex;flex-wrap:wrap;gap:0 24px;margin-bottom:17px;color:#4d625e;font-size:14px}
+#guide span{white-space:nowrap} .group{font-size:12px;color:var(--dim);font-weight:500;margin-top:1px}.rowname{gap:3px} .label{font-size:14px;color:var(--dim)}
+.info{margin-top:7px;color:var(--dim);font-size:13px}.pill{display:inline-flex;color:#165551;background:#edf5f3;border-radius:5px;line-height:1.8;padding:0 8px;white-space:nowrap;font-size:13px;font-weight:600}.pill.strong{background:#f5efdd;color:#755121}
+#grid td{padding:15px 16px}.power{font-size:15px}.flexline{display:flex;align-items:flex-start;gap:9px}.flexline+.flexline{margin-top:9px;padding-top:8px;border-top:1px dashed var(--line)}.skill{font-size:15px}.rule{color:#15584f;font-size:14px;font-weight:600}
+.name{display:block;font-weight:650;font-size:16px}.muted{font-size:13px;color:#54706b;margin-top:6px}.key{display:none}
+#details h3{margin-top:12px}.subtle{color:var(--dim);font-size:14px}#details .flexline{margin-top:12px}#details .tier{margin-right:8px}.focuspanel{margin-top:14px;padding:10px 12px;background:var(--bar);border-radius:6px;color:var(--ink)}
+@media(max-width:860px){main{padding-top:13px}.switch button{padding:6px 10px;font-size:13px}.hint{margin-bottom:10px}#grid td{padding:8px 10px}.flexline{display:block}.flexline span.pill{margin:0 6px 4px 0}.metrics{gap:16px}}
+@media(max-width:780px){.switch{gap:2px;justify-content:space-between;width:100%}.switch button{padding:6px 8px;flex-grow:1}#count{margin-left:2px}#guide{gap:2px 15px;font-size:13px}#grid td{padding:0}td+td{margin-top:9px}.key{display:inline-block;font-size:13px;font-weight:600;color:var(--dim);margin-right:9px}.key.pill{display:inline-flex}td .name{display:inline-block;font-size:18px}.rowname{align-items:baseline;column-gap:12px}.group,.muted{display:inline-block;margin-top:0}.skill{font-size:16px}#grid td{font-size:14px}.label,.power{font-size:14px}h1{margin-bottom:5px}.metrics{flex-wrap:wrap;gap:4px 18px}#guide span{white-space:normal}header section{padding:20px 16px}.tools{margin-top:8px}.info{margin-top:5px}main .layout{gap:6px}.switch button{padding:6px 4px}}
+@media print{#grid td{padding:6px 8px}#guide,header small,.metrics{display:none}.info,.group,.label,.power,.skill,.name{font-size:11px}thead{display:table-header-group}.flexline+.flexline{margin-top:3px;padding-top:3px}header section{padding:8px}.pill{font-size:10px}.switch{display:none}}
+</style></head>
+<body><header><section><div class="head"><div><small>NEWTYPE v1　设计稿</small><h1>防具系列效果</h1></div><div class="metrics"><span><b>48</b>系列</span><span><b>66</b>奖励档位</span><span><b>18</b>二名系列</span></div></div>
+<p>系列技能不加速狩技槽、不返还槽值，也不降低发动消耗。泡沫和落雷等追加伤害不会再次积累狩技槽。</p></section></header>
+<main>
+<div class="layout"><div class="switch" aria-label="切换表格"><button data-tab="all">系列效果</button><button data-tab="two">二名对照</button><button data-tab="rules">判定说明</button><button data-tab="off">取消项</button></div><span id="count" aria-live="polite"></span></div>
+<div class="layout tools"><input id="q" type="search" placeholder="搜索怪物、装备名、技能或效果" aria-label="搜索怪物、装备名、技能或效果"><select id="kind" aria-label="分类"></select><select id="tier" aria-label="筛选发动档位"></select><button id="reset">重置</button></div>
+<p class="hint" id="hint"></p>
+<table id="grid"><colgroup></colgroup><thead></thead><tbody></tbody></table>
+<p id="empty" hidden>没有匹配的记录，可更换关键词或重置筛选。</p>
+<footer>该稿只调整系列奖励。α、β 可以混穿，单件技能、孔位、防御和耐性保持现状。各项数值供设计评审，尚未实装。</footer></main>
+<dialog id="info" aria-labelledby="skillname"><div class="head"><h2 id="skillname"></h2><button id="close">关闭</button></div><div id="details"></div></dialog>
+<script id="db" type="application/json">
+{
+  "single": [
+    {
+      "name": "火龙",
+      "group": "代表怪物",
+      "scope": "火龙X、火龙XR、GX火龙",
+      "skill": "会心攻击【属性】",
+      "cond": "正会心命中",
+      "n": 2,
+      "power": "元素伤害倍率随武器变化。大剑 ×1.20，片手剑、双剑和弓 ×1.35，轻重弩 ×1.30，其余武器 ×1.25。",
+      "note": "只放大已有元素。独立武器暂按 ×1.25 试算。"
+    },
+    {
+      "name": "迅龙",
+      "group": "代表怪物",
+      "scope": "迅龙X",
+      "skill": "真·利刃／弹丸节约",
+      "cond": "实际消耗斩味、弹药或瓶时",
+      "n": 3,
+      "power": "近战有 75% 概率免除本次斩味消耗。弓弩有 30% 概率免耗弹药或瓶。",
+      "note": "覆盖普通利刃／弹丸节约，每次只判定一次。"
+    },
+    {
+      "name": "千刃龙",
+      "group": "代表怪物",
+      "scope": "千刃龙X",
+      "skill": "刃鳞打磨",
+      "cond": "近战和弩在拔刀回避完成时，弓在使用近战瓶时",
+      "n": 3,
+      "power": "近战每次有 20% 概率恢复 5 点斩味。弩每次有 50% 概率从库存装填当前弹 1 发。弓的近战瓶物理伤害 ×1.15。",
+      "note": "回避无需躲过攻击。与武器自带的同类效果取高，不能重复装填。"
+    },
+    {
+      "name": "黑蚀龙",
+      "group": "代表怪物",
+      "scope": "黑蚀龙X、黑蚀龙XR、GX黑蚀龙",
+      "skill": "无我之境",
+      "cond": "感染狂龙病毒后",
+      "n": 2,
+      "power": "发病槽增长速度降低 25%。克服后 60 秒的会心加成由 +15% 提高至 +30%。",
+      "note": "不主动感染。可搭配混沌黑蚀龙三件或狩技「狂龙之躯」。"
+    },
+    {
+      "name": "斩龙",
+      "group": "四天王",
+      "scope": "斩龙X",
+      "skill": "南风猎手",
+      "cond": "进入炎热区域或热饮生效时",
+      "n": 3,
+      "power": "免疫酷热。热区攻击 +15、防御 +20。热饮生效时防御另加 10。",
+      "note": "饮品加成不受地区限制。耐热不抵消直接火属性攻击。"
+    },
+    {
+      "name": "巨兽",
+      "group": "四天王",
+      "scope": "巨兽X",
+      "skill": "北风猎手",
+      "cond": "进入寒冷区域或冷饮生效时",
+      "n": 3,
+      "power": "免疫寒冷。寒区攻击 +15、防御 +20。冷饮生效时攻击另加 5。",
+      "note": "饮品加成不受地区限制。与寒冷耐性不重复结算。"
+    },
+    {
+      "name": "泡狐龙",
+      "group": "四天王",
+      "scope": "泡狐龙X",
+      "skill": "泡沫之舞",
+      "cond": "连续翻滚 3 次或垫步 4 次，相邻间隔不超过 5 秒",
+      "n": 3,
+      "power": "进入轻度泡沫 30 秒，获得回避性能 3、体术 3 的效果。普通回避无敌延长 3 帧，固定耗耐降低 30%。",
+      "note": "受击产生硬直或被咆哮打断后解除。与同类技能取高。"
+    },
+    {
+      "name": "电龙",
+      "group": "四天王",
+      "scope": "电龙X",
+      "skill": "连击的心得",
+      "cond": "首次命中大型怪物后",
+      "n": 3,
+      "power": "会心 +25%，连续命中至第 5 击升为 +30%。每次命中刷新 5 秒。",
+      "note": "两个阶段不叠加。连续 5 秒未命中则重新计数。"
+    },
+    {
+      "name": "怒食恐暴龙",
+      "group": "特殊个体",
+      "scope": "贪婪Z、贪婪XR",
+      "skill": "永无止境的饥饿",
+      "cond": "连续命中大型怪物",
+      "n": 3,
+      "power": "获得加速再生。按武器每 4 至 7 击回复 5 至 20 点体力。脱离战斗时，饥饿造成的耐力上限衰减速度翻倍。",
+      "note": "回复分档见判定说明。每次回复后重新计数。饥饿耐性 3 仍能停止自然衰减。"
+    },
+    {
+      "name": "激昂金狮子",
+      "group": "特殊个体",
+      "scope": "怒天·真",
+      "skill": "斗气激昂",
+      "cond": "连续命中 6 次",
+      "n": 3,
+      "power": "进入斗气状态 20 秒。物理伤害 ×1.06，获得心眼／弹道强化。近战攻击不弹刀，弓弩有效射程扩大。",
+      "note": "效果期间不蓄积下一轮，结束后重新计数。心眼／弹道强化不重复结算。"
+    },
+    {
+      "name": "猛爆碎龙",
+      "group": "特殊个体",
+      "scope": "铁腕",
+      "skill": "临界爆破",
+      "cond": "自己的武器或爆破瓶触发爆破异常",
+      "n": 3,
+      "power": "本次爆破伤害 ×1.20，爆破积蓄不变。",
+      "note": "爆桶、炮击、榴弹瓶和系列追加伤害不参与。"
+    },
+    {
+      "name": "混沌黑蚀龙",
+      "group": "特殊个体",
+      "scope": "混沌、堕天",
+      "skill": "狂龙症【蚀】",
+      "cond": "进入大型怪物战斗时",
+      "n": 3,
+      "power": "主动感染狂龙病毒。靠攻击克服后，60 秒内会心 +15%。未克服则按正常狂龙症发病。",
+      "note": "已有狂龙状态时不重复感染。克服增益或病症结束后，仍在交战则下次命中再感染。"
+    },
+    {
+      "name": "银火龙",
+      "group": "稀有种",
+      "scope": "银白耀日Z、银白耀日XR、GX银白耀日",
+      "skill": "真·会心攻击【属性】",
+      "cond": "正会心命中",
+      "n": 4,
+      "power": "普通属性会心的额外增幅提高 50%。大剑 ×1.30，片手剑、双剑和弓 ×1.525，轻重弩 ×1.45，其余 ×1.375。",
+      "note": "覆盖会心攻击【属性】。以大剑为例，原本的 +20% 变为 +30%。"
+    },
+    {
+      "name": "金火龙",
+      "group": "稀有种",
+      "scope": "金黄澄月Z、GX金黄澄月",
+      "skill": "真·会心攻击【特殊】",
+      "cond": "正会心且本次攻击产生异常积蓄",
+      "n": 4,
+      "power": "毒、麻痹、睡眠、爆破的积蓄 ×1.30。",
+      "note": "覆盖会心攻击【特殊】。毒伤、爆破伤害和异常持续时间不变。"
+    },
+    {
+      "name": "麒麟",
+      "group": "古龙",
+      "scope": "麒麟X、麒麟XR",
+      "skill": "雷电缠身",
+      "cond": "连续命中 5 次",
+      "n": 3,
+      "power": "随后 20 秒，每次武器攻击额外附带 10 点雷属性值。可与原有元素并存。",
+      "note": "按本击属性补正和雷肉质结算。效果期间不蓄积，不改变武器原本的无属性判定。"
+    },
+    {
+      "name": "天廻龙",
+      "group": "古龙",
+      "scope": "方舟X、友爱X、方舟XR、友爱XR、GX方舟、GX友爱",
+      "skill": "光鳞",
+      "cond": "满血时连续命中大型怪物 5 次，或克服狂龙病毒",
+      "n": 2,
+      "power": "立即获得 1 层光鳞。体力未满时，下次命中大型怪物会消耗光鳞，回复 20 点体力。",
+      "note": "最多储存 1 层，满血时不消耗。回复量受「体力回复量上升」影响。"
+    },
+    {
+      "name": "天彗龙",
+      "group": "古龙",
+      "scope": "天彗龙X",
+      "skill": "龙气激活",
+      "cond": "当前体力不超过最大体力的 2/3",
+      "n": 3,
+      "power": "攻击 ×1.10，五项属性耐性固定为 50。进入特殊龙异常，保留龙属性，压制其他武器元素和异常。",
+      "note": "体力高于门槛即解除。此状态不由普通的属性异常耐性抵消。"
+    },
+    {
+      "name": "炎王龙",
+      "group": "古龙",
+      "scope": "帝王X、GX帝王",
+      "skill": "达人艺",
+      "cond": "正会心命中",
+      "n": 3,
+      "power": "该次攻击不消耗斩味。",
+      "note": "仅对原本会消耗斩味的命中生效。非会心照常消耗。"
+    },
+    {
+      "name": "钢龙",
+      "group": "古龙",
+      "scope": "钢龙X、钢龙XR、GX钢龙",
+      "skill": "风缠",
+      "cond": "发动狩技。自动纳刀的狩技在动作结束后触发。",
+      "n": 3,
+      "power": "30 秒内免疫所有风压，拔刀移动速度 +15%，包括持盾、弓蓄力和弩瞄准时的移动。",
+      "note": "纳刀解除，续期不叠加。攻速、招式位移、回避距离和纳刀速度不变。"
+    },
+    {
+      "name": "霞龙",
+      "group": "古龙",
+      "scope": "水行真、GX水行",
+      "skill": "霞隐",
+      "cond": "精准回避大型怪物的攻击",
+      "n": 3,
+      "power": "10 秒内被怪物选为目标的权重降低 50%，已有异常积蓄 ×1.20。",
+      "note": "再次触发刷新。不会强制打断怪物当前的攻击，单人时仍可通过积蓄增益获益。"
+    },
+    {
+      "name": "老山龙",
+      "group": "古龙",
+      "scope": "晓丸、凛、GX晓丸、GX凛、晓丸战流、凛战流、晓丸亚流、凛亚流",
+      "skill": "英雄守护",
+      "cond": "单次直接受击结算伤害为 1 至 5 点",
+      "n": 3,
+      "power": "免除本击伤害及其轻微后仰、坐倒。",
+      "note": "单次超过 5 点则完整结算。持续扣血、咆哮、风压和震动不适用。"
+    },
+    {
+      "name": "岚龙",
+      "group": "古龙",
+      "scope": "荒天·真、荒天战流",
+      "skill": "天衣无缝",
+      "cond": "与大型怪物交战，连续 30 秒未被直接攻击扣血",
+      "n": 3,
+      "power": "耐力消耗降低 30%，并获得利刃／弹丸节约。近战单点斩味有 50% 概率免耗，弓弩有 20% 概率免耗弹药或瓶。",
+      "note": "直接受伤后重新计时，脱离战斗解除。多点斩味消耗按普通利刃减半取整。"
+    },
+    {
+      "name": "骸龙",
+      "group": "古龙",
+      "scope": "骸装甲·真",
+      "skill": "逆鳞",
+      "cond": "装备生效，低体力与致命伤分开判断",
+      "n": 3,
+      "power": "获得火场怪力 2 和毅力 1。体力 ≤35% 时攻击 +5%、防御 +50。受击前体力 ≥64 点时可抵挡一次致命伤，保留 1 点。",
+      "note": "毅力每次力尽后重置。全套自带火场怪力 3，合计 5 级时为攻击 +15%、防御 +100。"
+    },
+    {
+      "name": "煌黑龙",
+      "group": "古龙",
+      "scope": "煌黑龙X、煌黑龙XR",
+      "skill": "耐性变换【属性】",
+      "cond": "武器攻击已有火、水、雷、冰或龙属性",
+      "n": 3,
+      "power": "已有元素值先加 3。五项耐性各取正值后求和，每满 10 点再加 1，合计最多加 10。",
+      "note": "负耐性不抵扣。正耐性合计为 0、37、70 时分别加 3、6、10。无属性和异常积蓄不受影响。"
+    },
+    {
+      "name": "霸龙",
+      "group": "强力怪物",
+      "scope": "霸龙X",
+      "skill": "霸压",
+      "cond": "正会心命中时",
+      "n": 3,
+      "power": "该击的部位硬直积蓄提高 30%，使怪物更容易失衡。",
+      "note": "近战和远程均可触发。不额外增加怪物受到的体力伤害或昏厥积蓄。"
+    },
+    {
+      "name": "崩龙",
+      "group": "强力怪物",
+      "scope": "崩龙X",
+      "skill": "破坚",
+      "cond": "本击对应的物理肉质为 1 至 35",
+      "n": 3,
+      "power": "本击物理伤害 ×1.20。斩击、打击、弹分别按对应肉质判断。",
+      "note": "肉质为 0 或缺失时不触发。不改变实际肉质、弹刀、弱点特效、元素或固定伤害。"
+    },
+    {
+      "name": "阁螳螂",
+      "group": "强力怪物",
+      "scope": "王座",
+      "skill": "护石系统加倍",
+      "cond": "装备护石时",
+      "n": 5,
+      "power": "护石固有技能等级翻倍，合并后仍受各技能普通上限限制。",
+      "note": "例如攻击 3 变为 6，匠 3 最多到 5。孔位和装饰品不翻倍。"
+    },
+    {
+      "name": "黑龙",
+      "group": "黑龙系列",
+      "scope": "黑龙",
+      "skill": "超越",
+      "cond": "常驻节约效果，任务开始及力尽归来时补给",
+      "n": 4,
+      "power": "获得真·利刃／弹丸节约。近战 75% 免耗斩味，远程 30% 免耗弹药或瓶。任务开始和力尽归来时体力、耐力补满至各自上限。",
+      "note": "换装不补给。体力、耐力和技能等级都沿用普通上限。"
+    },
+    {
+      "name": "红龙",
+      "group": "黑龙系列",
+      "scope": "红龙、红龙XR、GX红龙",
+      "skill": "火场怪力强化",
+      "cond": "已有火场怪力至少 1 级",
+      "n": 3,
+      "power": "火场怪力的生效线由体力 ≤35% 放宽至 ≤45%。各等级数值不变。",
+      "note": "不赠送等级。红龙自带火场怪力，红龙 XR、GX 红龙需要从其他来源补足。"
+    },
+    {
+      "name": "祖龙",
+      "group": "黑龙系列",
+      "scope": "祖龙、GX祖龙",
+      "skill": "天雷",
+      "cond": "连续 4 次命中同一只大型怪物的同一部位",
+      "n": 4,
+      "power": "第 4 击落雷一次。雷属性基础值取武器基础攻击的 1.20 倍，再按该部位雷肉质结算。",
+      "note": "冷却 5 秒，期间不计数。换部位从第 1 击重计。落雷不暴击、不自行触发，雷肉质为 0 时无伤害。"
+    }
+  ],
+  "double": [
+    {
+      "name": "红盔",
+      "beast": "青熊兽",
+      "skill": "刚爪",
+      "cond": "依据自身防御力常驻生效",
+      "lv1": "每满 50 点防御，攻击 +1，最多 +18。",
+      "lv2": "每满 30 点防御，攻击 +1，最多 +30。",
+      "note": "按当前面板防御取整。防御 810 时，三件加 16、五件加 27。",
+      "base": [
+        "防御 7、体术 3、跑者 3",
+        "防御 5、体术 5、跑者 3"
+      ]
+    },
+    {
+      "name": "大雪主",
+      "beast": "白兔兽",
+      "skill": "飞雪",
+      "cond": "翻滚、垫步或空中回避结束后 4 秒内，首个命中的招式",
+      "lv1": "该招物理伤害 ×1.10，命中回复 10 点耐力。",
+      "lv2": "该招物理伤害 ×1.15，命中回复 20 点耐力。",
+      "note": "不要求精准回避。连续回避只刷新机会。一次招式最多回复一次。",
+      "base": [
+        "跳跃铁人 1、回复速度 3、寒冷耐性 1、回避性能 3、回避距离提升 3、体术 1、受身术 1",
+        "跳跃铁人 1、回复速度 3、寒冷耐性 1、体术 4、回避距离提升 3、受身术 1"
+      ]
+    },
+    {
+      "name": "矛碎",
+      "beast": "大名盾蟹",
+      "skill": "重盾",
+      "cond": "重盾就绪时，拔刀状态下受到大型怪物直接伤害",
+      "lv1": "该击减伤 35%，免疫轻微后仰和坐倒。冷却 12 秒，首次拔刀即可用。",
+      "lv2": "该击减伤 50%，免疫轻微后仰、坐倒和击飞。冷却 8 秒，首次拔刀即可用。",
+      "note": "多段攻击只防一击。昏厥、麻痹、睡眠和拘束照常生效。纳刀不重置冷却。与精灵加护取较高减伤。",
+      "base": [
+        "死里逃生 1、精灵加护 3、体术 4、防御性能 3、回避性能 2",
+        "死里逃生 1、精灵加护 3、体术 4、回避距离提升 3、回避性能 2"
+      ]
+    },
+    {
+      "name": "紫毒姬",
+      "beast": "雌火龙",
+      "skill": "剧毒",
+      "cond": "正会心时强化异常，攻击已中毒目标时强化物理",
+      "lv1": "获得会心攻击【特殊】，正会心时异常积蓄 ×1.20。对中毒目标物理伤害 ×1.05。",
+      "lv2": "正会心时异常积蓄 ×1.20。对中毒目标物理伤害 ×1.12。",
+      "note": "毒由队友施加也生效。毒伤与持续时间不变。",
+      "base": [
+        "看破 5、毒属性强化 4、广域化 3、体力回复量上升 2",
+        "看破 5、毒属性强化 4、广域化 3、毒瓶追加 1、体术 1"
+      ]
+    },
+    {
+      "name": "岩穿",
+      "beast": "鬼蛙",
+      "skill": "穿岩",
+      "cond": "攻击有破坏阶段的部位",
+      "lv1": "破坏前，部位破坏积蓄 ×1.25。破坏后，命中该部位的物理伤害 ×1.05。",
+      "lv2": "破坏前，部位破坏积蓄 ×1.40。破坏后，命中该部位的物理伤害 ×1.12。",
+      "note": "按部位分别判断，最终破坏后切换。无法破坏的部位不触发。固定伤害仅参与原本支持的部位破坏。",
+      "base": [
+        "弱点特效 3、炮术 3、防御性能 5、破坏王 1",
+        "弱点特效 3、炮术 3、属性解放／装填扩充 3、破坏王 1、回避距离提升 2"
+      ]
+    },
+    {
+      "name": "白疾风",
+      "beast": "迅龙",
+      "skill": "疾风",
+      "cond": "精准回避大型怪物的攻击",
+      "lv1": "10 秒内会心 +20%。",
+      "lv2": "15 秒内会心 +30%，回避实际耗耐再降低 25%。",
+      "note": "再次成功刷新持续时间。对任何攻击目标均生效。",
+      "base": [
+        "看破 5、超会心 3、回避性能 3、回避距离提升 2",
+        "看破 5、超会心 3、回避性能 3、体术 2"
+      ]
+    },
+    {
+      "name": "宝缠",
+      "beast": "爆锤龙",
+      "skill": "宝甲",
+      "cond": "自己或队友破坏同区大型怪物的部位时",
+      "lv1": "每个破坏阶段额外生成 1 个掉落物，立即叠 1 层。每层攻击 +5、防御 +15。满 3 层时攻击 +15、防御 +45。",
+      "lv2": "每个破坏阶段额外生成 1 个掉落物，立即叠 1 层。每层攻击 +8、防御 +25。满 3 层时攻击 +24、防御 +75。",
+      "note": "沿用目标的原生掉落表，满层后仍额外掉落。无需拾取，拾取不加层。力尽或任务结束时清空。",
+      "base": [
+        "地质学 3、饥饿耐性 3、破坏王 3、耐震 1、击晕术 2、跑者 1",
+        "地质学 3、饥饿耐性 3、破坏王 3、耐震 1、特殊射击强化 2、体术 1"
+      ]
+    },
+    {
+      "name": "独眼",
+      "beast": "黑狼鸟",
+      "skill": "百战",
+      "cond": "交战目标进入怒态时，首次遇见已发怒的该目标也计一次",
+      "lv1": "每次使对它的物理伤害提高 3%，最多 3 层，最高 +9%。",
+      "lv2": "每次使对它的物理伤害提高 5%，最多 3 层，最高 +15%。",
+      "note": "各目标分别记录，退怒保留。同一轮怒态只记一次，换区不重复计数。力尽清空。",
+      "base": [
+        "昏厥耐性 3、看破 5、挑战者 3、回避性能 2",
+        "昏厥耐性 3、看破 5、挑战者 3、体术 2"
+      ]
+    },
+    {
+      "name": "黑炎王",
+      "beast": "火龙",
+      "skill": "黑炎",
+      "cond": "火属性攻击命中火肉质大于 0 的部位",
+      "lv1": "火伤按该部位火肉质 +5 结算。",
+      "lv2": "火伤按该部位火肉质 +10 结算。",
+      "note": "例如火肉质 20 分别按 25、30 计算。只影响自身火伤，火免疫部位仍免疫。",
+      "base": [
+        "耳塞 5、弱点特效 3、风压耐性 5",
+        "耳塞 5、弱点特效 3、风压耐性 3、回避距离提升 2"
+      ]
+    },
+    {
+      "name": "金雷公",
+      "beast": "雷狼龙",
+      "skill": "真带电",
+      "cond": "交战中累计实际消耗耐力，触发力量解放",
+      "lv1": "消耗 180 点即可发动 120 秒，最低按 3 级计算。3 级时会心 +30%，耗耐降低 50%。",
+      "lv2": "消耗 120 点即可发动 120 秒，按 5 级计算。会心 +50%，耗耐降低 50%。",
+      "note": "保留交战 300 秒或受伤 180 点的原条件，任一满足即发动。取更高等级，不叠加。效果结束重新累计。",
+      "base": [
+        "力量解放 3、体术 3、耐力急速回复 3、跑者 3",
+        "力量解放 3、体术 4、耐力急速回复 3、跑者 2"
+      ]
+    },
+    {
+      "name": "荒钩爪",
+      "beast": "轰龙",
+      "skill": "震颅",
+      "cond": "武器直接命中可积累昏厥的头部",
+      "lv1": "额外积累 10 点昏厥。目标发怒时改为 20 点。",
+      "lv2": "额外积累 15 点昏厥。目标发怒时改为 30 点。",
+      "note": "斩、打、弹均可触发。每名猎人每秒最多一次，不改变本击伤害。",
+      "base": [
+        "耳塞 2、破坏王 3、攻击 2、拔刀术【技】 3、纳刀术 3",
+        "耳塞 2、破坏王 3、攻击 2、通常弹与通常箭强化 2、属性解放／装填扩充 3"
+      ]
+    },
+    {
+      "name": "烬灭刃",
+      "beast": "斩龙",
+      "skill": "烬灭",
+      "cond": "完成磨刀、手动装填弹药或装上爆破瓶",
+      "lv1": "30 秒内已有爆破积蓄 ×1.25。",
+      "lv2": "45 秒内已有爆破积蓄 ×1.40。期间亲自引爆后，对该目标的物理伤害再提高 10%，持续 8 秒。",
+      "note": "再次整备刷新主效果。追加物理增益到时独立结束。自动装填不触发，不直接增加爆破伤害。",
+      "base": [
+        "精灵加护 3、爆破属性强化 1、匠 5、砥石使用高速化 3、刚刃研磨 1",
+        "精灵加护 3、爆破属性强化 1、属性解放／装填扩充 3、特殊射击强化 2、爆破瓶追加 1、体术 3"
+      ]
+    },
+    {
+      "name": "铠裂",
+      "beast": "将军镰蟹",
+      "skill": "研刃",
+      "cond": "常驻节约。拔刀攻击命中大型怪物后完成纳刀",
+      "lv1": "获得利刃／弹丸节约。纳刀时近战回 5 点斩味，弩补 1 发当前弹，弓回 15 点耐力。",
+      "lv2": "获得利刃／弹丸节约。纳刀时近战回 10 点斩味，弩补 2 发当前弹，弓回 30 点耐力。",
+      "note": "每次纳刀后须重新命中。弩从库存装填，不超过弹仓。弓的耐力回复不超过上限。",
+      "base": [
+        "纳刀术 2、防御性能 5、攻击守势 3、防御强化 1、攻击 2",
+        "纳刀术 2、贯通弹与龙之箭强化 2、属性解放／装填扩充 3、回避距离提升 2、体术 2、攻击 2"
+      ]
+    },
+    {
+      "name": "胧隐",
+      "beast": "夜鸟",
+      "skill": "隐袭",
+      "cond": "连续纳刀 2 秒后，拔刀 5 秒内首个命中的招式",
+      "lv1": "该招物理伤害 ×1.20。",
+      "lv2": "该招物理伤害 ×1.35，且该招会心 +20%。",
+      "note": "无需脱离战斗。出手未命中仍可在剩余时间内触发。新一轮须重新纳刀 2 秒。",
+      "base": [
+        "潜伏 3、耳塞 3、纳刀术 3、砥石使用高速化 3、快吃 1",
+        "潜伏 3、耳塞 3、纳刀术 3、属性解放／装填扩充 3、快吃 1"
+      ]
+    },
+    {
+      "name": "天眼",
+      "beast": "泡狐龙",
+      "skill": "心眼感知",
+      "cond": "精准回避后，8 秒内首次命中刚才攻击自己的怪物",
+      "lv1": "反击引爆泡沫，追加 50 点固定伤害。",
+      "lv2": "反击引爆泡沫，追加 90 点固定伤害，并回复 20 点耐力。",
+      "note": "只记最近一次精准回避的攻击者，打到其他怪物不消耗机会。引爆后冷却 5 秒，冷却期间不能蓄积。",
+      "base": [
+        "看破 5、体术 3、回避性能 5",
+        "看破 5、体术 5、回避性能 3"
+      ]
+    },
+    {
+      "name": "青电主",
+      "beast": "电龙",
+      "skill": "荷电",
+      "cond": "连续命中 5 次后进入荷电状态",
+      "lv1": "15 秒内正会心的物理倍率至少为 ×1.35。",
+      "lv2": "20 秒内会心 +15%，正会心物理倍率为 ×1.40。",
+      "note": "与超会心取高，不能相乘。对元素和异常无效。荷电结束后重新计数。",
+      "base": [
+        "看破 6、飞燕 1、匠 5",
+        "看破 6、飞燕 1、解放弓的蓄力阶段 1、特殊射击强化 2、属性解放／装填扩充 2"
+      ]
+    },
+    {
+      "name": "银峰",
+      "beast": "巨兽",
+      "skill": "不动如山",
+      "cond": "拔刀站稳 2 秒，期间没有主动走动、冲刺或回避",
+      "lv1": "受到的直接攻击伤害降低 15%，免疫轻微后仰。",
+      "lv2": "受到的直接攻击伤害降低 25%，免疫轻微后仰和坐倒，物理伤害 ×1.08。",
+      "note": "蓄力、瞄准、格挡和招式自带位移均可保持。主动移动、回避、纳刀或被击飞时解除。",
+      "base": [
+        "集中 3、耐力急速回复 3、跑者 1、钝器能手 1、耐震 2、攻击 2",
+        "集中 3、耐力急速回复 3、跑者 1、通常弹与通常箭强化 2、体术 1、攻击 2"
+      ]
+    },
+    {
+      "name": "鏖魔",
+      "beast": "角龙",
+      "skill": "暴走",
+      "cond": "与大型怪物持续交战",
+      "lv1": "每 30 秒增加 1 层，每层物理伤害 +3%，最多 3 层，90 秒达到 +9%。",
+      "lv2": "每 20 秒增加 1 层，每层物理伤害 +4%，最多 3 层，60 秒达到 +12%。满层时免疫大小咆哮。",
+      "note": "层数相加。脱战时暂停计时，连续脱战 10 秒或力尽时清空。",
+      "base": [
+        "攻击 5、怨恨 3、火场怪力 3、耐震 3",
+        "攻击 5、怨恨 3、火场怪力 5、耐震 1"
+      ]
+    }
+  ],
+  "rules": [
+    [
+      "计件",
+      "防具范围",
+      "仅统计头、身、腕、腰、脚实际穿戴的防具。每个部位计一件，武器、护石、装饰品及幻化不计入。",
+      "同一行列出的款式可混搭。α、β 只是命名约定。普通、特殊、稀有种和二名各自计数。"
+    ],
+    [
+      "计件",
+      "二名强化",
+      "三件或四件时获得该系列技能 1 级，五件时强化为同一技能 2 级。表中五件栏给出最终效果。",
+      "用新效果替换旧的三件与五件奖励。保留每一件原有的技能、孔位、防御、耐性。"
+    ],
+    [
+      "计件",
+      "叠加",
+      "同名普通技能按原有等级上限合并。真版覆盖普通版。相同触发的定时增益只刷新时长，明确写有层数的除外。",
+      "不引入极意。会心加成按百分点相加。攻击作用于面板攻击力，物理伤害只影响本次物理部分。"
+    ],
+    [
+      "狩技",
+      "积累",
+      "所有防具系列均不增加狩技槽积累倍率，不返还槽值，不降低发动消耗。二名武器、风格和原有技能仍按各自规则生效。",
+      "钢龙的风缠在发动狩技后免疫风压并提高拔刀移动速度。狂龙之躯可触发感染。两者均不改变狩技槽。"
+    ],
+    [
+      "狩技",
+      "追加伤害",
+      "天眼泡沫、祖龙落雷等追击不额外积累狩技槽，不再次触发系列效果，也不计入连续命中。",
+      "麒麟的雷属性加在原命中上。原招式本身的狩技槽结算保持不变。"
+    ],
+    [
+      "战斗",
+      "连续命中",
+      "计入自己对同一只大型怪物造成伤害的武器命中。相邻计数须至少间隔 0.2 秒。超过 5 秒或更换目标后从第 1 击重计。",
+      "过密的多段命中只忽略多余次数。毒伤、爆破异常、爆桶和队友命中不计。祖龙还要求同一部位。"
+    ],
+    [
+      "战斗",
+      "精准回避",
+      "普通翻滚、垫步、空中回避或风格回避需在有效判定内实际躲过大型怪物的攻击。一次动作最多触发一次。",
+      "空翻、格挡、单纯减伤和主动无敌的狩技不触发。大雪主、泡狐龙和千刃龙按动作判定，无需躲过攻击。"
+    ],
+    [
+      "战斗",
+      "首次命中的招式",
+      "大雪主和胧隐按首次命中的一招计算。该招自身的连续多段共享倍率，耐力回复只触发一次。下一招须重新满足条件。",
+      "一发弹或一支箭的贯通多段视作同一招。另一次开火、追加派生或独立追击另算。"
+    ],
+    [
+      "战斗",
+      "重置",
+      "除表内另有说明，力尽、任务结束或失去对应系列件数时，清除该系列的临时效果和计数。",
+      "换区不重复累计同一事件。脱战的持续效果按各行的解除条件判断。"
+    ],
+    [
+      "回复",
+      "怒食恐暴龙",
+      "大剑、大锤、铳枪、狩猎笛每 4 击回 20。长枪、太刀、斩斧、操虫棍、盾斧每 5 击回 10。",
+      "片手剑、轻弩、重弩、弓每 6 击回 5。双剑每 7 击回 5。独立武器暂按 5 击回 10 试算。"
+    ],
+    [
+      "资源",
+      "利刃／弹丸节约",
+      "普通版近战单点斩味消耗有 50% 概率免除，多点减半向下取整。弓弩按 20% 免耗试算。",
+      "真版近战 75%、远程 30% 免耗。直接恢复斩味不超过当前上限，补弹从库存取，不超过弹仓容量。"
+    ],
+    [
+      "狂龙",
+      "感染与克服",
+      "感染可来自怪物、狩技「狂龙之躯」或混沌黑蚀龙三件。沿用狂龙病毒的攻击克服判定，克服成功后 60 秒会心 +15%。",
+      "混沌三件配黑蚀两件，克服后会心 +30%。配天廻两件则会心 +15%，并立即获得 1 层光鳞，最多 1 层。"
+    ],
+    [
+      "伤害",
+      "异常与固定伤害",
+      "异常积蓄只放大原本存在的毒、麻痹、睡眠、爆破积蓄。异常积蓄提升不直接提高毒伤或爆破伤害。",
+      "固定伤害为任务防御率结算前的数值。天眼泡沫不计肉质和会心。祖龙落雷属于雷属性伤害，计算雷肉质。"
+    ],
+    [
+      "伤害",
+      "火场怪力强化",
+      "体力 ≤45% 时，火场怪力 1 至 5 级分别提供攻击 +0%、5%、5%、10%、15%，防御 +50、50、100、100、100。",
+      "仅红龙三件放宽门槛。普通火场怪力仍以体力 ≤35% 为条件。红龙三件与骸龙三件无法同时凑齐。"
+    ]
+  ],
+  "without": [
+    [
+      "将军镰蟹",
+      "将军镰蟹X",
+      "移除现有奖励",
+      "利刃／弹丸节约",
+      "铠裂三件、岚龙三件提供普通版。迅龙三件、黑龙四件提供真版。"
+    ],
+    [
+      "毒蝎／毒蛛",
+      "毒蝎X／毒蛛X",
+      "移除现有奖励",
+      "会心攻击【特殊】",
+      "紫毒姬三件保留普通版，金火龙四件提供真版。"
+    ],
+    [
+      "熔岩龙",
+      "熔岩龙X",
+      "移除现有奖励",
+      "毅力",
+      "骸龙三件的逆鳞包含毅力，红龙 XR 和 GX 红龙的头部也保留。"
+    ],
+    [
+      "雷狼龙",
+      "雷狼龙X",
+      "移除现有奖励",
+      "会心攻击【属性】",
+      "火龙两件、煌黑龙 X 腕部及 XR 头部保留普通版，银火龙四件提供真版。"
+    ],
+    [
+      "GX 轰龙",
+      "GX轰龙",
+      "移除现有奖励",
+      "加速再生",
+      "怒食恐暴龙三件的「永无止境的饥饿」沿用加速再生的回复分档。"
+    ],
+    [
+      "轰龙",
+      "轰龙X、轰龙XR",
+      "撤回旧提案",
+      "满足感",
+      "满足感仍可由普通技能来源取得。"
+    ],
+    [
+      "角龙",
+      "角龙X、角龙XR",
+      "撤回旧提案",
+      "无属性强化、钝器能手",
+      "角龙 X 腕部保留无属性强化。银峰 α 腕部仍有钝器能手。"
+    ],
+    [
+      "冰牙龙",
+      "冰牙龙X",
+      "撤回旧提案",
+      "拔刀术【力】",
+      "本轮不新增这项系列奖励。"
+    ],
+    [
+      "海龙",
+      "海龙X、海龙XR",
+      "撤回旧提案",
+      "属性攻击强化",
+      "五种单属性强化仍按各自等级生效。"
+    ],
+    [
+      "恐暴龙",
+      "恐暴龙X",
+      "撤回旧提案",
+      "夺取耐力 2",
+      "只为怒食恐暴龙设置独立奖励。"
+    ],
+    [
+      "金狮子",
+      "齐天·真",
+      "撤回旧提案",
+      "心眼／弹道强化",
+      "激昂金狮子的斗气生效期间提供该效果。"
+    ],
+    [
+      "碎龙",
+      "碎龙X、GX碎龙",
+      "撤回旧提案",
+      "会心攻击【特殊】",
+      "普通碎龙保留单件爆破相关技能，猛爆碎龙另有临界爆破。"
+    ]
+  ]
+}
+</script>
+<script>
+'use strict';
+const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s))
+const {single,double,rules,without}=JSON.parse($('#db').textContent)
+const rows=[...single,...double.map(d=>({...d,group:'二名',scope:d.name+'（'+d.beast+'）'}))]
+const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const key=s=>String(s).normalize('NFKC').toLowerCase().replace(/[\s·・･、【】]/g,'')
+const cell=(s,t)=>'<td>'+(t?'<span class="key">'+t+'</span>':'')+s+'</td>'
+const small=s=>'<div class="info">'+esc(s)+'</div>'
+const opt=(sel,all,opts)=>{$(sel).innerHTML='<option value="">'+all+'</option>'+opts.map(a=>'<option>'+a+'</option>').join('')}
+let tab='all'
+const badge=n=>'<span class="pill '+(n===5?'strong':'')+'">'+n+' 件</span>'
+const level=(n,txt)=>'<div class="flexline">'+badge(n)+'<span class="power">'+esc(txt)+'</span></div>'
+function levels(x,num){
+ return x.n?level(x.n,x.power):(!num||num===3?level(3,x.lv1):'')+(!num||num===5?level(5,x.lv2):'')
+}
+const tabConfig={
+ all:[['防具系列','系列技能','发动条件','件数与完整效果','限制与联动'],[17,15,17,31,20],'只统计实际穿戴的头、身、腕、腰、脚。点击技能名可查看计件款式和完整判定。二名五件直接使用强化后的数值。'],
+ two:[['二名与技能','发动条件','三件效果','五件完整效果','限制与联动'],[15,19,21,25,20],'三件和四件取得一级效果，五件替换为二级效果。点击技能名可查看 α、β 各自五件的固有技能。'],
+ rules:[['类别','判定对象','结算规则','适用范围与例子'],[11,16,38,35],'同一技能重复发动时只刷新时长。表内单独注明的层数和冷却优先。'],
+ off:[['防具系列','计件款式','处理方式','此前奖励','保留的来源或变更说明'],[15,16,16,19,34],'本轮拟移除 5 项现有奖励，并撤回 7 项旧提案。防具本身仍保留。']
+}
+function setTab(t){
+ tab=t
+ for(const b of $$('[data-tab]'))b.setAttribute('aria-pressed',b.dataset.tab===t)
+ $('#q').value='';$('#q').placeholder=t==='rules'?'搜索判定条件或结算规则':'搜索怪物、装备名、技能或效果'
+ opt('#kind',t==='off'?'全部处理方式':'全部分类',[...new Set(t==='rules'?rules.map(r=>r[0]):t==='off'?without.map(r=>r[2]):rows.map(r=>r.group))])
+ opt('#tier','全部档位',['2 件','3 件','4 件','5 件'])
+ $('#tier').hidden=t!=='all';$('#kind').hidden=t==='two'
+ const [headers,widths,note]=tabConfig[t];$('#hint').textContent=note
+ $('#grid colgroup').innerHTML=widths.map(w=>'<col style="width:'+w+'%">').join('')
+ $('#grid thead').innerHTML='<tr>'+headers.map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr>'
+ render()
+}
+function render(){
+ const q=key($('#q').value),cat=$('#kind').value,num=parseInt($('#tier').value)||0
+ const result=[];let n=0
+ if(tab==='rules'||tab==='off'){
+  const data=tab==='rules'?rules:without
+  for(const row of data){
+   if(cat&&cat!==row[tab==='rules'?0:2]||q&&!key(row.join('')).includes(q))continue
+   result.push('<tr>'+row.map((v,i)=>cell(!i?'<span class="rule">'+esc(v)+'</span>':esc(v),i?tabConfig[tab][0][i]:'')).join('')+'</tr>')
+  }
+ }else for(let i=0;i<rows.length;i++){
+  const r=rows[i]
+  if(tab==='two'&&r.n||cat&&cat!==r.group||num&&!(r.n?r.n===num:[3,5].includes(num)))continue
+  if(q&&!key([r.name,r.scope,r.skill,r.cond,r.note,r.n?r.power:num===3?r.lv1:num===5?r.lv2:r.lv1+r.lv2].join('')).includes(q))continue
+  n+=r.n||num?1:2
+  const skill='<button class="skill" data-id="'+i+'">'+esc(r.skill)+'</button>'
+  const title='<div class="rowname"><span class="name">'+r.name+'</span><span class="group">'+(r.beast||r.group)+'</span></div>'
+  const a=tab==='two'?cell(title+skill)+cell(esc(r.cond),'发动')+cell(esc(r.lv1),'三件')+cell(esc(r.lv2),'五件'):cell(title+(r.n?'<p class="muted">'+esc(r.scope)+'</p>':''))+cell(skill)+cell(esc(r.cond),'发动')+cell(levels(r,num))
+  result.push('<tr>'+a+cell('<span class="label">'+esc(r.note)+'</span>','说明')+'</tr>')
+ }
+ $('#count').textContent=result.length+((tab==='two'||tab==='all')?' 个系列，'+n+' 档奖励':' 条记录')
+ $('#grid tbody').innerHTML=result.join('')
+ $('#grid').hidden=!result.length;$('#empty').hidden=!!result.length
+}
+$('#grid').addEventListener('click',e=>{
+ const btn=e.target.closest('[data-id]');if(!btn)return
+ const r=rows[Number(btn.dataset.id)]
+ $('#skillname').textContent=r.skill
+ const text=key(r.skill+r.cond+r.note+(r.power||r.lv1+r.lv2))
+ const extra=rules.filter(x=>['精准回避','连续命中','首次命中的招式','利刃／弹丸节约','火场怪力强化'].includes(x[1])&&text.includes(key(x[1]))||x[1]===r.name||x[0]==='狂龙'&&text.includes('狂龙')||x[1]==='追加伤害'&&['祖龙','天眼'].includes(r.name))
+ const f=r.base?'<div class="focuspanel"><h3>五件固有技能</h3><p>α　'+r.base[0]+'</p><p>β　'+r.base[1]+'</p><div class="subtle">不计系列奖励和护石。α、β 混穿时按实际部位合计。</div></div>':''
+ $('#details').innerHTML='<p class="subtle">'+esc(r.name)+'　'+esc(r.group)+'</p><h3>计件防具</h3><p>'+esc(r.scope)+'</p><h3>发动条件</h3><p>'+esc(r.cond)+'</p>'+levels(r,0)+'<p class="subtle">'+esc(r.note)+'</p>'+f+extra.map(x=>'<h3>'+esc(x[1])+'</h3><p>'+esc(x[2])+'</p><p class="subtle">'+esc(x[3])+'</p>').join('')
+ $('#info').showModal();$('#info').scrollTop=0
+})
+for(const b of $$('[data-tab]'))b.onclick=()=>setTab(b.dataset.tab)
+$('#close').onclick=()=>$('#info').close()
+$('#info').onclick=e=>{if(e.target!==$('#info'))return;let p=e.target.getBoundingClientRect();if(e.clientX<p.left||e.clientX>p.right||e.clientY<p.top||e.clientY>p.bottom)$('#info').close()}
+$('#q').oninput=render;$('#kind').onchange=render;$('#tier').onchange=render;$('#reset').onclick=()=>setTab(tab)
+setTab('all')
+</script></body></html>
