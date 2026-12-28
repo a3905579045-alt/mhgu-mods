@@ -10,7 +10,7 @@ use super::{
     network::{self, CheckedCodec, Codec},
     policy::BehaviorProfile,
     program::BehaviorProgram,
-    services::{MonsterBehaviorV3, MonsterCombatV2, MonsterNetworkV1, MonsterRegistryV1},
+    services::{MonsterBehaviorV3, MonsterCombatV2, MonsterNetworkV1},
     species::{self, MonsterBase, SpeciesDefinition, SpeciesManager, notes::MonsterNote},
 };
 use crate::service;
@@ -101,8 +101,8 @@ impl MonsterEntity {
             return Err(RegisterError::InvalidEntity(id));
         }
         // Check the complete set before publishing any species, including on older runtimes.
-        if self.note.is_some() && MonsterRegistryV1::notes().is_none() {
-            return Err(RegisterError::Unavailable("notes"));
+        if let Some(note) = self.note {
+            note.validate().map_err(|e| RegisterError::Note(id, e))?;
         }
         if self.needs_behavior() && MonsterBehaviorV3::behavior().is_none() {
             return Err(RegisterError::Unavailable("behavior"));
@@ -179,7 +179,8 @@ impl MonsterEntity {
             check("behavior_ext", register(id, callbacks))?;
         }
         if let Some(callbacks) = self.combat {
-            let register = MonsterCombatV2::register().ok_or(RegisterError::Unavailable("combat"))?;
+            let register =
+                MonsterCombatV2::register().ok_or(RegisterError::Unavailable("combat"))?;
             check("combat", register(id, callbacks))?;
         }
         if let Some(query) = self.emc_query {
@@ -241,8 +242,9 @@ pub enum RegisterError {
     DestroyObserver,
 }
 
-/// Call once from when_ready. Preflight IDs and availability, then install
-/// all species before binding callbacks. Runtime conflicts are not rolled back.
+/// Call once from when_ready. Validate notes and required services up front.
+/// MGR2 also checks the complete group before publishing any species. Conflicts
+/// in subsequent callback bindings are not rolled back.
 pub fn register(definition: &MonsterDefinition) -> Result<(), RegisterError> {
     let entities = definition.entities;
     if entities.is_empty() {
@@ -262,11 +264,9 @@ pub fn register(definition: &MonsterDefinition) -> Result<(), RegisterError> {
             return Err(RegisterError::Occupied(id));
         }
     }
-    for entity in entities {
-        manager
-            .register(entity.species)
-            .map_err(|e| RegisterError::Species(entity.species.id, e))?;
-    }
+    manager
+        .register_entities(entities)
+        .map_err(|(id, e)| RegisterError::Species(id, e))?;
     if let Some(destroy) = definition.on_destroy
         && !behavior::bind_destroy(destroy)
     {

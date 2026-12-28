@@ -13,7 +13,7 @@ Forge 插件由 `mhgu-sdk-runtime` 构建，发布为 `mhgu-sdk.nro`。它提供
 | [联机与资源](docs/network.md) | 猎人与大型怪动作包、物种状态快照、装备身份、预读、绘制回调 |
 | [装备与角色存档](docs/equipment.md) | [素材注册与战斗道具栏](docs/equipment.md#物品登记与配方)、换装、工房、资料和持久化 |
 | [装备故障排查](docs/equipment-troubleshooting.md) | 按装备箱、存档、预览、交易症状定位 |
-| [物种、任务与地图](docs/monsters.md) | [怪物统一注册](../../crates/mhgu-sdk/docs/monsters.md#统一注册)、独立物种、地形校正、EMC、世界攻击、[可选的受击、承载与演出](docs/monsters.md#可选的受击承载与演出)、任务清单与地图 |
+| [物种、任务与地图](docs/monsters.md) | [怪物统一注册](../../crates/mhgu-sdk/docs/monsters.md#统一注册)、独立物种、[猎人笔记](docs/monsters.md#猎人笔记)、地形校正、EMC、世界攻击、[可选的受击、承载与演出](docs/monsters.md#可选的受击承载与演出)、任务清单与地图 |
 
 ## 道具箱扩展
 
@@ -71,7 +71,8 @@ V1 角色存档会在首次成功保存时自动备份并升级。旧存档中�
 - [武器装备 ID 回放](tests/verify_weapon_ids.py)检查原生和独立装备的全局编号、14 类高编号原生武器的图标、原版装备绘制回退、确认期间母级变化、旧版读档与房间同步。
 - [双端资料](tests/verify_weapon_profiles.py)覆盖有名猎人、换装、出发和不兼容回退。[原生模型](tests/verify_weapon_projection.py)检查 GU 动作库及斩斧变形选片。[实例参数](tests/verify_weapon_parameters.py)检查弩改装、养虫、换虫和 V2 到 V3 的存档备份。
 - [商店和工房](../great-sword-extreme/tests/verify_trade.py)使用 GU 金额和材料函数，检查购买、制造、容量、扣除失败、强化等级重载、跨页镶拆和商店出售。[装备箱回放](tests/verify_equipment_box.py)检查同款武器跨页强化、原生武器与溢出防具写回、占位显示和整理顺序。
-- [怪物服务兼容回放](tests/verify_monster_services.py)检查分组服务、已移除的旧端点、注册顺序、重复实体与缺失能力。可用 `--sdk` 指定要验证的运行时 NRO。
+- [怪物服务兼容回放](tests/verify_monster_services.py)检查分组服务、`MGR1` 兼容、注册顺序、整组图鉴预检、重复实体与缺失能力。可用 `--sdk` 指定要验证的运行时 NRO。
+- [物种与图鉴容量回放](tests/verify_species_capacity.py)检查 244 个自定义行、资源键、登记冲突与容量不足、HR 结算、超过 255 条的图鉴翻页、解锁和界面堆释放。加 `--all-notes` 可覆盖全部 3,986 个可用大型物种号。
 - [粒子库引用回放](tests/verify_particle_bank.py)构建独立 ARM32 调用方，检查临时加载、克隆、发射失败、最后一个粒子退场和常驻预载。
 - [采集点和物种回放](tests/verify_bgm_and_query.py)用独立 ARM32 调用方检查采集槽位复用、动作包过滤、战斗 BGM、查询和析构。
 - [物种和 EMC](docs/monsters.md#离线验证)覆盖原生脚本与插件扩展。怪物回放用 `StrictGame` 检查 ARM 低地址读写，见[边界测试](tests/verify_low_memory.py)和[成品验收](../../docs/porting/monsters.md#按功能验收)。

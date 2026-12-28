@@ -24,6 +24,22 @@ pub struct MonsterNote {
     pub capturable: bool,
 }
 
+impl MonsterNote {
+    pub(in crate::monster) fn validate(&self) -> Result<(), Error> {
+        if self.family.is_some_and(|f| f >= 14)
+            || self.danger > 8
+            || !self
+                .description
+                .iter()
+                .flatten()
+                .any(|text| !text.is_empty())
+        {
+            return Err(Error::InvalidDefinition);
+        }
+        Ok(())
+    }
+}
+
 #[doc(hidden)]
 #[repr(C)]
 pub struct Registration {
@@ -43,12 +59,9 @@ pub struct Service {
 
 impl SpeciesManager {
     pub fn register_note(&self, kind: MonsterKind, note: &MonsterNote) -> Result<(), Error> {
-        let service = crate::monster::services::MonsterRegistryV1::notes()
-            .ok_or(Error::ServiceUnavailable)?;
+        note.validate()?;
+        let service = self.registry.notes;
         let pointers = |text: NoteText| text.map(|s| s.map_or(core::ptr::null(), CStr::as_ptr));
-        if note.family.is_some_and(|f| f >= 14) {
-            return Err(Error::InvalidDefinition);
-        }
         let entry = Registration {
             kind,
             unlock: note.unlock as u8,

@@ -29,10 +29,56 @@ macro_rules! group {
     };
 }
 
-group!(MonsterRegistryV1, c"mhgu::MonsterRegistryV1", b"MGR1", {
-    species: &'static species::Service,
-    notes: &'static species::notes::Service,
-});
+/// Original registry prefix. Both versions share the same definitions and notes.
+#[repr(C)]
+pub struct MonsterRegistryV1 {
+    pub species: &'static species::Service,
+    pub notes: &'static species::notes::Service,
+}
+
+/// On the game thread, validate the entire `entries` slice before publishing
+/// any species. On a definition error write the zero-based index to `failed`
+/// and return the same status as the MGR1 single-species registration.
+/// The caller owns the slice, its nested pointers and the output word for
+/// the duration of the call. Texture paths and callbacks remain resident.
+pub type RegisterMany = unsafe extern "C" fn(
+    entries: *const species::SpeciesRegistration,
+    count: usize,
+    failed: *mut usize,
+) -> i32;
+
+#[repr(C)]
+pub struct MonsterRegistryV2 {
+    pub base: MonsterRegistryV1,
+    pub register_many: RegisterMany,
+}
+
+const MGR1: Endpoint<MonsterRegistryV1> = Endpoint::new(c"mhgu::MonsterRegistryV1", *b"MGR1");
+const MGR2: Endpoint<MonsterRegistryV2> = Endpoint::new(c"mhgu::MonsterRegistryV2", *b"MGR2");
+
+impl MonsterRegistryV1 {
+    /// # Safety
+    /// Publish once from the resident runtime on the serialized init thread.
+    pub unsafe fn publish(&'static self) -> bool {
+        unsafe { MGR1.publish(self) }
+    }
+}
+
+impl MonsterRegistryV2 {
+    /// # Safety
+    /// Publish once from the resident runtime on the serialized init thread.
+    pub unsafe fn publish(&'static self) -> bool {
+        unsafe { self.base.publish() && MGR2.publish(self) }
+    }
+
+    pub(super) fn current() -> Option<(&'static MonsterRegistryV1, Option<RegisterMany>)> {
+        if let Some(api) = unsafe { MGR2.find_on_game_thread() } {
+            Some((&api.base, Some(api.register_many)))
+        } else {
+            unsafe { MGR1.find_on_game_thread() }.map(|api| (api, None))
+        }
+    }
+}
 
 group!(MonsterBehaviorV3, c"mhgu::MonsterBehaviorV3", b"MHB3", {
     behavior: &'static behavior::Service,

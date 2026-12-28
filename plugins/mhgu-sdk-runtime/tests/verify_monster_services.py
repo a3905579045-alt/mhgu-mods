@@ -13,7 +13,7 @@ from monster_replay import bind_atan2
 
 # Grouped monster services and their subtable counts (4-byte pointers on ARM32).
 GROUPS = {
-    ("MonsterRegistryV1", "MGR1"): 2,
+    ("MonsterRegistryV2", "MGR2"): 3,
     ("MonsterBehaviorV3", "MHB3"): 4,
     ("MonsterCombatV2", "MCB2"): 5,
     ("MonsterNetworkV1", "MNW1"): 2,
@@ -34,6 +34,7 @@ REMOVED_LEGACY = [
 
 # The new ABI is the old table prefix followed by one registration slot.
 UPGRADES = {
+    ("MonsterRegistryV2", "MGR2"): (("MonsterRegistryV1", "MGR1"), 2),
     ("QuestV5", "QST5"): (("Quest", "QST4"), 4),
 }
 
@@ -99,6 +100,55 @@ fn start() {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn probe_status() -> u32 { STATUS.load(Ordering::Relaxed) }
+
+// A bad note on the last entity must not publish the first species or
+// block a corrected registration. Test through the public SDK, not raw MGR calls.
+#[unsafe(no_mangle)]
+pub extern "C" fn probe_notes(batch: u32) -> u32 {
+    use mhgu_sdk::monster::species::{Error, notes::{MonsterNote, NoteUnlock}};
+    static FIRST: SpeciesDefinition = species_def(204);
+    static LAST: SpeciesDefinition = species_def(205);
+    const NOTE: MonsterNote = MonsterNote {
+        description: [Some(c"Ecology"); 9], tips: [None; 9],
+        unlock: NoteUnlock::Always, family: None, danger: 5, capturable: false,
+    };
+    const fn pair(note: &'static MonsterNote) -> [MonsterEntity; 2] {
+        [MonsterEntity::new(&FIRST), MonsterEntity {
+            note: Some(note), emc_query: Some(query), ..MonsterEntity::new(&LAST)
+        }]
+    }
+    static INVALID: [[MonsterEntity; 2]; 3] = [
+        pair(&MonsterNote { description: [Some(c""); 9], ..NOTE }),
+        pair(&MonsterNote { danger: 9, ..NOTE }),
+        pair(&MonsterNote { family: Some(14), ..NOTE }),
+    ];
+    static VALID: [MonsterEntity; 2] = pair(&NOTE);
+    let Some(manager) = SpeciesManager::current() else { return 0 };
+    for entities in &INVALID {
+        let result = monster::register(&MonsterDefinition { entities, on_destroy: None });
+        if result != Err(RegisterError::Note(LAST.id, Error::InvalidDefinition))
+            || manager.is_registered(FIRST.id) || manager.is_registered(LAST.id) {
+            return 0;
+        }
+    }
+    if batch != 0 {
+        // Atlas bounds are checked by the provider. Verify the MGR2 error index
+        // reaches the caller even when the MGR1 prefix is also available.
+        static BAD_ICON: SpeciesDefinition = SpeciesDefinition {
+            icon: SpeciesIcon::Atlas(196), ..species_def(205)
+        };
+        static BAD: [MonsterEntity; 2] = [
+            MonsterEntity::new(&FIRST), MonsterEntity::new(&BAD_ICON)
+        ];
+        let result = monster::register(&MonsterDefinition { entities: &BAD, on_destroy: None });
+        if result != Err(RegisterError::Species(LAST.id, Error::InvalidDefinition))
+            || manager.is_registered(FIRST.id) || manager.is_registered(LAST.id) {
+            return 0;
+        }
+    }
+    let result = monster::register(&MonsterDefinition { entities: &VALID, on_destroy: None });
+    (result.is_ok() && manager.is_registered(FIRST.id) && manager.is_registered(LAST.id)) as u32
+}
 
 // Put both new requirements on the last actor. Missing either group
 // must leave even the first species available.
@@ -454,7 +504,7 @@ def verify(sdk, probe, mode):
         address = game.get(extended + 36)
         assert address == game.get(old + 36) and game.get(address + count * 4)
         upgrades[key[1]] = extended
-        if mode == "latest" and key[1] == "QST5":
+        if mode == "latest":
             game.put(old + 32, 0)
     descriptor(game, ("HunterInteractionV1", "HIN1"))
     assert not find(game, "HunterGroundV1") and not find(game, "FieldCarryV1")
@@ -488,6 +538,8 @@ def verify(sdk, probe, mode):
     assert status == expected_status, (mode, status)
     expected = 2 if mode == "MCB2" else 3 if mode == "MHB3" else 1
     assert game.run(client["probe_extensions"]) == expected, mode
+    if mode in ("early", "latest", "MGR2"):
+        assert game.run(client["probe_notes"], int(mode != "MGR2")) == 1, mode
     old_quest = mode in ("missing", "QST5")
     assert game.run(client["probe_intro"]) == (2 if old_quest else 1), mode
     assert not {0x14CAD8, 0x14DFDC, 0x69F4D8} & game.hooks.keys()
@@ -503,5 +555,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
     with TemporaryDirectory() as directory:
         probe = build_probe(Path(directory), "monster-services-probe", PROBE)
-        for mode in ("early", "latest", "missing", "MCB2", "MHB3", "QST5"):
+        for mode in ("early", "latest", "missing", "MCB2", "MHB3", "QST5", "MGR2"):
             verify(args.sdk, probe, mode)

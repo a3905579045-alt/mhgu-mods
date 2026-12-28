@@ -42,30 +42,43 @@ GU `0x4FE4C0` 读取光照后查询每区五个可选场景。昼夜起点为 `4
 自定义怪物通过 [MRW1](../../../crates/mhgu-sdk/docs/monsters.md#自定义怪物报酬) 或约定目录清单 `app:/nativeNX/table/monster_reward/**/*.json` 登记物种级捕获与部位破坏报酬（见[物种报酬模块](../src/monster_rewards/mod.rs)、[JSON 示例](../examples/monster_reward/example_species_rewards.json)与[离线回放](../tests/verify_monster_rewards.py)）。任务主报酬（`.rem`）仍由任务资源包提供。
 
 - **清单格式与校验**：顶层支持数组 `[...]` 或对象 `{"rewards": [...]}`，禁止未知字段。每行声明 `species`（打包 `u16` 或 `{"base", "sub"}`）、原始奖励档位 `rank`（`0..=4`）与 1–18 组 `groups`；`condition` 支持语义名（`"capture"`、`"part_break_1"`–`"part_break_5"`）或 18 个有效 GU 条件码（含二名偏移 `11..=12` 至 `61..=62`）；每组 `entries`（`{"item", "quantity", "weight"}`）权重之和须为 100，总字数（含每组终止符）不超过 106。
-- **启动顺序、延迟激活与冲突规则**：运行时在启动阶段先完成 `ITM1` 回调与 `table/item/` 扫描，再执行 `monster::when_ready`（`MBS1`），使插件在物种就绪回调内直接通过 `MRW1` 注册依赖 RomFS 素材的报酬不受加载顺序影响。`table/monster_reward/` 扫描后若目标物种（`MGR1`）或自定义物品（`ITM1`）尚未登记，对应行会暂存并在依赖补齐后自动激活；无有效激活行时不安装 `0x3A3874` 钩子。原版物种始终受保护，先成功激活的 `(species, rank)` 保留且不覆盖（重复注册返回 `Error::Occupied`，底层 `MRW1` 返回 `1`）。
+- **启动顺序、延迟激活与冲突规则**：运行时在启动阶段先完成 `ITM1` 回调与 `table/item/` 扫描，再执行 `monster::when_ready`（`MBS1`），使插件在物种就绪回调内直接通过 `MRW1` 注册依赖 RomFS 素材的报酬不受加载顺序影响。`table/monster_reward/` 扫描后若目标物种（`MGR2` 或 `MGR1`）或自定义物品（`ITM1`）尚未登记，对应行会暂存并在依赖补齐后自动激活；无有效激活行时不安装 `0x3A3874` 钩子。原版物种始终受保护，先成功激活的 `(species, rank)` 保留且不覆盖（重复注册返回 `Error::Occupied`，底层 `MRW1` 返回 `1`）。
 - **破坏触发**由 `ResourceSlot::Parts` 中的 [DTP 条件](../../../tools/monster-port/README.md#部位破坏)决定。GU `99F98` 在受击结算和接收动作时检查阈值，`CCDE4` 处理联机报酬通知。两路按 `status + 23742` 去重，`3A6F54` 只把槽 1–5 的破坏报酬放入任务队列。DTP 无法表达的条件由主控调用 `MonsterContext::report_part_break_reward(slot)` 登记。
 
 ## 怪物服务与兼容
 
-`monster::when_ready` 使用 `MBS1`。运行时发布物种（`MGR1`）、行为（`MHB3`）、战斗（`MCB2`）、世界攻击（`MWD1` + `MWR1`）、联机（`MNW1`）和报酬（`MRW1`）六组服务，旧单项端点及 `MHB2`、`MCB1` 不再发布。各服务只安装一套挂钩，方向、异常和采集等按需启用的服务仍在首次有效登记或请求时生效。详见[统一注册](../../../crates/mhgu-sdk/docs/monsters.md#统一注册)与[服务回放](../tests/verify_monster_services.py)。
+`monster::when_ready` 使用 `MBS1`。运行时发布物种（`MGR2`，兼容 `MGR1`）、行为（`MHB3`）、战斗（`MCB2`）、世界攻击（`MWD1` + `MWR1`）、联机（`MNW1`）和报酬（`MRW1`）六组服务，旧单项端点及 `MHB2`、`MCB1` 不再发布。各服务只安装一套挂钩，方向、异常和采集等按需启用的服务仍在首次有效登记或请求时生效。详见[统一注册](../../../crates/mhgu-sdk/docs/monsters.md#统一注册)与[服务回放](../tests/verify_monster_services.py)。
+
+`mhgu::MonsterRegistryV2` 在 `MGR1` 的物种和图鉴两个指针后追加 `register_many`，同一张表同时发布为 `MGR1` 和 `MGR2`。GU 经 `7AEDCC` 发布类型描述符后无法撤销，旧版逐个登记无法提前发现下一实体的冲突。因此[批量登记](../src/species/registration.rs)在现有物种服务内预检整组声明、资源行、贴图编号、父模板和 DTI，全部通过后才修改目录、挂钩并激活等待中的报酬。旧插件仍走单物种入口。新版插件在旧运行时上回退到逐个登记。整组预检只覆盖物种发布阶段，发布后绑定其他回调失败时保留已登记物种。
 
 ## 独立物种与变种
 
-运行时通过 `mhgu::MonsterRegistryV1`（`MGR1`）接收独立大型怪物物种及自定义变种声明（`base_id` `1..=255`、`sub_id` `0..=15`，严禁覆盖原版 137 个基础种与原生变种或占用小型怪位 `0x1000`）。`MonsterBase::Native(template)` 复用指定原生物种的构造器与虚表并转发其 CRO 模块状态，`MonsterBase::CommonLarge` 使用公共 `uFestaEnemy` 的原生分配器、构造器和销毁流程；GU 1.4 的大型怪物表引用 61 种原生类型。
+物种服务接收独立大型怪物物种及自定义变种声明（`base_id` `1..=255`、`sub_id` `0..=15`，严禁覆盖原版 137 个基础种与原生变种或占用小型怪位 `0x1000`）。`MonsterBase::Native(template)` 复用指定原生物种的构造器与虚表并转发其 CRO 模块状态，`MonsterBase::CommonLarge` 使用公共 `uFestaEnemy` 的原生分配器、构造器和销毁流程；GU 1.4 的大型怪物表引用 61 种原生类型。
 
-`MonsterBase::CommonLargeNoTerrain` 使用 `MGR1` 物种表的 `base_kind = 2`，登记结构大小不变。旧运行时会拒绝这个编号，使用它的插件需要配套更新 SDK。运行时只在该物种复制出的虚表上替换 `+680` 原空函数 `6C028`。`ADB3C` 先由 `A5198` 清掉上一帧标志，再经这个虚方法设置 `status+2328/23765/1468`，随后 `A6298` 跳过墙壁、地面探测与高度校正，`A8138` 以动作坐标生成模型矩阵。独立物种默认值、原生模板和未登记怪物保留 GU 校正。猎人碰撞与怪物互推独立处理。见[物种隔离回放](../tests/verify_species_variants.py)。
+`MonsterBase::CommonLargeNoTerrain` 沿用 `MGR1` 声明中的 `base_kind = 2`，登记结构大小不变。旧运行时会拒绝这个编号，使用它的插件需要配套更新 SDK。运行时只在该物种复制出的虚表上替换 `+680` 原空函数 `6C028`。`ADB3C` 先由 `A5198` 清掉上一帧标志，再经这个虚方法设置 `status+2328/23765/1468`，随后 `A6298` 跳过墙壁、地面探测与高度校正，`A8138` 以动作坐标生成模型矩阵。独立物种默认值、原生模板和未登记怪物保留 GU 校正。猎人碰撞与怪物互推独立处理。见[物种隔离回放](../tests/verify_species_variants.py)。
 
-`ResourceSource::Native { base, overrides }` 从原版 51 槽资源行继承未覆盖的槽位，仅把 `overrides` 槽路由至自定义资源缓存查找；当无资源覆盖且名称、HR 点数均继承时直接复用原版行，不消耗 `137–254` 的自定义行槽位。`55BC4C`/`55BAC0` 按当前语言字节（`sScene + 165`）返回九语言本地化名称或回落到原版模板行；`ACB1C` 缺省参数表按原生模板行或行 0 安全回退。离线回放见[物种与变种注册回放](../tests/verify_species_variants.py)。
+### 资源行和个体缓存
+
+`ResourceSource::Native { base, overrides }` 从原版 51 槽资源行继承未覆盖的槽位。若没有资源覆盖且名称、HR 点数均继承，便直接复用原版行。其他声明按登记顺序从[资源目录](../src/species/rows.rs)取得一个自定义行，所有插件合计最多 **244 行**。
+
+- GU `50B64` 返回完整行号。原生行 `0..=136` 保持原样。前 117 个自定义行使用 `137..=253`，后 127 个使用 `0x01fe` 到 `0x7ffe`，步长为 `0x100`。目录 `1839618` 在首次分配时使用 1 KiB，到第 118 行才换为 128 KiB，并保留旧表供已取得地址的读取者使用。
+- `actor + 46582` 只缓存低字节。`0xfe` 仅标记扩展行，`0xff` 仍无效。首次发布扩展行之前，公会名片 `551E1C` 对 `0xfe` 沿用原版行为。`ACB1C` 通过 `actor + 46576` 的完整物种号选取原生模板的缺省参数，无模板则用参数行 0。
+- 私有资源键为 `0x4000_RRSS`，`SS` 为资源槽。直连行的 `RR` 保持原行号，扩展行使用 `0..=126`。`152960` 根据行序号反查物种，未匹配的资源继续走地图、装备或 GU 原有查询路径。
+- `55BC4C` 和 `55BAC0` 根据 `sScene + 165` 返回本地化名称或原生模板名。图鉴详情的三个标题只读行号低字节，遇到扩展标记时从当前选中记录取完整行。分类名查询 `5B24E4` 保留 GU 词条，包括与物种编号重叠的 253 和 254。
 
 GU 的物种图标查询 `560CA4` 和任务 EXT 图标查询 `3A3178` 都通向 `56EF50`。首次登记独立 TEX 后，运行时在这两条路径绑定整张贴图，柜台详情的 `613318` 按原始任务字节区分已登记图标与原版狞猛化标记。换回原版行时，`546F84` 恢复该控件的图集和裁切区域。[任务图标回放](../../em057_11-howling-zinogre/tests/verify_quest_icon.py)
 
 `4EBFC` 按打包物种 ID 选择已登记的类型描述符（DTI 类名为 `uEmXXX_YY`，与原生 `0x15339C` 合成的 `enemy\emXXX_YY` 路径一致），GU 随后调用构造函数并挂入场景。普通物种使用原始 DTI。声明了 `on_create` 时，`6FB14` 写完出场参数后执行回调。新增物种或变种的行为文件位于 `nativeNX/enemy/emNNN_YY/main.em` 或 `main.emc`。
 
-物种服务 `MGR1` 支持按物种/变种配置或继承 `alerts_hunters`、`icon`、`name` 与 `hunter_rank_points`。`6B3FC` 按声明返回猎人警戒位或继承原版模板查表，未注册物种沿用原生路径。猎人侧的 `66F5C` 和背向威胁查询 `671AC` 按 GU 规则读取怪物的接战阶段、猎人识别位及所在区域。使用该接口的内容插件需要配套构建的运行时。
+物种服务支持按物种/变种配置或继承 `alerts_hunters`、`icon`、`name` 与 `hunter_rank_points`。`6B3FC` 按声明返回猎人警戒位或继承原版模板查表，未注册物种沿用原生路径。猎人侧的 `66F5C` 和背向威胁查询 `671AC` 按 GU 规则读取怪物的接战阶段、猎人识别位及所在区域。使用该接口的内容插件需要配套构建的运行时。
 
 狩猎时在 GU 原生任务记录写入处（`3A75FC`）把新增物种的大小、讨伐和捕获数写入独立行，再返回原版目标判定和通知流程。结算时按物种 ID 合并到当前角色的 `species_records` 存档字段。已有存档缺少该字段时按空表读取。任务柜台的解锁查询（`3D7E90`）由[任务解锁服务](../src/quest/mod.rs)统一托管，按内容插件登记的 `UnlockCallback` 决定沿用原版、映射到模板任务或强制锁定，无注册或返回 `Native` 时保持 GU 原生行为。SDK 单独加载、内容先后加载、原生任务读取、独立实例及角色存档的回放见[极吼测试说明](../../em057_11-howling-zinogre/README.md)。
 
-`MGR1` 的图鉴接口在首次登记有效条目时接入 GU 的怪物列表。打开列表时在已解锁的原版条目后追加当前角色可见的物种，详情沿用原版的资料、生态和狩猎提示页。名称和图标来自物种登记，讨伐、捕获与体型来自该角色已有的狩猎记录。扩展体型以相对标准个体的百分比显示。图鉴解锁无需额外存档字段。[图鉴回放](../../em057_11-howling-zinogre/tests/verify_notes.py)
+### 猎人笔记
+
+[图鉴登记](../src/species/notes.rs)按完整物种号去重，每个已登记物种可有一条，包含共享原生资源的变种。首次有效登记才接入[怪物列表](../src/species/notes/ui.rs)。打开时在已解锁的原版条目后追加当前角色可见的物种。名称和图标来自物种声明，讨伐、捕获和体型来自已有狩猎记录。体型按相对标准个体的百分比显示，无需新增存档字段。
+
+`5B0B48` 用 GU 界面堆的一次分配保留原生条目字节、扩展标记 `0xff` 和 16 位图鉴索引。重建和销毁由 GU 释放整块内存，扩展分配失败时保留原版列表。`panel + 92` 保存总数，`+80` 的字节最多写 255。`5AEC2C` 只为超过 255 条的怪物面板恢复 16 位光标总数。纯原版页沿用 GU 绘制。混合页和扩展页按完整总数使用原生控件，每页 8 条，只有原版条目读取或清除原生未读位。详见[成品图鉴回放](../../em057_11-howling-zinogre/tests/verify_notes.py)与[容量回放](../tests/verify_species_capacity.py)。
 
 ## 怪物异常服务
 
@@ -84,6 +97,16 @@ GU 在 826B4 初始化怪物时调用 7109C 获取原生表。SDK 对本机控�
 EM 与 EMC 的动作请求均交给 GU 派发。客机预载自定义物种脚本供控制权交接使用，GU `82538` 仍只允许当前控制端执行。未注册物种的客机保留原生表。GU 调用怪物类的虚表槽 127，直到返回的动作编号稳定。
 
 ### 离线验证
+
+在仓库根目录构建运行时后，运行[物种隔离](../tests/verify_species_variants.py)、[跨版本登记](../tests/verify_monster_services.py)和[容量回放](../tests/verify_species_capacity.py)。覆盖 SDK 单独加载、登记失败重试、244 行与下一行拒绝、原生模型加载、HR 结算、图鉴 255 和 256 条边界、123 条原生与 257 条扩展混排、末页回卷和界面堆释放。
+
+```sh
+python3 plugins/mhgu-sdk-runtime/tests/verify_species_variants.py
+python3 plugins/mhgu-sdk-runtime/tests/verify_monster_services.py
+python3 plugins/mhgu-sdk-runtime/tests/verify_species_capacity.py
+```
+
+容量回放加 `--all-notes` 可遍历 GU 1.4 的全部空闲大型物种号。原版 137 行中有 94 个大型物种和 43 个小型物种，合法的 4,080 个大型物种号扣掉已占用的 94 个后剩 3,986 个。回放先用满 244 个自定义资源行，其余条目复用原生资源。全部解锁时共 4,109 条、514 页。这个用例使用模拟堆验证索引和翻页，实际内容仍按项目编号约定分配，实机可加载量还取决于内存和资源。
 
 使用[EMC 回放](../tests/verify_monster_emc.py)检查脚本和原版回退。可直接运行，也可用 `--profile` 指定导出的 EMC 文件。
 

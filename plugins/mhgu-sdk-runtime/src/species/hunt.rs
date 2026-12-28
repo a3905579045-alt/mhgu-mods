@@ -1,6 +1,6 @@
 //! Keep GU's native objective evaluation, including linked goals, supplies and rank points.
 //! Only the fixed-size species record written before those checks lives outside the quest.
-use super::{CHARACTER, DEFINITIONS, MonsterKind, player_record, registered};
+use super::{CHARACTER, MonsterKind, REGISTRY, player_record, registered};
 use core::ffi::c_void;
 
 fn merge(dst: &mut [u16; 4], src: [u16; 4]) {
@@ -34,8 +34,8 @@ unsafe extern "C" fn select_record() {
 }
 extern "C" fn record(raw: u32, hunt: u32, size: u32) -> u32 {
     let custom = u16::try_from(raw).ok().is_some_and(|id| {
-        DEFINITIONS.with(|defs| {
-            let Some(d) = defs.get_mut(&MonsterKind(id)) else {
+        REGISTRY.with(|registry| {
+            let Some(d) = registry.defs.get_mut(&MonsterKind(id)) else {
                 return false;
             };
             let size = size as u16;
@@ -51,8 +51,8 @@ extern "C" fn record(raw: u32, hunt: u32, size: u32) -> u32 {
 
 #[forge::hook(offset = 0x39f2b0)]
 unsafe fn reset(q: u32) -> u32 {
-    DEFINITIONS.with(|defs| {
-        for d in defs.values_mut() {
+    REGISTRY.with(|registry| {
+        for d in registry.defs.values_mut() {
             d.encounter = [0; 4];
             d.credited = false;
         }
@@ -63,8 +63,10 @@ unsafe fn reset(q: u32) -> u32 {
 #[forge::hook(offset = 0x3a3930)]
 unsafe fn completed(q: u32, raw: u32) -> u32 {
     if let Ok(id) = u16::try_from(raw)
-        && let Some(yes) = DEFINITIONS.with(|defs| {
-            defs.get(&MonsterKind(id))
+        && let Some(yes) = REGISTRY.with(|registry| {
+            registry
+                .defs
+                .get(&MonsterKind(id))
                 .map(|d| d.encounter[2..] != [0, 0])
         })
     {
@@ -80,9 +82,9 @@ unsafe fn transfer(results: u32) -> u32 {
         q != 0 && unsafe { *((q + 80) as *const u8) != 6 && *((q + 185) as *const u8) & 8 == 0 };
     let result = original!(results);
     if enabled {
-        DEFINITIONS.with(|defs| {
+        REGISTRY.with(|registry| {
             CHARACTER.with(|save| {
-                for (kind, d) in defs.iter_mut() {
+                for (kind, d) in registry.defs.iter_mut() {
                     if !d.credited && d.encounter[2..] != [0, 0] {
                         merge(
                             save.species_records.entry(kind.get()).or_default(),

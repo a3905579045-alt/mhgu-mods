@@ -35,7 +35,9 @@ fn start() {
 
 - `MonsterEntity::new` 默认只登记物种，行为选择器精确匹配变种，省略的能力不注册。边境插件将 `monster::register` 换为 [`mhfz_sdk::monster::register_port`](../../mhfz-sdk/src/monster.rs) 以启用边境粒子渲染，参见[极吼入口](../../../plugins/em057_11-howling-zinogre/src/lib.rs)。
 - `combat: Some(&COMBAT)` 与 `behavior_ext: Some(&BEHAVIOR)` 限 `CommonLarge` / `CommonLargeNoTerrain`，旧运行时缺少所需服务时在登记首个物种前返回 `RegisterError::Unavailable`。物种登记成功后再登记[猎人交互](scene.md#猎人交互)与 `QuestManager::register_intro`。
-- 多实体时将本体、尾部等依次放入 `entities`，运行时先核对编号、重复项与所需服务，再按顺序登记物种并绑定回调。`on_destroy` 在整份定义顶层登记一次，会收到所有怪物的析构通知，回调须按实例筛选后释放句柄。参见[双蛇入口](../../../plugins/em090-dalamadur/src/lib.rs)。同一插件中只调用一次 `monster::when_ready`，不要在 `monster::register` 后重复登记同一能力。分组服务端点见[运行时怪物服务](../../../plugins/mhgu-sdk-runtime/docs/monsters.md#怪物服务与兼容)。
+- 多实体时将本体、尾部等依次放入 `entities`。`monster::register` 先核对整组编号、重复项、所需服务和图鉴字段。新版 SDK 与运行时配套使用时，通过 `MGR2` 一次检查整组资源、模板、图标冲突、类型描述符和剩余行数。任一物种未通过时，整组都不会占用新编号或资源行。返回的 `RegisterError::Species` 带有失败物种号。
+- 旧插件或仅有 `MGR1` 的运行时仍逐个登记物种，途中失败可能留下已登记的实体。各版本都在物种发布后绑定回调，后续绑定失败不会撤销已发布的物种。见[运行时怪物服务](../../../plugins/mhgu-sdk-runtime/docs/monsters.md#怪物服务与兼容)。
+- `on_destroy` 在整份定义顶层登记一次，会收到所有怪物的析构通知，回调须按实例筛选后释放句柄。参见[双蛇入口](../../../plugins/em090-dalamadur/src/lib.rs)。同一插件中只调用一次 `monster::when_ready`，不要在 `monster::register` 后重复登记同一能力。
 
 ## 实体骨骼挂接
 
@@ -51,7 +53,9 @@ fn start() {
 - **`MonsterBase::CommonLargeNoTerrain`** 适用于完全由动作给定世界坐标的公共大型怪。GU 不再用地面或墙壁修正该物种的根坐标。对普通移动、寻路或需要落地的怪物保留默认的 `CommonLarge`。
 - **`MonsterBase::Native(template)`**：复用指定 GU 原生物种（含原版变种，如金雷公 `0x0439`）的构造器与虚表行为。注意原版怪类内部会读取 `actor + 46581`（`sub_id`）决定原生变种分支。
 - **`ResourceSource::Custom(&[Resource])`**：全自定义资源槽（须提供 `ResourceSlot::Model`）。
-- **`ResourceSource::Native { base, overrides }`**：继承指定 GU 原生物种的全部 51 个资源槽，仅覆盖 `overrides` 中声明的槽位；当 `overrides` 为空且名称/HR 均继承时直接复用原版行，不消耗自定义行槽位。
+- **`ResourceSource::Native { base, overrides }`** 继承指定 GU 原生物种的全部 51 个资源槽，只覆盖 `overrides` 中声明的槽位。
+
+所有插件共享 **244 个自定义资源行**。自定义资源、覆盖任一资源槽、提供独立名称或指定 HR 点数都会占用一行。若 `overrides` 为空且名称与 HR 点数均继承，则直接复用原版行。只改图标、警戒或增加图鉴不会额外占行。资源行按本次启动的登记顺序分配，清单和存档只使用稳定的 `MonsterKind`。
 
 `SpeciesName` 支持 `Single`、`Localized([Option<&CStr>; 9])`（按 GU 九语言切换，空项回退英文或首项）或 `Inherit`；`SpeciesIcon` 支持 `Atlas(0..=195)`、`Texture { code: u32 (>= 197), path }` 或 `Inherit`。
 
@@ -77,9 +81,13 @@ fn start() {
 
 `SpeciesManager` 提供 `is_native`、`is_registered`、`is_available` 与 `hunting_record` 查询，并按完整打包物种 ID 关联任务、个体及角色狩猎记录。已发布的物种与变种应保持编号稳定；同一声明可重复登记，重复占用 ID 且配置不同会返回冲突。
 
-在 `MonsterEntity::note` 填入 `Some(&NOTE)`，即可将物种加入「猎人笔记 → 怪物列表」。也可通过 `SpeciesManager::register_note` 单独登记。说明至少提供一种语言，狩猎提示可省略。文本按 GU 的九种语言排列，缺译时优先使用英语。支持立即公开（`Always`）或该角色首次讨伐／捕获后公开（`AfterHunt`）。原版列表有 123 条，扩展最多登记 132 条；重复登记相同资料可成功，冲突会返回错误。[接口定义](../src/monster/species/notes.rs) · [极吼登记示例](../../../plugins/em057_11-howling-zinogre/src/lib.rs)
-
 `on_create` 接受安全的 `extern "C" fn(&mut MonsterContext<'_>)`，在 GU 写完出场参数（含 `actor + 46576` 打包 ID、`+46580` `base_kind` 与 `+46581` `sub_kind`）后、挂入场景前执行。行为回调可通过 `MonsterSelector::for_species(id)` 精确匹配单个变种，或通过 `MonsterSelector::for_base(base_id)` 通配整族变种。见[物种接口](../src/monster/species.rs)和[极吼样例](../../../plugins/em057_11-howling-zinogre/README.md)。
+
+### 猎人笔记
+
+在 `MonsterEntity::note` 填入 `Some(&NOTE)`，即可将物种加入「猎人笔记 → 怪物列表」。也可通过 `SpeciesManager::register_note` 单独登记。每个已登记的完整物种号可有一条图鉴，复用原生资源行的变种也可独立登记。新版运行时支持原版 123 条和所有可见的扩展条目合并翻页，超过 255 条仍可查看详情。相同资料重复登记可成功，冲突会返回错误。
+
+说明至少提供一种非空译文，狩猎提示可省略。文本按 GU 的九种语言排列，缺译时优先使用英语。分类可填 `0..=13` 或 `None`，危险度为 `0..=8`。支持立即公开（`Always`）或当前角色首次讨伐或捕获后公开（`AfterHunt`）。解锁状态在下次打开列表时更新，沿用角色已有的狩猎记录。[接口定义](../src/monster/species/notes.rs) · [极吼登记示例](../../../plugins/em057_11-howling-zinogre/src/lib.rs)
 
 ### 私有粒子库
 

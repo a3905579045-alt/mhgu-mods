@@ -1,6 +1,6 @@
 //! CommonLarge opt-ins. Patch only the registered species' private table.
 //! The retail vtable and the MonsterRegistryV1 layout remain untouched.
-use super::{DEFINITIONS, MonsterKind};
+use super::{MonsterKind, REGISTRY};
 use crate::gu::{gu, read, set};
 use core::sync::atomic::{AtomicBool, Ordering};
 use mhgu_sdk::{
@@ -36,8 +36,8 @@ fn bind<T: 'static>(
         return false;
     }
     let base = forge::mem::text_addr();
-    DEFINITIONS.with(|defs| {
-        let Some(def) = defs.get_mut(&kind) else {
+    REGISTRY.with(|registry| {
+        let Some(def) = registry.defs.get_mut(&kind) else {
             return false;
         };
         if def.data.base_template.is_some() {
@@ -139,7 +139,7 @@ unsafe fn lookup<'a, T: 'static>(
         return None;
     }
     let ctx = unsafe { MonsterContext::from_raw(actor) }?;
-    let handlers = DEFINITIONS.with(|defs| select(&defs.get(&ctx.kind())?.callbacks))?;
+    let handlers = REGISTRY.with(|registry| select(&registry.defs.get(&ctx.kind())?.callbacks))?;
     Some((ctx, handlers))
 }
 
