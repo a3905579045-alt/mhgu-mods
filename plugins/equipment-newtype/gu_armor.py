@@ -112,8 +112,9 @@ def armor_data(nx: Path, stats_dir: Path) -> dict:
         for part in parts:
             key = f"{group}_{part}"
             stats = authored.pop(key)
-            if stats.get("sockets", {}).keys() != set(range(1, model[108 + part] + 1)):
-                raise ValueError(f"{key}: socket count differs from GU")
+            sockets = stats.get("sockets", {})
+            if sockets.keys() != set(range(1, len(sockets) + 1)):
+                raise ValueError(f"{key}: socket IDs must be consecutive from 1")
             equipment[key] = {
                 "name": names[10 * source + part] + suffix,
                 "group": group,

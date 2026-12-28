@@ -60,7 +60,7 @@ fn packaged_g_rank_armor() {
         set.name = "系列".into();
     }
     assert_eq!(mixed_outfit(&c, &starter, &routes), original);
-    series::charm(&mut c, &starter);
+    series::throne(&mut c, &starter);
 }
 
 fn resistances(stats: &Stats) -> [i32; 5] {
@@ -98,7 +98,7 @@ fn all_rows(c: &Arc<Catalog>, starter: &Save, routes: &Routes) {
         );
         holes[sockets.count()] += 1;
     }
-    assert_eq!(holes, [659, 1201, 603, 73]);
+    assert_eq!(holes, [515, 1345, 603, 73]);
     assert_eq!(groups.len(), 543);
     assert_eq!(groups.values().filter(|g| g.len() == 5).count(), 477);
 
@@ -226,8 +226,15 @@ fn mixed_outfit(c: &Arc<Catalog>, starter: &Save, routes: &Routes) -> (Save, Sna
     wear(&mut s, &mut w, "a628_3");
     wear(&mut s, &mut w, "a627_4");
     assert_eq!(levels(&s), [5, 3, 3, 1, 1, 0]);
+    for slot in [Slot::Chest, Slot::Arms, Slot::Legs] {
+        let id = s.saved().unwrap().outfit.equipped[&slot];
+        buy(c, &mut s, &mut w, "make_weakness_exploit", None);
+        run(&mut s, &mut w, socket(id, 1, Some("weakness_exploit")));
+    }
+    assert_eq!(s.snapshot().unwrap().level("weakness_exploit"), 3);
     assert_eq!(s.snapshot().unwrap().set_level("s627"), 2);
     run(&mut s, &mut w, Equip(starter.outfit.equipped[&Slot::Legs]));
+    assert_eq!(s.snapshot().unwrap().level("weakness_exploit"), 2);
     assert_eq!(levels(&s), [5, 2, 3, 1, 0, 0]);
     assert_eq!(s.snapshot().unwrap().set_level("s627"), 1);
 

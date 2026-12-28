@@ -4,6 +4,8 @@
 
 ## 2026-12-28
 
+- [Newtype 18 种二名防具](docs/design/newtype-armor.md#二名防具)每套新增③②②①四个孔，同部位 α、β 孔位相同，固有技能和系列效果不变。
+- [阁螳螂王座](docs/design/newtype-armor.md#阁螳螂王座和贪婪-xr)五件效果改为「技能加点」。已有普通技能各升 1 级，仍受技能上限限制。无需佩戴护石，原有孔位不变。
 - [Newtype 武器技能](plugins/equipment-newtype/README.md#技能与制珠)适配极之型和扩展武器。集中加快对应蓄力和武器槽积累，强化持续延长对应武器强化，极之型铳枪支持增弹和炮术。联机按各自的出发配装生效。请配套更新 SDK、Newtype 和武器插件。
 - 整合包加入 [Newtype 装备系统](plugins/equipment-newtype/README.md#切换与操作)。首次加载默认使用 Classic，可在「道具箱 → 装备管理 → 切换装备系统」切换。两套系统可混队，装备分别保存，金钱和普通素材共用。
 - Newtype 新增 [48 个防具系列的 66 档效果](docs/design/newtype-armor-effects.html)和 26 组战斗特效。同系列 α、β 可混穿，18 种二名穿三件发动Ⅰ，五件升至Ⅱ。

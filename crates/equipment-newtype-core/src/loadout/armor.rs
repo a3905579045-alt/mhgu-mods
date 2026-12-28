@@ -1,29 +1,28 @@
 //! Outfit-wide effects that must agree in fittings, player profiles and battle.
-use super::{Contributor, Snapshot};
-use crate::{Result, character::Slot, content::Catalog, stat::Stat};
+use super::{Contributor, Level, Snapshot};
+use crate::{Result, content::Table, stat::Stat};
 
-impl Snapshot {
-    // Ahtal-Ka duplicates only the intrinsic skill points of the charm.
-    pub(super) fn apply_charm_skills(&mut self, catalog: &Catalog) -> Result<()> {
-        if self.set_level("s1066") != 0
-            && let Some(charm) = self.definitions.get(&Slot::Charm)
-        {
-            for (stat, &points) in &catalog.equipment[charm].stats {
-                if let Stat::Skill(id) = stat
-                    && points > 0
-                {
-                    let n = u16::try_from(points).map_err(|_| "invalid charm skill")?;
-                    self.skills
-                        .entry(id.clone())
-                        .or_default()
-                        .contributions
-                        .push((Contributor::Set("s1066".into(), 5), n));
-                }
-            }
-        }
-        Ok(())
+impl Level {
+    pub fn has_equipment_source(&self) -> bool {
+        self.contributions
+            .iter()
+            .any(|(source, _)| !matches!(source, Contributor::Set(..)))
     }
 
+    // Ahtal-Ka adds one point per equipped skill after its sources have stacked.
+    pub(super) fn apply_armor_bonus(&mut self, sets: &Table<u16>) {
+        if sets.contains_key("s1066")
+            && self.raw < u32::from(self.cap)
+            && self.has_equipment_source()
+        {
+            self.raw += 1;
+            self.contributions
+                .push((Contributor::Set("s1066".into(), 5), 1));
+        }
+    }
+}
+
+impl Snapshot {
     pub fn redhelm_attack(level: u16, defense: i32) -> i32 {
         match level {
             1 => (defense / 50).clamp(0, 18),

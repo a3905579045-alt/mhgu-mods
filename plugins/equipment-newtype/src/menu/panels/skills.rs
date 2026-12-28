@@ -119,11 +119,7 @@ fn skill_rows(catalog: &Catalog, before: Option<&Snapshot>, s: &Snapshot) -> Vec
     };
     let parts_of = |series: &str| members(series).fold(0, |mask, slot| mask | part(slot));
     for (key, state) in &s.skills {
-        if state
-            .contributions
-            .iter()
-            .all(|(src, _)| matches!(src, Contributor::Set(..)))
-        {
+        if !state.has_equipment_source() {
             continue;
         }
         let Some(description) = skill_description(catalog, &s.counts, key, state.active) else {

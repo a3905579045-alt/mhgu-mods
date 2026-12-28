@@ -109,54 +109,63 @@ fn wear<'a>(c: &Catalog, save: &'a mut Save, key: &str) -> &'a mut Instance {
         .or_insert_with(|| Instance::new(id, key, slot))
 }
 
-pub(super) fn charm(c: &mut Arc<Catalog>, starter: &Save) {
-    // Deliberately list non-armor IDs and give the charm a socket in this test catalog only.
+pub(super) fn throne(c: &mut Arc<Catalog>, starter: &Save) {
+    // Non-armor members and a matching appearance cannot supply the fifth piece.
     let catalog = Arc::get_mut(c).unwrap();
     let charm = "charm_attack_boost_3";
     let set = catalog.series.get_mut("s1066").unwrap();
     set.members
         .extend(["bherna_great_sword", charm, "attack_boost"].map(String::from));
-    let def = catalog.equipment.get_mut(charm).unwrap();
-    def.stats.insert(Stat::SocketLevel(1), 1);
     let mut save = starter.clone();
-    let item = wear(c, &mut save, charm);
-    item.sockets.insert(1, "attack_boost".into());
-    item.modifiers.push(Modifier {
-        stat: Stat::Skill("critical_eye".into()),
-        operations: vec![Operation::Add(1)],
-    });
-    for key in ["a1066_0", "a1067_1", "a1066_2", "a1067_3"] {
-        wear(c, &mut save, key);
+    wear(c, &mut save, charm);
+    let compound = "weakness_exploit_health_boost";
+    for key in ["a1066_0", "a1067_1"] {
+        wear(c, &mut save, key).sockets.insert(1, compound.into());
     }
+    wear(c, &mut save, "a1066_2")
+        .sockets
+        .insert(3, "attack_boost".into());
+    wear(c, &mut save, "a1067_3");
     save.armor_appearances.insert(Slot::Legs, "a1066_4".into());
     let four = Session::open(c.clone(), 1, Some(save.clone())).unwrap();
     let snap = four.snapshot().unwrap();
     assert_eq!(snap.counts["s1066"], 4);
     assert_eq!(snap.level("attack_boost"), 4);
+    assert_eq!(snap.level("weakness_exploit"), 2);
     wear(c, &mut save, "a1067_4");
-    let mut five = Session::open(c.clone(), 1, Some(save)).unwrap();
+    let mut five = Session::open(c.clone(), 1, Some(save.clone())).unwrap();
     let snap = five.snapshot().unwrap();
     assert_eq!(snap.counts["s1066"], 5);
-    assert_eq!(snap.level("critical_eye"), 1);
+    assert_eq!(snap.level("critical_eye"), 0);
+    assert_eq!(snap.level("weakness_exploit"), 3);
+    assert_eq!(snap.level("health_boost"), 3);
+    assert_eq!(snap.level("attack_boost"), 5);
     assert_eq!(
         snap.skills["attack_boost"].contributions,
         [
+            (Contributor::Decoration(Slot::Arms, 3), 1),
             (Contributor::Item(Slot::Charm), 3),
-            (Contributor::Decoration(Slot::Charm, 1), 1),
-            (Contributor::Set("s1066".into(), 5), 3),
+            (Contributor::Set("s1066".into(), 5), 1),
         ]
     );
-    assert_eq!(snap.stats[&Stat::Attack], 81);
+    assert_eq!(snap.stats[&Stat::Attack], 75);
+    let shared = EquipmentSnapshot::capture(&mut five).unwrap();
+    assert_eq!(shared.skills["attack_boost"], 5);
+    assert_eq!(shared.skills["weakness_exploit"], 3);
     let gu = Gu::default();
     let other = five.inspect_node("charm_handicraft_3", None, &gu).unwrap();
     let level = &other.skills["handicraft"];
-    assert_eq!((level.raw, level.active, level.cap), (6, 5, 5));
-    assert_eq!(other.level("attack_boost"), 0);
+    assert_eq!((level.raw, level.active, level.cap), (4, 4, 5));
+    assert_eq!(other.level("attack_boost"), 2);
     let compound = five
         .inspect_node("charm_non_elemental_boost", None, &gu)
         .unwrap();
     assert_eq!(compound.level("attack_boost"), 4);
-    assert_eq!(compound.skills["non_elemental_boost"].raw, 2);
+    assert_eq!(compound.skills["non_elemental_boost"].raw, 1);
+
+    save.outfit.equipped.remove(&Slot::Charm);
+    let bare = Session::open(c.clone(), 1, Some(save)).unwrap();
+    assert_eq!(bare.snapshot().unwrap().level("attack_boost"), 2);
 }
 
 pub(super) fn alatreon(c: &Arc<Catalog>, starter: &Save) {

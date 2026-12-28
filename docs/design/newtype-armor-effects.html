@@ -40,7 +40,7 @@ main{max-width:1390px;padding-top:23px}header section{max-width:1390px}header p{
 <p class="hint" id="hint"></p>
 <table id="grid"><colgroup></colgroup><thead></thead><tbody></tbody></table>
 <p id="empty" hidden>没有匹配的记录，可更换关键词或重置筛选。</p>
-<footer>α、β 可以混穿。只统计实际穿戴的防具。单件技能、孔位、防御和耐性保持不变。</footer></main>
+<footer>α、β 可以混穿。只统计实际穿戴的防具。二名同部位的 α、β 孔位相同。</footer></main>
 <dialog id="info" aria-labelledby="skillname"><div class="head"><h2 id="skillname"></h2><button id="close">关闭</button></div><div id="details"></div></dialog>
 <script id="db" type="application/json">
 {
@@ -309,11 +309,11 @@ main{max-width:1390px;padding-top:23px}header section{max-width:1390px}header p{
       "name": "阁螳螂",
       "group": "强力怪物",
       "scope": "王座",
-      "skill": "护石系统加倍",
-      "cond": "装备护石时",
+      "skill": "技能加点",
+      "cond": "穿齐王座五件，常驻",
       "n": 5,
-      "power": "护石固有技能等级翻倍，合并后仍受各技能普通上限限制。",
-      "note": "例如攻击 3 变为 6，匠 3 最多到 5。孔位和装饰品不翻倍。"
+      "power": "装备、护石和装饰品提供的每项普通技能 +1 级。同名技能合并后只加一次，仍受技能上限限制。",
+      "note": "例如两颗痛击·体力珠使弱点特效和体力增强同时从 2 级升至 3 级。未获得的技能、系列效果和临时增益不受影响。"
     },
     {
       "name": "黑龙",
@@ -349,6 +349,7 @@ main{max-width:1390px;padding-top:23px}header section{max-width:1390px}header p{
   "double": [
     {
       "name": "红盔",
+      "sockets": "头— 身② 腕③ 腰② 脚①",
       "beast": "青熊兽",
       "skill": "刚爪",
       "cond": "依据自身防御力常驻生效",
@@ -362,6 +363,7 @@ main{max-width:1390px;padding-top:23px}header section{max-width:1390px}header p{
     },
     {
       "name": "大雪主",
+      "sockets": "头③ 身② 腕— 腰① 脚②",
       "beast": "白兔兽",
       "skill": "飞雪",
       "cond": "翻滚、垫步或空中回避结束后 4 秒内，首个命中的招式",
@@ -375,6 +377,7 @@ main{max-width:1390px;padding-top:23px}header section{max-width:1390px}header p{
     },
     {
       "name": "矛碎",
+      "sockets": "头③ 身② 腕① 腰— 脚②",
       "beast": "大名盾蟹",
       "skill": "重盾",
       "cond": "重盾就绪时，拔刀状态下受到大型怪物直接伤害",
@@ -388,6 +391,7 @@ main{max-width:1390px;padding-top:23px}header section{max-width:1390px}header p{
     },
     {
       "name": "紫毒姬",
+      "sockets": "头— 身② 腕② 腰① 脚③",
       "beast": "雌火龙",
       "skill": "剧毒",
       "cond": "正会心时强化异常，攻击已中毒目标时强化物理",
@@ -401,6 +405,7 @@ main{max-width:1390px;padding-top:23px}header section{max-width:1390px}header p{
     },
     {
       "name": "岩穿",
+      "sockets": "头② 身① 腕② 腰③ 脚—",
       "beast": "鬼蛙",
       "skill": "穿岩",
       "cond": "攻击有破坏阶段的部位",
@@ -414,6 +419,7 @@ main{max-width:1390px;padding-top:23px}header section{max-width:1390px}header p{
     },
     {
       "name": "白疾风",
+      "sockets": "头— 身③ 腕② 腰① 脚②",
       "beast": "迅龙",
       "skill": "疾风",
       "cond": "精准回避大型怪物的攻击",
@@ -427,6 +433,7 @@ main{max-width:1390px;padding-top:23px}header section{max-width:1390px}header p{
     },
     {
       "name": "宝缠",
+      "sockets": "头② 身② 腕① 腰— 脚③",
       "beast": "爆锤龙",
       "skill": "宝甲",
       "cond": "自己或队友破坏同区大型怪物的部位时",
@@ -440,6 +447,7 @@ main{max-width:1390px;padding-top:23px}header section{max-width:1390px}header p{
     },
     {
       "name": "独眼",
+      "sockets": "头③ 身② 腕① 腰— 脚②",
       "beast": "黑狼鸟",
       "skill": "百战",
       "cond": "交战目标进入怒态时，首次遇见已发怒的该目标也计一次",
@@ -453,6 +461,7 @@ main{max-width:1390px;padding-top:23px}header section{max-width:1390px}header p{
     },
     {
       "name": "黑炎王",
+      "sockets": "头① 身② 腕— 腰② 脚③",
       "beast": "火龙",
       "skill": "黑炎",
       "cond": "火属性攻击命中火肉质大于 0 的部位",
@@ -466,6 +475,7 @@ main{max-width:1390px;padding-top:23px}header section{max-width:1390px}header p{
     },
     {
       "name": "金雷公",
+      "sockets": "头① 身— 腕② 腰③ 脚②",
       "beast": "雷狼龙",
       "skill": "真带电",
       "cond": "交战中累计实际消耗耐力，触发力量解放",
@@ -479,6 +489,7 @@ main{max-width:1390px;padding-top:23px}header section{max-width:1390px}header p{
     },
     {
       "name": "荒钩爪",
+      "sockets": "头① 身② 腕② 腰③ 脚—",
       "beast": "轰龙",
       "skill": "震颅",
       "cond": "武器直接命中可积累昏厥的头部",
@@ -492,6 +503,7 @@ main{max-width:1390px;padding-top:23px}header section{max-width:1390px}header p{
     },
     {
       "name": "烬灭刃",
+      "sockets": "头③ 身② 腕① 腰— 脚②",
       "beast": "斩龙",
       "skill": "烬灭",
       "cond": "完成磨刀、手动装填弹药或装上爆破瓶",
@@ -505,6 +517,7 @@ main{max-width:1390px;padding-top:23px}header section{max-width:1390px}header p{
     },
     {
       "name": "铠裂",
+      "sockets": "头② 身— 腕① 腰② 脚③",
       "beast": "将军镰蟹",
       "skill": "研刃",
       "cond": "常驻节约。拔刀攻击命中大型怪物后完成纳刀",
@@ -518,6 +531,7 @@ main{max-width:1390px;padding-top:23px}header section{max-width:1390px}header p{
     },
     {
       "name": "胧隐",
+      "sockets": "头② 身— 腕① 腰③ 脚②",
       "beast": "夜鸟",
       "skill": "隐袭",
       "cond": "连续纳刀 2 秒后，拔刀 5 秒内首个命中的招式",
@@ -531,6 +545,7 @@ main{max-width:1390px;padding-top:23px}header section{max-width:1390px}header p{
     },
     {
       "name": "天眼",
+      "sockets": "头① 身③ 腕② 腰— 脚②",
       "beast": "泡狐龙",
       "skill": "心眼感知",
       "cond": "精准回避后，8 秒内首次命中刚才攻击自己的怪物",
@@ -544,6 +559,7 @@ main{max-width:1390px;padding-top:23px}header section{max-width:1390px}header p{
     },
     {
       "name": "青电主",
+      "sockets": "头① 身② 腕— 腰③ 脚②",
       "beast": "电龙",
       "skill": "荷电",
       "cond": "连续命中 5 次后进入荷电状态",
@@ -557,6 +573,7 @@ main{max-width:1390px;padding-top:23px}header section{max-width:1390px}header p{
     },
     {
       "name": "银峰",
+      "sockets": "头② 身— 腕② 腰③ 脚①",
       "beast": "巨兽",
       "skill": "不动如山",
       "cond": "拔刀站稳 2 秒，期间没有主动走动、冲刺或回避",
@@ -570,6 +587,7 @@ main{max-width:1390px;padding-top:23px}header section{max-width:1390px}header p{
     },
     {
       "name": "鏖魔",
+      "sockets": "头① 身③ 腕— 腰② 脚②",
       "beast": "角龙",
       "skill": "暴走",
       "cond": "与大型怪物持续交战",
@@ -593,7 +611,7 @@ main{max-width:1390px;padding-top:23px}header section{max-width:1390px}header p{
       "计件",
       "二名强化",
       "三件或四件时获得该系列技能 1 级，五件时强化为同一技能 2 级。表中五件栏给出最终效果。",
-      "用新效果替换旧的三件与五件奖励。保留每一件原有的技能、孔位、防御、耐性。"
+      "每套有一个③、两个②和一个①，分布在四个部位。α、β 同部位孔位相同，强化不改变孔位。"
     ],
     [
       "计件",
@@ -774,7 +792,7 @@ function levels(x,num){
 }
 const tabConfig={
  all:[['防具系列','系列技能','发动条件','件数与完整效果','限制与联动'],[17,15,17,31,20],'只统计实际穿戴的头、身、腕、腰、脚。点击技能名可查看计件款式和完整判定。二名五件直接使用强化后的数值。'],
- two:[['二名与技能','发动条件','三件效果','五件完整效果','限制与联动'],[15,19,21,25,20],'三件和四件取得一级效果，五件替换为二级效果。点击技能名可查看 α、β 各自五件的固有技能。'],
+ two:[['二名与技能','发动条件','三件效果','五件完整效果','限制与联动'],[15,19,21,25,20],'三件和四件取得一级效果，五件替换为二级效果。点击技能名可查看各部位孔位和 α、β 的固有技能。'],
  rules:[['类别','判定对象','结算规则','适用范围与例子'],[11,16,38,35],'同一技能重复发动时只刷新时长。表内单独注明的层数和冷却优先。'],
  off:[['防具系列','计件款式','处理方式','此前奖励','保留的来源或变更说明'],[15,16,16,19,34],'已移除 5 项旧奖励，并撤回 7 项提案。防具本身仍保留。']
 }
@@ -819,7 +837,7 @@ $('#grid').addEventListener('click',e=>{
  $('#skillname').textContent=r.skill
  const text=key(r.skill+r.cond+r.note+(r.power||r.lv1+r.lv2))
  const extra=rules.filter(x=>['精准回避','连续命中','首次命中的招式','利刃／弹丸节约','火场怪力强化'].includes(x[1])&&text.includes(key(x[1]))||x[1]===r.name||x[0]==='狂龙'&&text.includes('狂龙')||x[1]==='追加伤害'&&['祖龙','天眼'].includes(r.name))
- const f=r.base?'<div class="focuspanel"><h3>五件固有技能</h3><p>α　'+r.base[0]+'</p><p>β　'+r.base[1]+'</p><div class="subtle">不计系列奖励和护石。α、β 混穿时按实际部位合计。</div></div>':''
+ const f=r.base?'<div class="focuspanel"><h3>孔位（α、β 相同）</h3><p>'+esc(r.sockets)+'</p><h3>五件固有技能</h3><p>α　'+r.base[0]+'</p><p>β　'+r.base[1]+'</p><div class="subtle">不计系列奖励和护石。α、β 混穿时按实际部位合计。</div></div>':''
  $('#details').innerHTML='<p class="subtle">'+esc(r.name)+'　'+esc(r.group)+'</p><h3>计件防具</h3><p>'+esc(r.scope)+'</p><h3>发动条件</h3><p>'+esc(r.cond)+'</p>'+levels(r,0)+'<p class="subtle">'+esc(r.note)+'</p>'+f+extra.map(x=>'<h3>'+esc(x[1])+'</h3><p>'+esc(x[2])+'</p><p class="subtle">'+esc(x[3])+'</p>').join('')
  $('#info').showModal();$('#info').scrollTop=0
 })

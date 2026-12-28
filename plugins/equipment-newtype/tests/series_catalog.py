@@ -11,7 +11,7 @@ ROOT = CONTENT.parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(CONTENT.parent))
 from frontier_package import resource_root
-from gu_armor import armor_data
+from gu_armor import SLOTS, armor_data
 
 
 class SeriesCatalog(unittest.TestCase):
@@ -85,19 +85,28 @@ class SeriesCatalog(unittest.TestCase):
                     for key, level in bonus.get("skills", {}).items():
                         self.assertLessEqual(level, self.skills[key]["cap"])
 
-    def test_deviant_base_skills(self):
+    def test_deviant_stats(self):
         self.assertEqual(len(self.design["double"]), 18)
-        totals = defaultdict(Counter)
+        forms = defaultdict(dict)
         for piece in self.armor["equipment"].values():
             label = self.armor["groups"][piece["group"]]["name"]
-            totals[label].update(piece["stats"].get("skills", {}))
+            forms[label][piece["slot"]] = piece["stats"]
 
         for row in self.design["double"]:
             for suffix, base in zip("αβ", row["base"], strict=True):
                 label = row["name"] + suffix
                 with self.subTest(variant=label):
-                    actual = [f"{self.skills[k]['name']} {n}" for k, n in totals[label].items()]
+                    totals = Counter()
+                    levels = []
+                    for slot in SLOTS:
+                        stats = forms[label][slot]
+                        totals.update(stats["skills"])
+                        levels.append(stats.get("sockets", {}).get(1, 0))
+                    actual = [f"{self.skills[k]['name']} {n}" for k, n in totals.items()]
                     self.assertCountEqual(actual, base.split("、"))
+                    self.assertEqual(sorted(levels), [0, 1, 2, 2, 3])
+                    layout = " ".join(p + "—①②③"[n] for p, n in zip("头身腕腰脚", levels))
+                    self.assertEqual(layout, row["sockets"])
 
 
 if __name__ == "__main__":

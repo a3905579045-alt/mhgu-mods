@@ -245,7 +245,6 @@ impl Snapshot {
                 }
             }
         }
-        result.apply_charm_skills(catalog)?;
         for (id, level) in &mut result.skills {
             let skill = catalog
                 .skills
@@ -258,6 +257,7 @@ impl Snapshot {
                 Stack::Once => 1,
             };
             level.cap = skill.cap.max(caps.get(id).copied().unwrap_or_default());
+            level.apply_armor_bonus(&result.set_levels);
             level.active = level.raw.min(u32::from(level.cap)) as u16;
             if let Some(reward) = skill.levels.get(&level.active) {
                 rewards.push(reward);

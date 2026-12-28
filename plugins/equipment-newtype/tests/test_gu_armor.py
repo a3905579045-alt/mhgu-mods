@@ -120,13 +120,15 @@ class Armor(unittest.TestCase):
                 "defense": levels[0],
                 "resistances": dict(zip(ELEMENTS, unpack_from("<5b", source, 23))),
             }
-            count = row[108 + part]
-            sockets[count] += 1
             actual = item["stats"]
             self.assertEqual(actual["defense"], stats["defense"], key)
             self.assertEqual(actual["resistances"], stats["resistances"], key)
             holes = actual.get("sockets", {})
-            self.assertEqual(set(holes), set(range(1, count + 1)), key)
+            sockets[len(holes)] += 1
+            if row[103] == 10:  # Rarity 11 deviants have authored sockets.
+                self.assertLessEqual(len(holes), 1, key)
+            else:
+                self.assertEqual(len(holes), row[108 + part], key)
             self.assertTrue(all(1 <= level <= 4 for level in holes.values()), key)
             self.assertLessEqual(list(holes.values()).count(4), 1, key)
             self.assertTrue(holes or actual.get("skills"), key)
@@ -136,7 +138,7 @@ class Armor(unittest.TestCase):
             ]
             self.assertEqual(item["armor_growth"], growth, key)
         self.assertEqual(variants, {"α": 1255, "β": 1255, "": 26})
-        self.assertEqual(sockets, {0: 659, 1: 1201, 2: 603, 3: 73})
+        self.assertEqual(sockets, {0: 515, 1: 1345, 2: 603, 3: 73})
 
     def test_recipes(self):
         self.assertEqual(len(self.authored), 36)
