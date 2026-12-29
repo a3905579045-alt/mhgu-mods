@@ -492,6 +492,8 @@ impl Panels {
                 host::OPEN => System,
                 host::STATUS => Status,
                 host::SMITHY | host::SHOP => Forge,
+                host::ROOT if flags & host::EQUIPMENT_SETS != 0 => Sets,
+                host::ROOT if flags & host::STYLE_AND_ARTS != 0 => Style,
                 _ => Equipment,
             };
             self.root(start, 0, session, catalog).map(|_| host::OVERLAY)

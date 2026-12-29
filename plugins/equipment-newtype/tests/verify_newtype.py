@@ -49,6 +49,12 @@ class Replay(StrictGame):
     grid_hooks = StrictGame.grid_hooks | {
         DRAW,
         0x714B20,
+        0x714BE4,
+        0x714D00,
+        0x146560,
+        0x146CB8,
+        0x5490FC,
+        0x27697C,
         0x713CC4,
         0x672B98,
         0x672DAC,
@@ -472,6 +478,8 @@ def verify(image):
     assert stock.native_calls == 1 and not {
         DRAW,
         0x714B20,
+        0x714BE4,
+        0x714D00,
         0x13F03C,
         0x127070,
         0x1772A0,
@@ -795,6 +803,8 @@ def verify_menu(image):
     assert number(16, 164) < height and g.native_calls == before
     highlighted("Classic")
     guide = step(g, Y)
+    shortcut_help = "装备组合、风格与狩技入口直接打开当前系统的对应页面"
+    assert shortcut_help in guide
     assert {"操作说明", "贝鲁纳赠装", "生产武器", "生产护石", "队友装备"} <= set(guide)
     assert "不兼容的客制自动撤销，装不下的珠子退回库存" in guide
     assert step(g, L, R, DOWN, A) == guide and g.snapshot()[1] == 0
@@ -823,7 +833,7 @@ def verify_menu(image):
     g.check([A, A], "装备详情")
     highlighted("初始大剑 #01")
     g.check([UP], "护石")
-    g.check([DOWN, L, Y], "武器栏可设置风格与狩技")
+    g.check([DOWN, L, Y], shortcut_help)
     g.check([Y, A], "恢复 Classic")
     assert not step(g, A)
     focus(entry)
@@ -943,6 +953,14 @@ def enter_quest(g):
     g.put(QUEST + 164, desc)
     g.put(desc + 8, 1234)
     g.put(desc + 44, 2)
+    stub_hunter_factory(g, actor)
+    assert g.run(0x275A68, g.manager, 0, 0, g.classic) == actor
+    eq = g.get(actor + 5060)
+    assert eq != g.classic
+    return eq
+
+
+def stub_hunter_factory(g, actor):
     # push {r4,lr}; load actor; register in slot 0; bind r3 to actor; return actor
     create = g.alloc(48)
     g.cpu.mem_write(
@@ -963,10 +981,6 @@ def enter_quest(g):
         ),
     )
     g.cpu.mem_write(g.trampolines[0x275A68], struct.pack("<II", 0xE51FF004, create))
-    assert g.run(0x275A68, g.manager, 0, 0, g.classic) == actor
-    eq = g.get(actor + 5060)
-    assert eq != g.classic
-    return eq
 
 
 def verify_styles(image, capture=None):
@@ -1849,6 +1863,7 @@ if __name__ == "__main__":
             "free-crafting",
             "draw",
             "menu",
+            "shortcuts",
             "panels",
             "mouse",
             "keyboard",
@@ -1938,6 +1953,10 @@ if __name__ == "__main__":
         from panel_cases import verify_box_visibility
 
         verify_box_visibility(image, Replay)
+    if case in (None, "shortcuts"):
+        from box_shortcuts import verify_shortcuts
+
+        verify_shortcuts(image, Replay, stub_hunter_factory)
     if case is None or case == "panels":
         from panel_cases import verify_panels
 

@@ -247,6 +247,11 @@ unsafe fn open(ui: u32, panel: u32, help: u32, mode: u32) -> u32 {
 
 #[forge::hook(offset = 0x5490fc)]
 unsafe fn update(ui: u32) -> u32 {
+    // 718520 treats zero as cancel. A controller opened before a private
+    // binding must not write GU's style byte or art slots into the copy.
+    if crate::weapon::projection::local_binding().is_some() {
+        return 0;
+    }
     let m = BoxMenu(ui);
     if m.panel() == 0 {
         return native_menu(false, || original!(ui));

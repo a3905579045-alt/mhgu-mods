@@ -72,6 +72,7 @@ extern "C" fn enable() -> bool {
     }
     if !ENABLED.swap(true, Ordering::AcqRel) {
         let base = forge::mem::text_addr();
+        super::box_menu::install_shortcuts(base);
         status_menu::install(base);
         smithy_menu::install(base);
     }
