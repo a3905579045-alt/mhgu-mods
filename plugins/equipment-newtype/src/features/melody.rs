@@ -46,13 +46,21 @@ pub(super) fn summary(c: &mut Canvas, r: Rect, melody: &Melody) -> i32 {
     r.1 + r.3
 }
 
+fn note_badge(c: &mut Canvas, r: Rect, id: u8, font: i32) {
+    let (text, color) = note(id);
+    c.fill(r, 0xd812100c);
+    c.fill(Rect(r.0 + 1, r.1 + 1, r.2 - 2, 2), (color & 0x00ff_ffff) | 0x4400_0000);
+    c.border(r, color, 1.3);
+    c.label(r, font, color, Center, text);
+}
+
 fn tones(c: &mut Canvas, Rect(x, y, w, h): Rect, notes: [u8; 3]) {
     c.label(Rect(x, y, 64, h), 19, PALE, Left, "音色");
+    let bh = (h - 6).clamp(22, 30);
+    let by = y + (h - bh) / 2;
     for (i, id) in notes.into_iter().enumerate() {
-        let (text, color) = note(id);
         let left = x + w - 114 + i as i32 * 40;
-        c.label(Rect(left, y, 34, h), 19, color, Center, text);
-        c.fill(Rect(left + 4, y + h - 4, 26, 2), color);
+        note_badge(c, Rect(left, by, 34, bh), id, 17);
     }
     rule(c, x, y + h, w);
 }
@@ -91,13 +99,17 @@ impl Score {
         let height = (h - 82) / PER_PAGE as i32;
         for (i, row) in rows.iter().take(PER_PAGE).enumerate() {
             let top = y + 82 + i as i32 * height;
+            if i % 2 == 1 {
+                c.fill(Rect(x - 4, top, w + 8, height - 1), ROW_ALT);
+            }
+            let bh = (height - 10).clamp(24, 32);
+            let by = top + (height - bh) / 2;
             for (j, &id) in row.notes.iter().filter(|&&v| v != 0).enumerate() {
-                let left = x + j as i32 * 58;
+                let left = x + j as i32 * 56;
                 if j != 0 {
-                    c.label(Rect(left - 27, top, 23, height), 16, PALE, Center, "→");
+                    c.label(Rect(left - 24, top, 22, height), 15, DIM, Center, "→");
                 }
-                let (text, color) = note(id);
-                c.label(Rect(left, top, 27, height), 21, color, Center, text);
+                note_badge(c, Rect(left, by, 30, bh), id, 18);
             }
             let name = row
                 .name()

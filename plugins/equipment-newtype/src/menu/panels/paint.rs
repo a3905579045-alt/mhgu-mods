@@ -182,26 +182,61 @@ fn smithy_skills(
     y
 }
 
+/// MHW Research Commission obsidian-glass panel with four symmetrical
+/// antique-brass filigree corner brackets.
 fn panel(c: &mut Canvas, r: Rect) {
     let Rect(x, y, w, h) = r;
-    c.fill(Rect(x - 3, y - 3, w + 6, h + 6), 0x8a0d0805);
-    c.gradient(r, 0xf919150e, 0xf4261f14);
-    c.fill(Rect(x + 4, y + 2, w - 8, 1), 0x30ffe5a8);
-    c.border(r, 0xff6e5a37, 1.5);
-    c.border(Rect(x + 3, y + 3, w - 6, h - 6), 0x6c3d3220, 1.);
-    for (a, b, d) in [(x + 5, y + 5, 16), (x + w - 5, y + h - 5, -16)] {
-        let (a, b, d) = (a as f32, b as f32, d as f32);
-        c.path(&[[a, b], [a + d, b], [a, b + d]], 0xffb39a62, 1., true);
+    c.fill(Rect(x - 3, y - 3, w + 6, h + 6), 0x78050403);
+    c.fill(Rect(x - 1, y - 1, w + 2, h + 2), 0xd0090806);
+    c.gradient(r, 0xf2141310, 0xec1f1c16);
+    c.fill(Rect(x + 4, y + 2, w - 8, 1), 0x3effeab8);
+    c.fill(Rect(x + 4, y + h - 3, w - 8, 2), 0x44070604);
+    c.border(r, 0xff8c7548, 1.4);
+    c.border(Rect(x + 3, y + 3, w - 6, h - 6), 0x62443824, 1.);
+    let len = 14.0_f32.min((w.min(h) / 4) as f32);
+    for (cx, cy, sx, sy) in [
+        (x + 4, y + 4, 1.0_f32, 1.0_f32),
+        (x + w - 4, y + 4, -1.0, 1.0),
+        (x + 4, y + h - 4, 1.0, -1.0),
+        (x + w - 4, y + h - 4, -1.0, -1.0),
+    ] {
+        let (fx, fy) = (cx as f32, cy as f32);
+        c.path(
+            &[
+                [fx + sx * len, fy],
+                [fx, fy],
+                [fx, fy + sy * len],
+            ],
+            0xffc8ae70,
+            1.4,
+            false,
+        );
+        let (dx, dy) = (fx + sx * 4.5, fy + sy * 4.5);
+        c.path(
+            &[
+                [dx, dy - 2.2],
+                [dx + 2.2, dy],
+                [dx, dy + 2.2],
+                [dx - 2.2, dy],
+            ],
+            0xc8d9be7e,
+            0.,
+            true,
+        );
     }
 }
+
+/// MHW luminous olive-gold selection bar with left accent bar and glowing inset diamond.
 fn active(c: &mut Canvas, Rect(x, y, w, h): Rect) {
-    c.gradient(Rect(x, y, w, h), 0xee696b29, 0xdd39391b);
-    c.fill(Rect(x, y, w, 2), 0xcae5db78);
-    c.fill(Rect(x, y + h - 2, w, 2), 0x9cddd16f);
-    for (n, tint) in [(10, 0x306f7327), (6, 0x86c1dd48), (3, 0xffffffaf)] {
-        let (x, y, r) = (x as f32, (y + h / 2) as f32, n as f32);
+    c.gradient(Rect(x, y, w, h), 0xee696b29, 0xaa2e2f16);
+    c.fill(Rect(x, y, 3, h), LIME);
+    c.fill(Rect(x + 3, y + 1, w - 4, 2), 0x28ffffd4);
+    c.fill(Rect(x, y, w, 2), 0xd8f0e682);
+    c.fill(Rect(x, y + h - 2, w, 2), 0x98d8cc68);
+    for (r, tint) in [(8.0_f32, 0x38787c2b), (5.0, 0x90c8e44c), (2.5, 0xffffffbf)] {
+        let (px, py) = ((x + 6) as f32, (y + h / 2) as f32);
         c.path(
-            &[[x, y - r], [x + r, y], [x, y + r], [x - r, y]],
+            &[[px, py - r], [px + r, py], [px, py + r], [px - r, py]],
             tint,
             0.,
             true,
@@ -226,24 +261,54 @@ fn keycap(c: &mut Canvas, x: i32, y: i32, key: u32) {
     key_target(c, Rect(x - 4, y - 5, 40, 37), key);
 }
 fn draw_key(c: &mut Canvas, x: i32, y: i32, key: u32, focused: bool) {
-    let (label, tint) = match key {
-        A => ("A", 0xffcaee88),
-        B => ("B", RED),
-        X => ("X", 0xff9fd9ff),
-        Y => ("Y", 0xffffdc80),
-        L => ("L", PALE),
-        R => ("R", PALE),
-        ZL => ("ZL", PALE),
-        ZR => ("ZR", PALE),
-        RIGHT => ("→", PALE),
-        PAGE_KEYS => ("←→", PALE),
+    let (label, tint, face) = match key {
+        A => ("A", 0xffc6f082, true),
+        B => ("B", RED, true),
+        X => ("X", 0xff9bd8ff, true),
+        Y => ("Y", 0xffffdc78, true),
+        L => ("L", PALE, false),
+        R => ("R", PALE, false),
+        ZL => ("ZL", PALE, false),
+        ZR => ("ZR", PALE, false),
+        RIGHT => ("→", PALE, false),
+        PAGE_KEYS => ("←→", PALE, false),
         _ => return,
     };
     let r = Rect(x, y, 32, 27);
     let tint = if focused { LIME } else { tint };
-    c.fill(r, if focused { 0xff42401c } else { 0xf312100c });
-    c.border(r, tint, if focused { 1.4 } else { 1.2 });
-    c.label(r, 17, tint, Center, label);
+    if face {
+        let (cx, cy, rx, ry) = ((x + 16) as f32, (y + 13) as f32, 13.0_f32, 13.0_f32);
+        let (dx, dy) = (rx * 0.44, ry * 0.44);
+        let ring = [
+            [cx - dx, cy - ry],
+            [cx + dx, cy - ry],
+            [cx + rx, cy - dy],
+            [cx + rx, cy + dy],
+            [cx + dx, cy + ry],
+            [cx - dx, cy + ry],
+            [cx - rx, cy + dy],
+            [cx - rx, cy - dy],
+        ];
+        c.path(&ring, 0xf611100c, 0., true);
+        c.path(&ring, tint, 1.5, true);
+        c.label(r, 16, tint, Center, label);
+    } else {
+        let (x0, y0, x1, y1) = (x as f32, y as f32, (x + 32) as f32, (y + 27) as f32);
+        let chamfer = if matches!(key, L | R | ZL | ZR) { 5.0 } else { 3.0 };
+        let cap = [
+            [x0 + chamfer, y0],
+            [x1 - chamfer, y0],
+            [x1, y0 + chamfer],
+            [x1, y1 - 2.],
+            [x1 - 2., y1],
+            [x0 + 2., y1],
+            [x0, y1 - 2.],
+            [x0, y0 + chamfer],
+        ];
+        c.path(&cap, if focused { 0xf446451e } else { 0xf416140f }, 0., true);
+        c.path(&cap, tint, if focused { 1.5 } else { 1.15 }, true);
+        c.label(r, if matches!(key, PAGE_KEYS) { 15 } else { 16 }, tint, Center, label);
+    }
 }
 fn page(i: usize, len: usize) -> String {
     if len > PAGE {
@@ -254,12 +319,14 @@ fn page(i: usize, len: usize) -> String {
 }
 fn divider(c: &mut Canvas, dim: bool) {
     if dim {
-        c.fill(Rect(0, 0, 1280, 720), 0x460b0804);
+        c.fill(Rect(0, 0, 1280, 720), 0x420a0907);
     }
-    c.fill(Rect(0, 0, 1280, 60), 0xf6100d09);
-    c.fill(Rect(0, 662, 1280, 58), 0xf6100d09);
-    rule(c, 22, 58, 1236);
-    rule(c, 22, 662, 1236);
+    c.gradient(Rect(0, 0, 1280, 60), 0xf60e0d0a, 0xf2171510);
+    c.gradient(Rect(0, 662, 1280, 58), 0xf60e0d0a, 0xf2171510);
+    c.gradient(Rect(20, 58, 1240, 1), 0x98c2a666, 0x60a08850);
+    c.fill(Rect(20, 59, 1240, 1), 0x28ffe8ad);
+    c.gradient(Rect(20, 662, 1240, 1), 0x98c2a666, 0x60a08850);
+    c.fill(Rect(20, 663, 1240, 1), 0x22ffe8ad);
 }
 pub(in crate::menu) fn warning_frame(title: &str, message: &str) -> Canvas {
     let mut c = Canvas::default();
@@ -284,16 +351,25 @@ impl Panels {
             .unwrap_or("Classic")
     }
     fn bar(&self, c: &mut Canvas, session: &Session) {
+        let classic = session.active() == Ruleset::Classic;
+        let badge_r = Rect(24, 12, 128, 34);
+        c.gradient(
+            badge_r,
+            if classic { 0x80382e18 } else { 0x801a322c },
+            0x4014120e,
+        );
+        c.border(
+            badge_r,
+            if classic { 0x90d9b870 } else { 0x906ed6bc },
+            1.,
+        );
+        marker(c, 40, 29, if classic { GOLD } else { MINT });
         c.label(
-            Rect(28, 9, 126, 40),
-            21,
-            MINT,
+            Rect(50, 11, 98, 36),
+            20,
+            if classic { GOLD } else { MINT },
             Left,
-            if session.active() == Ruleset::Classic {
-                "Classic"
-            } else {
-                "Newtype"
-            },
+            if classic { "Classic" } else { "Newtype" },
         );
         if self.can_tab() {
             keycap(c, 166, 16, L);
@@ -313,6 +389,7 @@ impl Panels {
         } else {
             142
         };
+        let mut first_tab = true;
         for (i, &(page, title)) in TABS.iter().enumerate() {
             if !self.show_tab(i) {
                 continue;
@@ -322,8 +399,13 @@ impl Panels {
             if self.can_tab() {
                 c.hits.add(r, Target::Tab(i));
             }
+            if !first_tab && !active {
+                c.fill(Rect(x, 15, 1, 28), 0x429c8858);
+            }
+            first_tab = false;
             if active {
-                c.gradient(r, 0xb4625d25, 0xe8333016);
+                c.gradient(r, 0xc8646126, 0xee2e2c15);
+                c.fill(Rect(x + 2, 1, w - 4, 2), 0x70f5ffa0);
                 c.fill(Rect(x, 55, w, 3), LIME);
                 c.path(
                     &[
@@ -347,13 +429,10 @@ impl Panels {
         if self.can_tab() {
             keycap(c, x + 8, 16, R);
         }
-        c.label(
-            Rect(1119, 7, 137, 43),
-            19,
-            GOLD,
-            Right,
-            &format!("{} z", host::balance()),
-        );
+        let cash = format!("{} z", host::balance());
+        let cash_w = (cash.chars().count() as i32 * 11).clamp(64, 136);
+        zenny_coin(c, 1256 - cash_w - 14, 29, 9);
+        c.label(Rect(1256 - cash_w, 7, cash_w, 43), 19, GOLD, Right, &cash);
     }
     fn price(&self, c: &mut Canvas, x: i32, top: i32, w: i32, cost: &Cost) {
         let mut y = top;
@@ -396,8 +475,10 @@ impl Panels {
 
     fn row_highlight(&self, c: &mut Canvas, r: Rect) {
         if self.current.on_right {
-            c.fill(r, 0x665d5530);
+            c.gradient(r, 0x72584c26, 0x30292312);
             c.fill(Rect(r.0, r.1, 3, r.3), GOLD);
+            c.fill(Rect(r.0, r.1, r.2, 1), 0x48eccb8d);
+            c.fill(Rect(r.0, r.1 + r.3 - 1, r.2, 1), 0x34eccb8d);
         } else {
             active(c, r);
         }
@@ -547,13 +628,16 @@ impl Panels {
 
     fn name_dialog(c: &mut Canvas, text: &str) {
         c.hits.modal();
-        c.fill(Rect(0, 0, 1280, 720), 0x99090806);
-        panel(c, Rect(360, 240, 560, 240));
-        c.label(Rect(386, 257, 508, 40), 23, GOLD, Center, "组合名称");
-        rule(c, 386, 304, 508);
-        well(c, Rect(388, 320, 504, 64));
+        c.fill(Rect(0, 0, 1280, 720), 0xa6070604);
+        let modal = Rect(354, 236, 572, 244);
+        panel(c, modal);
+        c.gradient(Rect(360, 242, 560, 44), 0x5c46361b, 0x1814110b);
+        c.label(Rect(386, 246, 508, 38), 23, GOLD, Center, "组合名称");
+        rule(c, 382, 290, 516);
+        well(c, Rect(384, 306, 512, 64));
+        c.border(Rect(384, 306, 512, 64), 0x90c8ae70, 1.2);
         c.label(
-            Rect(405, 320, 382, 64),
+            Rect(402, 306, 384, 64),
             24,
             WHITE,
             Left,
@@ -561,7 +645,7 @@ impl Panels {
         );
         let used = text.encode_utf16().count();
         c.label(
-            Rect(790, 320, 84, 64),
+            Rect(790, 306, 88, 64),
             18,
             if used > usize::from(NAME_LIMIT) {
                 RED
@@ -571,21 +655,28 @@ impl Panels {
             Right,
             &format!("{used} / {NAME_LIMIT}"),
         );
-        for (x, key, label) in [(388, A, "确认"), (650, B, "取消")] {
-            let r = Rect(x, 405, 242, 50);
+        for (x, key, label) in [(384, A, "确认"), (652, B, "取消")] {
+            let r = Rect(x, 396, 244, 50);
             c.hits.add(r, Target::Button(key));
             if key == A {
                 active(c, r);
             } else {
                 well(c, r);
             }
-            c.label(r, 20, if key == A { LIME } else { WHITE }, Center, label);
+            draw_key(c, x + 22, 407, key, false);
+            c.label(
+                Rect(x + 40, 396, 184, 50),
+                20,
+                if key == A { LIME } else { WHITE },
+                Center,
+                label,
+            );
         }
     }
 
     fn trade_dialog(c: &mut Canvas, title: &str, request: &Preview, cancel: bool) {
         c.hits.modal();
-        c.fill(Rect(0, 60, 1280, 602), 0x96090806);
+        c.fill(Rect(0, 60, 1280, 602), 0xa4070604);
         let cost = request.cost();
         let note = adjustment_text(request);
         let mat_rows = cost.materials.len().min(5) as i32;
@@ -598,11 +689,12 @@ impl Panels {
         let y = (720 - h) / 2;
         let box_r = Rect(346, y, 588, h);
         panel(c, box_r);
-        c.label(Rect(370, y + 16, 540, 40), 22, GOLD, Center, title);
-        rule(c, 370, y + 60, 540);
-        let well_r = Rect(374, y + 70, 540, body_h);
+        c.gradient(Rect(352, y + 6, 576, 46), 0x5c46361b, 0x1814110b);
+        c.label(Rect(370, y + 12, 540, 38), 22, GOLD, Center, title);
+        rule(c, 370, y + 58, 540);
+        let well_r = Rect(374, y + 68, 540, body_h);
         well(c, well_r);
-        let mut ly = y + 78;
+        let mut ly = y + 76;
         for (&id, &n) in cost.materials.iter().take(5) {
             let have = host::stock(id);
             field(
@@ -629,7 +721,7 @@ impl Panels {
             c.label(Rect(392, ly, 504, 28), 17, MINT, Center, &note);
         }
         let btn_y = y + h - 66;
-        for (i, s) in ["确认", "取消"].into_iter().enumerate() {
+        for (i, (key, s)) in [(A, "确认"), (B, "取消")].into_iter().enumerate() {
             let r = Rect(394 + i as i32 * 260, btn_y, 232, 48);
             c.hits.add(r, Target::Choice(i != 0));
             let focus = (i != 0) == cancel;
@@ -638,22 +730,30 @@ impl Panels {
             } else {
                 well(c, r);
             }
-            c.label(r, 21, if focus { LIME } else { WHITE }, Center, s);
+            draw_key(c, r.0 + 22, btn_y + 10, key, false);
+            c.label(
+                Rect(r.0 + 36, btn_y, 176, 48),
+                21,
+                if focus { LIME } else { WHITE },
+                Center,
+                s,
+            );
         }
     }
 
     fn dialog(c: &mut Canvas, title: &str, message: &str, choices: Option<(bool, [&str; 2])>) {
         c.hits.modal();
-        c.fill(Rect(0, 60, 1280, 602), 0x96090806);
+        c.fill(Rect(0, 60, 1280, 602), 0xa4070604);
         panel(c, Rect(366, 240, 548, 230));
-        c.label(Rect(391, 256, 498, 44), 22, GOLD, Center, title);
-        rule(c, 389, 306, 502);
-        well(c, Rect(390, 316, 500, 68));
+        c.gradient(Rect(372, 246, 536, 46), 0x5c46361b, 0x1814110b);
+        c.label(Rect(391, 252, 498, 38), 22, GOLD, Center, title);
+        rule(c, 389, 300, 502);
+        well(c, Rect(390, 312, 500, 70));
         let lines = message.lines();
         let height = if lines.clone().count() > 1 { 28 } else { 58 };
         for (i, text) in lines.take(2).enumerate() {
             c.label(
-                Rect(402, 321 + height * i as i32, 476, height),
+                Rect(402, 318 + height * i as i32, 476, height),
                 19,
                 WHITE,
                 Center,
@@ -661,7 +761,7 @@ impl Panels {
             );
         }
         if let Some((cancel, labels)) = choices {
-            for (i, s) in labels.into_iter().enumerate() {
+            for (i, (key, s)) in [(A, labels[0]), (B, labels[1])].into_iter().enumerate() {
                 let r = Rect(406 + i as i32 * 247, 398, 221, 49);
                 c.hits.add(r, Target::Choice(i != 0));
                 let focus = (i != 0) == cancel;
@@ -670,13 +770,21 @@ impl Panels {
                 } else {
                     well(c, r);
                 }
-                c.label(r, 21, if focus { LIME } else { WHITE }, Center, s);
+                draw_key(c, r.0 + 18, 409, key, false);
+                c.label(
+                    Rect(r.0 + 34, 398, 168, 49),
+                    21,
+                    if focus { LIME } else { WHITE },
+                    Center,
+                    s,
+                );
             }
         } else {
             let r = Rect(528, 398, 224, 49);
             c.hits.add(r, Target::Button(B));
             active(c, r);
-            c.label(r, 21, LIME, Center, "返回");
+            draw_key(c, r.0 + 20, 409, B, false);
+            c.label(Rect(r.0 + 34, 398, 170, 49), 21, LIME, Center, "返回");
         }
     }
 }

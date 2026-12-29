@@ -103,9 +103,13 @@ const RIGHT: u32 = 0x20;
 const DOWN: u32 = 0x40;
 const LEFT: u32 = 0x80;
 const PAGE: usize = 7;
-// Virtual pointer-only button codes for direct filter pill clicks.
+// Virtual pointer-only button codes for direct filter pill and widget clicks.
 const BOX_FILTER_BASE: u32 = 0x0100_0000;
 const STOCK_FILTER_BASE: u32 = 0x0200_0000;
+const REPLACE_SORT_BASE: u32 = 0x0300_0000;
+const JEWEL_FILTER_BASE: u32 = 0x0400_0000;
+const DIRECT_SOCKET_BASE: u32 = 0x0500_0000;
+const SALE_STEP_BASE: u32 = 0x0600_0000;
 
 #[derive(Clone, Default)]
 enum Intent {
@@ -209,6 +213,8 @@ pub(crate) struct Panels {
     socket: u16,
     socket_item: Option<Id>,
     socket_part: usize,
+    socket_cap: u16,
+    jewel_filter: u8,
     box_filter: u8,
     box_item: Option<Id>,
     armor_set_tryon: bool,

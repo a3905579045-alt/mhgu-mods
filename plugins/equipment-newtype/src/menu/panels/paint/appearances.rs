@@ -41,12 +41,32 @@ impl Panels {
                 appearance_name(d.catalog, gear.weapon_appearance.as_ref()),
                 MINT,
             );
+            let info = Rect(48, 316, 328, 134);
+            well(c, info);
+            heading(c, info.0 + 10, info.1 + 10, info.2 - 20, "外观说明");
+            let mut iy = info.1 + 48;
+            for line in Canvas::lines(
+                "武器外观仅更改当前武器实例的模型与表现，不改变攻击力、孔位、客制或狩猎风格。",
+                info.2 - 22,
+                16,
+            ) {
+                if iy + 22 > info.1 + info.3 - 8 {
+                    break;
+                }
+                c.label(Rect(info.0 + 12, iy, info.2 - 22, 22), 16, PALE, Left, line);
+                iy += 22;
+            }
         }
         self.list(c, d, right, "外观", List::Main);
         if let Some(row) = self.selected() {
-            c.fill(Rect(441, 95, 390, 71), 0xbf120e0a);
-            c.label(Rect(441, 98, 390, 25), 16, GOLD, Center, "试穿预览");
-            c.label(Rect(441, 123, 390, 38), 23, WHITE, Center, &row.label);
+            let banner = Rect(434, 92, 412, 74);
+            c.gradient(banner, 0xd4141310, 0xd4221e16);
+            c.fill(Rect(banner.0, banner.1, banner.2, 2), 0xb8c5a866);
+            c.fill(Rect(banner.0, banner.1 + banner.3 - 2, banner.2, 2), 0xb8c5a866);
+            marker(c, banner.0 + 14, banner.1 + banner.3 / 2, GOLD);
+            marker(c, banner.0 + banner.2 - 14, banner.1 + banner.3 / 2, GOLD);
+            c.label(Rect(454, 97, 372, 25), 16, GOLD, Center, "试穿预览");
+            c.label(Rect(454, 122, 372, 38), 23, WHITE, Center, &row.label);
         }
     }
 
@@ -68,16 +88,11 @@ impl Panels {
         let left = Rect(24, 74, 352, 570);
         panel(c, left);
         let title = preset.map_or("当前搭配", |p| p.name.as_str());
-        header(
-            c,
-            left,
-            title,
-            if !focused && parts != &save.armor_appearances {
-                "试穿"
-            } else {
-                ""
-            },
-        );
+        let trying = !focused && parts != &save.armor_appearances;
+        header(c, left, title, if trying { "试穿" } else { "" });
+        if trying {
+            pill(c, Rect(298, 86, 62, 26), "试穿", MINT, 0xd0182b24, MINT);
+        }
         let part_h = 72;
         for (i, &slot) in SLOTS[1..=5].iter().enumerate() {
             let y = 132 + i as i32 * part_h;
@@ -89,8 +104,10 @@ impl Panels {
             if chosen {
                 active(c, Rect(36, y, 328, part_h - 1));
             } else if here {
-                c.fill(Rect(36, y, 328, part_h - 1), 0x665d5530);
+                c.gradient(Rect(36, y, 328, part_h - 1), 0x70584c26, 0x2e282212);
                 c.fill(Rect(36, y, 3, part_h - 1), GOLD);
+            } else if i % 2 == 1 {
+                c.fill(Rect(36, y, 328, part_h - 1), ROW_ALT);
             }
             let look = parts.get(&slot);
             let piece = look
@@ -106,14 +123,26 @@ impl Panels {
                 WHITE
             };
             c.label(
-                Rect(108, y, 48, part_h - 1),
-                17,
+                Rect(104, y + 9, 48, 26),
+                16,
                 if here { GOLD } else { PALE },
                 Left,
                 PARTS[i + 1],
             );
+            if look.is_some() {
+                pill(
+                    c,
+                    Rect(156, y + 10, 44, 22),
+                    "幻化",
+                    MINT,
+                    0xc0152a24,
+                    0x906ed6bc,
+                );
+            } else {
+                c.label(Rect(156, y + 9, 48, 26), 14, DIM, Left, "本体");
+            }
             c.label(
-                Rect(160, y, 190, part_h - 1),
+                Rect(104, y + 36, 248, 30),
                 19,
                 tint,
                 Left,
@@ -225,6 +254,8 @@ impl Panels {
             );
             if focus {
                 active(c, Rect(912, y, 330, 64));
+            } else if (j - first) % 2 == 1 {
+                c.fill(Rect(912, y, 330, 64), ROW_ALT);
             }
             let color = if row.disabled {
                 DIM

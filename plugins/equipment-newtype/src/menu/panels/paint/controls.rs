@@ -224,6 +224,11 @@ impl Panels {
             Record => hints.push((Y, "改名")),
             WeaponLook => hints.push((X, "显示本体")),
             Armor => {
+                if self.current.index < 5
+                    && self.draft.contains_key(&SLOTS[self.current.index + 1])
+                {
+                    hints.push((Y, "还原此部位"));
+                }
                 if !self.draft.is_empty() {
                     hints.push((X, "全部还原"));
                 }
@@ -242,7 +247,10 @@ impl Panels {
                     ));
                 }
             }
-            Jewels if self.rows.iter().any(|r| r.jewel.is_none()) => hints.push((Y, "快速取下")),
+        Jewels if self.rows.iter().any(|r| r.jewel.is_none()) => hints.push((Y, "快速取下")),
+        Jewels if self.jewel_filter != 0 || self.socket_cap > 1 => {
+            hints.push((Y, "筛选孔级"));
+        }
             _ => {}
         }
         hints.push((

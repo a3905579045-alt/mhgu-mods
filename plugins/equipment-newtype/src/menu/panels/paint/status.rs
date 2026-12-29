@@ -103,30 +103,32 @@ impl Panels {
             let active = d.session.snapshot().map_or(0, crate::skills::health);
             value.saturating_sub(active) + bonus
         });
-        for (i, key, n, max, color) in [
-            (0, "体力", health, 150 + bonus, MINT),
-            (1, "耐力", self.vitals.map(|pair| pair.1), 150, GOLD),
+        for (i, key, n, max, left_c, right_c) in [
+            (0, "体力", health, 150 + bonus, 0xff3fb88c, MINT),
+            (1, "耐力", self.vitals.map(|pair| pair.1), 150, 0xffd49a38, GOLD_MAX),
         ] {
             let x = x + 138 + i * (width + 16);
             c.label(Rect(x, y + 8, 38, 36), 17, WHITE, Left, key);
             let bar = width - 84;
-            c.fill(Rect(x + 44, y + 21, bar, 10), 0xff0b0905);
-            c.border(Rect(x + 44, y + 21, bar, 10), WELL_BORDER, 1.);
+            let track = Rect(x + 44, y + 20, bar, 12);
+            c.fill(track, 0xf00a0906);
+            c.border(track, 0xff7a6948, 1.);
             if let Some(n) = n {
-                c.fill(
-                    Rect(
-                        x + 45,
-                        y + 22,
-                        (bar - 2) * i32::from(n.min(max)) / i32::from(max),
-                        8,
-                    ),
-                    color,
-                );
+                let fill_w = (bar - 2) * i32::from(n.min(max)) / i32::from(max);
+                if fill_w > 0 {
+                    c.gradient(Rect(x + 45, y + 21, fill_w, 10), left_c, right_c);
+                    c.fill(Rect(x + 45, y + 21, fill_w, 2), 0x58ffffff);
+                }
+            }
+            // Subtle 100-cap reference tick.
+            let tick_x = x + 45 + (bar - 2) * 100 / i32::from(max).max(100);
+            if tick_x > x + 46 && tick_x < x + 44 + bar - 2 {
+                c.fill(Rect(tick_x, y + 21, 1, 10), 0x800a0906);
             }
             c.label(
                 Rect(x + width - 39, y + 8, 39, 36),
                 18,
-                color,
+                right_c,
                 Right,
                 &n.map_or_else(|| "—".into(), |v| v.to_string()),
             );
@@ -212,6 +214,9 @@ impl Panels {
             let n = stats.get(&stat).copied().unwrap_or_default();
             let old = before.map(|s| s.get(&stat).copied().unwrap_or_default());
             let y = top + 81 + i as i32 * 46;
+            if i % 2 == 1 {
+                c.fill(Rect(right - 4, y, w + 8, 45), ROW_ALT);
+            }
             icons::element(c, e, right, y + 11, 24);
             if let Some(o) = old.filter(|&o| o != n) {
                 diff_field(

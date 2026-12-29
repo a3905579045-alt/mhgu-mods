@@ -10,9 +10,6 @@ impl Panels {
         let r = Rect(24, 74, 480, 570);
         panel(c, r);
         header(c, r, "生产防具", "");
-        if self.armor_set_tryon {
-            pill(c, Rect(156, 86, 84, 28), "整套试穿", MINT, 0xd0182b24, MINT);
-        }
         ownership_legend(c, r, false);
         let grid = &self.armor_grid;
         let Some((selected, part)) = grid.position(self.current.index) else {
@@ -25,7 +22,22 @@ impl Panels {
             );
             return;
         };
-        c.label(Rect(52, 126, 126, 40), 18, GOLD, Left, "分组");
+        c.label(Rect(52, 126, 62, 40), 18, GOLD, Left, "分组");
+        if self.armor_set_tryon {
+            pill(c, Rect(104, 133, 72, 24), "整套试穿", MINT, 0xd0182b24, MINT);
+        }
+        // Match list_step's page boundaries so a full pass shows every group,
+        // including the last few rows of a partial page.
+        let page = selected / PAGE;
+        let pages = grid.lines.len().div_ceil(PAGE);
+        let first = page * PAGE;
+        let visible_rows = grid.lines.len().saturating_sub(first).min(PAGE) as i32;
+        // Subtle vertical column guide highlighting the selected armor slot column.
+        let active_col_x = FIRST + part as i32 * STEP;
+        c.fill(
+            Rect(active_col_x - STEP / 2, 126, STEP, 40 + visible_rows * LINE),
+            0x18e0d878,
+        );
         for (i, label) in PARTS[1..=5].iter().enumerate() {
             let x = FIRST + i as i32 * STEP;
             if part == i {
@@ -40,13 +52,9 @@ impl Panels {
             );
         }
         rule(c, 38, 165, r.2 - 28);
-        // Match list_step's page boundaries so a full pass shows every group,
-        // including the last few rows of a partial page.
-        let page = selected / PAGE;
-        let pages = grid.lines.len().div_ceil(PAGE);
         if pages > 1 {
-            let px = if self.armor_set_tryon { 248 } else { 161 };
-            let pw = if self.armor_set_tryon { 58 } else { 96 };
+            let px = 152;
+            let pw = 76;
             keycap(c, px, 87, ZL);
             c.label(
                 Rect(px + 34, 87, pw, 27),
@@ -57,12 +65,13 @@ impl Panels {
             );
             keycap(c, px + 36 + pw, 87, ZR);
         }
-        let first = page * PAGE;
         let mut ready = workshop::affordability(&self.game, d.session);
         for (i, line) in grid.lines.iter().enumerate().skip(first).take(PAGE) {
             let y = 166 + (i - first) as i32 * LINE;
             if selected == i {
                 active(c, Rect(38, y, r.2 - 28, LINE));
+            } else if (i - first) % 2 == 1 {
+                c.fill(Rect(38, y, r.2 - 28, LINE), ROW_ALT);
             }
             c.label(
                 Rect(52, y, 124, LINE),
@@ -137,12 +146,15 @@ impl Panels {
         let def_val = stats.get(&Stat::Defense).copied().unwrap_or_default();
         let old_def = worn_stats.map(|ws| ws.get(&Stat::Defense).copied().unwrap_or_default());
         diff_field(c, Rect(x, 133, w, 34), "防御力", old_def, def_val, "");
+        let gap = 4;
+        let cell_w = (w - gap * 4) / 5;
         for (i, e) in RESISTS.into_iter().enumerate() {
             let stat = Stat::Resistance(e);
             let n = stats.get(&stat).copied().unwrap_or_default();
             let old = worn_stats.map(|ws| ws.get(&stat).copied().unwrap_or_default());
-            let xx = x + i as i32 * (w / 5);
-            icons::element(c, e, xx + 3, 176, 24);
+            let xx = x + i as i32 * (cell_w + gap);
+            well(c, Rect(xx, 171, cell_w, 32));
+            icons::element(c, e, xx + 5, 177, 20);
             let tint = match old {
                 Some(o) if n > o => MINT,
                 Some(o) if n < o => RED,
@@ -151,8 +163,8 @@ impl Panels {
                 _ => WHITE,
             };
             c.label(
-                Rect(xx + 29, 169, w / 5 - 29, 38),
-                18,
+                Rect(xx + 26, 171, cell_w - 28, 32),
+                17,
                 tint,
                 Center,
                 &n.to_string(),

@@ -84,10 +84,10 @@ pub(super) fn page(c: &mut Canvas, r: Rect, insect: &Kinsect, counter: &str) {
         WHITE,
     );
 
-    for (i, (key, value)) in [
-        ("力量", insect.power),
-        ("耐力", insect.stamina),
-        ("速度", insect.speed),
+    for (i, (key, value, bar_color)) in [
+        ("力量", insect.power, 0xfff0925c),
+        ("耐力", insect.stamina, MINT),
+        ("速度", insect.speed, GOLD_MAX),
     ]
     .into_iter()
     .enumerate()
@@ -96,40 +96,48 @@ pub(super) fn page(c: &mut Canvas, r: Rect, insect: &Kinsect, counter: &str) {
         c.label(Rect(x, top, 80, 51), 19, PALE, Left, key);
         let step = (w - 155) / 20;
         for j in 0..20 {
-            let color = if j < i32::from(value) {
-                MINT
+            let pr = Rect(x + 90 + j * step, top + 19, step - 3, 13);
+            if j < i32::from(value) {
+                c.fill(pr, bar_color);
+                c.fill(Rect(pr.0, pr.1, pr.2, 2), 0x60ffffff);
             } else {
-                0xff4e4838
-            };
-            c.fill(Rect(x + 90 + j * step, top + 20, step - 3, 11), color);
+                c.fill(pr, PIP_EMPTY);
+                c.border(pr, PIP_EDGE, 0.8);
+            }
         }
         c.label(
             Rect(x + w - 60, top, 60, 51),
             21,
-            WHITE,
+            bar_color,
             Right,
             &value.to_string(),
         );
     }
     heading(c, x, y + 329, w, "属性等级");
-    let width = w / 5;
+    let gap = 8;
+    let width = (w - gap * 4) / 5;
     for (i, element) in ELEMENTS.into_iter().enumerate() {
         let key = element_name(element);
-        let left = x + width * i as i32;
+        let left = x + (width + gap) * i as i32;
         let value = insect.elements[i];
         let color = if value == 0 { DIM } else { WHITE };
-        icons::element(c, element, left + width / 2 - 24, y + 381, 21);
+        let card = Rect(left, y + 368, width, 86);
+        well(c, card);
+        if value > 0 {
+            c.border(card, 0x90a88f5a, 1.);
+        }
+        icons::element(c, element, left + width / 2 - 24, y + 382, 21);
         c.label(
-            Rect(left + width / 2 + 4, y + 374, 24, 35),
+            Rect(left + width / 2 + 4, y + 375, 24, 35),
             19,
             color,
             Center,
             key,
         );
         c.label(
-            Rect(left, y + 409, width, 40),
+            Rect(left, y + 412, width, 38),
             21,
-            color,
+            if value > 0 { GOLD_MAX } else { DIM },
             Center,
             &value.to_string(),
         );

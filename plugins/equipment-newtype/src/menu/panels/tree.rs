@@ -25,6 +25,10 @@ impl State {
         self.choices.len() > 1
     }
 
+    pub fn choice_count(&self) -> usize {
+        self.choices.len()
+    }
+
     pub fn selected<'a>(&self, node: &'a Node) -> Option<(&'a Route, Option<Id>)> {
         let &(route, target) = self.choices.get(self.choice)?;
         Some((&node.routes[route], target))

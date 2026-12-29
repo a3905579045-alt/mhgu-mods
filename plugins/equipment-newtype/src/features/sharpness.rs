@@ -117,12 +117,31 @@ fn bar(c: &mut Canvas, edge: Sharpness, limit: u16, Rect(x, y, width, h): Rect) 
         0xffc44339, 0xffe88d34, 0xffe7cf39, 0xff77b33a, 0xff3068dc, 0xfff7f5e6, 0xffac69c4,
     ];
     let top = y + (h - 13) / 2;
-    c.fill(Rect(x - 2, top - 2, width + 4, 17), 0xf10a0906);
+    let frame = Rect(x - 2, top - 2, width + 4, 17);
+    c.fill(frame, 0xf10a0906);
+    // Faint track showing maximum Handicraft capacity.
+    c.fill(Rect(x, top + 4, width, 5), 0x3c4a4232);
     let mut prev = 0;
     for (i, end) in ends.into_iter().enumerate() {
         let next = width * u32::from(end).min(limit) as i32 / 450;
-        c.fill(Rect(x + prev, top, next - prev, 13), colors[i]);
+        if next > prev {
+            c.fill(Rect(x + prev, top, next - prev, 13), colors[i]);
+        }
         prev = next;
     }
+    if prev > 2 {
+        c.fill(Rect(x, top, prev, 2), 0x42ffffff);
+        c.fill(Rect(x, top + 11, prev, 2), 0x44000000);
+    }
+    // MHW blade-tip bevel highlight & hilt notch on frame.
+    c.border(frame, 0xff8b7958, 1.);
+    c.fill(Rect(x - 4, top - 1, 2, 15), 0xffb39a62);
+    let (tx, ty) = ((x + width + 2) as f32, top as f32);
+    c.path(
+        &[[tx, ty - 2.], [tx + 6., ty + 6.5], [tx, ty + 15.]],
+        0xff8b7958,
+        0.,
+        true,
+    );
     true
 }

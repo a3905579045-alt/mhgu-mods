@@ -19,21 +19,21 @@ fn connect(c: &mut Canvas, (x, y): (i32, i32), (u, v): (i32, i32), bounds: Rect,
     let h = |a: i32, b: i32, y: i32, c: &mut Canvas| {
         if (top..bottom).contains(&y) {
             let a = a.max(left);
-            c.fill(Rect(a, y - 1, b.min(right) - a, weight), color);
+            let w = b.min(right) - a;
+            if w > 0 {
+                c.fill(Rect(a, y - 2, w, weight + 2), 0xa0060503);
+                c.fill(Rect(a, y - 1, w, weight), color);
+            }
         }
     };
     h(x + 20, bend + 1, y, c);
     if (left..right).contains(&bend) {
         let start = y.min(v).max(top);
-        c.fill(
-            Rect(
-                bend - 1,
-                start,
-                weight,
-                y.max(v).min(bottom - 1) - start + 1,
-            ),
-            color,
-        );
+        let len = y.max(v).min(bottom - 1) - start + 1;
+        if len > 0 {
+            c.fill(Rect(bend - 2, start, weight + 2, len), 0xa0060503);
+            c.fill(Rect(bend - 1, start, weight, len), color);
+        }
     }
     h(bend, u - 21, v, c);
     if (left..right).contains(&(u - 24)) && (top..bottom).contains(&v) {
@@ -79,6 +79,13 @@ impl Panels {
                 TOP + (node.row as i32 - tree.first_row as i32) * LINE + LINE / 2,
             )
         };
+        // Subtle alternating vertical tier lanes matching MHW's Weapon Tree columns.
+        for col in 0..COLUMNS {
+            if col % 2 == 1 {
+                let cx = FIRST + col as i32 * STEP - STEP / 2;
+                c.fill(Rect(cx, TOP, STEP, h - 72), 0x10d8c490);
+            }
+        }
         let lanes = graph
             .rows
             .iter()
@@ -90,7 +97,10 @@ impl Panels {
             let active_row = j == selected.row;
             if active_row {
                 c.gradient(Rect(36, y, width - 24, LINE - 2), 0xe34c4d21, 0x33484b21);
-                marker(c, 39, y + LINE / 2, LIME);
+                c.fill(Rect(36, y, 3, LINE - 2), LIME);
+                marker(c, 42, y + LINE / 2, LIME);
+            } else if (j - tree.first_row) % 2 == 1 {
+                c.fill(Rect(36, y, 204, LINE - 2), ROW_ALT);
             }
             let first = &d.catalog.equipment[&graph.nodes[row[0]].equipment];
             let label = &d.catalog.groups[&first.group].name;
@@ -206,7 +216,7 @@ impl Panels {
         header(c, r, &piece.name, "");
         let x = r.0 + 19;
         let w = r.2 - 38;
-        let mut source_y = 350;
+        let mut source_y = 326;
         if piece.slot == Slot::Charm {
             let stats = self
                 .preview
@@ -299,20 +309,32 @@ impl Panels {
             None if !tree.owned[i].is_empty() => (format!("持有  ×{}", tree.owned[i].len()), MINT),
             None => ("起始装备".into(), PALE),
         };
-        c.fill(Rect(x, source_y, w, 44), 0xba0c0b07);
+        let route_box = Rect(x, source_y, w, 44);
+        well(c, route_box);
         let switchable = tree.has_options() && !self.stats;
         if switchable {
-            keycap(c, x + 5, source_y + 8, ZL);
-            keycap(c, x + w - 37, source_y + 8, ZR);
+            c.border(route_box, 0x90c8ae70, 1.1);
+            keycap(c, x + 6, source_y + 8, ZL);
+            keycap(c, x + w - 38, source_y + 8, ZR);
         }
-        let inset = if switchable { 40 } else { 7 };
+        let inset = if switchable { 42 } else { 8 };
+        let counter_w = if switchable { 38 } else { 0 };
         c.label(
-            Rect(x + inset, source_y, w - 2 * inset, 44),
-            19,
+            Rect(x + inset, source_y, w - 2 * inset - counter_w, 44),
+            18,
             if self.problem.is_some() { DIM } else { color },
             Center,
             &label,
         );
+        if switchable {
+            c.label(
+                Rect(x + w - inset - counter_w, source_y, counter_w, 44),
+                15,
+                PALE,
+                Right,
+                &format!("{}/{}", tree.choice + 1, tree.choice_count()),
+            );
+        }
         let Some((route, _)) = selected else { return };
         let Some(recipe) = d.catalog.recipes.get(&route.recipe) else {
             return;

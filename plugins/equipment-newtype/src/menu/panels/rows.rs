@@ -396,7 +396,7 @@ impl Panels {
         }
         Ok(rows.into_iter().map(|(_, _, _, entry)| entry).collect())
     }
-    fn jewel_rows(&self, session: &mut Session, catalog: &Catalog) -> Result<Vec<Entry>> {
+    fn jewel_rows(&mut self, session: &mut Session, catalog: &Catalog) -> Result<Vec<Entry>> {
         let save = session.saved().ok_or("装备不可用")?;
         let mut options = Vec::new();
         if self.view() == Slots {
@@ -432,13 +432,20 @@ impl Panels {
             let save = session.saved().ok_or("装备不可用")?;
             let gear = save.instances.get(&id).ok_or("找不到这件装备")?;
             let socket = self.socket;
+            self.socket_cap = sockets(&panel)
+                .find_map(|(id, cap)| (id == socket).then_some(cap))
+                .unwrap_or(1);
             let set = gear.sockets.get(&socket);
+            let want_level = u16::from(self.jewel_filter);
             for (key, jewel) in &catalog.decorations {
                 let current = set == Some(key);
                 if !current && save.decorations.get(key).copied().unwrap_or(0) == 0 {
                     continue;
                 }
                 if !catalog.fits(gear, &panel, socket, key)? {
+                    continue;
+                }
+                if want_level != 0 && jewel.level != want_level {
                     continue;
                 }
                 let mut row = Entry::plan(
@@ -527,21 +534,30 @@ impl Panels {
             }
             Box => rows = self.box_rows(session, catalog)?,
             BoxMenu => {
-                let save = save.ok_or("装备不可用")?;
                 let id = self.box_item.ok_or("找不到这件装备")?;
-                let item = save.instances.get(&id).ok_or("找不到这件装备")?;
-                let piece = catalog.definition(item)?;
-                let is_equipped = save.outfit.equipped.get(&piece.slot) == Some(&id);
-                let has_sockets = !item.sockets.is_empty();
-                let is_weapon = piece.slot == Slot::Weapon;
-                let is_armor = piece.slot.is_armor();
-                let sell_price = catalog.equipment_sell_price(&item.equipment);
-                let can_use = available(piece);
+                let (is_equipped, has_mounted, is_weapon, is_armor, sell_price, can_use) = {
+                    let save = save.ok_or("装备不可用")?;
+                    let item = save.instances.get(&id).ok_or("找不到这件装备")?;
+                    let piece = catalog.definition(item)?;
+                    (
+                        save.outfit.equipped.get(&piece.slot) == Some(&id),
+                        !item.sockets.is_empty(),
+                        piece.slot == Slot::Weapon,
+                        piece.slot.is_armor(),
+                        catalog.equipment_sell_price(&item.equipment),
+                        available(piece),
+                    )
+                };
+                let has_holes = session
+                    .panel(id)
+                    .is_ok_and(|p| sockets(p.as_ref()).next().is_some());
                 if !is_equipped {
                     rows.push(Entry {
                         disabled: !can_use,
                         ..Entry::plan("穿戴", Command::Equip(id))
                     });
+                } else if has_holes {
+                    rows.push(Entry::go("编辑装饰品", Slots));
                 }
                 if is_weapon {
                     rows.push(Entry {
@@ -549,7 +565,7 @@ impl Panels {
                         ..Entry::go("武器外观", WeaponLook)
                     });
                 }
-                if has_sockets {
+                if has_mounted {
                     rows.push(Entry::plan("卸下装饰品", Command::ClearSockets(Some(id))));
                 }
                 if is_armor

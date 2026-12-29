@@ -8,7 +8,7 @@ impl Panels {
         self.list(
             c,
             d,
-            Rect(25, 79, 360, 74 + 53 * rows),
+            Rect(24, 74, 370, 74 + 53 * rows),
             "装备客制",
             List::Main,
         );
@@ -48,25 +48,28 @@ impl Panels {
             };
         let line_h = ((564 - 58 - cost_h - extra) / count.max(1)).clamp(25, 43);
         let h = 58 + count * line_h + extra + cost_h;
-        let (x, w) = (917, 321);
-        panel(c, Rect(900, 79, 355, h));
+        let (x, w) = (902, 336);
+        let right_box = Rect(884, 74, 372, h);
+        panel(c, right_box);
+        c.gradient(Rect(890, 80, 360, 44), 0x5c46361b, 0x1614110b);
+        c.fill(Rect(890, 80, 3, 44), GOLD);
         self.icons
-            .draw(c, piece.slot, Some(piece), Rect(x, 90, 34, 34), false);
+            .draw(c, piece.slot, Some(piece), Rect(x, 85, 34, 34), false);
         c.label(
-            Rect(x + 44, 88, w - 107, 37),
+            Rect(x + 44, 83, w - 107, 37),
             21,
             GOLD,
             Left,
             &format!("{} #{id:02}", piece.name),
         );
         c.label(
-            Rect(x + w - 62, 88, 62, 37),
+            Rect(x + w - 62, 83, 62, 37),
             17,
             PALE,
             Right,
             &armor_badge(item),
         );
-        let mut y = 133;
+        let mut y = 128;
         rule(c, x, y, w);
         if pages > 1 {
             keycap(c, x, y + 4, ZL);

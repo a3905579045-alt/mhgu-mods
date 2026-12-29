@@ -19,10 +19,8 @@ fn art_row(
     );
     c.label(Rect(x + 100, y, w - 144, h), 20, tint, Left, art);
     if sp {
-        let r = Rect(x + w - 39, y + (h - 27) / 2, 39, 27);
-        c.fill(r, 0xff243f35);
-        c.border(r, MINT, 1.);
-        c.label(r, 17, MINT, Center, "SP");
+        let r = Rect(x + w - 42, y + (h - 26) / 2, 42, 26);
+        pill(c, r, "SP", MINT, 0xe01c3a30, MINT);
     }
 }
 
@@ -36,7 +34,9 @@ pub(super) fn summary(
 ) {
     let line = 38;
     let y = y + h - 4 * line;
-    c.label(Rect(x, y, 90, line), 18, GOLD, Left, "狩猎风格");
+    c.gradient(Rect(x - 2, y, w + 4, line), 0x483f321a, 0x0a14110b);
+    c.fill(Rect(x - 2, y, 3, line), GOLD);
+    c.label(Rect(x + 8, y, 86, line), 18, GOLD, Left, "狩猎风格");
     c.label(Rect(x + 100, y, w - 100, line), 20, WHITE, Left, style);
     rule(c, x, y + line, w);
     // An outfit may omit trailing empty slots. GU always supplies three IDs.
@@ -48,6 +48,9 @@ pub(super) fn summary(
             host::art_name(id)
         };
         let top = y + (i as i32 + 1) * line;
+        if i % 2 == 1 {
+            c.fill(Rect(x - 2, top, w + 4, line - 1), ROW_ALT);
+        }
         art_row(
             c,
             Rect(x, top, w, line),
@@ -156,13 +159,27 @@ impl Panels {
             .map_or((name, description), |(label, text)| (*label, text.as_str()));
         heading(c, 49, y + 12, if art.is_some() { 390 } else { 248 }, name);
         if art.is_none() {
-            c.label(
-                Rect(290, y + 12, 146, 30),
-                17,
-                PALE,
-                Right,
-                &format!("{} 槽    SP ×{}", next.slots, next.sp),
-            );
+            let lost = (usize::from(next.slots)..usize::from(limit.slots))
+                .filter(|&i| !self.setup.empty(i))
+                .count();
+            if lost > 0 {
+                pill(
+                    c,
+                    Rect(306, y + 14, 132, 24),
+                    &format!("将卸下 {lost} 项狩技"),
+                    RED,
+                    0xd02a100c,
+                    RED,
+                );
+            } else {
+                c.label(
+                    Rect(290, y + 12, 146, 30),
+                    17,
+                    PALE,
+                    Right,
+                    &format!("{} 槽    SP ×{}", next.slots, next.sp),
+                );
+            }
         }
         for (line, text) in Canvas::lines(description, 390, 18)
             .into_iter()
@@ -211,6 +228,8 @@ impl Panels {
             let focus = !left && index == j;
             if focus {
                 active(c, row);
+            } else if (j - first) % 2 == 1 {
+                c.fill(row, ROW_ALT);
             }
             rule(c, 852, y + 71, 390);
             let tint = if focus {

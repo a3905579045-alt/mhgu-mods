@@ -114,13 +114,16 @@ impl Notices {
         let frame = (!self.lines.is_empty()).then(|| {
             let mut c = Canvas::default();
             for (index, line) in self.lines.iter().rev().enumerate() {
-                let y = 467 - index as i32 * 41;
+                let y = 467 - index as i32 * 43;
                 let color = if line.started { MINT } else { GOLD };
-                c.gradient(Rect(957, y, 300, 37), 0xe617150e, 0xab100e0a);
-                c.fill(Rect(957, y, 3, 37), color);
-                marker(&mut c, 977, y + 18, color);
+                let r = Rect(952, y, 306, 38);
+                c.gradient(r, 0xee161510, 0xb8100f0b);
+                c.fill(Rect(952, y, 3, 38), color);
+                c.fill(Rect(955, y, 303, 1), 0x48c5a866);
+                c.fill(Rect(955, y + 37, 303, 1), 0x38887448);
+                marker(&mut c, 974, y + 19, color);
                 c.label(
-                    Rect(990, y, 258, 37),
+                    Rect(988, y, 264, 38),
                     19,
                     if line.started { WHITE } else { PALE },
                     Left,

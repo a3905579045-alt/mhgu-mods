@@ -106,11 +106,11 @@ fn arrows(c: &mut Canvas, Rect(x, y, w, _): Rect, bow: &Bow) {
             continue;
         }
         let top = y + 62 + i as i32 * 85;
-        let tint = if i < usize::from(bow.charges) {
-            WHITE
-        } else {
-            DIM
-        };
+        let unlocked = i < usize::from(bow.charges);
+        if i % 2 == 1 {
+            c.fill(Rect(x - 4, top, w + 8, 77), ROW_ALT);
+        }
+        let tint = if unlocked { WHITE } else { DIM };
         c.label(
             Rect(x, top, 128, 78),
             20,
@@ -119,16 +119,17 @@ fn arrows(c: &mut Canvas, Rect(x, y, w, _): Rect, bow: &Bow) {
             &format!("蓄力 {}", i + 1),
         );
         for j in 0..4 {
-            c.fill(
-                Rect(x + 138 + j * 28, top + 33, 21, 11),
-                if j > i as i32 {
-                    0xff4e4838
-                } else if tint == DIM {
-                    DIM
-                } else {
-                    GOLD
-                },
-            );
+            let pr = Rect(x + 138 + j * 30, top + 32, 23, 13);
+            if j <= i as i32 {
+                c.fill(pr, if unlocked { GOLD_MAX } else { DIM });
+                if unlocked {
+                    c.fill(Rect(pr.0 + 1, pr.1 + 1, pr.2 - 2, 2), 0x70ffffff);
+                }
+                c.border(pr, if unlocked { 0xffb89238 } else { PIP_EDGE }, 1.);
+            } else {
+                c.fill(pr, PIP_EMPTY);
+                c.border(pr, PIP_EDGE, 1.);
+            }
         }
         let Some(name) = shot(id) else {
             continue;
@@ -139,7 +140,7 @@ fn arrows(c: &mut Canvas, Rect(x, y, w, _): Rect, bow: &Bow) {
 }
 
 fn coatings(c: &mut Canvas, Rect(x, y, w, _): Rect, bow: &Bow) {
-    let width = (w - 26) / 2;
+    let width = (w - 22) / 2;
     for (i, (slot, &state)) in bow
         .coatings
         .iter()
@@ -147,21 +148,26 @@ fn coatings(c: &mut Canvas, Rect(x, y, w, _): Rect, bow: &Bow) {
         .filter(|(_, v)| **v != 0)
         .enumerate()
     {
-        let left = x + i as i32 % 2 * (width + 26);
-        let top = y + i as i32 / 2 * 74;
+        let left = x + i as i32 % 2 * (width + 22);
+        let top = y + i as i32 / 2 * 66;
+        let card = Rect(left, top + 4, width, 56);
+        well(c, card);
+        if state == 2 {
+            c.border(card, 0x906ed6bc, 1.1);
+        }
         let color = if state == 2 { MINT } else { WHITE };
         let name = COATINGS[slot];
-        marker(c, left + 9, top + 35, if state == 2 { MINT } else { GOLD });
-        c.label(Rect(left + 28, top, width - 88, 70), 19, color, Left, name);
+        marker(c, left + 18, top + 32, if state == 2 { MINT } else { GOLD });
+        c.label(Rect(left + 36, top + 4, width - 102, 56), 19, color, Left, name);
         if state == 2 {
-            c.label(
-                Rect(left + width - 58, top, 58, 70),
-                17,
-                MINT,
-                Right,
+            pill(
+                c,
+                Rect(left + width - 62, top + 19, 50, 26),
                 "强化",
+                MINT,
+                0xd0182b24,
+                MINT,
             );
         }
-        rule(c, left, top + 70, width);
     }
 }

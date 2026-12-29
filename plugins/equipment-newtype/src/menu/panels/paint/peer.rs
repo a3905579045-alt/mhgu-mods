@@ -96,11 +96,15 @@ impl Panels {
         let mut c = Canvas::default();
         c.fill(Rect(0, 0, 1280, 720), 0xf10b0906);
         divider(&mut c, false);
+        let badge_r = Rect(24, 12, 132, 34);
+        c.gradient(badge_r, 0x80382e18, 0x4014120e);
+        c.border(badge_r, 0x90d9b870, 1.);
+        marker(&mut c, 40, 29, GOLD);
         let title = match member.name() {
             Some(name) => format!("队友装备    {name}"),
             None => format!("队友装备    {}P", member.slot + 1),
         };
-        c.label(Rect(29, 4, 1222, 50), 25, GOLD, Left, &title);
+        c.label(Rect(54, 6, 1200, 48), 23, GOLD, Left, &title);
         panel(&mut c, LEFT_BOX);
         for (i, &part) in SLOTS.iter().enumerate() {
             let Rect(x, top, w, _) = LEFT_BOX;
@@ -109,6 +113,8 @@ impl Panels {
             let selected = i == peer.part && peer.page == 1;
             if selected {
                 active(&mut c, Rect(x + 10, y, w - 20, CELL));
+            } else if i % 2 == 1 {
+                c.fill(Rect(x + 10, y, w - 20, CELL), ROW_ALT);
             }
             let def = item
                 .and_then(|it| catalog.equipment.get(&it.equipment))
@@ -116,18 +122,43 @@ impl Panels {
             self.icons
                 .draw(&mut c, part, def, Rect(x + 24, y + 19, 42, 42), selected);
             let label = match item.and_then(|it| it.armor_level) {
-                Some(n) => format!("{}   Lv.{n}", PARTS[i]),
+                Some(n) => format!("{}  Lv.{n}", PARTS[i]),
                 None => PARTS[i].into(),
             };
-            c.label(Rect(x + 82, y + 7, w - 102, 28), 16, PALE, Left, &label);
+            let hole_list: Vec<(u16, u16)> = item
+                .map(|it| {
+                    it.stats
+                        .iter()
+                        .filter_map(|(st, &n)| match st {
+                            Stat::SocketLevel(id) if n > 0 => Some((*id, n as u16)),
+                            _ => None,
+                        })
+                        .take(3)
+                        .collect()
+                })
+                .unwrap_or_default();
+            let text_w = if hole_list.is_empty() { w - 102 } else { w - 146 };
+            c.label(Rect(x + 80, y + 7, text_w, 28), 16, PALE, Left, &label);
             let name = item.map_or("—", |it| equipment_name(catalog, &it.equipment));
             c.label(
-                Rect(x + 82, y + 35, w - 102, 34),
-                20,
+                Rect(x + 80, y + 35, text_w, 34),
+                19,
                 if selected { LIME } else { WHITE },
                 Left,
                 name,
             );
+            if let Some(it) = item
+                && !hole_list.is_empty()
+            {
+                for (j, &(hole_id, cap)) in hole_list.iter().enumerate() {
+                    let sy = y + j as i32 * 25 + 15;
+                    let r = Rect(x + w - 60, sy - 12, 42, 24);
+                    c.fill(r, 0xd90e0c08);
+                    c.border(r, 0x446c5b3b, 0.8);
+                    let stone = it.sockets.get(&hole_id).and_then(|k| catalog.decorations.get(k));
+                    icons::socket(&mut c, x + w - 39, sy, 30, cap, stone);
+                }
+            }
             rule(&mut c, x + 12, y + CELL, w - 24);
         }
         panel(&mut c, CENTER);
@@ -149,19 +180,24 @@ impl Panels {
             !peer.skills.is_empty(),
             None,
         );
-        c.label(Rect(29, 670, 256, 40), 18, WHITE, Left, "↑↓   装备部位");
-        for (x, key, hint) in [
-            (240, PAGE_KEYS, "切换详情"),
-            (923, X, "随从"),
-            (1100, B, "返回"),
-        ] {
-            draw_key(&mut c, x, 677, key, false);
-            c.label(Rect(x + 41, 670, 140, 40), 18, WHITE, Left, hint);
-        }
+        let mut fx = 26;
+        pill(&mut c, Rect(fx, 677, 36, 27), "↑↓", PALE, 0xf416140f, PALE);
+        c.label(Rect(fx + 42, 673, 84, 34), 17, WHITE, Left, "装备部位");
+        fx += 140;
+        draw_key(&mut c, fx, 677, PAGE_KEYS, false);
+        c.label(Rect(fx + 38, 673, 84, 34), 17, WHITE, Left, "切换详情");
+        fx += 136;
         if peer.skills.len() > 1 {
-            draw_key(&mut c, 488, 677, ZL, false);
-            draw_key(&mut c, 527, 677, ZR, false);
-            c.label(Rect(568, 670, 182, 40), 18, WHITE, Left, "查看技能");
+            draw_key(&mut c, fx, 677, ZL, false);
+            draw_key(&mut c, fx + 36, 677, ZR, false);
+            c.label(Rect(fx + 74, 673, 84, 34), 17, WHITE, Left, "查看技能");
+            fx += 172;
+        }
+        for (key, hint) in [(X, "随从"), (B, "返回")] {
+            draw_key(&mut c, fx, 677, key, false);
+            let w = hint.chars().count() as i32 * 18;
+            c.label(Rect(fx + 38, 673, w, 34), 17, WHITE, Left, hint);
+            fx += w + 54;
         }
         overlay::show(c);
         true

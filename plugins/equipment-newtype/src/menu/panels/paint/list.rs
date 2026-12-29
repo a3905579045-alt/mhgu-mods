@@ -62,6 +62,8 @@ impl Panels {
                 }
             } else if selected && focused {
                 active(c, r);
+            } else if (j - first) % 2 == 1 {
+                c.fill(r, ROW_ALT);
             }
             let offer = production(row, d.catalog);
             let available = offer.is_none_or(&mut ready);

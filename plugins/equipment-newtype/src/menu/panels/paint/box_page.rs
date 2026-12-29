@@ -164,7 +164,7 @@ impl Panels {
             );
         }
 
-        // Right detail card for the selected box item, with comparison against worn slot + sell price.
+        // Right detail card for the selected box item with an integrated bottom status & price strip.
         let right = Rect(845, 74, 411, 570);
         if let Some(id) = rows.get(selected).and_then(|r| r.gear)
             && let Some(item) = save.instances.get(&id)
@@ -174,29 +174,33 @@ impl Panels {
                 .and_then(|s| save.outfit.equipped.get(&s).copied())
                 .filter(|&worn| worn != id)
                 .and_then(|worn| d.panel(worn));
-            self.detail(c, d, id, None, compare, Rect(845, 74, 411, 504));
-            let foot_box = Rect(845, 584, 411, 60);
-            panel(c, foot_box);
+            self.detail(c, d, id, None, compare, right);
+            let strip = Rect(855, 586, 391, 48);
+            c.fill(strip, 0xe8100f0b);
+            c.gradient(Rect(855, 586, 391, 1), 0xb8c5a866, 0x48887448);
             let price = d.catalog.equipment_sell_price(&item.equipment);
             let used = save
                 .loadouts
                 .iter()
                 .filter(|p| p.outfit.equipped.values().any(|&v| v == id))
                 .count();
-            let status = if rows[selected].current {
-                ("正在穿戴".into(), GOLD)
+            let (status_text, fg, bg, bd) = if rows[selected].current {
+                ("正在穿戴".into(), GOLD_MAX, 0xd02b2412, GOLD)
             } else if used > 0 {
-                (format!("组合引用 ×{used}"), MINT)
+                (format!("组合引用 ×{used}"), MINT, 0xd0142a24, 0x906ed6bc)
             } else {
-                ("未装备".into(), PALE)
+                ("未装备".into(), PALE, WELL, WELL_BORDER)
             };
-            c.label(Rect(866, 594, 180, 40), 17, status.1, Left, &status.0);
+            pill(c, Rect(866, 597, 122, 26), &status_text, fg, bg, bd);
+            let price_text = format!("卖价  {price} z");
+            let price_w = (price_text.chars().count() as i32 * 11).clamp(112, 180);
+            zenny_coin(c, 1234 - price_w - 14, 610, 8);
             c.label(
-                Rect(1050, 594, 184, 40),
+                Rect(1234 - price_w, 590, price_w, 40),
                 18,
                 if rows[selected].current { DIM } else { GOLD },
                 Right,
-                &format!("卖价  {price} z"),
+                &price_text,
             );
         } else {
             panel(c, right);
@@ -225,16 +229,38 @@ impl Panels {
             if selected {
                 active(c, r);
             }
+            let is_sell = matches!(row.intent, Intent::Commit(Command::SellEquipment(_)));
+            let is_equip = matches!(row.intent, Intent::Commit(Command::Equip(_)));
             let color = if row.disabled {
                 DIM
             } else if selected {
                 LIME
+            } else if is_sell {
+                RED
+            } else if is_equip {
+                MINT
             } else {
                 WHITE
             };
             let gap = if row.badge.is_empty() { 0 } else { 96 };
+            marker(
+                c,
+                x + 24,
+                yy + h / 2,
+                if row.disabled {
+                    DIM
+                } else if selected {
+                    LIME
+                } else if is_sell {
+                    RED
+                } else if is_equip {
+                    MINT
+                } else {
+                    GOLD
+                },
+            );
             c.label(
-                Rect(x + 24, yy, w - 48 - gap, h - 1),
+                Rect(x + 38, yy, w - 62 - gap, h - 1),
                 19,
                 color,
                 Left,

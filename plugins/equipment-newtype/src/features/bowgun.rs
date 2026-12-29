@@ -333,6 +333,9 @@ pub(super) fn page(c: &mut Canvas, r: Rect, gun: &Bowgun, page: usize, counter: 
             .enumerate()
         {
             let top = y + 43 + 53 * j as i32;
+            if j % 2 == 1 {
+                c.fill(Rect(x - 4, top, width + 8, 51), ROW_ALT);
+            }
             if let Some(carry) = carry {
                 c.label(
                     Rect(mag + 79, top, 80, 52),
@@ -369,13 +372,18 @@ pub(super) fn page(c: &mut Canvas, r: Rect, gun: &Bowgun, page: usize, counter: 
                 &format!("{capacity}发"),
             );
             let shot = shot_count(gun.heavy, burst);
-            c.label(
-                Rect(last, top, 79, 52),
-                20,
-                if burst == 0 { DIM } else { MINT },
-                Right,
-                &shot,
-            );
+            if burst != 0 {
+                pill(
+                    c,
+                    Rect(last + 14, top + 12, 65, 28),
+                    &shot,
+                    MINT,
+                    0xd0182b24,
+                    0x906ed6bc,
+                );
+            } else {
+                c.label(Rect(last, top, 79, 52), 20, DIM, Right, &shot);
+            }
             rule(c, x, top + 52, width);
         }
     }

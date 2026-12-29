@@ -88,13 +88,29 @@ impl Icons {
         icon: Option<host::EquipmentIcon>,
         empty: bool,
     ) {
-        c.fill(rect, 0xf2151410);
+        let Rect(x, y, w, h) = rect;
+        c.fill(rect, 0xf211100c);
+        if w > 6 && h > 6 {
+            c.fill(Rect(x + 1, y + 1, w - 2, 1), 0x26ffffff);
+            c.fill(Rect(x + 1, y + h - 2, w - 2, 1), 0x50000000);
+        }
+        let Some(icon) = icon else {
+            c.border(
+                rect,
+                if focus { 0xfff3ff89 } else { 0xff8a7f67 },
+                if focus { 2. } else { 1. },
+            );
+            return;
+        };
+        if !empty && w > 8 && h > 8 {
+            let accent = (icon.tint & 0x00ff_ffff) | 0x9000_0000;
+            c.fill(Rect(x + 2, y + h - 3, w - 4, 2), accent);
+        }
         c.border(
             rect,
-            if focus { 0xfff3ff89 } else { 0xff9a9078 },
+            if focus { 0xfff3ff89 } else { 0xff92856a },
             if focus { 2. } else { 1. },
         );
-        let Some(icon) = icon else { return };
         let Cache { sheet, sprites } = &mut *self.0.borrow_mut();
         let sprite = sprites.entry(icon.slot).or_insert_with(|| {
             let path = CStr::from_bytes_until_nul(&icon.texture).ok()?;

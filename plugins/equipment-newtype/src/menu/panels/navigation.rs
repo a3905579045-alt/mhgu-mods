@@ -49,6 +49,7 @@ impl Panels {
         self.socket = 0;
         self.socket_item = None;
         self.socket_part = index;
+        self.jewel_filter = 0;
         self.box_filter = 0;
         self.box_item = None;
         self.armor_set_tryon = false;
@@ -81,7 +82,22 @@ impl Panels {
         }
         let candidate = self.current.candidate.take();
         if view == Slots {
-            self.socket_part = self.parent(Equipment);
+            self.socket_part = if self.view() == BoxMenu {
+                self.box_item
+                    .and_then(|id| {
+                        session.saved().and_then(|save| {
+                            SLOTS
+                                .iter()
+                                .position(|slot| save.outfit.equipped.get(slot) == Some(&id))
+                        })
+                    })
+                    .unwrap_or_else(|| self.parent(Equipment))
+            } else {
+                self.parent(Equipment)
+            };
+        }
+        if view == Jewels {
+            self.jewel_filter = 0;
         }
         self.parents.push(self.current);
         self.current = Cursor {
@@ -178,7 +194,7 @@ impl Panels {
         } else if key == B
             || key == LEFT
                 && (matches!(self.view(), Actions | Slots)
-                    || matches!(self.view(), Fitting | ArmorSets | PickStyle | Arts(_))
+                    || matches!(self.view(), Fitting | ArmorSets | PickStyle | Arts(_) | Jewels)
                         && self.rows.len() <= PAGE)
         {
             if self.parents.is_empty() {
@@ -221,6 +237,54 @@ impl Panels {
             self.current.sort = (key - STOCK_FILTER_BASE) as u8;
             self.current.index = 0;
             self.populate(session, catalog, false)?;
+        } else if self.view() == Replace
+            && (REPLACE_SORT_BASE..REPLACE_SORT_BASE + self.sort_modes().len() as u32)
+                .contains(&key)
+        {
+            self.current.on_right = false;
+            self.current.sort = (key - REPLACE_SORT_BASE) as u8;
+            self.current.index = 0;
+            self.populate(session, catalog, false)?;
+        } else if self.view() == Jewels
+            && (JEWEL_FILTER_BASE..JEWEL_FILTER_BASE + 5).contains(&key)
+        {
+            self.current.on_right = false;
+            self.jewel_filter = (key - JEWEL_FILTER_BASE) as u8;
+            self.current.index = 0;
+            self.populate(session, catalog, false)?;
+        } else if self.view() == Equipment
+            && (DIRECT_SOCKET_BASE..DIRECT_SOCKET_BASE + 0x100).contains(&key)
+        {
+            let code = (key - DIRECT_SOCKET_BASE) as usize;
+            let part = (code >> 4).min(SLOTS.len() - 1);
+            let hole = (code & 0xf) as u16;
+            if let Some(&id) = session
+                .saved()
+                .and_then(|s| s.outfit.equipped.get(&SLOTS[part]))
+            {
+                self.current.on_right = false;
+                self.current.index = part;
+                self.socket_part = part;
+                self.push(Slots, session, catalog)?;
+                if let Some(pos) = self.rows.iter().position(|r| {
+                    r.gear == Some(id) && matches!(r.intent, Intent::Hole(h) if h == hole)
+                }) {
+                    self.current.index = pos;
+                    self.sync_socket_part(session);
+                    self.refresh(session, catalog);
+                    return self.confirm(session, catalog);
+                }
+            }
+        } else if self.view() == Sale && (SALE_STEP_BASE..SALE_STEP_BASE + 4).contains(&key) {
+            let limit = self.sale_info(session)?.1;
+            let delta: i32 = match key - SALE_STEP_BASE {
+                0 => -10,
+                1 => -1,
+                2 => 1,
+                _ => 10,
+            };
+            self.quantity = self.quantity.saturating_add_signed(delta).clamp(1, limit);
+            self.populate(session, catalog, false)?;
         } else if matches!(key, ZL | ZR) && self.pane_labels().is_some() {
             self.focus_side(key == ZR, session, catalog)?;
         } else if self.view() == Status && matches!(key, LEFT | RIGHT) {
@@ -240,7 +304,7 @@ impl Panels {
             }
         } else if self.current.on_right {
             self.inspect_skill(key, step);
-        } else if key == A || key == RIGHT && matches!(self.view(), Armor | Style) {
+        } else if key == A || key == RIGHT && matches!(self.view(), Armor | Style | Slots) {
             return self.confirm(session, catalog);
         } else {
             match (self.view(), key) {
@@ -375,6 +439,19 @@ impl Panels {
                 (Status, UP | DOWN) => self.move_part(step),
                 (Sets, Y) => self.push(Record, session, catalog)?,
                 (Record, Y) => self.rename = true,
+                (Armor, Y) if self.current.index < 5 => {
+                    let slot = SLOTS[self.current.index + 1];
+                    if self.draft.contains_key(&slot) {
+                        self.current.candidate = None;
+                        self.draft.remove(&slot);
+                        self.draft_preset = None;
+                        self.preview = Some(session.preview(
+                            Command::ArmorAppearances(self.draft.clone()),
+                            &self.game,
+                        )?);
+                        return self.commit(session, catalog);
+                    }
+                }
                 (Armor, X) if !self.draft.is_empty() => {
                     self.current.candidate = None;
                     self.draft.clear();
@@ -399,6 +476,18 @@ impl Panels {
                         self.current.index = i;
                         self.refresh(session, catalog);
                         return self.confirm(session, catalog);
+                    } else if self.socket_cap > 1 {
+                        let cap = self.socket_cap as u8;
+                        let next = if self.jewel_filter == 0 {
+                            cap
+                        } else if self.jewel_filter > 1 {
+                            self.jewel_filter - 1
+                        } else {
+                            0
+                        };
+                        self.jewel_filter = next;
+                        self.current.index = 0;
+                        self.populate(session, catalog, false)?;
                     }
                 }
                 (Sale, X | LEFT | RIGHT | UP | DOWN) => {

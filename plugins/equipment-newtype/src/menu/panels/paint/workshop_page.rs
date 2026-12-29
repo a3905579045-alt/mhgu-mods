@@ -2,9 +2,133 @@ use super::*;
 use equipment_newtype_core::{content::Product, view::Row};
 
 impl Panels {
-    fn weapon_categories_grid(&self, c: &mut Canvas, r: Rect, title: &str) {
+    fn forge_home(&self, c: &mut Canvas, d: &Data, r: Rect, title: &str) {
+        let Rect(x, y, w, h) = r;
+        panel(c, r);
+        header(c, r, title, "");
+        let line = 66;
+        for (i, row) in self.rows.iter().enumerate() {
+            let ry = y + 56 + i as i32 * line;
+            let row_r = Rect(x + 12, ry, w - 24, line - 1);
+            c.hits.add(row_r, Target::Row(i));
+            let selected = i == self.current.index;
+            if selected {
+                active(c, row_r);
+            } else if i % 2 == 1 {
+                c.fill(row_r, ROW_ALT);
+            }
+            let icon_r = Rect(x + 24, ry + (line - 38) / 2, 38, 38);
+            match &row.intent {
+                Intent::Go(Categories(Section::Weapons)) => self.icons.category(
+                    c,
+                    Category::Weapon {
+                        registered: false,
+                        kind: 7,
+                    },
+                    icon_r,
+                    selected,
+                ),
+                Intent::Go(ForgeArmor) => {
+                    self.icons
+                        .category(c, Category::Part(Slot::Head), icon_r, selected)
+                }
+                Intent::Go(Tree(Category::Part(Slot::Charm)) | Craft(Category::Part(Slot::Charm))) => {
+                    self.icons
+                        .category(c, Category::Part(Slot::Charm), icon_r, selected)
+                }
+                Intent::Go(Categories(Section::Owned(Operation::UpgradeArmor))) => {
+                    self.icons
+                        .category(c, Category::Part(Slot::Chest), icon_r, selected)
+                }
+                Intent::Go(Categories(Section::Owned(Operation::Augment))) => {
+                    well(c, icon_r);
+                    if selected {
+                        c.border(icon_r, LIME, 1.8);
+                    }
+                    icons::forge_hammer(c, icon_r.0 + 7, icon_r.1 + 7, 24, true);
+                }
+                Intent::Go(Categories(Section::Jewels) | MakeJewels(_) | Stock) => {
+                    well(c, icon_r);
+                    if selected {
+                        c.border(icon_r, LIME, 1.8);
+                    }
+                    marker(c, icon_r.0 + 19, icon_r.1 + 19, MINT);
+                }
+                Intent::Go(Box) => {
+                    well(c, icon_r);
+                    if selected {
+                        c.border(icon_r, LIME, 1.8);
+                    }
+                    zenny_coin(c, icon_r.0 + 19, icon_r.1 + 19, 11);
+                }
+                _ => {
+                    marker(c, x + 42, ry + line / 2, if selected { LIME } else { GOLD });
+                }
+            }
+            c.label(
+                Rect(x + 74, ry, w - 104, line - 1),
+                20,
+                if selected { LIME } else { WHITE },
+                Left,
+                &row.label,
+            );
+            rule(c, x + 12, ry + line - 1, w - 24);
+        }
+        // MHW Smithy Guide Card at the bottom of the menu panel.
+        let card_y = y + 56 + self.rows.len() as i32 * line + 10;
+        let card_h = (y + h - card_y - 12).max(0);
+        if card_h >= 66 {
+            let card = Rect(x + 12, card_y, w - 24, card_h);
+            well(c, card);
+            let tip = match self.selected().map(|r| &r.intent) {
+                Some(Intent::Go(Categories(Section::Weapons))) => {
+                    "按武器分类浏览派生树，直接生产或沿路线派生武器，按 Y 跳至可制节点。"
+                }
+                Some(Intent::Go(ForgeArmor)) => {
+                    "按系列分组浏览 G 位防具，左右选部位，按 Y 切换整套试穿。"
+                }
+                Some(Intent::Go(Tree(Category::Part(Slot::Charm)) | Craft(Category::Part(Slot::Charm)))) => {
+                    "生产单技能与双技能护石，支持沿护石树派生升级。"
+                }
+                Some(Intent::Go(Categories(Section::Owned(Operation::UpgradeArmor)))) => {
+                    "强化已持有防具提升防御力，保留孔位、装饰品与穿戴状态。"
+                }
+                Some(Intent::Go(Categories(Section::Owned(Operation::Augment)))) => {
+                    "改装轻重弩枪口与瞄准镜、更换猎虫或调整扩展武器专属客制。"
+                }
+                Some(Intent::Go(Categories(Section::Jewels) | MakeJewels(_))) => {
+                    "按用途分类制作单技能与复合装饰品，右侧实时显示空闲与已镶数量。"
+                }
+                Some(Intent::Go(Box)) => "在装备箱中浏览并出售未穿戴装备，自动退还已镶装饰品。",
+                Some(Intent::Go(Stock)) => "管理空闲装饰品库存并批量出售换取金钱。",
+                _ => "选择一项工房服务开始操作。",
+            };
+            let owned_gear = d.save().map_or(0, |s| s.instances.len());
+            let owned_jewels: u32 = d
+                .save()
+                .map_or(0, |s| s.decorations.values().copied().sum());
+            c.label(
+                Rect(card.0 + 12, card.1 + 6, card.2 - 24, 22),
+                15,
+                GOLD,
+                Left,
+                &format!("持有装备 {owned_gear} 件  ·  空闲珠 {owned_jewels} 颗"),
+            );
+            let mut ty = card.1 + 30;
+            for line in Canvas::lines(tip, card.2 - 24, 15).into_iter().take(3) {
+                if ty + 19 > card.1 + card.3 - 4 {
+                    break;
+                }
+                c.label(Rect(card.0 + 12, ty, card.2 - 24, 19), 15, PALE, Left, line);
+                ty += 19;
+            }
+        }
+    }
+
+    fn weapon_categories_grid(&self, c: &mut Canvas, d: &Data, r: Rect, title: &str) {
         let Rect(x, y, w, h) = r;
         let focused = !self.current.on_right;
+        let worn_cat = d.worn(Slot::Weapon).map(Category::of);
         panel(c, r);
         header(c, r, title, &format!("{} 类", self.rows.len()));
         if self.rows.is_empty() {
@@ -34,14 +158,19 @@ impl Panels {
             } else {
                 well(c, cell);
             }
+            let mut is_worn = false;
             if let Intent::Go(Craft(category) | Workshop(category, _) | Tree(category)) = row.intent
             {
+                is_worn = worn_cat == Some(category);
                 self.icons.category(
                     c,
                     category,
                     Rect(cx + 8, cy + (cell_h - 4 - 32) / 2, 32, 32),
                     selected && focused,
                 );
+            }
+            if is_worn {
+                c.fill(Rect(cx + cell_w - 3, cy + 4, 2, cell_h - 12), MINT);
             }
             let color = if selected {
                 if focused { LIME } else { GOLD }
@@ -84,8 +213,11 @@ impl Panels {
             _ => "装备",
         };
         let l = Rect(24, 74, 430, 570);
-        if self.view() == Categories(Section::Weapons) {
-            self.weapon_categories_grid(c, l, title);
+        if self.view() == Forge {
+            self.forge_home(c, d, l, title);
+            return;
+        } else if self.view() == Categories(Section::Weapons) {
+            self.weapon_categories_grid(c, d, l, title);
         } else {
             self.list(c, d, l, title, List::Main);
         }
@@ -143,9 +275,12 @@ impl Panels {
             && let Some(gem) = d.jewel(jewel)
         {
             header(c, right, &name, &format!("{} 级孔", gem.level));
-            icons::loose_jewel(c, x + 36, y + 30, 78, gem, self.problem.is_none());
-            decorations::effects(c, Rect(x + 88, y, w - 92, 60), d.catalog, gem, &[]);
-            y += 66;
+            let pedestal = Rect(x, y - 2, 72, 64);
+            well(c, pedestal);
+            c.border(pedestal, 0x90a88f5a, 1.);
+            icons::loose_jewel(c, x + 36, y + 30, 74, gem, self.problem.is_none());
+            decorations::effects(c, Rect(x + 84, y, w - 88, 60), d.catalog, gem, &[]);
+            y += 68;
             // MHW-style owned stock + currently mounted breakdown!
             let idle = d
                 .save()

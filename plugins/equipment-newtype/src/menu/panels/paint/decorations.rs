@@ -191,9 +191,12 @@ impl Panels {
         let right = Rect(845, 74, 411, 570);
         panel(c, right);
         header(c, right, "装饰品详情", &format!("{} 级孔", j.level));
-        icons::loose_jewel(c, 906, 174, 92, j, true);
+        let pedestal = Rect(868, 136, 80, 76);
+        well(c, pedestal);
+        c.border(pedestal, 0x90a88f5a, 1.);
+        icons::loose_jewel(c, 908, 174, 88, j, true);
         c.label(
-            Rect(970, 144, 266, 62),
+            Rect(962, 144, 274, 62),
             24,
             WHITE,
             Left,
@@ -242,42 +245,42 @@ impl Panels {
             }
         }
         if selling {
-            let r = Rect(516, 210, 318, 286);
+            c.fill(Rect(0, 60, 1280, 602), 0x86070604);
+            let r = Rect(504, 198, 342, 316);
             panel(c, r);
             header(c, r, "出售装饰品", &format!("{} z/颗", j.sell_price));
-            key_target(c, Rect(532, 280, 286, 60), PAGE_KEYS);
-            active(c, Rect(532, 280, 286, 60));
+            let qty_r = Rect(522, 266, 306, 56);
+            key_target(c, qty_r, PAGE_KEYS);
+            active(c, qty_r);
             c.label(
-                Rect(534, 280, 282, 60),
+                qty_r,
                 24,
                 LIME,
                 Center,
                 &format!("<   {} / {count}   >", self.quantity),
             );
+            // Clickable MHW quick-step quantity buttons.
+            for (i, label) in ["-10", "-1", "+1", "+10"].into_iter().enumerate() {
+                let br = Rect(522 + i as i32 * 78, 330, 72, 28);
+                c.hits.add(br, Target::Button(SALE_STEP_BASE + i as u32));
+                pill(c, br, label, PALE, WELL, WELL_BORDER);
+            }
             c.label(
-                Rect(534, 345, 282, 24),
-                15,
-                PALE,
+                Rect(522, 362, 306, 22),
+                14,
+                DIM,
                 Center,
                 "←→ ±1 颗    ↑↓ ±10 颗",
             );
             if let Some(p) = &self.preview {
-                field(
-                    c,
-                    Rect(534, 380, 282, 42),
-                    "合计收入",
-                    &format!("+{} z", p.proceeds()),
-                    GOLD,
-                );
-                field(
-                    c,
-                    Rect(534, 424, 282, 42),
-                    "售后余额",
-                    &format!("{} z", host::balance().saturating_add(p.proceeds())),
-                    MINT,
-                );
+                let proceeds = format!("+{} z", p.proceeds());
+                let after = format!("{} z", host::balance().saturating_add(p.proceeds()));
+                let pw = (proceeds.chars().count() as i32 * 11).clamp(52, 118);
+                field(c, Rect(524, 392, 302, 42), "合计收入", &proceeds, GOLD);
+                zenny_coin(c, 826 - pw - 14, 413, 8);
+                field(c, Rect(524, 438, 302, 42), "售后余额", &after, MINT);
             } else if let Some(reason) = &self.problem {
-                c.label(Rect(534, 390, 282, 46), 17, RED, Center, reason);
+                c.label(Rect(524, 404, 302, 46), 17, RED, Center, reason);
             }
         }
     }
