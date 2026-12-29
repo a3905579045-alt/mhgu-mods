@@ -1,0 +1,87 @@
+groups:
+  ore_gl: {name: 矿石派生, order: 10}
+
+equipment:
+  iron_gl:
+    group: ore_gl
+    slot: weapon
+    name: 铁制铳枪
+    model: {kind: 16, row: 1}
+    stats: {attack: 120, affinity: 0, sockets: {1: 1}}
+    features:
+      "native:special": {}
+      "melee:sharpness": {curve: 12, level: 4}
+      "gunlance:shelling": {type: 0, level: 2}
+
+  steel_gl:
+    group: ore_gl
+    slot: weapon
+    name: 钢制铳枪
+    model: {kind: 16, row: 2}
+    stats: {attack: 180, affinity: 10, sockets: {1: 1}}
+    features:
+      "native:special": {}
+      "melee:sharpness": {curve: 18, level: 8}
+      "gunlance:shelling": {type: 1, level: 3}
+
+recipes:
+  derive_iron_gl_steel_gl:
+    cost: {money: 180, materials: {318: 1}}
+    product: {kind: derive, from: iron_gl, into: steel_gl}
+
+  make_iron_gl:
+    cost: {money: 180, materials: {318: 1}}
+    product: {kind: craft, equipment: iron_gl}
+
+  make_steel_gl:
+    cost: {money: 360, materials: {318: 2}}
+    product: {kind: craft, equipment: steel_gl}
+
+  shell_type_1:
+    name: 扩散型炮击
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "gunlance:shelling"}
+      group: shell_type
+      modifiers:
+        - stat: {feature: "gunlance:shelling", path: [type]}
+          operations: [{op: Override, value: 1}]
+
+  shell_type_2:
+    name: 放射型炮击
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "gunlance:shelling"}
+      group: shell_type
+      modifiers:
+        - stat: {feature: "gunlance:shelling", path: [type]}
+          operations: [{op: Override, value: 2}]
+
+  shell_type_remove:
+    name: 炮击类型
+    product:
+      kind: augment
+      equipment: {feature: "gunlance:shelling"}
+      group: shell_type
+      modifiers: []
+
+  shell_level_5:
+    name: 炮击等级 5
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "gunlance:shelling"}
+      group: shell_level
+      modifiers:
+        - stat: {feature: "gunlance:shelling", path: [level]}
+          operations: [{op: Override, value: 5}]
+
+  shell_level_remove:
+    name: 炮击等级
+    product:
+      kind: augment
+      equipment: {feature: "gunlance:shelling"}
+      group: shell_level
+      modifiers: []

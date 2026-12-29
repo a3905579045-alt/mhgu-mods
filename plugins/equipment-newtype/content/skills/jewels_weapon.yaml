@@ -1,0 +1,277 @@
+decorations:
+  focus:
+    name: 缩短珠
+    level: 2
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 120
+    stats: {skills: {focus: 1}}
+
+  power_prolonger:
+    name: 昂扬珠
+    level: 2
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 120
+    stats: {skills: {power_prolonger: 1}}
+
+  handicraft:
+    name: 匠珠
+    level: 3
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 120
+    stats: {skills: {handicraft: 1}}
+
+  speed_sharpening:
+    name: 研磨珠
+    level: 1
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 20
+    stats: {skills: {speed_sharpening: 1}}
+
+  protective_polish:
+    name: 刚刃珠
+    level: 2
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 240
+    stats: {skills: {protective_polish: 1}}
+
+  minds_eye:
+    name: 心眼珠
+    level: 2
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 240
+    stats: {skills: {minds_eye: 1}}
+
+  horn_maestro:
+    name: 鼓笛珠
+    level: 1
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 20
+    stats: {skills: {horn_maestro: 1}}
+
+  capacity_boost:
+    name: 增弹珠
+    level: 2
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 120
+    stats: {skills: {capacity_boost: 1}}
+
+  artillery:
+    name: 炮术珠
+    level: 1
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 60
+    stats: {skills: {artillery: 1}}
+
+  ammo_up:
+    name: 解放珠
+    level: 3
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 240
+    stats: {skills: {ammo_up: 1}}
+
+  normal_shots:
+    name: 强弹珠
+    level: 3
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 240
+    stats: {skills: {normal_shots: 1}}
+
+  piercing_shots:
+    name: 贯通珠
+    level: 3
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 240
+    stats: {skills: {piercing_shots: 1}}
+
+  spread_shots:
+    name: 散弹珠
+    level: 3
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 240
+    stats: {skills: {spread_shots: 1}}
+
+  special_ammo_boost:
+    name: 特射珠
+    level: 1
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 120
+    stats: {skills: {special_ammo_boost: 1}}
+
+  bow_charge_plus:
+    name: 强弓珠
+    level: 2
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 240
+    stats: {skills: {bow_charge_plus: 1}}
+
+  poison_coating:
+    name: 毒瓶珠
+    level: 3
+    category: 武器与弹药
+    color: [194, 134, 241]
+    sell_price: 60
+    stats: {skills: {poison_coating: 1}}
+
+  paralysis_coating:
+    name: 痹瓶珠
+    level: 3
+    category: 武器与弹药
+    color: [252, 220, 130]
+    sell_price: 60
+    stats: {skills: {paralysis_coating: 1}}
+
+  sleep_coating:
+    name: 眠瓶珠
+    level: 3
+    category: 武器与弹药
+    color: [126, 223, 214]
+    sell_price: 60
+    stats: {skills: {sleep_coating: 1}}
+
+  blast_coating:
+    name: 爆瓶珠
+    level: 3
+    category: 武器与弹药
+    color: [248, 148, 100]
+    sell_price: 120
+    stats: {skills: {blast_coating: 1}}
+
+  heavy_artillery:
+    name: 炮手珠
+    level: 1
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 60
+    stats: {skills: {heavy_artillery: 1}}
+
+  handicraft_2:
+    name: 匠珠Ⅱ
+    level: 4
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 960
+    stats: {skills: {handicraft: 2}}
+
+  horn_maestro_2:
+    name: 鼓笛珠Ⅱ
+    level: 4
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 480
+    stats: {skills: {horn_maestro: 2}}
+
+  artillery_2:
+    name: 炮术珠Ⅱ
+    level: 4
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 960
+    stats: {skills: {artillery: 2}}
+
+  special_ammo_boost_2:
+    name: 特射珠Ⅱ
+    level: 4
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 480
+    stats: {skills: {special_ammo_boost: 2}}
+
+  heavy_artillery_2:
+    name: 炮手珠Ⅱ
+    level: 4
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 480
+    stats: {skills: {heavy_artillery: 2}}
+
+recipes:
+  make_focus:
+    cost: {money: 600, materials: {341: 1, 1376: 2}}
+    product: {kind: decorate, jewel: focus}
+  make_power_prolonger:
+    cost: {money: 600, materials: {341: 1, 1253: 1, 33: 2}}
+    product: {kind: decorate, jewel: power_prolonger}
+  make_handicraft:
+    cost: {money: 600, materials: {341: 1, 1352: 2}}
+    product: {kind: decorate, jewel: handicraft}
+  make_speed_sharpening:
+    cost: {money: 100, materials: {339: 1, 576: 2, 320: 2}}
+    product: {kind: decorate, jewel: speed_sharpening}
+  make_protective_polish:
+    cost: {money: 1200, materials: {342: 1, 1352: 2, 56: 5}}
+    product: {kind: decorate, jewel: protective_polish}
+  make_minds_eye:
+    cost: {money: 1200, materials: {342: 1, 737: 1, 1415: 1}}
+    product: {kind: decorate, jewel: minds_eye}
+  make_horn_maestro:
+    cost: {money: 100, materials: {339: 1, 450: 2, 265: 1}}
+    product: {kind: decorate, jewel: horn_maestro}
+  make_capacity_boost:
+    cost: {money: 600, materials: {341: 1, 1051: 2, 335: 1}}
+    product: {kind: decorate, jewel: capacity_boost}
+  make_artillery:
+    cost: {money: 300, materials: {340: 1, 368: 2, 460: 2}}
+    product: {kind: decorate, jewel: artillery}
+  make_ammo_up:
+    cost: {money: 1200, materials: {342: 1, 1517: 1, 335: 2}}
+    product: {kind: decorate, jewel: ammo_up}
+  make_normal_shots:
+    cost: {money: 1200, materials: {342: 1, 1470: 3, 415: 2}}
+    product: {kind: decorate, jewel: normal_shots}
+  make_piercing_shots:
+    cost: {money: 1200, materials: {342: 1, 881: 1, 396: 2}}
+    product: {kind: decorate, jewel: piercing_shots}
+  make_spread_shots:
+    cost: {money: 1200, materials: {342: 1, 1324: 1, 334: 2}}
+    product: {kind: decorate, jewel: spread_shots}
+  make_special_ammo_boost:
+    cost: {money: 600, materials: {341: 1, 1130: 2}}
+    product: {kind: decorate, jewel: special_ammo_boost}
+  make_bow_charge_plus:
+    cost: {money: 1200, materials: {342: 1, 1410: 1, 880: 2, 324: 1}}
+    product: {kind: decorate, jewel: bow_charge_plus}
+  make_poison_coating:
+    cost: {money: 300, materials: {340: 1, 451: 1, 207: 5}}
+    product: {kind: decorate, jewel: poison_coating}
+  make_paralysis_coating:
+    cost: {money: 300, materials: {340: 1, 454: 1, 207: 5}}
+    product: {kind: decorate, jewel: paralysis_coating}
+  make_sleep_coating:
+    cost: {money: 300, materials: {340: 1, 457: 1, 207: 5}}
+    product: {kind: decorate, jewel: sleep_coating}
+  make_blast_coating:
+    cost: {money: 600, materials: {341: 1, 1080: 1, 207: 5}}
+    product: {kind: decorate, jewel: blast_coating}
+  make_heavy_artillery:
+    cost: {money: 300, materials: {340: 1, 87: 2, 35: 3}}
+    product: {kind: decorate, jewel: heavy_artillery}
+  make_handicraft_2:
+    cost: {money: 4800, materials: {344: 1, 1353: 2, 1513: 1, 327: 2}}
+    product: {kind: decorate, jewel: handicraft_2}
+  make_horn_maestro_2:
+    cost: {money: 2400, materials: {343: 1, 954: 1, 265: 2}}
+    product: {kind: decorate, jewel: horn_maestro_2}
+  make_artillery_2:
+    cost: {money: 4800, materials: {344: 1, 1054: 1, 462: 2, 368: 3}}
+    product: {kind: decorate, jewel: artillery_2}
+  make_special_ammo_boost_2:
+    cost: {money: 2400, materials: {343: 1, 1132: 2, 338: 1}}
+    product: {kind: decorate, jewel: special_ammo_boost_2}
+  make_heavy_artillery_2:
+    cost: {money: 2400, materials: {343: 1, 1056: 1, 90: 2}}
+    product: {kind: decorate, jewel: heavy_artillery_2}

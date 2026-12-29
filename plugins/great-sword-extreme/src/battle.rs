@@ -18,6 +18,7 @@ use mhgu_sdk::hunter::party::{self, HunterStates};
 use mhgu_sdk::weapon::controller::ExitReason;
 use mhgu_sdk::{
     combat::melee,
+    equipment_session::weapon_modifiers,
     motion::MotionFrame,
     weapon::style::{
         ActionRequest, Input, NATIVE_ACTION, PASS,
@@ -414,7 +415,7 @@ impl Battle {
                 self.charge_interval = match action::ChargeSkill::equipped(p) {
                     action::ChargeSkill::Focus => 16.,
                     action::ChargeSkill::Slow => 24.,
-                    action::ChargeSkill::Normal => 20.,
+                    action::ChargeSkill::Normal => weapon_modifiers(p).charge_time(20.),
                 };
             }
             self.poise = 0.;
@@ -1000,7 +1001,7 @@ impl Battle {
             let (group, act) = current;
             let jump_slash =
                 group == action::GROUP && matches!(act, SHEATHED_JUMP_SLASH | DRAWN_JUMP_SLASH);
-            // With the stick held, GU's drawn climb exits directly to walk 2:30.
+            let drawn = action::weapon_drawn(p);
             let ground_movement = movement::ground_idle(current);
             if current != (1, 6) && !input.command(3) && self.cursor.pending_action() != Some(74) {
                 motion::clear_roll(p);
@@ -1021,7 +1022,7 @@ impl Battle {
             self.chord_x_held = input.weapon_command(5) && (uppercut_input || self.chord_x_held);
             if self.guard != 3 {
                 self.aura_time = 0.;
-            } else if native!(0x2a2444, p) == 0 {
+            } else if !drawn {
                 // FZ 8115B4D0 primes the next pulse while the sword is sheathed.
                 self.aura_time = RADIANCE_READY_INTERVAL;
             } else {
@@ -1047,7 +1048,6 @@ impl Battle {
             // Preserve a pending run through the native jump slash and its landing window.
             if !jump_slash {
                 self.jump_finisher = None;
-                let drawn = native!(0x2a2444, p) != 0;
                 self.sprint
                     .on_native(p, current, ground_movement, drawn, was_sprinting);
                 // A normal roll off a ledge can buffer a fresh run on landing.
@@ -1101,10 +1101,7 @@ impl Battle {
                     }
                     // Both the native command table and the style can select
                     // 32:0. Align once before GU 2C5054 opens the guard.
-                    if act == 0
-                        && movement::ground_idle(action::previous(p))
-                        && action::weapon_drawn(p)
-                    {
+                    if act == 0 && movement::ground_idle(action::previous(p)) && drawn {
                         movement::set_facing(p, mhfz_sdk::weapon::ground_facing(p));
                     }
                 }
@@ -1164,26 +1161,22 @@ impl Battle {
                 return false;
             }
             if group == 64
-                && let Some(state) = mhfz_sdk::combat::knockback_recovery(
-                    p,
-                    current,
-                    native!(0x2a2444, p) != 0,
-                    input,
-                    [63, 62],
-                )
+                && let Some(state) =
+                    mhfz_sdk::combat::knockback_recovery(p, current, drawn, input, [63, 62])
             {
                 return self.begin(p, state);
+            }
+            // GU can return to idle or walk before replacing the previous clip.
+            let accepts_ground_input = ground_movement
+                || (phase != 0
+                    && matches!(group, 1 | 2)
+                    && matches!(native!(0x53a058, p), 5001 | 5004));
+            if !drawn || !accepts_ground_input {
+                return false;
             }
             let has_stamina = read::<f32>(p, 5088) > 0.;
             let terrain_dash_ready =
                 ground_movement && self.sprint.ready(native!(0x27e608, p, 0) > 0, has_stamina);
-            let accepts_ground_input = terrain_dash_ready
-                || (phase != 0
-                    && matches!(group, 1 | 2)
-                    && matches!(native!(0x53a058, p), 5001 | 5004));
-            if !accepts_ground_input {
-                return false;
-            }
             self.sprint.set_resume(false);
             if action::activate_hunter_art(p) {
                 return true;
@@ -1257,7 +1250,7 @@ pub(super) unsafe extern "C" fn request(p: u32, raw: *const ActionRequest) -> u3
         if !request.draw_route && matches!(request.slot, SHEATHED_JUMP_SLASH | DRAWN_JUMP_SLASH) {
             return NATIVE_ACTION;
         }
-        if native!(0x2a2444, p) != 0 {
+        if action::weapon_drawn(p) {
             return PASS;
         }
         let commands = read::<u32>(p, 5156);

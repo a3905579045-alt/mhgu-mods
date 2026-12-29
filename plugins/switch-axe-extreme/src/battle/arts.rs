@@ -115,7 +115,7 @@ unsafe fn demon_riot(actor: u32, tier: u32) -> u32 {
         if !active && riot_active(actor) {
             with_equipped_battle(actor, |battle| {
                 change_slash(actor, RIOT_SLASH_RECOVERY);
-                battle.gauges.light = program::param(18);
+                battle.gauges.fill_light();
                 battle.gauges.unlocked = true;
                 battle.gauges.sword = true;
                 battle.model_motion = program::SWORD_IDLE_MOTION;

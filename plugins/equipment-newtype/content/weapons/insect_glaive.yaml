@@ -1,0 +1,30 @@
+recipes:
+  kinsect_2:
+    name: 原初锹形虫
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "insect_glaive:kinsect"}
+      group: kinsect
+      modifiers:
+        - stat: {feature: "insect_glaive:kinsect", path: [id]}
+          operations: [{op: Override, value: 2}]
+
+  kinsect_13:
+    name: 短角独角仙
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "insect_glaive:kinsect"}
+      group: kinsect
+      modifiers:
+        - stat: {feature: "insect_glaive:kinsect", path: [id]}
+          operations: [{op: Override, value: 13}]
+
+  kinsect_remove:
+    name: 猎虫
+    product:
+      kind: augment
+      equipment: {feature: "insect_glaive:kinsect"}
+      group: kinsect
+      modifiers: []

@@ -145,5 +145,6 @@ fn register() -> Result<(), RegisterError> {
         return Err(RegisterError::Invalid);
     }
     trail::install();
+    equipment_newtype_api::register_embedded_pack!();
     Ok(())
 }

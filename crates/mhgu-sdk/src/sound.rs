@@ -1,4 +1,4 @@
-//! Positional requests on GU's audio queue (`0x4EEAA4`).
+//! GU menu feedback and positional requests on the audio queue (`0x4EEAA4`).
 //!
 //! Hunters use mixer group `7` (matching GU `4EF96C`) and monsters use mixer group `8`
 //! (matching GU `4EFB98`). GU `4DF890` filters requests against the owner's area (`+4180`).
@@ -12,6 +12,34 @@ use core::ffi::CStr;
 
 const HUNTER_GROUP: u32 = 7;
 const MONSTER_GROUP: u32 = 8;
+
+/// GU 1.4 system bank. The equipment menu (718084) and status panel
+/// (673ADC) use group 0. Cursor and page cues come from 162D0C0.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u32)]
+pub enum MenuSound {
+    Confirm = 1,
+    Back = 2,
+    Reject = 3,
+    Cursor = 4,
+    Open = 6,
+    Page = 7,
+}
+
+impl MenuSound {
+    /// Request a single system cue on the game thread. GU owns the bank,
+    /// audio queue and volume. Do nothing during startup or teardown.
+    pub fn play(self) {
+        if !crate::service::on_game_thread() || unsafe { audio_engine() }.is_none() {
+            return;
+        }
+        unsafe {
+            let request: unsafe extern "C" fn(u32, u32) -> u32 =
+                core::mem::transmute(crate::memory::entry(0x54f260));
+            request(0, self as u32);
+        }
+    }
+}
 
 /// Preloaded GU world sound banks. These use native request IDs.
 #[derive(Clone, Copy)]

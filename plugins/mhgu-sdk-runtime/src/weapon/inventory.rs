@@ -606,6 +606,9 @@ pub(crate) fn selected_item() -> Option<(WeaponInstance, RegisteredEquipment)> {
 /// to match the active custom weapon's blademaster/gunner class for GU queries
 /// that inspect the native field directly.
 pub(crate) unsafe fn with_effective_weapon_kind<T>(f: impl FnOnce() -> T) -> T {
+    if super::projection::local_binding().is_some() {
+        return f();
+    }
     let Some((_, definition)) = selected_item() else {
         return f();
     };
@@ -636,6 +639,11 @@ extern "C" fn equipped() -> u32 {
         if equipment == 0 {
             return u32::MAX;
         }
+        if super::projection::bound(equipment) {
+            return super::records::display(equipment)
+                .and_then(|w| w.definition.entry)
+                .map_or_else(|| profile::equipment_weapon(equipment), |entry| entry.style.weapon);
+        }
         if let Some((_, definition)) = selected_item() {
             return definition.entry.map_or(u32::from(definition.equipment.weapon.get()), |e| e.style.weapon);
         }
@@ -645,6 +653,9 @@ extern "C" fn equipped() -> u32 {
 
 unsafe extern "C" fn instance(id: u32, out: *mut WeaponInstance) -> bool {
     let item = if id == 0 {
+        if super::projection::local_binding().is_some() {
+            return false;
+        }
         selected_item().map(|(item, _)| item)
     } else {
         CHARACTER

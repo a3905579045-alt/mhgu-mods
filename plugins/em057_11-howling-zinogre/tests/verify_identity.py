@@ -2866,9 +2866,8 @@ def pack_species_reg(
     return buf
 
 
-def check_custom(g, service):
+def check_custom(g, register):
     parent = 0x18533F8
-    register = g.get(g.get(service + 36))
     keys = g.alloc(53 * 4)
     hashes = [
         (0, r"enemy\em057\em057_11\mod\em057_11", 0x58A15856),
@@ -3352,7 +3351,7 @@ def check(reverse, quest, native, *, selection_only=False):
     g.put(parent, null_table)
     assert g.run(0x4EBCC, 109, 0, 0, 0, 0, 0) == 0 and len(calls) == 1
     g.put(parent, original_table)
-    check_custom(g, service)
+    check_custom(g, register)
     assert normal != extra
     behavior(g, normal, extra, native)
     g.cpu.mem_write(QUEST + 236, struct.pack("<IHH", 9, species, 1))

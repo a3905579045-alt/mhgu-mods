@@ -1,6 +1,6 @@
 //! Trigger cues from the converted Frontier sound timeline.
 use mhgu_sdk::{
-    hunter::Hunter,
+    hunter::{ContactSound, Hunter},
     monster::context::MonsterContext,
     scene::random_u32,
     sound::Bank,
@@ -17,8 +17,8 @@ impl Clock {
         Self { clip: 0, frame: 0. }
     }
 
-    /// Play authored cues crossed since the last sample. Each record contains
-    /// a motion frame, bank number and up to four weighted cue alternatives.
+    /// Play crossed cues using the blade, common and model banks, optionally
+    /// followed by male and female voices. Tracks 3 and 4 use GU's live hunter.
     ///
     /// # Safety
     /// The actor must be a live hunter on GU's game thread.
@@ -35,8 +35,17 @@ impl Clock {
             let Some(hunter) = Hunter::from_raw(actor) else {
                 return;
             };
-            self.update_with(timeline, clip, frame, first, |bank, cue| {
-                if let Some(bank) = banks.get(usize::from(bank)) {
+            self.update_with(timeline, clip, frame, first, |track, cue| {
+                let index = match (track, cue) {
+                    (3, _) => return hunter.play_contact_sound(ContactSound::Footstep(cue)),
+                    (4, 0) => return hunter.play_contact_sound(ContactSound::Armour),
+                    (4, 3) => return hunter.play_contact_sound(ContactSound::ArmArmour),
+                    (4, 4) => return hunter.play_contact_sound(ContactSound::WaistArmour),
+                    (2, 32..) => 3 + usize::from(hunter.is_female()),
+                    (0..=2, _) => usize::from(track),
+                    _ => return,
+                };
+                if let Some(bank) = banks.get(index) {
                     bank.play_hunter(hunter, cue);
                 }
             });

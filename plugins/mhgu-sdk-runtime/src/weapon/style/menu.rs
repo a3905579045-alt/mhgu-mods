@@ -202,6 +202,7 @@ impl BoxMenu {
 // 286318 clears incompatible Arts in the equipment record bound to the actor.
 pub(in crate::weapon) fn validate_arts(actor: u32, equipment: u32) {
     if actor == 0
+        || crate::weapon::projection::bound(equipment)
         || !unsafe { inventory::is_native_local(crate::weapon::quest_equipment::source(equipment)) }
     {
         return;

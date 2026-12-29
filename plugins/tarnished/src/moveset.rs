@@ -48,7 +48,7 @@ pub struct Timeline {
 pub struct Hit {
     pub frames: (u16, u16),
     pub group: u8,
-    /// Hemorrhage buildup MV in percent of `floor(level_base_attack / 10)` (`0` = no bleed).
+    /// Hemorrhage buildup as a percentage of the weapon's bleed base (zero disables it).
     pub bleed: u16,
     pub damage: Damage,
 }
@@ -219,9 +219,13 @@ impl Graph {
             .find_map(|&(ash, slot)| (ash == id && self.find(slot).is_some()).then_some(slot))
     }
 
+    pub fn charge_for(&self, slot: u8) -> Option<&Charge> {
+        self.charge.as_ref().filter(|charge| slot == charge.hold)
+    }
+
     pub fn release(&self, slot: u8, frame: f32, held: bool) -> Option<u8> {
-        let charge = self.charge.as_ref()?;
-        (slot == charge.hold && !held && frame < f32::from(charge.full)).then_some(charge.release)
+        let charge = self.charge_for(slot)?;
+        (!held && frame < f32::from(charge.full)).then_some(charge.release)
     }
 
     pub fn blend(&self, from: u8, frame: f32, next: &Move) -> u16 {
@@ -229,8 +233,8 @@ impl Graph {
         // As the outgoing clip recovers, ease back to the full TAE duration.
         let from = self.transfer.base(from);
         let full = next.timeline.blend_in;
-        if let Some(charge) = &self.charge
-            && (from, next.slot) == (charge.hold, charge.release)
+        if let Some(charge) = self.charge_for(from)
+            && next.slot == charge.release
         {
             // The wind-up is already bringing the sword to the release pose.
             return full.saturating_sub(frame as u16).max(4);

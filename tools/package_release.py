@@ -33,6 +33,7 @@ ACCEL_AXE = "accel-axe"
 XR_WEAPONS_FOLDER = "4-xr-weapons"
 UTILITIES = "mhgu-utilities"
 UTILITIES_FOLDER = "5-mhgu-utilities"
+NEWTYPE = "equipment-newtype"
 HOWLING_ZINOGRE = "em057_11-howling-zinogre"
 SUPREMACY_DORAGYUROSU = "em110-supremacy-doragyurosu"
 VARUSABUROSU = "em007_11-varusaburosu"
@@ -183,12 +184,29 @@ def package(
     include_howling_zinogre=False, include_supremacy_doragyurosu=False,
     include_voljang=False, include_varusaburosu=False, include_frontier_maps=False, include_utilities=False,
     include_stygian_zinogre=False, include_dalamadur=False, include_mh4u_maps=False,
+    include_newtype=False,
 ):
     weapons = {tag: read_overlay(f"{name}-extreme") for name, tag in WEAPONS.items()}
     standalone = {SDK_FOLDER: SDK}
     if include_utilities:
         standalone[UTILITIES_FOLDER] = UTILITIES
     equipment_files = []
+    if include_newtype:
+        # Match the standalone install so upgrades don't load a second provider.
+        # Each extended weapon carries its own content inside its NRO.
+        native = Path(NEWTYPE) / "romfs/nativeNX"
+        for relative in ("plugins/equipment_newtype.nro", "equipment-newtype/base.ntc",
+                         "equipment-newtype/weapons.ntc", "equipment-newtype/skills.ntc",
+                         "equipment-newtype/armor.ntc"):
+            src = PLUGINS / NEWTYPE / "dist" / native / relative
+            if not src.is_file():
+                raise ValueError(f"Build {NEWTYPE} before assembling the release (missing {relative})")
+            equipment_files.append((src, native / relative))
+        fx = native / "effect/nt_armor"
+        source = PLUGINS / NEWTYPE / "dist" / fx
+        if not any(source.glob("*.pel")):
+            raise ValueError(f"Build {NEWTYPE} before assembling the release (missing {fx})")
+        equipment_files.extend((p, fx / p.relative_to(source)) for p in sorted(source.rglob("*")) if p.is_file())
     manifests_by_path = {}
     for name, enabled, folder, namespace in (
         (FRONTIER_EQUIPMENT, include_frontier_equipment, WEAPONS_FOLDER, "frontier"),
@@ -385,6 +403,8 @@ if __name__ == "__main__":
     parser.add_argument("--include-tarnished", action="store_true")
     parser.add_argument("--include-utilities", action="store_true",
                         help="include the optional MHGU utilities plugin with damage numbers")
+    parser.add_argument("--include-newtype", action="store_true",
+                        help="include the Newtype equipment system and its compiled content packs")
     parser.add_argument("--include-howling-zinogre", action="store_true",
                         help="include Howling Zinogre and its three Hub quests "
                              "(add --include-frontier-maps to bundle the map)")
@@ -415,6 +435,7 @@ if __name__ == "__main__":
         include_accel_axe=args.include_accel_axe,
         include_tarnished=args.include_tarnished,
         include_utilities=args.include_utilities,
+        include_newtype=args.include_newtype,
         include_howling_zinogre=args.include_howling_zinogre,
         include_supremacy_doragyurosu=args.include_supremacy_doragyurosu,
         include_voljang=args.include_voljang,

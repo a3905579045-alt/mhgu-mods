@@ -1,0 +1,134 @@
+decorations:
+  item_prolonger:
+    name: 持续珠
+    level: 1
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 20
+    stats: {skills: {item_prolonger: 1}}
+
+  free_meal:
+    name: 节食珠
+    level: 1
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 120
+    stats: {skills: {free_meal: 1}}
+
+  speed_eating:
+    name: 快吃珠
+    level: 1
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 60
+    stats: {skills: {speed_eating: 1}}
+
+  bombardier:
+    name: 爆师珠
+    level: 1
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 60
+    stats: {skills: {bombardier: 1}}
+
+  mushroomancer:
+    name: 茸好珠
+    level: 1
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 120
+    stats: {skills: {mushroomancer: 1}}
+
+  wide_range:
+    name: 友爱珠
+    level: 1
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 20
+    stats: {skills: {wide_range: 1}}
+
+  palico_rally:
+    name: 指示珠
+    level: 1
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 20
+    stats: {skills: {palico_rally: 1}}
+
+  item_prolonger_2:
+    name: 持续珠Ⅱ
+    level: 4
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 480
+    stats: {skills: {item_prolonger: 2}}
+
+  item_prolonger_3:
+    name: 持续珠Ⅲ
+    level: 4
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 960
+    stats: {skills: {item_prolonger: 3}}
+
+  wide_range_2:
+    name: 友爱珠Ⅱ
+    level: 4
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 480
+    stats: {skills: {wide_range: 2}}
+
+  palico_rally_2:
+    name: 指示珠Ⅱ
+    level: 4
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 480
+    stats: {skills: {palico_rally: 2}}
+
+  palico_rally_3:
+    name: 指示珠Ⅲ
+    level: 4
+    category: 道具与支援
+    color: [171, 201, 120]
+    sell_price: 960
+    stats: {skills: {palico_rally: 3}}
+
+recipes:
+  make_item_prolonger:
+    cost: {money: 100, materials: {339: 1, 564: 1}}
+    product: {kind: decorate, jewel: item_prolonger}
+  make_free_meal:
+    cost: {money: 600, materials: {341: 1, 808: 1, 433: 3}}
+    product: {kind: decorate, jewel: free_meal}
+  make_speed_eating:
+    cost: {money: 300, materials: {340: 1, 858: 2, 642: 2}}
+    product: {kind: decorate, jewel: speed_eating}
+  make_bombardier:
+    cost: {money: 300, materials: {340: 1, 90: 2, 596: 1}}
+    product: {kind: decorate, jewel: bombardier}
+  make_mushroomancer:
+    cost: {money: 600, materials: {341: 1, 425: 3, 298: 2}}
+    product: {kind: decorate, jewel: mushroomancer}
+  make_wide_range:
+    cost: {money: 100, materials: {339: 1, 693: 1}}
+    product: {kind: decorate, jewel: wide_range}
+  make_palico_rally:
+    cost: {money: 100, materials: {339: 1, 1797: 2, 1783: 2}}
+    product: {kind: decorate, jewel: palico_rally}
+  make_item_prolonger_2:
+    cost: {money: 2400, materials: {343: 1, 566: 2, 34: 2}}
+    product: {kind: decorate, jewel: item_prolonger_2}
+  make_item_prolonger_3:
+    cost: {money: 4800, materials: {344: 1, 566: 3, 1032: 1, 34: 3}}
+    product: {kind: decorate, jewel: item_prolonger_3}
+  make_wide_range_2:
+    cost: {money: 2400, materials: {343: 1, 694: 2, 31: 2}}
+    product: {kind: decorate, jewel: wide_range_2}
+  make_palico_rally_2:
+    cost: {money: 2400, materials: {343: 1, 1798: 1, 1783: 2}}
+    product: {kind: decorate, jewel: palico_rally_2}
+  make_palico_rally_3:
+    cost: {money: 4800, materials: {344: 1, 1798: 2, 1122: 1, 278: 5}}
+    product: {kind: decorate, jewel: palico_rally_3}

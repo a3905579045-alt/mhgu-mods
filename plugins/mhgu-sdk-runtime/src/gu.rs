@@ -15,3 +15,20 @@ macro_rules! gu {
 }
 
 pub(crate) use gu;
+
+// Replace two ARM words. The bridge replays the displaced instructions
+// or calls their target before returning to the continuation in GU.
+pub(crate) fn inline(base: u32, offset: u32, detour: unsafe extern "C" fn()) {
+    unsafe {
+        forge::sys::hook::forge_hook_create(
+            (base + offset) as _,
+            detour as _,
+            core::ptr::null_mut(),
+        );
+    }
+}
+
+// AAPCS returns the result in R0 and the continuation address in R1.
+pub(crate) fn resume(offset: u32, value: u32) -> u64 {
+    (u64::from(forge::mem::text_addr() + offset) << 32) | u64::from(value)
+}

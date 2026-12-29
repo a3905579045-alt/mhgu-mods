@@ -1,0 +1,80 @@
+manifest: {namespace: tarnished, version: 1}
+definitions:
+  recipes:
+    # 碎星大剑
+    make_er_40000_1:
+      cost: {money: 1500, materials: {318: 4, 319: 2, 760: 2}}
+      product: {kind: craft, equipment: er_40000_1}
+    derive_er_40000_2:
+      cost: {money: 2400, materials: {320: 4, 713: 2, 463: 2}}
+      product: {kind: derive, from: er_40000_1, into: er_40000_2}
+    derive_er_40000_3:
+      cost: {money: 5400, materials: {1439: 4, 1445: 2, 325: 3}}
+      product: {kind: derive, from: er_40000_2, into: er_40000_3}
+    derive_er_40000_4:
+      cost: {money: 12000, materials: {1121: 4, 1128: 2, 329: 5}}
+      product: {kind: derive, from: er_40000_3, into: er_40000_4}
+    derive_er_40000_5:
+      cost: {money: 24000, materials: {1491: 4, 1487: 1, 1464: 2, 442: 2}}
+      product: {kind: derive, from: er_40000_4, into: er_40000_5}
+    derive_er_40000_6:
+      cost: {money: 36000, materials: {790: 4, 794: 2, 330: 3}}
+      product: {kind: derive, from: er_40000_5, into: er_40000_6}
+    derive_er_40000_7:
+      cost: {money: 54000, materials: {1444: 3, 1447: 2, 1243: 3, 338: 1}}
+      product: {kind: derive, from: er_40000_6, into: er_40000_7}
+    derive_er_40000_8:
+      cost: {money: 75000, materials: {1691: 4, 1699: 2, 1505: 2, 1705: 1}}
+      product: {kind: derive, from: er_40000_7, into: er_40000_8}
+
+    # 遗迹大剑
+    make_er_40001_1:
+      cost: {money: 1500, materials: {914: 3, 317: 6, 319: 3}}
+      product: {kind: craft, equipment: er_40001_1}
+    derive_er_40001_2:
+      cost: {money: 2400, materials: {674: 4, 680: 2, 323: 3}}
+      product: {kind: derive, from: er_40001_1, into: er_40001_2}
+    derive_er_40001_3:
+      cost: {money: 5400, materials: {1050: 4, 1055: 2, 326: 3}}
+      product: {kind: derive, from: er_40001_2, into: er_40001_3}
+    derive_er_40001_4:
+      cost: {money: 12000, materials: {1051: 4, 1037: 3, 335: 3}}
+      product: {kind: derive, from: er_40001_3, into: er_40001_4}
+    derive_er_40001_5:
+      cost: {money: 24000, materials: {1074: 3, 1077: 1, 1060: 2, 440: 1}}
+      product: {kind: derive, from: er_40001_4, into: er_40001_5}
+    derive_er_40001_6:
+      cost: {money: 36000, materials: {916: 4, 922: 2, 416: 3, 330: 3}}
+      product: {kind: derive, from: er_40001_5, into: er_40001_6}
+    derive_er_40001_7:
+      cost: {money: 54000, materials: {1164: 4, 1056: 2, 331: 4, 338: 1}}
+      product: {kind: derive, from: er_40001_6, into: er_40001_7}
+    derive_er_40001_8:
+      cost: {money: 75000, materials: {1094: 3, 1075: 3, 1054: 1, 1714: 1}}
+      product: {kind: derive, from: er_40001_7, into: er_40001_8}
+
+    # 尸山血海
+    make_er_40002_1:
+      cost: {money: 1500, materials: {579: 3, 584: 1, 318: 3}}
+      product: {kind: craft, equipment: er_40002_1}
+    derive_er_40002_2:
+      cost: {money: 2400, materials: {998: 2, 995: 3, 320: 3}}
+      product: {kind: derive, from: er_40002_1, into: er_40002_2}
+    derive_er_40002_3:
+      cost: {money: 5400, materials: {1403: 3, 1406: 2, 1359: 2, 442: 1}}
+      product: {kind: derive, from: er_40002_2, into: er_40002_3}
+    derive_er_40002_4:
+      cost: {money: 12000, materials: {999: 2, 1128: 2, 334: 3}}
+      product: {kind: derive, from: er_40002_3, into: er_40002_4}
+    derive_er_40002_5:
+      cost: {money: 24000, materials: {1404: 4, 1407: 2, 1366: 2, 1521: 1}}
+      product: {kind: derive, from: er_40002_4, into: er_40002_5}
+    derive_er_40002_6:
+      cost: {money: 36000, materials: {812: 3, 762: 2, 435: 4, 330: 3}}
+      product: {kind: derive, from: er_40002_5, into: er_40002_6}
+    derive_er_40002_7:
+      cost: {money: 54000, materials: {1129: 2, 1356: 3, 1002: 2, 443: 2}}
+      product: {kind: derive, from: er_40002_6, into: er_40002_7}
+    derive_er_40002_8:
+      cost: {money: 75000, materials: {1423: 3, 1408: 2, 1367: 2, 444: 1}}
+      product: {kind: derive, from: er_40002_7, into: er_40002_8}

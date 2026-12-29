@@ -2,6 +2,7 @@
 
 pub mod effects;
 pub(crate) mod legacy;
+pub mod modifiers;
 mod params;
 pub mod traits;
 

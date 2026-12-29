@@ -59,10 +59,7 @@ pub(in crate::equipment) fn activate(inst: Trait) {
     }
     if needs_chaotic {
         HAS_CHAOTIC_HOOKS.store(true, Ordering::Release);
-        static CHAOTIC_INSTALLED: AtomicBool = AtomicBool::new(false);
-        if !CHAOTIC_INSTALLED.swap(true, Ordering::AcqRel) {
-            forge::install_hook!(base, query_chaotic_neg_hook);
-        }
+        enable_chaotic_query();
     }
     if needs_named && !HAS_NAMED_HOOKS.swap(true, Ordering::AcqRel) {
         forge::install_hook!(base, query_named_hook);
@@ -261,8 +258,23 @@ unsafe fn query_named_hook(record: u32) -> u32 {
     original!(record)
 }
 
+pub(crate) fn enable_chaotic_query() {
+    static INSTALLED: AtomicBool = AtomicBool::new(false);
+    if !INSTALLED.swap(true, Ordering::AcqRel) {
+        let base = forge::mem::text_addr();
+        forge::install_hook!(base, query_chaotic_neg_hook);
+    }
+}
+
 #[forge::hook(offset = 0xDE21C)]
 unsafe fn query_chaotic_neg_hook(record: u32) -> u32 {
+    if let Some(value) = crate::weapon::projection::negative_affinity(record) {
+        return if value != 0 {
+            u32::from(value)
+        } else {
+            original!(record)
+        };
+    }
     if HAS_CHAOTIC_HOOKS.load(Ordering::Acquire) && record != 0 {
         for inst in for_record(record) {
             if let Some(cb) = inst.descriptor.query_chaotic_affinity {

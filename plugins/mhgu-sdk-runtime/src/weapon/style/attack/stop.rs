@@ -1,6 +1,6 @@
 use core::sync::atomic::{
     AtomicBool,
-    Ordering::{Acquire, Release},
+    Ordering::{AcqRel, Acquire, Release},
 };
 use mhgu_sdk::{
     combat::hitstop::{self, Mode, Response},
@@ -12,7 +12,7 @@ use mhgu_sdk::{
 };
 
 use crate::weapon::{
-    party, read, set,
+    gu, party, read, set,
     style::{controller, deflection::contact_serial},
 };
 
@@ -193,35 +193,46 @@ unsafe fn resolve(manager: u32, hit: u32) -> u32 {
     }
 }
 
-#[forge::hook(offset = 0x29cec4)]
-unsafe fn tick(actor: u32) -> u32 {
-    if !HAS_PENDING.load(Acquire) {
-        return original!(actor);
+// 29BAC8: mov r0,r4 / bl 29CEC4. This is the sole hunter clock call.
+// Recovery and bubbles patch inside 29CEC4. When both functions run in
+// Recomp's interpreter the direct BL can bypass a hook at its entry.
+pub(in crate::weapon) fn enable_clock(base: u32) {
+    static INSTALLED: AtomicBool = AtomicBool::new(false);
+    if !INSTALLED.swap(true, AcqRel) {
+        crate::gu::inline(base, 0x29bac8, clock_call);
     }
-    let Some(key) = party::find(actor) else {
-        return original!(actor);
+}
+
+#[unsafe(naked)]
+unsafe extern "C" fn clock_call() {
+    core::arch::naked_asm!("mov r0,r4", "bl {tick}", "bx r0", tick = sym tick);
+}
+
+extern "C" fn tick(actor: u32) -> u32 {
+    crate::weapon::projection::tick(actor);
+    let queued = if HAS_PENDING.load(Acquire)
+        && let Some(key) = party::find(actor)
+    {
+        let frames = pending(key, 0.);
+        (frames > 0.).then(|| (key, frames, unsafe { read::<[f32; 2]>(actor, FULL) }))
+    } else {
+        None
     };
-    let frames = pending(key, 0.);
-    if frames == 0. {
-        return original!(actor);
-    }
     unsafe {
+        gu!(0x29cec4, actor);
         // Apply the queued full stop without spending its first update.
-        let full = read::<f32>(actor, FULL);
-        let slow = read::<f32>(actor, SLOW);
-        let result = original!(actor);
-        if party::find(actor) != Some(key) {
-            return result;
+        if let Some((key, frames, [full, slow])) = queued
+            && party::find(actor) == Some(key)
+        {
+            set(actor, FULL, full + frames);
+            if slow > full {
+                set(actor, SLOW, slow + frames);
+            }
         }
-        set(actor, FULL, full + frames);
-        if slow > full {
-            set(actor, SLOW, slow + frames);
-        }
-        result
     }
+    forge::mem::text_addr() + 0x29bad0
 }
 
 pub(super) fn install(base: u32) {
     forge::install_hook!(base, resolve);
-    forge::install_hook!(base, tick);
 }

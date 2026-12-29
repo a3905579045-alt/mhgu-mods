@@ -11,6 +11,8 @@ cargo test --release --manifest-path tools/mhfz-weapon-port/Cargo.toml
 
 [武器音效](src/sound/mod.rs)把公共库、武器类别库、模型及语音分别交给[边境音库转换器](../mhfz-resource/README.md#私有音库)。公共槽跨猎人和武器，同一武器类别共享类别槽，模型、试作和语音按猎人跨库匹配。大剑 128–130 继承 14 的完整请求参数。铳枪补充的五条模型音使用替代音库中对应请求的参数。验收时检查移入 `common.arc` 后的波形引用及[跨库释放](../../docs/reference/sound-requests.md#验证)。
 
+六种极之型的[脚步和防具声](../../docs/reference/sound-requests.md#极之型移动音效)合并原表事件和 `src/sound/*_native.txt` 记录的程序调用。转换器把触发帧和变体写入 NRO 内嵌的时间线，实际声音由 GU 按地面和防具选取。
+
 武器构建使用各插件的打包脚本，输入为 Frontier 的 `dat` 目录及 GU RomFS。见[开发指引](../../docs/build.md#本地输入和构建)和[武器风格移植流程](../../docs/reference/weapon-runtime.md#动作资源与时序)。
 
 ## 主要子命令与模块

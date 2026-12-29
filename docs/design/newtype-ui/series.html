@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Newtype · 系列效果</title>
+  <link rel="stylesheet" href="equipment.css">
+  <style>
+body{display:grid;place-items:center;min-height:100dvh;background:radial-gradient(ellipse at 40% 20%,#4d4027,#211b12 53%,#110f0c 95%);padding:2.4vw}
+.book{max-width:1540px;container-type:inline-size}
+.book nav{display:flex;gap:1em;padding:0 .3em .85em;margin:0 0 1.2em;border-bottom:1px solid var(--line);font-size:clamp(14px,1.42vw,23px)}
+.book nav b{display:inline;letter-spacing:.1em}
+.book nav strong{font-weight:550;color:#eee6d1}
+.book nav a{margin-left:auto;font-size:.9em}
+.pairs.scene{position:relative;inset:auto;background:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.9em;font-size:1.52cqw}
+.setCaption{grid-column:span 2;font-size:1.16em;padding:.25em 0 .6em;text-align:center}
+.example{display:flex;flex-direction:column;gap:.6em}
+.rowContext{color:var(--dim);font-size:1em;text-align:center;font-weight:520}
+.example:nth-child(even) .rowContext{color:var(--lime)}
+.scene.pairs .example>.itemDetail{position:relative;inset:auto;width:100%;flex:1;background:linear-gradient(112deg,#17150fef,#272318d1 65%,#17170fed);border:1px solid #b69a5b50}
+.scene.pairs .example:nth-child(even)>.itemDetail{border-color:#d4d3797c}
+@media(max-width:880px){.pairs.scene{grid-template-columns:repeat(2,minmax(0,1fr));font-size:3cqw;column-gap:.63em}
+.secondTitle{grid-row:3}
+.book{padding-block:1em}}
+  </style>
+</head>
+<body>
+  <main class="book">
+    <nav><b>Newtype</b><strong>系列效果</strong><a href="index.html#equip">更换装备 ↗</a></nav>
+    <div id="examples"></div>
+  </main>
+  <script src="jewels.js"></script>
+  <script src="equipment.js"></script>
+  <script>
+    // Keep the inspected piece fixed while changing a second piece in the set.
+    function compareSet(inspected, changed) {
+      return [snow[changed], ember[changed]].map(id => {
+        const gear = ember.map((base, i) => gearById[i === changed ? id : base])
+        return `<div class="example">
+          <div class="rowContext">${gear[changed][1]}</div>
+          ${detail(inspected, statsFor(gear))}
+        </div>`
+      }).join('')
+    }
+    document.getElementById('examples').innerHTML = jewelAtlas + `
+      <div class="scene game-newtype page-equip pairs">
+        <h2 class="setCaption">火龙　·　更换胸甲</h2>
+        <h2 class="setCaption secondTitle">铠裂　·　更换腰甲</h2>
+        ${compareSet(1, 2)}
+        ${compareSet(3, 4)}
+      </div>`
+  </script>
+</body>
+</html>

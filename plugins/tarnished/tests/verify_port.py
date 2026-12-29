@@ -577,6 +577,7 @@ def setup_hunt(g, arc, callbacks, *, equipment=None):
     def change(_, group, slot, flags):
         events["changes"].append((group, slot, flags))
         set_action(group, slot)
+        g.put(actor + 5296, 0x3F800000)  # GU 28E538 resets the base rate on action changes.
         return 1
 
     def cost(owner, *_):
@@ -1110,6 +1111,85 @@ def verify_super_armor(g, actor, tick, start, reset, set_action):
             tick(74, elapsed=delta)
             check_super_armor(g, actor, remaining)
     print("Verified native super armor, longer effects, interruption and expiry at 30/60 Hz")
+
+
+def verify_focus(elf, arc):
+    for weapon, slot, full, strike, hit, chain, follow in (
+        (ITEM, 10, 36, 70, (0, 79, 7.), 107, 4),
+        (RUINS, 9, 43, 76, (0, 66, 5.), 121, 3),
+        (RIVERS, 11, 58, 80, (0, 68, 6.), 120, 3),
+    ):
+        g, callbacks = load(elf, (PROVIDER, PLUGIN), equipment=weapon["id"])
+        actor, pad, set_action, events = setup_hunt(g, arc, callbacks, equipment=weapon["id"])
+        g.put(actor + 1188, 1)
+
+        def number(offset):
+            return struct.unpack("<f", g.cpu.mem_read(actor + offset, 4))[0]
+
+        def tick(buttons, step=2):
+            pad.poll(buttons, elapsed=step)
+            pad.dispatch()
+            return g.half(actor + 9482)
+
+        def begin(button, expected, step=2, blend=0):
+            set_action(1, 0)
+            g.put(actor + 10057, 1)
+            g.put(actor + 1276, 0)
+            g.put(actor + 1268, 0)
+            tick(0, step)
+            events["hits"].clear()
+            assert tick(button, step) == 0x8000 + expected
+            g.cpu.mem_write(actor + 1264, struct.pack("<2f", blend, blend))
+            g.run(WEAPON_DISPATCH, actor)
+            assert g.half(actor + 1204) == expected
+
+        for cut, step in itertools.product((0, 5, 10, 15), (1, 2)):
+            with g.weapon_modifiers(actor, charge=cut, gain=20, duration=40):
+                begin(A, slot, step)
+                assert math.isclose(number(5296), 100 / (100 - cut), abs_tol=1e-6)
+                # Use GU's actual hitstop product and layer clock. Check the
+                # playhead on both sides of full charge, including a split tick.
+                for elapsed in range(0, full + 3 * step, step):
+                    g.cpu.reg_write(arm.UC_ARM_REG_R4, actor)
+                    g.cpu.reg_write(arm.UC_ARM_REG_S16, 0x3F800000 if elapsed else 0)
+                    g.run(0x29BF34, until=0x29BF4C)
+                    g.run(0x951A80, actor)
+                    expected = min(elapsed * 100 / (100 - cut), elapsed + full * cut / 100)
+                    assert abs(number(1276) - expected) < .001, (slot, cut, step, elapsed, number(1276))
+                    assert tick(A if number(1280) < full else 0, step) == 0x8000 + slot
+                assert number(5296) == 1. and not events["hits"]
+                for frame, key in ((strike - 1, 0), (strike, 0), (strike, 0), (chain - 1, X)):
+                    g.cpu.mem_write(actor + 1280, struct.pack("<f", frame))
+                    assert tick(key, step) == 0x8000 + slot and number(5296) == 1.
+                    assert events["hits"] == ([] if frame < strike else [hit])
+                if weapon == RIVERS:
+                    assert events["tags"][-1] == (0, 140)
+                g.cpu.mem_write(actor + 1280, struct.pack("<f", chain))
+                assert tick(0, step) == 0x8000 + follow
+
+        with g.weapon_modifiers(actor, charge=15, gain=20, duration=40):
+            begin(A, slot, blend=6)
+            assert number(5296) == 1.
+            g.put(actor + 1268, 0)
+            tick(A)
+            assert math.isclose(number(5296), 1 / .85, abs_tol=1e-6)
+            g.cpu.mem_write(actor + 1280, struct.pack("<f", full - 1))
+            assert tick(0) == 0x8005
+            g.run(WEAPON_DISPATCH, actor)
+            assert g.half(actor + 1204) == 5 and number(5296) == 1. and not events["hits"]
+            begin(R, 8)
+            assert number(5296) == 1.
+            begin(A, slot)
+            assert number(5296) > 1.
+            controls = g.get(callbacks["WeaponRegistryV9"] + 20)
+            g.run(g.get(controls + 24), actor)  # Suspend before GU changes actions.
+            assert number(5296) == 1.
+        with g.weapon_modifiers(actor, gain=20, duration=40):
+            begin(A, slot)
+            g.cpu.mem_write(actor + 5296, struct.pack("<f", .75))
+            tick(A)
+            assert number(5296) == .75  # No charge adjustment must leave the base clock alone.
+        print("Verified 30/60 Hz Focus, blend, release, strikes and follow-ups", weapon["name"])
 
 
 def verify_charge(tick, start, reset, events):
@@ -2189,6 +2269,21 @@ def verify_peer(elf, arc):
     assert g.get(peer + SUPER_ARMOR) == g.get(local + SUPER_ARMOR) == 0
     assert g.get(peer + 10296) == g.get(local + 10296) == 0
     print("Verified full-width equipment reception, remote cast, strike ownership and local stamina isolation")
+
+    # A remote action uses only the equipment session of the hunter being played.
+    assert not g.get(callbacks["StylePlaybackV1"] + 8)
+    for owner, slot in ((peer, 10), (local, 10), (peer, 5)):
+        with g.weapon_modifiers(owner, charge=15):
+            action(g, peer, 16, 0x8000 + slot)
+            g.put(peer + 5296, 0x3F800000)
+            for frame in (0, 10, 10, 36, 40):
+                g.cpu.mem_write(peer + 1280, struct.pack("<f", frame))
+                g.run(WEAPON_DISPATCH, peer)
+                assert g.half(peer + 1204) == slot
+                rate, = struct.unpack("<f", g.cpu.mem_read(peer + 5296, 4))
+                target = 1 / .85 if owner == peer and slot == 10 and frame < 36 else 1.
+                assert math.isclose(rate, target, abs_tol=1e-6), (owner, slot, frame, rate)
+    print("Verified per-hunter Focus and ordinary peer release without extra packet state")
 
 
 def verify_blade_mesh(model, shapes, group, pose, radius, rotate):
@@ -3801,7 +3896,7 @@ def verify_rivers(elf, arc):
     for skill in (0, 1, 50, 99, 200):
         assert (g.run(skill_fn, skill) & 0xFF) == 0xFF, skill  # i8(-1)
 
-    # Verify panel details show weapon category Katana and level-scaled bleed base (Lv.1 -> 10, Lv.8 -> 32).
+    # Verify panel details show weapon category Katana and Classic bleed base (Lv.1 -> 10, Lv.8 -> 34).
     g.put(0x1899220, g.alloc(64))
     g.put(0x1899458, g.alloc(64))
     mgr = g.get(0x1885B58) or g.alloc(40032)
@@ -4318,6 +4413,7 @@ def replay():
     verify_sheathe(elf, arc)
     verify_attack_headings(elf, arc)
     verify_stamina_recovery(elf, arc)
+    verify_focus(elf, arc)
     verify_combat(g, arc, callbacks)
     verify_blade_sweeps(elf, arc)
     verify_ruins(elf, arc)

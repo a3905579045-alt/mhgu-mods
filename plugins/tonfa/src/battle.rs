@@ -12,6 +12,7 @@ use mhgu_sdk::weapon::controller::ExitReason;
 use mhgu_sdk::{
     character::Character,
     combat::melee,
+    equipment_session::weapon_modifiers,
     hunter,
     hunter::party::HunterStates,
     motion::MotionFrame,
@@ -358,7 +359,7 @@ impl Battle {
             let rate = match unsafe { action::ChargeSkill::equipped(actor) } {
                 action::ChargeSkill::Focus => 1.25,
                 action::ChargeSkill::Slow => 5. / 6.,
-                action::ChargeSkill::Normal => 1.,
+                action::ChargeSkill::Normal => weapon_modifiers(actor).charge_rate(1.),
             };
             unsafe { action::set_motion_rate(actor, rate) };
         }
@@ -607,7 +608,7 @@ impl Battle {
         self.hop_follow = None;
         if local && program::hop_clip(id).is_some() {
             unsafe {
-                movement::spend_stamina(actor, 150., 150.);
+                movement::spend_evade_stamina(actor, 150., 150.);
                 movement::grant_evade_invulnerability(
                     actor,
                     GU_EVADE_BASE_FRAMES + evade_bonus_frames(actor),

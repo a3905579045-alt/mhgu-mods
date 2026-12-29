@@ -366,7 +366,7 @@ def boot(elf, config, order=("registry", "sword"), mount_ok=True, *, content=Non
             0x9FC3D8, 0x1FFFF4, 0x1F51F4,
             0x1748A8, 0x178030,  # Both GU melee hitzone resolvers.
             0x17885C,  # Native affinity multiplier.
-            0x16DB68, 0x29CEC4,  # Optional attacker stop at settlement and hunter tick.
+            0x16DB68,  # Attacker hitstop settlement.
             0x169548,
             CHANGE_ACTION,
             COMMAND_BIND,
@@ -402,6 +402,8 @@ def boot(elf, config, order=("registry", "sword"), mount_ok=True, *, content=Non
         expected.update((EQUIPMENT_GRIP, ROLL_START, 0x30A8B0, MODEL_DEPTH, SUBMIT_MODEL, BIRTH_MODEL, ADVANCE_MODEL))
     if "registry" in order and "content" in order:
         expected.update((SUBMIT_MODEL, BIRTH_MODEL, ADVANCE_MODEL))
+        if content.name in ("tonfa.nro", "magnet_spike.nro"):
+            expected.add(0x29BAC8)  # Only profiled hitstop needs the hunter clock here.
         if content.name == "tonfa.nro":
             expected.update((0x179E5C, 0x17FC78))  # GuardStanceV2 impact effect and sound.
         elif content.name == "magnet_spike.nro":
@@ -1101,11 +1103,19 @@ def verify_battle(g, p, remote, resources):
         for _ in range(30):
             tick(held=0x10)
         assert g.half(p + 9482) == 2
-    for button, expected in [(0x100, 6), (32, 1), (0x120, 37)]:
-        neutral()
-        tick(0, held=button, pressed=button)
-        assert clip() == expected
-        assert g.half(p + 9482) == 0x8000 + {0x100: 0, 32: 19, 0x120: 48}[button]
+    # The ground action may already own input while the previous clip is visible.
+    for group, slot, stage, motion in (
+        (1, 0, 1, 5001), (2, 30, 1, 5004),
+        (1, 0, 0, 5002), (2, 30, 0, 5002), (1, 46, 1, 5002), (2, 0, 1, 5002),
+    ):
+        for button, state, expected in ((0x20, 19, 1), (0x100, 0, 6), (0x120, 48, 37)):
+            action(group, slot)
+            phase(stage)
+            h(1204, g.run(g.hooks[ENCODE], p, motion))
+            tick(0, held=button, pressed=button)
+            assert (g.half(p + 9478), g.half(p + 9482), clip()) == (
+                16, 0x8000 + state, expected
+            ), (group, slot, stage, motion, button)
     # Replay the real combination resolver: X then A and A then X must both
     # wait on the first edge and enter draw uppercut on the next frame.
     g.stub(0x27D5C4, lambda *_: 0)
@@ -1656,6 +1666,12 @@ def verify_battle(g, p, remote, resources):
         (0x120, 91, True, 157, 20),
         (0x120, 92, True, 200, 20),
         (0x120, 111, False, 112, 20),
+        # 15% less time: 17 * 4.65 = 79.05 ticks, timeout after tick 95.
+        # The first tick is counted by event 30.
+        (0x120, 78, True, 157, 17),
+        (0x120, 79, True, 200, 17),
+        (0x120, 94, True, 200, 17),
+        (0x120, 95, False, 112, 17),
         (32, 18, True, 60, 16),
         (32, 19, True, 85, 16),
         (32, 39, True, 105, 16),
@@ -1674,7 +1690,7 @@ def verify_battle(g, p, remote, resources):
         (0x120, 111, True, 200, 24),
     ]:
         skills.clear()
-        if interval != 20:
+        if interval in (16, 24):
             skills.add(152 if interval == 16 else 153)
         neutral()
         charge_rises.clear()
@@ -1682,9 +1698,11 @@ def verify_battle(g, p, remote, resources):
         if check_first_tier:
             units.clear()
             g.put(0x188A0D4, manager)
-        tick(0, held=key, pressed=key)
         arm_at, loop_at, end = (34, 56, 106) if key == 32 else (54, 54, 122)
-        tick(arm_at, held=key)
+        # GU Focus/Slow must win even when the projection also supplies Focus.
+        with g.weapon_modifiers(p, charge=0 if interval == 20 else 15):
+            tick(0, held=key, pressed=key)
+            tick(arm_at, held=key)
         assert g.get(p + 5296) == (0x3F000000 if key == 32 else 0x3F800000)
         frames_per_tick = 1 if key == 32 else 2
         for _ in range(45):
@@ -1744,12 +1762,16 @@ def verify_battle(g, p, remote, resources):
     # Run the actual hunter rate calculation and layer clock at 30/60 Hz.
     # A full stop consumes wall time without advancing the charge or pose.
     skills.clear()
-    for step in (1, 2):
+    for step, reduction, thresholds in (
+        (1, 0, (50, 100, 140)), (2, 0, (50, 100, 140)),
+        (1, 15, (42.5, 85, 119)), (2, 15, (42.5, 85, 119)),
+    ):
         neutral()
         charge_rises.clear()
         f(28, step)
-        tick(0, held=32, pressed=32)
-        tick(34, held=32)
+        with g.weapon_modifiers(p, charge=reduction):
+            tick(0, held=32, pressed=32)
+            tick(34, held=32)
         packed = g.half(p + 1204)
         bank = g.get(p + 3844 + 4 * (packed >> 8))
         header = g.run(0xB49E54, bank, packed & 255)
@@ -1764,11 +1786,12 @@ def verify_battle(g, p, remote, resources):
             tick(held=32)
             pose, = struct.unpack("<f", g.cpu.mem_read(p + 1280, 4))
             assert pose == 34. + max(0, elapsed - step) / 2
-            expected = [cue for time, cue in zip((50, 100, 140), (128, 129, 130)) if elapsed >= time]
+            expected = [cue for time, cue in zip(thresholds, (128, 129, 130)) if elapsed >= time]
             assert charge_rises == expected, (step, elapsed, charge_rises)
         tick(held=0)
         assert clip() == 28 and value() == 146 and g.get(p + 5296) == 0x3F800000
     f(28, 2)
+    print("GU GS Focus: projected thresholds, GU priority, fourth-tier timeout and 30/60 Hz clocks passed")
 
     # Lion's Maw applies to the first registered strike even on a whiff.
     # Exercise GU's bonus and clear routines with all three native tiers.
@@ -2252,10 +2275,10 @@ def verify_battle(g, p, remote, resources):
     for _ in range(12):
         assert not ready_pulse()
     assert ready_pulse() == list(ready)
-    g.stub(0x2A2444, lambda *_: 0)
+    g.run(0x2A2560, p, 0)
     for _ in range(13):
         assert not ready_pulse()
-    g.stub(0x2A2444, lambda *_: 1)
+    g.run(0x2A2560, p, 1)
     assert ready_pulse() == list(ready)
     for _ in range(11):
         assert not ready_pulse()
@@ -2981,12 +3004,40 @@ def verify_peer_callbacks(elf):
     print("GU peer playback: atomic binding, frame observer and action-state send/receive passed.")
 
 
+def verify_peer_charge():
+    from verify_gs_db_multiplayer import network_scene
+
+    g, _, _, _, _, packet, _, peer, other, sender, _ = network_scene(
+        0, "great-sword-extreme", 0x1749A88
+    )
+    part, channels = g.alloc(5200), g.alloc(6)
+    g.put(part + 5076, 1)
+    # The two charging hunters share a receiver. Only one owns Focus.
+    with g.weapon_modifiers(peer, charge=15):
+        for hunter in (peer, other):
+            g.cpu.mem_write(sender + 9478, struct.pack("<H2xH", 16, 0x8000 + 19))
+            g.run(0x1FED90, packet, sender, 0)
+            g.run(0x1FF308, packet, hunter)
+            g.run(DISPATCH, hunter)
+        for elapsed in range(2, 141, 2):
+            for hunter, gates in ((peer, (42.5, 85, 119)), (other, (50, 100, 140))):
+                g.cpu.mem_write(hunter + 1280, struct.pack("<f", 33 + elapsed // 2))
+                g.run(DISPATCH, hunter)
+                g.run(g.hooks[0x30A8B0], part, 0, hunter, *(channels + n for n in range(6)))
+                tier = sum(elapsed >= gate for gate in gates)
+                assert list(g.cpu.mem_read(channels + 2, 4)) == [
+                    int(i == tier) for i in range(4)
+                ], (hunter, elapsed, tier)
+    print("GU GS Focus: two simultaneous peer charge timers and model channels passed")
+
+
 def verify():
     elf = (REPO / "research/mhgu/main.elf").read_bytes()
     on = character_save({0: 10})
     verify_action_lifecycle(elf, on)
     verify_sdk_registration(elf)
     verify_peer_callbacks(elf)
+    verify_peer_charge()
     verify_valor(elf, on)
     g = boot(elf, on)
     verify_great_sword(g)

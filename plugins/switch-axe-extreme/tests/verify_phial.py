@@ -134,6 +134,25 @@ def replay(g, root, actor, eq, receive, routes, stub, sync_light, hit_shape):
         for _, unit, *_ in units:
             g.run(g.hooks[0x32A104], unit)
 
+    # Keep the local scene clock fixed for the periodic glow checks below.
+    # The remote R charge shows the ready cue once, on the owner's clock.
+    tick_size(0)
+    for owner, ready in ((local, 60), (actor, 51)):
+        with g.weapon_modifiers(owner, charge=15):
+            receive(actor, 0)
+            receive(actor, 111)
+            receive(actor, 112)
+            spawned.clear()
+            g.cpu.mem_write(actor + 28, struct.pack("<f", ready - 1))
+            frame(70)
+            assert not selected(4014, 24)
+            g.cpu.mem_write(actor + 28, struct.pack("<f", 1))
+            frame(71)
+            assert len(selected(4014, 24)) == routes[4014, 24][1] > 0
+            frame(72)
+            assert len(selected(4014, 24)) == routes[4014, 24][1]
+            release(spawned)
+
     tick_size(0)
     receive(actor, 94)
     receive(actor, 110)

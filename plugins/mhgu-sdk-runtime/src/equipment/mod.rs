@@ -42,6 +42,8 @@ pub(crate) mod wide;
 #[cfg(all(target_arch = "arm", target_endian = "little"))]
 mod tables;
 #[cfg(all(target_arch = "arm", target_endian = "little"))]
+pub(crate) mod private_weapon;
+#[cfg(all(target_arch = "arm", target_endian = "little"))]
 pub(crate) mod text;
 
 #[cfg(all(target_arch = "arm", target_endian = "little"))]
@@ -143,9 +145,18 @@ mod runtime {
     static EXACT_SHARPNESS: Shared<[Option<ExactSharpnessTable>; NATIVE_WEAPON_COUNT]> =
         Shared::new([const { None }; NATIVE_WEAPON_COUNT]);
 
+    pub(crate) fn enable_exact_sharpness() {
+        if !SHARPNESS_HOOK_INSTALLED.swap(true, Ordering::AcqRel) {
+            forge::install_hook!(forge::mem::text_addr(), exact_sharpness);
+        }
+    }
+
     #[forge::hook(offset = 0xF4724)]
     unsafe fn exact_sharpness(row: u32, colour: u32) -> u32 {
         if colour < 7 {
+            if let Some(n) = crate::equipment::private_weapon::boundary(row, colour as usize) {
+                return n.into();
+            }
             if let Some(value) = crate::equipment::wide::exact_sharpness(row, colour as usize) {
                 return value;
             }
@@ -311,8 +322,8 @@ mod runtime {
             }
             let exact = parsed.sharpness.iter().any(Option::is_some);
             let id = crate::equipment::wide::register(parsed)?;
-            if exact && !SHARPNESS_HOOK_INSTALLED.swap(true, Ordering::AcqRel) {
-                forge::install_hook!(forge::mem::text_addr(), exact_sharpness);
+            if exact {
+                enable_exact_sharpness();
             }
             return Ok(id);
         }
@@ -372,8 +383,8 @@ mod runtime {
             mark_extensions_active();
         }
         ensure_native_hooks_installed();
-        if has_exact_sharpness && !SHARPNESS_HOOK_INSTALLED.swap(true, Ordering::AcqRel) {
-            forge::install_hook!(forge::mem::text_addr(), exact_sharpness);
+        if has_exact_sharpness {
+            enable_exact_sharpness();
         }
         Ok(idx)
     }

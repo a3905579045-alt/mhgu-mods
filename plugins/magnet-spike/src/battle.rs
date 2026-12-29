@@ -19,6 +19,7 @@ use mhgu_sdk::weapon::controller::ExitReason;
 use mhgu_sdk::{
     character::Character,
     combat::{collision::attack::AttackScene, melee},
+    equipment_session::weapon_modifiers,
     geometry::Bearing,
     hunter,
     hunter::party::HunterStates,
@@ -64,6 +65,10 @@ pub(super) unsafe fn start_ground(actor: u32, state: u8) {
             movement::keep_upright(actor);
         }
     }
+}
+
+fn recorded_evade(state: u8) -> bool {
+    ground_step(state) || matches!(state, 66 | 67)
 }
 
 fn ground_step(state: u8) -> bool {
@@ -230,13 +235,12 @@ impl Charge {
             *frames += elapsed;
             let until = (*frames / 2.) as u32;
             if previous != until {
-                let skill = unsafe { action::ChargeSkill::equipped(actor) };
-                let rate = match skill {
-                    action::ChargeSkill::Focus => 0.8,
-                    action::ChargeSkill::Slow => 1.2,
-                    action::ChargeSkill::Normal => 1.,
-                };
-                let threshold = (f32::from(program::parameter(33)) * rate) as u32;
+                let base = f32::from(program::parameter(33));
+                let threshold = match unsafe { action::ChargeSkill::equipped(actor) } {
+                    action::ChargeSkill::Focus => base * 0.8,
+                    action::ChargeSkill::Slow => base * 1.2,
+                    action::ChargeSkill::Normal => weapon_modifiers(actor).charge_time(base),
+                } as u32;
                 // 81221FC0 compares the counter before incrementing it.
                 if !self.charged && until > threshold {
                     self.charged = true;
@@ -472,7 +476,13 @@ impl Battle {
                     } else {
                         (program::parameter(80), program::parameter(81))
                     };
-                    movement::spend_stamina(actor, 2. * f32::from(cost), 2. * f32::from(waiver));
+                    let cost = 2. * f32::from(cost);
+                    let waiver = 2. * f32::from(waiver);
+                    if recorded_evade(state) {
+                        movement::spend_evade_stamina(actor, cost, waiver);
+                    } else {
+                        movement::spend_stamina(actor, cost, waiver);
+                    }
                 }
                 // FZ 81225D86 selects the shake preset from MSPR[0..=2].
                 12 => {
@@ -597,7 +607,7 @@ impl Battle {
             self.cursor = Some(program::cursor(id));
             if self.play_step(actor) {
                 // Ground evades from the w13 evade table, including disconnection.
-                if ground_step(id) || matches!(id, 66 | 67) {
+                if recorded_evade(id) {
                     movement::record_drawn_evade(actor, movement::DrawnEvade::Step);
                 }
                 if matches!(id, 66 | 67) {

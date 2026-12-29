@@ -1,0 +1,541 @@
+decorations:
+  defense_boost:
+    name: 防御珠
+    level: 1
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 20
+    stats: {skills: {defense_boost: 1}}
+
+  health_boost:
+    name: 体力珠
+    level: 1
+    category: 防御与耐性
+    color: [143, 229, 122]
+    sell_price: 20
+    stats: {skills: {health_boost: 1}}
+
+  recovery_speed:
+    name: 早复珠
+    level: 1
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 20
+    stats: {skills: {recovery_speed: 1}}
+
+  recovery_up:
+    name: 治愈珠
+    level: 1
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 60
+    stats: {skills: {recovery_up: 1}}
+
+  divine_blessing:
+    name: 加护珠
+    level: 1
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 60
+    stats: {skills: {divine_blessing: 1}}
+
+  guard:
+    name: 铁壁珠
+    level: 1
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 60
+    stats: {skills: {guard: 1}}
+
+  guard_up:
+    name: 强壁珠
+    level: 2
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 120
+    stats: {skills: {guard_up: 1}}
+
+  flinch_free:
+    name: 耐冲珠
+    level: 3
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 120
+    stats: {skills: {flinch_free: 1}}
+
+  earplugs:
+    name: 防音珠
+    level: 3
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 120
+    stats: {skills: {earplugs: 1}}
+
+  windproof:
+    name: 防风珠
+    level: 2
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 60
+    stats: {skills: {windproof: 1}}
+
+  tremor_resistance:
+    name: 耐震珠
+    level: 2
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 60
+    stats: {skills: {tremor_resistance: 1}}
+
+  fire_resistance:
+    name: 耐火珠
+    level: 1
+    category: 防御与耐性
+    color: [236, 104, 99]
+    sell_price: 20
+    stats: {skills: {fire_resistance: 1}}
+
+  water_resistance:
+    name: 耐水珠
+    level: 1
+    category: 防御与耐性
+    color: [109, 187, 243]
+    sell_price: 20
+    stats: {skills: {water_resistance: 1}}
+
+  thunder_resistance:
+    name: 耐雷珠
+    level: 1
+    category: 防御与耐性
+    color: [246, 217, 102]
+    sell_price: 20
+    stats: {skills: {thunder_resistance: 1}}
+
+  ice_resistance:
+    name: 耐冰珠
+    level: 1
+    category: 防御与耐性
+    color: [167, 228, 250]
+    sell_price: 20
+    stats: {skills: {ice_resistance: 1}}
+
+  dragon_resistance:
+    name: 耐龙珠
+    level: 1
+    category: 防御与耐性
+    color: [203, 120, 216]
+    sell_price: 20
+    stats: {skills: {dragon_resistance: 1}}
+
+  blight_resistance:
+    name: 耐属珠
+    level: 1
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 120
+    stats: {skills: {blight_resistance: 1}}
+
+  poison_resistance:
+    name: 耐毒珠
+    level: 1
+    category: 防御与耐性
+    color: [194, 134, 241]
+    sell_price: 20
+    stats: {skills: {poison_resistance: 1}}
+
+  paralysis_resistance:
+    name: 耐麻珠
+    level: 1
+    category: 防御与耐性
+    color: [252, 220, 130]
+    sell_price: 20
+    stats: {skills: {paralysis_resistance: 1}}
+
+  sleep_resistance:
+    name: 耐眠珠
+    level: 1
+    category: 防御与耐性
+    color: [126, 223, 214]
+    sell_price: 20
+    stats: {skills: {sleep_resistance: 1}}
+
+  stun_resistance:
+    name: 耐绝珠
+    level: 1
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 20
+    stats: {skills: {stun_resistance: 1}}
+
+  blast_resistance:
+    name: 耐爆珠
+    level: 1
+    category: 防御与耐性
+    color: [248, 148, 100]
+    sell_price: 60
+    stats: {skills: {blast_resistance: 1}}
+
+  bleeding_resistance:
+    name: 耐裂珠
+    level: 1
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 60
+    stats: {skills: {bleeding_resistance: 1}}
+
+  defense_lock:
+    name: 耐防珠
+    level: 1
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 20
+    stats: {skills: {defense_lock: 1}}
+
+  heat_guard:
+    name: 耐暑珠
+    level: 2
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 20
+    stats: {skills: {heat_guard: 1}}
+
+  coldproof:
+    name: 耐寒珠
+    level: 2
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 20
+    stats: {skills: {coldproof: 1}}
+
+  defense_boost_2:
+    name: 防御珠Ⅱ
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 480
+    stats: {skills: {defense_boost: 2}}
+
+  defense_boost_3:
+    name: 防御珠Ⅲ
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 960
+    stats: {skills: {defense_boost: 3}}
+
+  recovery_speed_2:
+    name: 早复珠Ⅱ
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 480
+    stats: {skills: {recovery_speed: 2}}
+
+  guard_2:
+    name: 铁壁珠Ⅱ
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 480
+    stats: {skills: {guard: 2}}
+
+  earplugs_2:
+    name: 防音珠Ⅱ
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 960
+    stats: {skills: {earplugs: 2}}
+
+  windproof_2:
+    name: 防风珠Ⅱ
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 480
+    stats: {skills: {windproof: 2}}
+
+  fire_resistance_2:
+    name: 耐火珠Ⅱ
+    level: 4
+    category: 防御与耐性
+    color: [236, 104, 99]
+    sell_price: 480
+    stats: {skills: {fire_resistance: 2}}
+
+  fire_resistance_3:
+    name: 耐火珠Ⅲ
+    level: 4
+    category: 防御与耐性
+    color: [236, 104, 99]
+    sell_price: 960
+    stats: {skills: {fire_resistance: 3}}
+
+  water_resistance_2:
+    name: 耐水珠Ⅱ
+    level: 4
+    category: 防御与耐性
+    color: [109, 187, 243]
+    sell_price: 480
+    stats: {skills: {water_resistance: 2}}
+
+  water_resistance_3:
+    name: 耐水珠Ⅲ
+    level: 4
+    category: 防御与耐性
+    color: [109, 187, 243]
+    sell_price: 960
+    stats: {skills: {water_resistance: 3}}
+
+  thunder_resistance_2:
+    name: 耐雷珠Ⅱ
+    level: 4
+    category: 防御与耐性
+    color: [246, 217, 102]
+    sell_price: 480
+    stats: {skills: {thunder_resistance: 2}}
+
+  thunder_resistance_3:
+    name: 耐雷珠Ⅲ
+    level: 4
+    category: 防御与耐性
+    color: [246, 217, 102]
+    sell_price: 960
+    stats: {skills: {thunder_resistance: 3}}
+
+  ice_resistance_2:
+    name: 耐冰珠Ⅱ
+    level: 4
+    category: 防御与耐性
+    color: [167, 228, 250]
+    sell_price: 480
+    stats: {skills: {ice_resistance: 2}}
+
+  ice_resistance_3:
+    name: 耐冰珠Ⅲ
+    level: 4
+    category: 防御与耐性
+    color: [167, 228, 250]
+    sell_price: 960
+    stats: {skills: {ice_resistance: 3}}
+
+  dragon_resistance_2:
+    name: 耐龙珠Ⅱ
+    level: 4
+    category: 防御与耐性
+    color: [203, 120, 216]
+    sell_price: 480
+    stats: {skills: {dragon_resistance: 2}}
+
+  dragon_resistance_3:
+    name: 耐龙珠Ⅲ
+    level: 4
+    category: 防御与耐性
+    color: [203, 120, 216]
+    sell_price: 960
+    stats: {skills: {dragon_resistance: 3}}
+
+  poison_resistance_2:
+    name: 耐毒珠Ⅱ
+    level: 4
+    category: 防御与耐性
+    color: [194, 134, 241]
+    sell_price: 480
+    stats: {skills: {poison_resistance: 2}}
+
+  paralysis_resistance_2:
+    name: 耐麻珠Ⅱ
+    level: 4
+    category: 防御与耐性
+    color: [252, 220, 130]
+    sell_price: 480
+    stats: {skills: {paralysis_resistance: 2}}
+
+  sleep_resistance_2:
+    name: 耐眠珠Ⅱ
+    level: 4
+    category: 防御与耐性
+    color: [126, 223, 214]
+    sell_price: 480
+    stats: {skills: {sleep_resistance: 2}}
+
+  stun_resistance_2:
+    name: 耐绝珠Ⅱ
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 480
+    stats: {skills: {stun_resistance: 2}}
+
+  blast_resistance_2:
+    name: 耐爆珠Ⅱ
+    level: 4
+    category: 防御与耐性
+    color: [248, 148, 100]
+    sell_price: 480
+    stats: {skills: {blast_resistance: 2}}
+
+  bleeding_resistance_2:
+    name: 耐裂珠Ⅱ
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 480
+    stats: {skills: {bleeding_resistance: 2}}
+
+  defense_lock_2:
+    name: 耐防珠Ⅱ
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 480
+    stats: {skills: {defense_lock: 2}}
+
+recipes:
+  make_defense_boost:
+    cost: {money: 100, materials: {339: 1, 977: 1, 304: 2}}
+    product: {kind: decorate, jewel: defense_boost}
+  make_health_boost:
+    cost: {money: 100, materials: {339: 1, 559: 1}}
+    product: {kind: decorate, jewel: health_boost}
+  make_recovery_speed:
+    cost: {money: 100, materials: {339: 1, 589: 2}}
+    product: {kind: decorate, jewel: recovery_speed}
+  make_recovery_up:
+    cost: {money: 300, materials: {340: 1, 1109: 2, 526: 2}}
+    product: {kind: decorate, jewel: recovery_up}
+  make_divine_blessing:
+    cost: {money: 300, materials: {340: 1, 1175: 2}}
+    product: {kind: decorate, jewel: divine_blessing}
+  make_guard:
+    cost: {money: 300, materials: {340: 1, 977: 2, 559: 2}}
+    product: {kind: decorate, jewel: guard}
+  make_guard_up:
+    cost: {money: 600, materials: {341: 1, 872: 2, 335: 2}}
+    product: {kind: decorate, jewel: guard_up}
+  make_flinch_free:
+    cost: {money: 600, materials: {341: 1, 1301: 2, 415: 1}}
+    product: {kind: decorate, jewel: flinch_free}
+  make_earplugs:
+    cost: {money: 600, materials: {341: 1, 1379: 2}}
+    product: {kind: decorate, jewel: earplugs}
+  make_windproof:
+    cost: {money: 300, materials: {340: 1, 1247: 1, 325: 2}}
+    product: {kind: decorate, jewel: windproof}
+  make_tremor_resistance:
+    cost: {money: 300, materials: {340: 1, 923: 1, 392: 2}}
+    product: {kind: decorate, jewel: tremor_resistance}
+  make_fire_resistance:
+    cost: {money: 100, materials: {339: 1, 274: 5}}
+    product: {kind: decorate, jewel: fire_resistance}
+  make_water_resistance:
+    cost: {money: 100, materials: {339: 1, 362: 3}}
+    product: {kind: decorate, jewel: water_resistance}
+  make_thunder_resistance:
+    cost: {money: 100, materials: {339: 1, 387: 3}}
+    product: {kind: decorate, jewel: thunder_resistance}
+  make_ice_resistance:
+    cost: {money: 100, materials: {339: 1, 632: 3}}
+    product: {kind: decorate, jewel: ice_resistance}
+  make_dragon_resistance:
+    cost: {money: 100, materials: {339: 1, 306: 3}}
+    product: {kind: decorate, jewel: dragon_resistance}
+  make_blight_resistance:
+    cost: {money: 600, materials: {341: 1, 1528: 1}}
+    product: {kind: decorate, jewel: blight_resistance}
+  make_poison_resistance:
+    cost: {money: 100, materials: {339: 1, 616: 2}}
+    product: {kind: decorate, jewel: poison_resistance}
+  make_paralysis_resistance:
+    cost: {money: 100, materials: {339: 1, 540: 2}}
+    product: {kind: decorate, jewel: paralysis_resistance}
+  make_sleep_resistance:
+    cost: {money: 100, materials: {339: 1, 707: 2}}
+    product: {kind: decorate, jewel: sleep_resistance}
+  make_stun_resistance:
+    cost: {money: 100, materials: {339: 1, 571: 3}}
+    product: {kind: decorate, jewel: stun_resistance}
+  make_blast_resistance:
+    cost: {money: 300, materials: {340: 1, 680: 1}}
+    product: {kind: decorate, jewel: blast_resistance}
+  make_bleeding_resistance:
+    cost: {money: 300, materials: {340: 1, 998: 1}}
+    product: {kind: decorate, jewel: bleeding_resistance}
+  make_defense_lock:
+    cost: {money: 100, materials: {339: 1, 304: 2, 34: 2}}
+    product: {kind: decorate, jewel: defense_lock}
+  make_heat_guard:
+    cost: {money: 100, materials: {339: 1, 322: 3}}
+    product: {kind: decorate, jewel: heat_guard}
+  make_coldproof:
+    cost: {money: 100, materials: {339: 1, 527: 3}}
+    product: {kind: decorate, jewel: coldproof}
+  make_defense_boost_2:
+    cost: {money: 2400, materials: {343: 1, 979: 2, 21: 1}}
+    product: {kind: decorate, jewel: defense_boost_2}
+  make_defense_boost_3:
+    cost: {money: 4800, materials: {344: 1, 1164: 2, 1056: 1, 21: 2}}
+    product: {kind: decorate, jewel: defense_boost_3}
+  make_recovery_speed_2:
+    cost: {money: 2400, materials: {343: 1, 574: 3, 14: 2}}
+    product: {kind: decorate, jewel: recovery_speed_2}
+  make_guard_2:
+    cost: {money: 2400, materials: {343: 1, 982: 1, 561: 2}}
+    product: {kind: decorate, jewel: guard_2}
+  make_earplugs_2:
+    cost: {money: 4800, materials: {344: 1, 1380: 2, 1559: 1, 1111: 1}}
+    product: {kind: decorate, jewel: earplugs_2}
+  make_windproof_2:
+    cost: {money: 2400, materials: {343: 1, 1543: 1, 325: 3}}
+    product: {kind: decorate, jewel: windproof_2}
+  make_fire_resistance_2:
+    cost: {money: 2400, materials: {343: 1, 462: 1, 1204: 2}}
+    product: {kind: decorate, jewel: fire_resistance_2}
+  make_fire_resistance_3:
+    cost: {money: 4800, materials: {344: 1, 462: 2, 1356: 1, 326: 3}}
+    product: {kind: decorate, jewel: fire_resistance_3}
+  make_water_resistance_2:
+    cost: {money: 2400, materials: {343: 1, 470: 1, 844: 2}}
+    product: {kind: decorate, jewel: water_resistance_2}
+  make_water_resistance_3:
+    cost: {money: 4800, materials: {344: 1, 470: 2, 1336: 1, 873: 2}}
+    product: {kind: decorate, jewel: water_resistance_3}
+  make_thunder_resistance_2:
+    cost: {money: 2400, materials: {343: 1, 465: 1, 1240: 2}}
+    product: {kind: decorate, jewel: thunder_resistance_2}
+  make_thunder_resistance_3:
+    cost: {money: 4800, materials: {344: 1, 465: 2, 1254: 1, 1271: 2}}
+    product: {kind: decorate, jewel: thunder_resistance_3}
+  make_ice_resistance_2:
+    cost: {money: 2400, materials: {343: 1, 467: 1, 659: 2}}
+    product: {kind: decorate, jewel: ice_resistance_2}
+  make_ice_resistance_3:
+    cost: {money: 4800, materials: {344: 1, 467: 2, 1147: 1, 1299: 2}}
+    product: {kind: decorate, jewel: ice_resistance_3}
+  make_dragon_resistance_2:
+    cost: {money: 2400, materials: {343: 1, 419: 1, 1441: 2}}
+    product: {kind: decorate, jewel: dragon_resistance_2}
+  make_dragon_resistance_3:
+    cost: {money: 4800, materials: {344: 1, 444: 1, 1691: 2, 419: 2}}
+    product: {kind: decorate, jewel: dragon_resistance_3}
+  make_poison_resistance_2:
+    cost: {money: 2400, materials: {343: 1, 453: 1, 273: 5}}
+    product: {kind: decorate, jewel: poison_resistance_2}
+  make_paralysis_resistance_2:
+    cost: {money: 2400, materials: {343: 1, 456: 1, 539: 1}}
+    product: {kind: decorate, jewel: paralysis_resistance_2}
+  make_sleep_resistance_2:
+    cost: {money: 2400, materials: {343: 1, 459: 1, 276: 5}}
+    product: {kind: decorate, jewel: sleep_resistance_2}
+  make_stun_resistance_2:
+    cost: {money: 2400, materials: {343: 1, 598: 2, 601: 1}}
+    product: {kind: decorate, jewel: stun_resistance_2}
+  make_blast_resistance_2:
+    cost: {money: 2400, materials: {343: 1, 681: 1, 1072: 1}}
+    product: {kind: decorate, jewel: blast_resistance_2}
+  make_bleeding_resistance_2:
+    cost: {money: 2400, materials: {343: 1, 1000: 2, 1405: 1}}
+    product: {kind: decorate, jewel: bleeding_resistance_2}
+  make_defense_lock_2:
+    cost: {money: 2400, materials: {343: 1, 644: 2, 304: 5}}
+    product: {kind: decorate, jewel: defense_lock_2}

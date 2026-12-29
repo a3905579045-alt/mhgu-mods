@@ -20,6 +20,7 @@ use mhgu_sdk::hunter::party::{self, HunterStates};
 use mhgu_sdk::weapon::controller::ExitReason;
 use mhgu_sdk::{
     combat::melee::{self, BLADE_CONTACT_OFFSETS},
+    equipment_session::weapon_modifiers,
     motion::MotionFrame,
     weapon::style::{
         ActionRequest, Input, NATIVE_ACTION, PASS,
@@ -40,6 +41,7 @@ const ROLL_EXECUTE_FRAME: f32 = 36.;
 #[derive(Default)]
 struct Gauge {
     cut: u32,
+    cut_remainder: u8,
     clock: f32,
     flash: f32,
     full_time: f32,
@@ -77,22 +79,38 @@ pub(super) fn hud_state(actor: u32) -> (u32, u32, u32, bool) {
     })
 }
 
-unsafe fn gain_cut(actor: u32, amount: u32) {
-    let scale = match unsafe { action::ChargeSkill::equipped(actor) } {
-        action::ChargeSkill::Focus => 1.2,
-        action::ChargeSkill::Slow => 0.8,
-        action::ChargeSkill::Normal => 1.,
-    };
-    add_cut(actor, (amount as f32 * program::CUT_FACTOR * scale) as u32);
+impl Gauge {
+    fn clear_cut(&mut self) {
+        self.cut = 0;
+        self.cut_remainder = 0;
+        self.flash = 0.;
+    }
+
+    fn add_cut(&mut self, gain: u32) {
+        let old = self.cut;
+        self.cut = old.saturating_add(gain).min(program::CUT_MAX);
+        if self.cut == program::CUT_MAX {
+            self.cut_remainder = 0;
+            if old < program::CUT_MAX {
+                self.flash = 60.;
+            }
+        }
+    }
 }
 
-fn add_cut(actor: u32, gain: u32) {
+unsafe fn gain_cut(actor: u32, amount: u32) {
+    let base = amount as f32 * program::CUT_FACTOR;
+    let skill = unsafe { action::ChargeSkill::equipped(actor) };
     GAUGES.with(actor, |g| {
-        let old = g.cut;
-        g.cut = old.saturating_add(gain).min(program::CUT_MAX);
-        if old < program::CUT_MAX && g.cut == program::CUT_MAX {
-            g.flash = 60.;
-        }
+        let gain = match skill {
+            action::ChargeSkill::Focus => (base * 1.2) as u32,
+            action::ChargeSkill::Slow => (base * 0.8) as u32,
+            // The unmodified FZ award is integral. Carry only the skill's fraction.
+            action::ChargeSkill::Normal => {
+                weapon_modifiers(actor).gauge_gain_int(base as u32, &mut g.cut_remainder)
+            }
+        };
+        g.add_cut(gain);
     });
 }
 
@@ -195,15 +213,21 @@ unsafe fn clear_blade_color(actor: u32) {
     }
 }
 
-fn dash_charge_limit(skill: action::ChargeSkill) -> f32 {
+unsafe fn dash_charge_limit(actor: u32) -> f32 {
     // 811F8EEA adjusts the integer base before dividing into 30 Hz ticks.
     let base = program::CHARGE_TICKS;
+    let skill = unsafe { action::ChargeSkill::equipped(actor) };
     let adjusted = match skill {
         action::ChargeSkill::Focus => base * 8 / 10,
         action::ChargeSkill::Slow => base * 12 / 10,
         action::ChargeSkill::Normal => base,
     };
-    (2 * (adjusted / 2)) as f32
+    let limit = (2 * (adjusted / 2)) as f32;
+    if matches!(skill, action::ChargeSkill::Normal) {
+        weapon_modifiers(actor).charge_time(limit)
+    } else {
+        limit
+    }
 }
 
 impl Battle {
@@ -391,10 +415,7 @@ impl Battle {
                 return false;
             }
             if matches!(state, 76 | 83 | 84) {
-                GAUGES.with(actor, |g| {
-                    g.cut = 0;
-                    g.flash = 0.;
-                });
+                GAUGES.with(actor, Gauge::clear_cut);
             }
             if state != 81
                 && let Some(yaw) = facing
@@ -429,17 +450,15 @@ impl Battle {
             } else {
                 1
             };
-            if matches!(state, 47 | 71 | 82) {
-                let skill = action::ChargeSkill::equipped(actor);
-                self.charge_limit = if state == 47 {
-                    2. * match skill {
+            if state == 47 {
+                self.charge_limit = 2.
+                    * match action::ChargeSkill::equipped(actor) {
                         action::ChargeSkill::Focus => 50.,
                         action::ChargeSkill::Slow => 75.,
-                        action::ChargeSkill::Normal => 60.,
-                    }
-                } else {
-                    dash_charge_limit(skill)
-                };
+                        action::ChargeSkill::Normal => weapon_modifiers(actor).charge_time(60.),
+                    };
+            } else if state == 71 {
+                self.charge_limit = dash_charge_limit(actor);
             }
             write(actor, 5, 1u8);
             write(actor, BLADE_CONTACT + 176, 0u32);
@@ -923,7 +942,7 @@ impl Battle {
                 let charged_slash = state == 72 && self.dash_charge_ready();
                 if state == 71 {
                     self.charge = 0.;
-                    self.charge_limit = dash_charge_limit(action::ChargeSkill::equipped(actor));
+                    self.charge_limit = dash_charge_limit(actor);
                 }
                 if state == instant::ACTION {
                     instant::begin(self.slot, actor);
@@ -1217,10 +1236,7 @@ impl Battle {
             let custom = action::custom_id(current.0, current.1);
             let drawn = native!(0x2a2444, actor) != 0;
             if read::<i16>(actor, 5078) <= 0 {
-                GAUGES.with(actor, |g| {
-                    g.cut = 0;
-                    g.flash = 0.;
-                });
+                GAUGES.with(actor, Gauge::clear_cut);
             }
             if let Some(c) = &self.cursor
                 && c.state == 78
@@ -1535,7 +1551,7 @@ unsafe fn change_color(actor: u32, delta: u32) -> u32 {
         unsafe {
             // 119F574 asks for +1 only on Sakura's first qualifying contact.
             if delta == 1 && matches!(action::current(actor), (action::GROUP, 54 | 62)) {
-                add_cut(actor, program::CUT_MAX / 2);
+                GAUGES.with(actor, |g| g.add_cut(program::CUT_MAX / 2));
             }
             clear_blade_color(actor);
         }
@@ -1609,11 +1625,10 @@ unsafe fn full(actor: u32) -> u32 {
     let result = original!(actor);
     if controlled(actor) {
         // Frontier 818472DE refreshes mhfdat[0x660]+240, in 30 Hz ticks.
-        let previous = GAUGES.with(actor, |g| {
-            core::mem::replace(&mut g.full_time, program::FULL_DURATION)
-        });
+        let duration = weapon_modifiers(actor).power_duration(program::FULL_DURATION);
+        let previous = GAUGES.with(actor, |g| core::mem::replace(&mut g.full_time, duration));
         unsafe {
-            write(actor, 13108, program::FULL_DURATION);
+            write(actor, 13108, duration);
             if previous == 0. {
                 fx::spirit_full(actor);
             }

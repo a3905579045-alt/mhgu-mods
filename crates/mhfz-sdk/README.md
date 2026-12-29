@@ -14,7 +14,7 @@
 | [monster](src/monster.rs) | 在 `mhgu_sdk::monster::when_ready` 回调中用 `mhfz_sdk::monster::register_port` 提交 `MonsterDefinition`，同时启用边境模型粒子渲染。见[统一注册](../mhgu-sdk/docs/monsters.md#统一注册)。 |
 | [motion](src/motion.rs) | 把 Frontier 1000、1200、1400 三组片段映射到男女模型共用的 GU LMT 库，并将模型专用槽解码回源片段号。支持任务初始化时预加载、持刀左右回避和公共收刀接入冲刺片段。 |
 | [sprint](src/sprint.rs) | 每个成员持有一份 `Sprint`，按 `81ECC418` 识别同向双推及第二推方向修正。共用急停和经过 GU 攀爬、落地动作后的恢复规则。 |
-| [sound](src/sound.rs) | 武器游标 `update_with` 将跨过的请求交给武器选择音库或 GU 地形、防具声音。怪物用 `MonsterAudio` 保存单次出场的音轨进度和标签历史。单库用 `play_monster_event`。双库先按 `next_index()` 处理物种替换，再调用 `MonsterBanks::event`。程序直接触发时区分 `base_at`、`tagged_extra_at` 和 `inherited_extra_at`。仅在实例状态锁内选请求号，释放锁后提交给 GU。见[调用入口](../../docs/reference/sound-requests.md#边境)。 |
+| [sound](src/sound.rs) | 六种极之型用 `Clock::update` 派发武器、公共、模型和可选的男女语音。脚步和防具事件按[当前猎人的地面与装备](../../docs/reference/sound-requests.md#极之型移动音效)播放。自定义音库路由可用 `update_with`。怪物用 `MonsterAudio` 保存单次出场的音轨进度和标签历史。单库用 `play_monster_event`。双库先按 `next_index()` 处理物种替换，再调用 `MonsterBanks::event`。程序直接触发时区分 `base_at`、`tagged_extra_at` 和 `inherited_extra_at`。仅在实例状态锁内选请求号，释放锁后提交给 GU。见[调用入口](../../docs/reference/sound-requests.md#边境)。 |
 | [effects](src/effects.rs) | `MotionClock` 按 `[当前姿势帧, 下一播放帧)` 扫描特效事件。需要同时处理动作表和程序触发的粒子时，可将 `window` 返回的同一帧区间传给 `motion_events`。`world_pose_angles` 与 `world_pose_angles_inverted` 将取样姿势（含 FZ 模式 2 反转基底）转换为 GU 的世界粒子旋转角。 |
 | [effects::sharpen](src/effects.rs) | 播放公共片段 413 和穿龙棍 1210 的磨刀火星及完成闪光。武器提供转换后的粒子组，节奏取 MHF-Z 摩擦声与族 21 的触发帧。 |
 | [effects::ChildClock](src/effects/children.rs) | 以父组出生为零点，每两个源帧按原表顺序派发所有到期的周期子轨。父组退出和子轨寿命终点不再发射。调用者在每次发射时提供当前关节或保存的世界点，并在父组失效或换区时清理时钟。 |

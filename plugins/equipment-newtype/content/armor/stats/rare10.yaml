@@ -1,0 +1,321 @@
+# 晓丸α
+a938_0: {skills: {heroics: 1, evade_extender: 1}, sockets: {1: 2}}
+a938_1: {skills: {handicraft: 2}, sockets: {1: 2}}
+a938_2: {skills: {minds_eye: 1, quick_sheath: 1}, sockets: {1: 4}}
+a938_3: {skills: {heroics: 2}, sockets: {1: 4}}
+a938_4: {skills: {evade_extender: 1, evade_window: 1}, sockets: {1: 2}}
+
+# 晓丸β
+a940_0: {skills: {heroics: 1, evade_extender: 1}, sockets: {1: 2}}
+a940_1: {skills: {focus: 2}, sockets: {1: 2}}
+a940_2: {skills: {minds_eye: 1, constitution: 1}, sockets: {1: 4}}
+a940_3: {skills: {heroics: 2}, sockets: {1: 4}}
+a940_4: {skills: {evade_extender: 1, evade_window: 1}, sockets: {1: 2}}
+
+# 凛α
+a939_0: {skills: {heroics: 1, evade_extender: 1}, sockets: {1: 2}}
+a939_1: {skills: {handicraft: 2}, sockets: {1: 4}}
+a939_2: {skills: {minds_eye: 1, quick_sheath: 1}, sockets: {1: 4}}
+a939_3: {skills: {heroics: 2}, sockets: {1: 2}}
+a939_4: {skills: {evade_extender: 1, evade_window: 1}, sockets: {1: 2}}
+
+# 凛β
+a941_0: {skills: {heroics: 1, evade_extender: 1}, sockets: {1: 2}}
+a941_1: {skills: {focus: 2}, sockets: {1: 4}}
+a941_2: {skills: {minds_eye: 1, constitution: 1}, sockets: {1: 4}}
+a941_3: {skills: {heroics: 2}, sockets: {1: 2}}
+a941_4: {skills: {evade_extender: 1, evade_window: 1}, sockets: {1: 2}}
+
+# 晓丸战流α
+a946_0: {skills: {evade_window: 2}}
+a946_1: {skills: {heroics: 2}, sockets: {1: 4}}
+a946_2: {skills: {handicraft: 1, evade_window: 1}, sockets: {1: 2}}
+a946_3: {skills: {speed_sharpening: 2}, sockets: {1: 4}}
+a946_4: {skills: {weakness_exploit: 1, heroics: 1}}
+
+# 晓丸战流β
+a948_0: {skills: {evade_window: 2}}
+a948_1: {skills: {heroics: 2}, sockets: {1: 4}}
+a948_2: {skills: {ammo_up: 1, evade_window: 1}, sockets: {1: 4}}
+a948_3: {skills: {constitution: 2}, sockets: {1: 2}}
+a948_4: {skills: {weakness_exploit: 1, heroics: 1}}
+
+# 凛战流α
+a947_0: {skills: {evade_window: 2}}
+a947_1: {skills: {heroics: 2}, sockets: {1: 4}}
+a947_2: {skills: {handicraft: 1, evade_window: 1}, sockets: {1: 2}}
+a947_3: {skills: {speed_sharpening: 2}, sockets: {1: 4}}
+a947_4: {skills: {weakness_exploit: 1, heroics: 1}}
+
+# 凛战流β
+a949_0: {skills: {evade_window: 2}}
+a949_1: {skills: {heroics: 2}, sockets: {1: 4}}
+a949_2: {skills: {ammo_up: 1, evade_window: 1}, sockets: {1: 2}}
+a949_3: {skills: {constitution: 2}, sockets: {1: 4}}
+a949_4: {skills: {weakness_exploit: 1, heroics: 1}}
+
+# 钢龙Xα
+a996_0: {skills: {windproof: 2}}
+a996_1: {skills: {handicraft: 2}}
+a996_2: {skills: {protective_polish: 1, speed_sharpening: 1}, sockets: {1: 3, 2: 1}}
+a996_3: {skills: {windproof: 1, quick_sheath: 1}, sockets: {1: 4}}
+a996_4: {skills: {handicraft: 2}, sockets: {1: 4}}
+
+# 钢龙Xβ
+a997_0: {skills: {windproof: 2}}
+a997_1: {skills: {ammo_up: 2}, sockets: {1: 4}}
+a997_2: {skills: {normal_shots: 1, special_ammo_boost: 1}, sockets: {1: 3, 2: 1}}
+a997_3: {skills: {windproof: 1, quick_sheath: 1}, sockets: {1: 3, 2: 1}}
+a997_4: {skills: {normal_shots: 1, special_ammo_boost: 1}, sockets: {1: 4}}
+
+# 水行真α
+a1000_0: {skills: {earplugs: 2}, sockets: {1: 3, 2: 1}}
+a1000_1: {skills: {poison_attack: 2}, sockets: {1: 4}}
+a1000_2: {skills: {power_prolonger: 1, poison_attack: 1}, sockets: {1: 4}}
+a1000_3: {skills: {earplugs: 2}, sockets: {1: 3, 2: 1}}
+a1000_4: {skills: {earplugs: 1, evade_window: 1}}
+
+# 水行真β
+a1001_0: {skills: {earplugs: 2}, sockets: {1: 3, 2: 1}}
+a1001_1: {skills: {poison_attack: 2}, sockets: {1: 4}}
+a1001_2: {skills: {poison_coating: 1, poison_attack: 1}, sockets: {1: 4}}
+a1001_3: {skills: {earplugs: 2}, sockets: {1: 3, 2: 1}}
+a1001_4: {skills: {earplugs: 1, evade_window: 1}}
+
+# 帝王Xα
+a1002_0: {skills: {agitator: 2}}
+a1002_1: {skills: {fire_attack: 2}}
+a1002_2: {skills: {stamina_surge: 1, power_prolonger: 1}, sockets: {1: 4}}
+a1002_3: {skills: {agitator: 2}}
+a1002_4: {skills: {stamina_surge: 2}, sockets: {1: 4}}
+
+# 帝王Xβ
+a1003_0: {skills: {agitator: 2}}
+a1003_1: {skills: {fire_attack: 2}}
+a1003_2: {skills: {stamina_surge: 1, special_ammo_boost: 1}, sockets: {1: 4}}
+a1003_3: {skills: {agitator: 2}}
+a1003_4: {skills: {stamina_surge: 2}, sockets: {1: 4}}
+
+# 银白耀日Zα
+a1004_0: {skills: {weakness_exploit: 1, critical_boost: 1}, sockets: {1: 3, 2: 1}}
+a1004_1: {skills: {agitator: 2}}
+a1004_2: {skills: {weakness_exploit: 1, speed_sharpening: 1}, sockets: {1: 4, 2: 1}}
+a1004_3: {skills: {critical_boost: 1, agitator: 1}, sockets: {1: 3, 2: 1}}
+a1004_4: {skills: {critical_boost: 1, stamina_surge: 1}, sockets: {1: 4}}
+
+# 银白耀日Zβ
+a1005_0: {skills: {weakness_exploit: 1, critical_boost: 1}, sockets: {1: 3, 2: 1}}
+a1005_1: {skills: {agitator: 2}}
+a1005_2: {skills: {weakness_exploit: 1, special_ammo_boost: 1}, sockets: {1: 4, 2: 1}}
+a1005_3: {skills: {critical_boost: 1, agitator: 1}, sockets: {1: 3, 2: 1}}
+a1005_4: {skills: {critical_boost: 1, stamina_surge: 1}, sockets: {1: 4}}
+
+# 金黄澄月Zα
+a1006_0: {skills: {free_meal: 1, item_prolonger: 1}, sockets: {1: 4}}
+a1006_1: {skills: {resentment: 2}}
+a1006_2: {skills: {peak_performance: 1, horn_maestro: 1}, sockets: {1: 3}}
+a1006_3: {skills: {item_prolonger: 2}, sockets: {1: 4}}
+a1006_4: {skills: {resentment: 1, evade_extender: 1}}
+
+# 金黄澄月Zβ
+a1007_0: {skills: {free_meal: 1, item_prolonger: 1}, sockets: {1: 4}}
+a1007_1: {skills: {resentment: 2}}
+a1007_2: {skills: {peak_performance: 1, constitution: 1}, sockets: {1: 2}}
+a1007_3: {skills: {item_prolonger: 2}, sockets: {1: 4}}
+a1007_4: {skills: {resentment: 1, evade_extender: 1}}
+
+# 怒天･真α
+a1048_0: {skills: {focus: 2}}
+a1048_1: {skills: {evade_window: 2}, sockets: {1: 3, 2: 1}}
+a1048_2: {skills: {critical_draw: 1, focus: 1}}
+a1048_3: {skills: {constitution: 1, resentment: 1}, sockets: {1: 4}}
+a1048_4: {skills: {resentment: 1, evade_extender: 1}, sockets: {1: 4, 2: 1}}
+
+# 怒天･真β
+a1049_0: {skills: {focus: 2}}
+a1049_1: {skills: {evade_window: 2}, sockets: {1: 3, 2: 1}}
+a1049_2: {skills: {bow_charge_plus: 1, focus: 1}}
+a1049_3: {skills: {constitution: 1, resentment: 1}, sockets: {1: 4}}
+a1049_4: {skills: {resentment: 1, evade_extender: 1}, sockets: {1: 4, 2: 1}}
+
+# 贪婪Zα
+a1050_0: {skills: {handicraft: 2}}
+a1050_1: {skills: {minds_eye: 1, attack_boost: 1}, sockets: {1: 4}}
+a1050_2: {skills: {handicraft: 1, offensive_guard: 1}, sockets: {1: 2}}
+a1050_3: {skills: {guard: 2}}
+a1050_4: {skills: {speed_sharpening: 2}, sockets: {1: 4}}
+
+# 贪婪Zβ
+a1051_0: {skills: {normal_shots: 2}, sockets: {1: 3, 2: 1}}
+a1051_1: {skills: {minds_eye: 1, attack_boost: 1}, sockets: {1: 4, 2: 1}}
+a1051_2: {skills: {ammo_up: 1, constitution: 1}, sockets: {1: 3, 2: 1}}
+a1051_3: {skills: {ammo_up: 2}, sockets: {1: 2}}
+a1051_4: {skills: {special_ammo_boost: 2}, sockets: {1: 4, 2: 1}}
+
+# 铁腕α
+a1052_0: {skills: {partbreaker: 1, flinch_free: 1}, sockets: {1: 3, 2: 1}}
+a1052_1: {skills: {heroics: 2}, sockets: {1: 4}}
+a1052_2: {skills: {agitator: 2}, sockets: {1: 3, 2: 1}}
+a1052_3: {skills: {offensive_guard: 1, agitator: 1}, sockets: {1: 3, 2: 1}}
+a1052_4: {skills: {agitator: 1, flinch_free: 1}, sockets: {1: 4}}
+
+# 铁腕β
+a1053_0: {skills: {partbreaker: 1, flinch_free: 1}, sockets: {1: 3, 2: 1}}
+a1053_1: {skills: {heroics: 2}, sockets: {1: 4}}
+a1053_2: {skills: {agitator: 2}, sockets: {1: 3, 2: 1}}
+a1053_3: {skills: {constitution: 1, agitator: 1}, sockets: {1: 3, 2: 1}}
+a1053_4: {skills: {agitator: 1, flinch_free: 1}, sockets: {1: 4}}
+
+# 霸龙Xα
+a1054_0: {skills: {earplugs: 2}}
+a1054_1: {skills: {minds_eye: 1, heat_guard: 1}, sockets: {1: 4}}
+a1054_2: {skills: {slugger: 2}}
+a1054_3: {skills: {earplugs: 2}, sockets: {1: 2}}
+a1054_4: {skills: {attack_boost: 2}, sockets: {1: 4}}
+
+# 霸龙Xβ
+a1055_0: {skills: {earplugs: 2}}
+a1055_1: {skills: {minds_eye: 1, heat_guard: 1}, sockets: {1: 4}}
+a1055_2: {skills: {piercing_shots: 2}}
+a1055_3: {skills: {earplugs: 2}, sockets: {1: 2}}
+a1055_4: {skills: {attack_boost: 2}, sockets: {1: 4}}
+
+# 崩龙Xα
+a1058_0: {skills: {attack_boost: 2}, sockets: {1: 3}}
+a1058_1: {skills: {coldproof: 1, recovery_up: 1}}
+a1058_2: {skills: {handicraft: 2}}
+a1058_3: {skills: {attack_boost: 2}, sockets: {1: 4}}
+a1058_4: {skills: {recovery_up: 1, attack_boost: 1}, sockets: {1: 4}}
+
+# 崩龙Xβ
+a1059_0: {skills: {attack_boost: 2}, sockets: {1: 3}}
+a1059_1: {skills: {coldproof: 1, recovery_up: 1}}
+a1059_2: {skills: {spread_shots: 2}}
+a1059_3: {skills: {attack_boost: 2}, sockets: {1: 4}}
+a1059_4: {skills: {recovery_up: 1, attack_boost: 1}, sockets: {1: 4}}
+
+# 荒天･真α
+a1060_0: {skills: {latent_power: 2}, sockets: {1: 4}}
+a1060_1: {skills: {evade_window: 1, critical_boost: 1}, sockets: {1: 2}}
+a1060_2: {skills: {evade_window: 1, speed_sharpening: 1}, sockets: {1: 4}}
+a1060_3: {skills: {critical_boost: 1, latent_power: 1}}
+a1060_4: {skills: {latent_power: 1, evade_extender: 1}, sockets: {1: 2}}
+
+# 荒天･真β
+a1061_0: {skills: {latent_power: 2}, sockets: {1: 4}}
+a1061_1: {skills: {evade_window: 1, critical_boost: 1}, sockets: {1: 2}}
+a1061_2: {skills: {evade_window: 1, special_ammo_boost: 1}, sockets: {1: 4}}
+a1061_3: {skills: {critical_boost: 1, latent_power: 1}}
+a1061_4: {skills: {latent_power: 1, evade_extender: 1}, sockets: {1: 2}}
+
+# 骸装甲･真α
+a1062_0: {skills: {heroics: 2}, sockets: {1: 3, 2: 1}}
+a1062_1: {skills: {resuscitate: 1, resentment: 1}, sockets: {1: 4}}
+a1062_2: {skills: {slugger: 2}, sockets: {1: 2}}
+a1062_3: {skills: {resentment: 2}, sockets: {1: 3, 2: 1}}
+a1062_4: {skills: {heroics: 1, attack_boost: 1}, sockets: {1: 4}}
+
+# 骸装甲･真β
+a1063_0: {skills: {heroics: 2}, sockets: {1: 3, 2: 1}}
+a1063_1: {skills: {resuscitate: 1, resentment: 1}, sockets: {1: 3}}
+a1063_2: {skills: {special_ammo_boost: 2}, sockets: {1: 4}}
+a1063_3: {skills: {resentment: 2}, sockets: {1: 3, 2: 1}}
+a1063_4: {skills: {heroics: 1, attack_boost: 1}, sockets: {1: 4}}
+
+# 苍星Xα
+a1064_0: {skills: {maximum_might: 2}, sockets: {1: 2}}
+a1064_1: {skills: {power_prolonger: 1, focus: 1}, sockets: {1: 4}}
+a1064_2: {skills: {critical_eye: 2}, sockets: {1: 4}}
+a1064_3: {skills: {focus: 1, constitution: 1}, sockets: {1: 2}}
+a1064_4: {skills: {maximum_might: 1, evade_extender: 1}, sockets: {1: 2}}
+
+# 苍星Xβ
+a1065_0: {skills: {maximum_might: 2}, sockets: {1: 2}}
+a1065_1: {skills: {special_ammo_boost: 1, focus: 1}, sockets: {1: 4}}
+a1065_2: {skills: {critical_eye: 2}, sockets: {1: 4}}
+a1065_3: {skills: {focus: 1, constitution: 1}, sockets: {1: 2}}
+a1065_4: {skills: {maximum_might: 1, evade_extender: 1}, sockets: {1: 2}}
+
+# 王座α
+a1066_0: {sockets: {1: 4, 2: 2}}
+a1066_1: {sockets: {1: 4, 2: 2}}
+a1066_2: {sockets: {1: 4, 2: 2, 3: 1}}
+a1066_3: {sockets: {1: 4, 2: 2}}
+a1066_4: {sockets: {1: 4, 2: 2, 3: 1}}
+
+# 王座β
+a1067_0: {sockets: {1: 4, 2: 2}}
+a1067_1: {sockets: {1: 4, 2: 2}}
+a1067_2: {sockets: {1: 4, 2: 2, 3: 1}}
+a1067_3: {sockets: {1: 4, 2: 2}}
+a1067_4: {sockets: {1: 4, 2: 2, 3: 1}}
+
+# 煌黑龙Xα
+a1070_0: {skills: {weakness_exploit: 2, critical_eye: 1}}
+a1070_1: {skills: {blight_resistance: 2, critical_eye: 1}}
+a1070_2: {skills: {critical_element: 1, power_prolonger: 2}}
+a1070_3: {skills: {critical_eye: 2, blight_resistance: 1}}
+a1070_4: {skills: {weakness_exploit: 1, critical_eye: 1}}
+
+# 煌黑龙Xβ
+a1071_0: {skills: {weakness_exploit: 2, critical_eye: 1}}
+a1071_1: {skills: {blight_resistance: 2, critical_eye: 1}}
+a1071_2: {skills: {critical_element: 1, ammo_up: 2}}
+a1071_3: {skills: {critical_eye: 2, blight_resistance: 1}}
+a1071_4: {skills: {weakness_exploit: 1, critical_eye: 1}}
+
+# 红龙α
+a1074_0: {skills: {handicraft: 2}, sockets: {1: 2}}
+a1074_1: {skills: {heroics: 2}, sockets: {1: 4}}
+a1074_2: {skills: {marathon_runner: 1, resentment: 1}, sockets: {1: 3, 2: 1, 3: 1}}
+a1074_3: {skills: {resentment: 2}}
+a1074_4: {skills: {handicraft: 1, marathon_runner: 1}, sockets: {1: 4}}
+
+# 红龙β
+a1075_0: {skills: {normal_shots: 2}, sockets: {1: 3, 2: 1}}
+a1075_1: {skills: {heroics: 2}, sockets: {1: 4}}
+a1075_2: {skills: {marathon_runner: 1, resentment: 1}, sockets: {1: 3, 2: 1, 3: 1}}
+a1075_3: {skills: {resentment: 2}, sockets: {1: 4}}
+a1075_4: {skills: {ammo_up: 1, marathon_runner: 1}, sockets: {1: 3, 2: 1}}
+
+# 祖龙α
+a1080_0: {skills: {thunder_attack: 1, critical_eye: 1}, sockets: {1: 4}}
+a1080_1: {skills: {weakness_exploit: 2}, sockets: {1: 4}}
+a1080_2: {skills: {handicraft: 2}, sockets: {1: 2}}
+a1080_3: {skills: {constitution: 2}}
+a1080_4: {skills: {critical_eye: 2}}
+
+# 祖龙β
+a1081_0: {skills: {thunder_attack: 1, critical_eye: 1}, sockets: {1: 4}}
+a1081_1: {skills: {weakness_exploit: 2}, sockets: {1: 4}}
+a1081_2: {skills: {normal_shots: 2}, sockets: {1: 2}}
+a1081_3: {skills: {constitution: 2}}
+a1081_4: {skills: {critical_eye: 2}}
+
+# 荒天战流α
+a1168_0: {skills: {evade_window: 2}, sockets: {1: 2}}
+a1168_1: {skills: {latent_power: 2}}
+a1168_2: {skills: {constitution: 1, power_prolonger: 1}, sockets: {1: 4}}
+a1168_3: {skills: {evade_window: 1, latent_power: 1}, sockets: {1: 4}}
+a1168_4: {skills: {latent_power: 2}}
+
+# 荒天战流β
+a1169_0: {skills: {evade_window: 2}, sockets: {1: 2}}
+a1169_1: {skills: {latent_power: 2}}
+a1169_2: {skills: {constitution: 1, bow_charge_plus: 1}, sockets: {1: 4}}
+a1169_3: {skills: {evade_window: 1, latent_power: 1}, sockets: {1: 4}}
+a1169_4: {skills: {latent_power: 2}}
+
+# 黑龙α
+a1253_0: {skills: {blight_resistance: 2}, sockets: {1: 4, 2: 1}}
+a1253_1: {skills: {handicraft: 2}, sockets: {1: 2}}
+a1253_2: {skills: {minds_eye: 1, attack_boost: 1}, sockets: {1: 3, 2: 1}}
+a1253_3: {skills: {handicraft: 1, speed_sharpening: 1}, sockets: {1: 4}}
+a1253_4: {skills: {blight_resistance: 1, stamina_surge: 1}, sockets: {1: 3, 2: 1}}
+
+# 黑龙β
+a1254_0: {skills: {blight_resistance: 2}, sockets: {1: 4, 2: 1}}
+a1254_1: {skills: {piercing_shots: 2}, sockets: {1: 2}}
+a1254_2: {skills: {minds_eye: 1, attack_boost: 1}, sockets: {1: 3, 2: 1}}
+a1254_3: {skills: {normal_shots: 1, special_ammo_boost: 1}, sockets: {1: 4}}
+a1254_4: {skills: {blight_resistance: 1, stamina_surge: 1}, sockets: {1: 3, 2: 1}}

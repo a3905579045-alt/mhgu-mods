@@ -8,6 +8,7 @@ MHGU Switch 1.4 的 Rust 引擎绑定。插件通过路径依赖引用 `mhgu-sdk
 
 | 文档 | 适用场景 |
 | --- | --- |
+| [可选装备会话](docs/equipment.md#可选装备会话) | 本机私有配装、联机资料、查看队友装备与狩技、菜单接管、角色随档文件和按猎人查询参数 |
 | [任务猎人与多实例](../../plugins/mhgu-sdk-runtime/docs/hunter-party.md) | 用 `hunter::party` 查询玩家、远端和模拟猎人，预约任务装备并按猎人隔离状态 |
 | [猎人交互](docs/scene.md#猎人交互) | 用 `hunter::interaction` 分别登记动态地面和远端搬运识别，使用 [`FieldCarry`](docs/scene.md#场内搬运) 控制搬运动作 |
 | [场景与怪物查询](docs/scene.md) | 通过 `Scene::current()` 区分任务、村庄和集会所，读取怪物快照，以及使用 `character::Character` / `hunter::Hunter` 借用活体 `uFestaChar` 角色 |

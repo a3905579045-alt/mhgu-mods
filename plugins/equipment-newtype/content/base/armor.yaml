@@ -1,0 +1,38 @@
+groups:
+  bherna_armor: {name: 贝鲁纳}
+
+equipment:
+  bherna_head:
+    group: bherna_armor
+    slot: head
+    name: 贝鲁纳头巾
+    model: {kind: 1, row: 3}
+    stats: {defense: 2, resistances: {water: 1}}
+
+  bherna_chest:
+    group: bherna_armor
+    slot: chest
+    name: 贝鲁纳铠甲
+    model: {kind: 2, row: 3}
+    stats: {defense: 2, resistances: {water: 1}}
+
+  bherna_arms:
+    group: bherna_armor
+    slot: arms
+    name: 贝鲁纳腕甲
+    model: {kind: 3, row: 3}
+    stats: {defense: 2, resistances: {water: 1}}
+
+  bherna_waist:
+    group: bherna_armor
+    slot: waist
+    name: 贝鲁纳腰带
+    model: {kind: 4, row: 3}
+    stats: {defense: 2, resistances: {water: 1}}
+
+  bherna_legs:
+    group: bherna_armor
+    slot: legs
+    name: 贝鲁纳护腿
+    model: {kind: 5, row: 3}
+    stats: {defense: 2, resistances: {water: 1}}

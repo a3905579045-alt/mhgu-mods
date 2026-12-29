@@ -1,0 +1,332 @@
+decorations:
+  marathon_runner_constitution:
+    name: 强走·体术珠
+    level: 4
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 480
+    stats: {skills: {marathon_runner: 1, constitution: 1}}
+
+  marathon_runner_evade_window:
+    name: 强走·回避珠
+    level: 4
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 480
+    stats: {skills: {marathon_runner: 1, evade_window: 1}}
+
+  marathon_runner_attack_boost:
+    name: 强走·攻击珠
+    level: 4
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 960
+    stats: {skills: {marathon_runner: 1, attack_boost: 1}}
+
+  marathon_runner_critical_eye:
+    name: 强走·达人珠
+    level: 4
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 960
+    stats: {skills: {marathon_runner: 1, critical_eye: 1}}
+
+  marathon_runner_ammo_up:
+    name: 强走·解放珠
+    level: 4
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 960
+    stats: {skills: {marathon_runner: 1, ammo_up: 1}}
+
+  marathon_runner_handicraft:
+    name: 强走·匠珠
+    level: 4
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 960
+    stats: {skills: {marathon_runner: 1, handicraft: 1}}
+
+  stamina_surge_constitution:
+    name: 早气·体术珠
+    level: 4
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 480
+    stats: {skills: {stamina_surge: 1, constitution: 1}}
+
+  stamina_surge_evade_window:
+    name: 早气·回避珠
+    level: 4
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 480
+    stats: {skills: {stamina_surge: 1, evade_window: 1}}
+
+  stamina_surge_attack_boost:
+    name: 早气·攻击珠
+    level: 4
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 960
+    stats: {skills: {stamina_surge: 1, attack_boost: 1}}
+
+  stamina_surge_critical_eye:
+    name: 早气·达人珠
+    level: 4
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 960
+    stats: {skills: {stamina_surge: 1, critical_eye: 1}}
+
+  stamina_surge_ammo_up:
+    name: 早气·解放珠
+    level: 4
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 960
+    stats: {skills: {stamina_surge: 1, ammo_up: 1}}
+
+  stamina_surge_handicraft:
+    name: 早气·匠珠
+    level: 4
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 960
+    stats: {skills: {stamina_surge: 1, handicraft: 1}}
+
+  resuscitate_constitution:
+    name: 绝路·体术珠
+    level: 4
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 480
+    stats: {skills: {resuscitate: 1, constitution: 1}}
+
+  resuscitate_evade_window:
+    name: 绝路·回避珠
+    level: 4
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 480
+    stats: {skills: {resuscitate: 1, evade_window: 1}}
+
+  resuscitate_attack_boost:
+    name: 绝路·攻击珠
+    level: 4
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 960
+    stats: {skills: {resuscitate: 1, attack_boost: 1}}
+
+  resuscitate_critical_eye:
+    name: 绝路·达人珠
+    level: 4
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 960
+    stats: {skills: {resuscitate: 1, critical_eye: 1}}
+
+  resuscitate_ammo_up:
+    name: 绝路·解放珠
+    level: 4
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 960
+    stats: {skills: {resuscitate: 1, ammo_up: 1}}
+
+  resuscitate_handicraft:
+    name: 绝路·匠珠
+    level: 4
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 960
+    stats: {skills: {resuscitate: 1, handicraft: 1}}
+
+  evade_extender_constitution:
+    name: 跳跃·体术珠
+    level: 4
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 480
+    stats: {skills: {evade_extender: 1, constitution: 1}}
+
+  evade_extender_evade_window:
+    name: 跳跃·回避珠
+    level: 4
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 480
+    stats: {skills: {evade_extender: 1, evade_window: 1}}
+
+  evade_extender_attack_boost:
+    name: 跳跃·攻击珠
+    level: 4
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 960
+    stats: {skills: {evade_extender: 1, attack_boost: 1}}
+
+  evade_extender_critical_eye:
+    name: 跳跃·达人珠
+    level: 4
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 960
+    stats: {skills: {evade_extender: 1, critical_eye: 1}}
+
+  evade_extender_ammo_up:
+    name: 跳跃·解放珠
+    level: 4
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 960
+    stats: {skills: {evade_extender: 1, ammo_up: 1}}
+
+  evade_extender_handicraft:
+    name: 跳跃·匠珠
+    level: 4
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 960
+    stats: {skills: {evade_extender: 1, handicraft: 1}}
+
+  quick_sheath_constitution:
+    name: 速纳·体术珠
+    level: 4
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 480
+    stats: {skills: {quick_sheath: 1, constitution: 1}}
+
+  quick_sheath_evade_window:
+    name: 速纳·回避珠
+    level: 4
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 480
+    stats: {skills: {quick_sheath: 1, evade_window: 1}}
+
+  quick_sheath_attack_boost:
+    name: 速纳·攻击珠
+    level: 4
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 960
+    stats: {skills: {quick_sheath: 1, attack_boost: 1}}
+
+  quick_sheath_critical_eye:
+    name: 速纳·达人珠
+    level: 4
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 960
+    stats: {skills: {quick_sheath: 1, critical_eye: 1}}
+
+  quick_sheath_ammo_up:
+    name: 速纳·解放珠
+    level: 4
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 960
+    stats: {skills: {quick_sheath: 1, ammo_up: 1}}
+
+  quick_sheath_handicraft:
+    name: 速纳·匠珠
+    level: 4
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 960
+    stats: {skills: {quick_sheath: 1, handicraft: 1}}
+
+recipes:
+  make_marathon_runner_constitution:
+    cost: {money: 2400, materials: {343: 1, 847: 2, 664: 2}}
+    product: {kind: decorate, jewel: marathon_runner_constitution}
+  make_marathon_runner_evade_window:
+    cost: {money: 2400, materials: {343: 1, 847: 2, 1122: 2}}
+    product: {kind: decorate, jewel: marathon_runner_evade_window}
+  make_marathon_runner_attack_boost:
+    cost: {money: 4800, materials: {344: 1, 847: 2, 1233: 2}}
+    product: {kind: decorate, jewel: marathon_runner_attack_boost}
+  make_marathon_runner_critical_eye:
+    cost: {money: 4800, materials: {344: 1, 847: 2, 1129: 1}}
+    product: {kind: decorate, jewel: marathon_runner_critical_eye}
+  make_marathon_runner_ammo_up:
+    cost: {money: 4800, materials: {344: 1, 847: 2, 1513: 1}}
+    product: {kind: decorate, jewel: marathon_runner_ammo_up}
+  make_marathon_runner_handicraft:
+    cost: {money: 4800, materials: {344: 1, 847: 2, 1353: 2}}
+    product: {kind: decorate, jewel: marathon_runner_handicraft}
+  make_stamina_surge_constitution:
+    cost: {money: 2400, materials: {343: 1, 1249: 1, 664: 2}}
+    product: {kind: decorate, jewel: stamina_surge_constitution}
+  make_stamina_surge_evade_window:
+    cost: {money: 2400, materials: {343: 1, 1249: 1, 1122: 2}}
+    product: {kind: decorate, jewel: stamina_surge_evade_window}
+  make_stamina_surge_attack_boost:
+    cost: {money: 4800, materials: {344: 1, 1249: 1, 1233: 2}}
+    product: {kind: decorate, jewel: stamina_surge_attack_boost}
+  make_stamina_surge_critical_eye:
+    cost: {money: 4800, materials: {344: 1, 1249: 1, 1129: 1}}
+    product: {kind: decorate, jewel: stamina_surge_critical_eye}
+  make_stamina_surge_ammo_up:
+    cost: {money: 4800, materials: {344: 1, 1249: 1, 1513: 1}}
+    product: {kind: decorate, jewel: stamina_surge_ammo_up}
+  make_stamina_surge_handicraft:
+    cost: {money: 4800, materials: {344: 1, 1249: 1, 1353: 2}}
+    product: {kind: decorate, jewel: stamina_surge_handicraft}
+  make_resuscitate_constitution:
+    cost: {money: 2400, materials: {343: 1, 557: 2, 664: 2}}
+    product: {kind: decorate, jewel: resuscitate_constitution}
+  make_resuscitate_evade_window:
+    cost: {money: 2400, materials: {343: 1, 557: 2, 1122: 2}}
+    product: {kind: decorate, jewel: resuscitate_evade_window}
+  make_resuscitate_attack_boost:
+    cost: {money: 4800, materials: {344: 1, 557: 2, 1233: 2}}
+    product: {kind: decorate, jewel: resuscitate_attack_boost}
+  make_resuscitate_critical_eye:
+    cost: {money: 4800, materials: {344: 1, 557: 2, 1129: 1}}
+    product: {kind: decorate, jewel: resuscitate_critical_eye}
+  make_resuscitate_ammo_up:
+    cost: {money: 4800, materials: {344: 1, 557: 2, 1513: 1}}
+    product: {kind: decorate, jewel: resuscitate_ammo_up}
+  make_resuscitate_handicraft:
+    cost: {money: 4800, materials: {344: 1, 557: 2, 1353: 2}}
+    product: {kind: decorate, jewel: resuscitate_handicraft}
+  make_evade_extender_constitution:
+    cost: {money: 2400, materials: {343: 1, 1126: 2, 664: 2}}
+    product: {kind: decorate, jewel: evade_extender_constitution}
+  make_evade_extender_evade_window:
+    cost: {money: 2400, materials: {343: 1, 1126: 2, 1122: 2}}
+    product: {kind: decorate, jewel: evade_extender_evade_window}
+  make_evade_extender_attack_boost:
+    cost: {money: 4800, materials: {344: 1, 1126: 2, 1233: 2}}
+    product: {kind: decorate, jewel: evade_extender_attack_boost}
+  make_evade_extender_critical_eye:
+    cost: {money: 4800, materials: {344: 1, 1126: 2, 1129: 1}}
+    product: {kind: decorate, jewel: evade_extender_critical_eye}
+  make_evade_extender_ammo_up:
+    cost: {money: 4800, materials: {344: 1, 1126: 2, 1513: 1}}
+    product: {kind: decorate, jewel: evade_extender_ammo_up}
+  make_evade_extender_handicraft:
+    cost: {money: 4800, materials: {344: 1, 1126: 2, 1353: 2}}
+    product: {kind: decorate, jewel: evade_extender_handicraft}
+  make_quick_sheath_constitution:
+    cost: {money: 2400, materials: {343: 1, 547: 2, 664: 2}}
+    product: {kind: decorate, jewel: quick_sheath_constitution}
+  make_quick_sheath_evade_window:
+    cost: {money: 2400, materials: {343: 1, 547: 2, 1122: 2}}
+    product: {kind: decorate, jewel: quick_sheath_evade_window}
+  make_quick_sheath_attack_boost:
+    cost: {money: 4800, materials: {344: 1, 547: 2, 1233: 2}}
+    product: {kind: decorate, jewel: quick_sheath_attack_boost}
+  make_quick_sheath_critical_eye:
+    cost: {money: 4800, materials: {344: 1, 547: 2, 1129: 1}}
+    product: {kind: decorate, jewel: quick_sheath_critical_eye}
+  make_quick_sheath_ammo_up:
+    cost: {money: 4800, materials: {344: 1, 547: 2, 1513: 1}}
+    product: {kind: decorate, jewel: quick_sheath_ammo_up}
+  make_quick_sheath_handicraft:
+    cost: {money: 4800, materials: {344: 1, 547: 2, 1353: 2}}
+    product: {kind: decorate, jewel: quick_sheath_handicraft}

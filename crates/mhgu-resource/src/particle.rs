@@ -1,4 +1,4 @@
-//! PEL v15 and EFL 0x20120306 single-generator model particles.
+//! PEL v15 and EFL 0x20120306 model particles.
 use crate::binary::Fields;
 use binrw::{BinRead, BinWrite};
 use glam::Vec3;
@@ -62,6 +62,18 @@ pub enum Orientation {
     #[default]
     Camera,
     World,
+}
+
+/// One independently timed model on a 60 Hz EFL timeline. Emitters in
+/// the same file share a PEL attachment, but have separate joint curves.
+#[derive(Clone, Copy)]
+pub struct Emitter<'a> {
+    pub mesh: &'a str,
+    pub blend: Blend,
+    pub orientation: Orientation,
+    pub count: u16,
+    pub delay: u32,
+    pub keys: &'a [Key],
 }
 
 pub struct Template {
@@ -191,6 +203,61 @@ impl Template {
         delay: u32,
         keys: &[Key],
     ) -> Result<Vec<u8>> {
+        self.emit_group(&[Emitter {
+            mesh,
+            blend,
+            orientation,
+            count,
+            delay,
+            keys,
+        }])
+    }
+
+    /// Keep generator order for blending. A directory entry stores the joint
+    /// index in the low byte of its first word and a 24-bit block offset.
+    pub fn emit_group(&self, emitters: &[Emitter<'_>]) -> Result<Vec<u8>> {
+        let n = emitters.len();
+        if !(1..=256).contains(&n) {
+            return Err(Error::Invalid("emitter count"));
+        }
+        let mut data = vec![0; 20 * n];
+        for (i, emitter) in emitters.iter().enumerate() {
+            self.generator(&mut data, i, n * 16 + i * 4, *emitter)?;
+        }
+        if data.len() > 0x1000000 {
+            return Err(Error::Invalid("emitter block offset"));
+        }
+        let mut out = Cursor::new(Vec::new());
+        Header {
+            payload_size: data.len() as u32,
+            fps: 60.,
+            generators: n as u16,
+            joints: n as u16,
+            flags: 0x100,
+            unknown_18: [0; 6],
+        }
+        .write(&mut out)?;
+        let mut out = out.into_inner();
+        out.extend(data);
+        Ok(out)
+    }
+
+    fn generator(
+        &self,
+        data: &mut Vec<u8>,
+        i: usize,
+        joint_slot: usize,
+        emitter: Emitter<'_>,
+    ) -> Result<()> {
+        let slot = i * 16;
+        let Emitter {
+            mesh,
+            blend,
+            orientation,
+            count,
+            delay,
+            keys,
+        } = emitter;
         if mesh.len() >= 64
             || count == 0
             || !(2..=255).contains(&keys.len())
@@ -199,7 +266,6 @@ impl Template {
         {
             return Err(Error::Invalid("mesh, count or key range"));
         }
-        let mut data = vec![0; 20];
         let mut common = self.common;
         put(&mut common, 8, word(&self.common, 8)? | 4);
         short(&mut common, 12, count);
@@ -207,7 +273,7 @@ impl Template {
             put(&mut common, 72 + i * 4, value)
         }
         common[96..121].fill(0);
-        block(&mut data, 0, 0, &common);
+        block(data, slot, i as u8, &common);
 
         let mut model = vec![0; 320];
         model.patch(0, self.flags | ((blend as u32) << 24));
@@ -248,10 +314,10 @@ impl Template {
             short(&mut model, 308, base);
             model.extend(uv);
         }
-        block(&mut data, 4, 5, &model);
+        block(data, slot + 4, 5, &model);
         let mut life = [0; 16];
         put(&mut life, 4, keys.last().unwrap().frame);
-        block(&mut data, 8, 0x12, &life);
+        block(data, slot + 8, 0x12, &life);
 
         let mut movement = vec![0; 128];
         movement.patch(0, 4);
@@ -284,7 +350,7 @@ impl Template {
                 movement.floats([speed, 0.]);
             }
         }
-        block(&mut data, 12, u8::from(moving), &movement);
+        block(data, slot + 12, u8::from(moving), &movement);
         let mut joint = self.joint;
         let mode = match orientation {
             Orientation::Camera => 0x2000,
@@ -296,22 +362,10 @@ impl Template {
         }
         put(&mut joint, 100, delay);
         data.align(16);
-        data.patch(16, data.len() as u32);
+        data.patch(joint_slot, data.len() as u32);
         data.extend(joint);
 
-        let mut out = Cursor::new(Vec::new());
-        Header {
-            payload_size: data.len() as u32,
-            fps: 60.,
-            generators: 1,
-            joints: 1,
-            flags: 0x100,
-            unknown_18: [0; 6],
-        }
-        .write(&mut out)?;
-        let mut out = out.into_inner();
-        out.extend(data);
-        Ok(out)
+        Ok(())
     }
 }
 
@@ -366,7 +420,8 @@ mod tests {
         assert_eq!(f32::from_bits(word(travel, speed + 8)?), 5.);
         assert_eq!(word(travel, speed + 20)?, 0);
 
-        let world = template.emit_oriented("mesh", Blend::Add, Orientation::World, 1, 0, &[first, last])?;
+        let world =
+            template.emit_oriented("mesh", Blend::Add, Orientation::World, 1, 0, &[first, last])?;
         let wdata = &world[48..];
         let wmodel = &wdata[(word(wdata, 4)? >> 8) as usize..];
         let wjoint = &wdata[word(wdata, 16)? as usize..];

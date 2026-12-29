@@ -70,7 +70,11 @@ fn request_mesh(model: EquipmentModel) -> resource::Load {
 unsafe fn display(manager: u32, actor: u32) -> Option<records::DisplayEquipment> {
     unsafe {
         let equipment = read(actor + 5060);
-        if equipment == manager + 13884 {
+        // Keep the appearance on the visual path only. Stats and traits still
+        // resolve the equipped instance through records::for_record.
+        if let Some(skin) = super::projection::model(equipment) {
+            Some(skin)
+        } else if equipment == manager + 13884 {
             guild::preview_equipment(manager, actor)
         } else if equipment == manager + 12508 || actor == read(manager + 44) {
             trade_preview()

@@ -2,6 +2,30 @@
 
 > 升级整合包时请先退出游戏并整目录替换对应模组，联机各端保持同版。安装与核对步骤见[构建与安装](docs/build.md#安装和确认)。
 
+## 2026-12-28
+
+- Newtype 的「发动技能」按实际等级从高到低排列，同级时满级技能优先。换装和镶珠预览中失效的技能移到普通技能末尾。
+- 修复 MHGURecomp 中部分 [Newtype 配装](plugins/equipment-newtype/README.md#防具系列效果)的技能计时和受击判定。胧隐的隐袭和紫羽特效会正常发动，拔刀术【技】按时结束。修复达人艺、精准回避类技能与武器命中处理的冲突，以及体力增强时秘药可能回不满的问题。
+- 修复 MHGURecomp 中 Newtype 命中统计可能让[极之型大剑](plugins/great-sword-extreme/README.md)持刀攻击回退到公会动作的问题。保留步行拔刀横扫，刚收招时也能接续攻击。请配套更新 `mhgu-sdk.nro` 和 `great_sword_extreme.nro`。
+- [Newtype 拔刀术【技】](plugins/equipment-newtype/README.md#技能与制珠)改为拔刀后 5 秒内会心率 +10%／25%／40%。拔刀防御也能发动，后续反击和连段均可受益，纳刀时结束。请配套更新 SDK 和 Newtype。
+- [Newtype 风格与狩技](plugins/equipment-newtype/README.md#切换与操作)现在按武器插件的登记显示「褪色者」「极之型穿龙棍」「极之型磁斩锤」。可打开风格列表查看说明，配置通用狩技和 SP。个人状态与队友装备同步显示风格名。请配套更新 SDK 和 Newtype。
+- [Newtype 18 种二名防具](docs/design/newtype-armor.md#二名防具)每套新增③②②①四个孔，同部位 α、β 孔位相同，固有技能和系列效果不变。
+- [阁螳螂王座](docs/design/newtype-armor.md#阁螳螂王座和贪婪-xr)五件效果改为「技能加点」。已有普通技能各升 1 级，仍受技能上限限制。无需佩戴护石，原有孔位不变。
+- [Newtype 武器技能](plugins/equipment-newtype/README.md#技能与制珠)适配极之型和扩展武器。集中加快对应蓄力和武器槽积累，强化持续延长对应武器强化，极之型铳枪支持增弹和炮术。联机按各自的出发配装生效。请配套更新 SDK、Newtype 和武器插件。
+- 整合包加入 [Newtype 装备系统](plugins/equipment-newtype/README.md#切换与操作)。首次加载默认使用 Classic，可在「道具箱 → 装备管理 → 切换装备系统」切换。两套系统可混队，装备分别保存，金钱和普通素材共用。
+- Newtype 新增 [48 个防具系列的 66 档效果](docs/design/newtype-armor-effects.html)和 26 组战斗特效。同系列 α、β 可混穿，18 种二名穿三件发动Ⅰ，五件升至Ⅱ。
+- Forge 菜单新增 `Plugin UI → Newtype → Free crafting`。开启后，Newtype 生产、派生、防具强化和客制免金钱与素材。开关默认关闭，重启游戏后恢复关闭。
+- 精简猎人笔记和暂停菜单中的武器手册，只保留招式、按键、派生和出招条件。
+
+## 2026-12-27
+
+- [试作型穿龙棍](plugins/tonfa/README.md#newtype-生产与派生)和[试作型磁斩锤－α](plugins/magnet-spike/README.md#newtype-生产与派生)接入 Newtype。更新对应武器插件后，可在工房用下位素材生产 Ⅰ，再逐步派生至 Ⅷ。Classic 的取得与强化方式不变。
+- [褪色者](plugins/tarnished/README.md#newtype-生产与派生)接入 Newtype。碎星大剑、遗迹大剑、尸山血海各有 8 个派生树节点，可独立更换战灰和质变。Newtype 尸山血海的出血基础值随质变后武器攻击力变化。请配套更新 SDK、Newtype 和褪色者。
+- [Newtype 护石](docs/design/newtype-charms.md)新增 264 款，从下位起可用素材生产。20 款双技能分支既能直接生产，也能从已有护石派生。
+- 修复 [Newtype](plugins/equipment-newtype/README.md#保存与恢复) 有未保存改动时任务结算可能闪退、连续保存可能丢失上一份备份的问题。请更新 `mhgu-sdk.nro`，存档仍为 v1。
+- [Newtype 武器树](docs/design/newtype-weapons.md#分支派生)新增 790 条跨路线派生，保留全部 1,588 个直接生产入口。选中分支首件后按 ZL / ZR 切换来源。暂时无法制作的装备和装饰品显示为暗色。
+- [Newtype](plugins/equipment-newtype/README.md#防具生产)新增 2,536 件 G 位防具，全部可直接生产并强化。原版 NPC 赠装保留在 Classic 装备箱。α、β 可混穿，切换武器时保留防具和珠子。
+
 ## 2026-12-26
 
 - 遗迹大剑「崩坏波」仅地裂随坡，猎人保持原有挥剑姿势。

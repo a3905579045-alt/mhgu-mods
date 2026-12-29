@@ -1,4 +1,4 @@
-use super::{BATTLES, Battle, CONTACTS, EXPLOSIONS, controlled, scaled_gain};
+use super::{BATTLES, Battle, CONTACTS, EXPLOSIONS, controlled};
 use crate::{
     WEAPON_ID, fx, motion, native,
     program::{self, DischargeTier},
@@ -39,7 +39,7 @@ pub(super) unsafe fn hit(actor: u32) {
             if let Some(battle) = saved {
                 let kind = CONTACTS.with(actor, |c| c.kind);
                 if kind & 1 != 0 {
-                    unsafe { battle.gauges.gain_light(scaled_gain(actor, 30)) };
+                    unsafe { battle.gauges.gain_light(actor, 30, 1) };
                 }
                 if kind & 2 != 0 {
                     battle.gauges.discharge_hits = battle.gauges.discharge_hits.saturating_add(1);

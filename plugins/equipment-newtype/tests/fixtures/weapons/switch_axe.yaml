@@ -1,0 +1,132 @@
+groups:
+  ore_sa: {name: 矿石派生, order: 10}
+
+equipment:
+  iron_sa:
+    group: ore_sa
+    slot: weapon
+    name: 铁制斩斧
+    model: {kind: 15, row: 1}
+    stats:
+      attack: 120
+      affinity: 0
+      element: {water: 18}
+      sockets: {1: 1}
+    features:
+      "native:special": {}
+      "melee:sharpness": {curve: 12, level: 4}
+      "switch_axe:phial": {type: 0, value: 0}
+
+  steel_sa:
+    group: ore_sa
+    slot: weapon
+    name: 钢制斩斧
+    model: {kind: 15, row: 2}
+    stats:
+      attack: 180
+      affinity: 10
+      element: {water: 18}
+      sockets: {1: 1}
+    features:
+      "native:special": {}
+      "melee:sharpness": {curve: 18, level: 8}
+      "switch_axe:phial": {type: 3, value: 30}
+
+recipes:
+  derive_iron_sa_steel_sa:
+    cost: {money: 180, materials: {318: 1}}
+    product: {kind: derive, from: iron_sa, into: steel_sa}
+
+  make_iron_sa:
+    cost: {money: 180, materials: {318: 1}}
+    product: {kind: craft, equipment: iron_sa}
+
+  make_steel_sa:
+    cost: {money: 360, materials: {318: 2}}
+    product: {kind: craft, equipment: steel_sa}
+
+  sa_phial_1:
+    name: 强属性瓶
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "switch_axe:phial"}
+      group: sa_phial
+      modifiers:
+        - stat: {feature: "switch_axe:phial", path: [type]}
+          operations: [{op: Override, value: 1}]
+        - stat: {feature: "switch_axe:phial", path: [value]}
+          operations: [{op: Override, value: 0}]
+
+  sa_phial_2:
+    name: 麻痹瓶 20
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "switch_axe:phial"}
+      group: sa_phial
+      modifiers:
+        - stat: {feature: "switch_axe:phial", path: [type]}
+          operations: [{op: Override, value: 2}]
+        - stat: {feature: "switch_axe:phial", path: [value]}
+          operations: [{op: Override, value: 20}]
+
+  sa_phial_remove:
+    name: 斩斧瓶
+    product:
+      kind: augment
+      equipment: {feature: "switch_axe:phial"}
+      group: sa_phial
+      modifiers: []
+
+  sa_phial_0:
+    name: 强击瓶
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "switch_axe:phial"}
+      group: sa_phial
+      modifiers:
+        - stat: {feature: "switch_axe:phial", path: [type]}
+          operations: [{op: Override, value: 0}]
+        - stat: {feature: "switch_axe:phial", path: [value]}
+          operations: [{op: Override, value: 0}]
+
+  sa_phial_3:
+    name: 灭龙瓶 20
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "switch_axe:phial"}
+      group: sa_phial
+      modifiers:
+        - stat: {feature: "switch_axe:phial", path: [type]}
+          operations: [{op: Override, value: 3}]
+        - stat: {feature: "switch_axe:phial", path: [value]}
+          operations: [{op: Override, value: 20}]
+
+  sa_phial_4:
+    name: 减气瓶 20
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "switch_axe:phial"}
+      group: sa_phial
+      modifiers:
+        - stat: {feature: "switch_axe:phial", path: [type]}
+          operations: [{op: Override, value: 4}]
+        - stat: {feature: "switch_axe:phial", path: [value]}
+          operations: [{op: Override, value: 20}]
+
+  sa_phial_5:
+    name: 毒瓶 20
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "switch_axe:phial"}
+      group: sa_phial
+      modifiers:
+        - stat: {feature: "switch_axe:phial", path: [type]}
+          operations: [{op: Override, value: 5}]
+        - stat: {feature: "switch_axe:phial", path: [value]}
+          operations: [{op: Override, value: 20}]

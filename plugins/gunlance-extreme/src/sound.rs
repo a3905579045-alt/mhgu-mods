@@ -2,7 +2,7 @@ use alloc::vec::Vec;
 use mhfz_sdk::sound::Clock;
 use mhgu_sdk::{
     hunter::{
-        self, ContactSound, Hunter,
+        self, Hunter,
         party::{self, Member},
     },
     sound::Bank,
@@ -130,24 +130,5 @@ pub(super) unsafe fn update(
     frame: f32,
     first: Option<f32>,
 ) {
-    let Some(hunter) = (unsafe { Hunter::from_raw(actor) }) else {
-        return;
-    };
-    unsafe {
-        clock.update_with(TRACKS, clip, frame, first, |bank, cue| match bank {
-            3 => hunter.play_contact_sound(ContactSound::Footstep(cue)),
-            4 => match cue {
-                0 => hunter.play_contact_sound(ContactSound::Armour),
-                3 => hunter.play_contact_sound(ContactSound::ArmArmour),
-                4 => hunter.play_contact_sound(ContactSound::WaistArmour),
-                _ => {}
-            },
-            2 if cue >= 32 => {
-                let female = hunter.is_female();
-                BANKS[3 + usize::from(female)].play_hunter(hunter, cue);
-            }
-            0..=2 => BANKS[usize::from(bank)].play_hunter(hunter, cue),
-            _ => {}
-        });
-    }
+    unsafe { clock.update(actor, &BANKS, TRACKS, clip, frame, first) };
 }

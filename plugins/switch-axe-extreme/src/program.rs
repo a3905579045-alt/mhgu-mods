@@ -283,6 +283,7 @@ impl DischargeTier {
 #[derive(Default, Clone, Copy)]
 pub struct Gauges {
     pub light: u16,
+    pub light_remainder: u8,
     pub unlocked: bool,
     pub sword: bool,
     pub discharge_hits: u16,
@@ -312,8 +313,9 @@ impl Gauges {
         }
     }
 
-    pub fn gain_light(&mut self, light: u16) {
-        self.light = self.light.saturating_add(light).min(param(18));
+    pub fn fill_light(&mut self) {
+        self.light = param(18);
+        self.light_remainder = 0;
     }
     pub fn eligible(self, condition: u16, energy: u16, stamina: bool, steps: u8) -> bool {
         match condition {

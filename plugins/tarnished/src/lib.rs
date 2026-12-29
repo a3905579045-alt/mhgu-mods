@@ -3,6 +3,7 @@
 
 extern crate alloc;
 
+mod armament;
 mod ash;
 mod battle;
 mod bleed;
@@ -12,6 +13,7 @@ mod infusion;
 mod media;
 mod motion;
 mod moveset;
+mod newtype;
 mod rivers;
 mod ruins;
 mod shock;
@@ -105,7 +107,7 @@ fn register() -> Result<(), RegisterError> {
         &STYLE,
         c"褪色者",
         c"褪色者",
-        c"招式与派生随装备改变。可在工房强化页面绑定战灰与质变，按 ZR 发动战灰。",
+        c"招式与派生随装备改变。可在工房绑定战灰与质变，按 ZR 发动战灰。",
     )?;
     customization::bind(TYPE, &ash::PROVIDER)?;
     if !archive::bind(archive::Route {
@@ -136,5 +138,6 @@ fn register() -> Result<(), RegisterError> {
     {
         return Err(RegisterError::Invalid);
     }
+    equipment_newtype_api::register_embedded_pack!(crate::newtype::register);
     Ok(())
 }

@@ -1,0 +1,147 @@
+# GX红龙α
+a1076_0: {skills: {guts: 1, evade_window: 1}, sockets: {1: 2}}
+a1076_1: {skills: {constitution: 2}, sockets: {1: 2}}
+a1076_2: {skills: {handicraft: 1, power_prolonger: 1}, sockets: {1: 3, 2: 1, 3: 1}}
+a1076_3: {skills: {fire_attack: 2}, sockets: {1: 4}}
+a1076_4: {skills: {fire_attack: 1, evade_window: 1}, sockets: {1: 4, 2: 1}}
+
+# GX红龙β
+a1077_0: {skills: {guts: 1, evade_window: 1}, sockets: {1: 2}}
+a1077_1: {skills: {constitution: 2}, sockets: {1: 2}}
+a1077_2: {skills: {normal_shots: 1, special_ammo_boost: 1}, sockets: {1: 3, 2: 1, 3: 1}}
+a1077_3: {skills: {fire_attack: 2}, sockets: {1: 4}}
+a1077_4: {skills: {fire_attack: 1, evade_window: 1}, sockets: {1: 4, 2: 1}}
+
+# GX祖龙α
+a1082_0: {skills: {peak_performance: 2}, sockets: {1: 2}}
+a1082_1: {skills: {evade_window: 1, critical_boost: 1}, sockets: {1: 2}}
+a1082_2: {skills: {critical_eye: 2}, sockets: {1: 3, 2: 1, 3: 1}}
+a1082_3: {skills: {handicraft: 1, critical_eye: 1}, sockets: {1: 4}}
+a1082_4: {skills: {critical_boost: 1, critical_eye: 1}, sockets: {1: 4}}
+
+# GX祖龙β
+a1083_0: {skills: {peak_performance: 2}, sockets: {1: 2}}
+a1083_1: {skills: {evade_window: 1, critical_boost: 1}, sockets: {1: 2}}
+a1083_2: {skills: {critical_eye: 2}, sockets: {1: 3, 2: 1, 3: 1}}
+a1083_3: {skills: {ammo_up: 1, critical_eye: 1}, sockets: {1: 4}}
+a1083_4: {skills: {critical_boost: 1, critical_eye: 1}, sockets: {1: 4}}
+
+# 晓丸亚流α
+a1100_0: {skills: {evade_window: 2}, sockets: {1: 4}}
+a1100_1: {skills: {constitution: 2}, sockets: {1: 4}}
+a1100_2: {skills: {handicraft: 1, evade_window: 1}}
+a1100_3: {skills: {constitution: 1, quick_sheath: 1}}
+a1100_4: {skills: {handicraft: 1, evade_extender: 1}, sockets: {1: 2}}
+
+# 晓丸亚流β
+a1102_0: {skills: {evade_window: 2}, sockets: {1: 4}}
+a1102_1: {skills: {constitution: 2}, sockets: {1: 4}}
+a1102_2: {skills: {focus: 1, evade_window: 1}}
+a1102_3: {skills: {constitution: 1, quick_sheath: 1}}
+a1102_4: {skills: {focus: 1, evade_extender: 1}, sockets: {1: 2}}
+
+# 凛亚流α
+a1101_0: {skills: {evade_window: 2}, sockets: {1: 4}}
+a1101_1: {skills: {constitution: 2}, sockets: {1: 2}}
+a1101_2: {skills: {handicraft: 1, evade_window: 1}}
+a1101_3: {skills: {constitution: 1, quick_sheath: 1}}
+a1101_4: {skills: {handicraft: 1, evade_extender: 1}, sockets: {1: 4}}
+
+# 凛亚流β
+a1103_0: {skills: {evade_window: 2}, sockets: {1: 4}}
+a1103_1: {skills: {constitution: 2}, sockets: {1: 2}}
+a1103_2: {skills: {focus: 1, evade_window: 1}}
+a1103_3: {skills: {constitution: 1, quick_sheath: 1}}
+a1103_4: {skills: {focus: 1, evade_extender: 1}, sockets: {1: 4}}
+
+# 犯人α
+a1255_0: {skills: {stealth: 2, constitution: 1}}
+a1255_1: {skills: {marathon_runner: 2, evade_window: 1}}
+a1255_2: {skills: {speed_sharpening: 2, quick_sheath: 1}}
+a1255_4: {skills: {marathon_runner: 1, evade_extender: 1}}
+
+# 犯人β
+a1256_0: {skills: {stealth: 2, constitution: 1}}
+a1256_1: {skills: {marathon_runner: 2, evade_window: 1}}
+a1256_2: {skills: {special_ammo_boost: 2, quick_sheath: 1}}
+a1256_4: {skills: {marathon_runner: 1, evade_extender: 1}}
+
+# 小杰α
+a1257_0: {skills: {resentment: 2, heroics: 1}}
+a1257_1: {skills: {attack_boost: 2, focus: 1}}
+a1257_2: {skills: {focus: 2, critical_draw: 1}}
+a1257_4: {skills: {resentment: 2, attack_boost: 1}}
+
+# 小杰β
+a1258_0: {skills: {resentment: 2, heroics: 1}}
+a1258_1: {skills: {attack_boost: 2, focus: 1}}
+a1258_2: {skills: {focus: 2, piercing_shots: 1}}
+a1258_4: {skills: {resentment: 2, attack_boost: 1}}
+
+# 烈火･极α
+a1267_0: {skills: {focus: 2}, sockets: {1: 2}}
+a1267_1: {skills: {evade_window: 2}}
+a1267_2: {skills: {handicraft: 2}, sockets: {1: 2}}
+a1267_3: {skills: {evade_extender: 1, evade_window: 1}, sockets: {1: 4}}
+a1267_4: {skills: {focus: 1, stamina_surge: 1}, sockets: {1: 4}}
+
+# 烈火･极β
+a1268_0: {skills: {focus: 2}, sockets: {1: 2}}
+a1268_1: {skills: {evade_window: 2}}
+a1268_2: {skills: {ammo_up: 2}, sockets: {1: 2}}
+a1268_3: {skills: {evade_extender: 1, evade_window: 1}, sockets: {1: 4}}
+a1268_4: {skills: {focus: 1, stamina_surge: 1}, sockets: {1: 4}}
+
+# 和歌･极α
+a1269_0: {skills: {focus: 2}, sockets: {1: 2}}
+a1269_1: {skills: {evade_window: 2}}
+a1269_2: {skills: {handicraft: 2}, sockets: {1: 4}}
+a1269_3: {skills: {evade_extender: 1, evade_window: 1}, sockets: {1: 4}}
+a1269_4: {skills: {focus: 1, stamina_surge: 1}, sockets: {1: 2}}
+
+# 和歌･极β
+a1270_0: {skills: {focus: 2}, sockets: {1: 2}}
+a1270_1: {skills: {evade_window: 2}}
+a1270_2: {skills: {ammo_up: 2}, sockets: {1: 4}}
+a1270_3: {skills: {evade_extender: 1, evade_window: 1}, sockets: {1: 4}}
+a1270_4: {skills: {focus: 1, stamina_surge: 1}, sockets: {1: 2}}
+
+# 黄金骑士α
+a1271_0: {skills: {latent_power: 2}, sockets: {1: 4}}
+a1271_1: {skills: {critical_boost: 1, critical_eye: 1}}
+a1271_2: {skills: {maximum_might: 1, power_prolonger: 1}, sockets: {1: 2}}
+a1271_3: {skills: {latent_power: 2}, sockets: {1: 2}}
+a1271_4: {skills: {critical_boost: 1, maximum_might: 1}, sockets: {1: 4}}
+
+# 黄金骑士β
+a1272_0: {skills: {latent_power: 2}, sockets: {1: 2}}
+a1272_1: {skills: {critical_boost: 1, critical_eye: 1}}
+a1272_2: {skills: {maximum_might: 1, special_ammo_boost: 1}, sockets: {1: 4}}
+a1272_3: {skills: {latent_power: 2}, sockets: {1: 2}}
+a1272_4: {skills: {critical_boost: 1, maximum_might: 1}, sockets: {1: 4}}
+
+# 海利亚α
+a1279_0: {skills: {master_gatherer: 1, botanist: 2}}
+a1279_1: {skills: {speed_eating: 2, free_meal: 1}}
+a1279_2: {skills: {handicraft: 2, attack_boost: 1}}
+a1279_3: {skills: {item_prolonger: 2, critical_eye: 1}}
+a1279_4: {skills: {quick_sheath: 2, speed_eating: 1}}
+
+# 海利亚β
+a1280_0: {skills: {master_gatherer: 1, botanist: 2}}
+a1280_1: {skills: {speed_eating: 2, free_meal: 1}}
+a1280_2: {skills: {ammo_up: 2, attack_boost: 1}}
+a1280_3: {skills: {item_prolonger: 2, critical_eye: 1}}
+a1280_4: {skills: {quick_sheath: 2, speed_eating: 1}}
+
+# XX天彗龙外套α
+a1283_1: {skills: {resuscitate: 1, attack_boost: 2}}
+
+# XX天彗龙外套β
+a1284_1: {skills: {resuscitate: 1, marathon_runner: 2}}
+
+# XX鏖魔外套α
+a1285_1: {skills: {resentment: 2, attack_boost: 1}}
+
+# XX鏖魔外套β
+a1286_1: {skills: {resentment: 2, special_ammo_boost: 1}}

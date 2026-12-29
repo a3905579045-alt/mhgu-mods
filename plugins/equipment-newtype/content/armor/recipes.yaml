@@ -1,0 +1,134 @@
+# GU 没有生产行的防具。每件直接生产，强化配方仍从原表读取。
+recipes:
+
+  # 王后α
+  a1030_0_1:
+    cost: {money: 22800, materials: {1794: 1, 1576: 1, 1579: 3, 444: 1}}
+    product: {kind: craft, equipment: a1030_0}
+  a1030_1_1:
+    cost: {money: 22800, materials: {1794: 1, 1570: 3, 1583: 2, 444: 1}}
+    product: {kind: craft, equipment: a1030_1}
+  a1030_2_1:
+    cost: {money: 22800, materials: {1794: 1, 1582: 2, 1579: 3, 1584: 3}}
+    product: {kind: craft, equipment: a1030_2}
+  a1030_3_1:
+    cost: {money: 22800, materials: {1794: 1, 1573: 1, 1570: 2, 1584: 3}}
+    product: {kind: craft, equipment: a1030_3}
+  a1030_4_1:
+    cost: {money: 22800, materials: {1794: 1, 1570: 2, 1579: 3, 444: 1}}
+    product: {kind: craft, equipment: a1030_4}
+
+  # 王后β
+  a1031_0_1:
+    cost: {money: 22800, materials: {1794: 1, 1576: 1, 1579: 3, 444: 1}}
+    product: {kind: craft, equipment: a1031_0}
+  a1031_1_1:
+    cost: {money: 22800, materials: {1794: 1, 1570: 3, 1583: 2, 444: 1}}
+    product: {kind: craft, equipment: a1031_1}
+  a1031_2_1:
+    cost: {money: 22800, materials: {1794: 1, 1582: 2, 1579: 3, 1584: 3}}
+    product: {kind: craft, equipment: a1031_2}
+  a1031_3_1:
+    cost: {money: 22800, materials: {1794: 1, 1573: 1, 1570: 2, 1584: 3}}
+    product: {kind: craft, equipment: a1031_3}
+  a1031_4_1:
+    cost: {money: 22800, materials: {1794: 1, 1570: 2, 1579: 3, 444: 1}}
+    product: {kind: craft, equipment: a1031_4}
+
+  # 酒吧主人α
+  a1032_0_1:
+    cost: {money: 21600, materials: {1796: 1, 1425: 2, 333: 2}}
+    product: {kind: craft, equipment: a1032_0}
+  a1032_1_1:
+    cost: {money: 21600, materials: {1796: 1, 1425: 3, 390: 3}}
+    product: {kind: craft, equipment: a1032_1}
+  a1032_2_1:
+    cost: {money: 21600, materials: {1796: 1, 1425: 2, 1431: 3}}
+    product: {kind: craft, equipment: a1032_2}
+  a1032_3_1:
+    cost: {money: 21600, materials: {1796: 1, 1425: 2, 1433: 1}}
+    product: {kind: craft, equipment: a1032_3}
+  a1032_4_1:
+    cost: {money: 21600, materials: {1796: 1, 1425: 3, 330: 4}}
+    product: {kind: craft, equipment: a1032_4}
+
+  # 酒吧主人β
+  a1033_0_1:
+    cost: {money: 21600, materials: {1796: 1, 1425: 2, 333: 2}}
+    product: {kind: craft, equipment: a1033_0}
+  a1033_1_1:
+    cost: {money: 21600, materials: {1796: 1, 1425: 3, 390: 3}}
+    product: {kind: craft, equipment: a1033_1}
+  a1033_2_1:
+    cost: {money: 21600, materials: {1796: 1, 1425: 2, 1431: 3}}
+    product: {kind: craft, equipment: a1033_2}
+  a1033_3_1:
+    cost: {money: 21600, materials: {1796: 1, 1425: 2, 1433: 1}}
+    product: {kind: craft, equipment: a1033_3}
+  a1033_4_1:
+    cost: {money: 21600, materials: {1796: 1, 1425: 3, 330: 4}}
+    product: {kind: craft, equipment: a1033_4}
+
+  # 酒保α
+  a1034_0_1:
+    cost: {money: 21600, materials: {1796: 1, 1427: 2, 333: 2}}
+    product: {kind: craft, equipment: a1034_0}
+  a1034_1_1:
+    cost: {money: 21600, materials: {1796: 1, 1427: 3, 390: 3}}
+    product: {kind: craft, equipment: a1034_1}
+  a1034_2_1:
+    cost: {money: 21600, materials: {1796: 1, 1427: 2, 1431: 3}}
+    product: {kind: craft, equipment: a1034_2}
+  a1034_3_1:
+    cost: {money: 21600, materials: {1796: 1, 1427: 2, 1433: 1}}
+    product: {kind: craft, equipment: a1034_3}
+  a1034_4_1:
+    cost: {money: 21600, materials: {1796: 1, 1427: 3, 330: 4}}
+    product: {kind: craft, equipment: a1034_4}
+
+  # 酒保β
+  a1035_0_1:
+    cost: {money: 21600, materials: {1796: 1, 1427: 2, 333: 2}}
+    product: {kind: craft, equipment: a1035_0}
+  a1035_1_1:
+    cost: {money: 21600, materials: {1796: 1, 1427: 3, 390: 3}}
+    product: {kind: craft, equipment: a1035_1}
+  a1035_2_1:
+    cost: {money: 21600, materials: {1796: 1, 1427: 2, 1431: 3}}
+    product: {kind: craft, equipment: a1035_2}
+  a1035_3_1:
+    cost: {money: 21600, materials: {1796: 1, 1427: 2, 1433: 1}}
+    product: {kind: craft, equipment: a1035_3}
+  a1035_4_1:
+    cost: {money: 21600, materials: {1796: 1, 1427: 3, 330: 4}}
+    product: {kind: craft, equipment: a1035_4}
+
+  # 贝鲁纳花箍
+  a1092_0_1:
+    cost: {money: 24960, materials: {1786: 2, 1780: 1, 1347: 3}}
+    product: {kind: craft, equipment: a1092_0}
+
+  # 可可特树冠
+  a1093_0_1:
+    cost: {money: 24960, materials: {1788: 2, 1780: 1, 1271: 3}}
+    product: {kind: craft, equipment: a1093_0}
+
+  # 波凯雪心
+  a1094_0_1:
+    cost: {money: 24960, materials: {1790: 2, 1780: 1, 1299: 3}}
+    product: {kind: craft, equipment: a1094_0}
+
+  # 结云暖意
+  a1095_0_1:
+    cost: {money: 24960, materials: {1792: 2, 1780: 1, 1322: 3}}
+    product: {kind: craft, equipment: a1095_0}
+
+  # 虚心耳环
+  a1098_0_1:
+    cost: {money: 24480, materials: {1809: 1, 2146: 2, 2147: 2}}
+    product: {kind: craft, equipment: a1098_0}
+
+  # 切望耳环
+  a1099_0_1:
+    cost: {money: 26880, materials: {1811: 1, 2147: 2, 2148: 2}}
+    product: {kind: craft, equipment: a1099_0}

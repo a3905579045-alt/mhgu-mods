@@ -1,0 +1,30 @@
+recipes:
+  heavy_barrel_1:
+    name: 盾牌
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "bowgun:mods", kind: 11}
+      group: heavy_barrel
+      modifiers:
+        - stat: {feature: "bowgun:mods", path: [barrel]}
+          operations: [{op: Override, value: 1}]
+
+  heavy_barrel_2:
+    name: 动力枪管
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "bowgun:mods", kind: 11}
+      group: heavy_barrel
+      modifiers:
+        - stat: {feature: "bowgun:mods", path: [barrel]}
+          operations: [{op: Override, value: 2}]
+
+  heavy_barrel_remove:
+    name: 枪口改造
+    product:
+      kind: augment
+      equipment: {feature: "bowgun:mods", kind: 11}
+      group: heavy_barrel
+      modifiers: []

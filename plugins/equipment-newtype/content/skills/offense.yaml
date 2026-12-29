@@ -1,0 +1,323 @@
+skills:
+  attack_boost:
+    name: 攻击
+    cap: 7
+    levels:
+      1:
+        description: 攻击力 +3。
+        modifiers:
+          - {stat: attack, operations: [{op: Add, value: 3}]}
+      2:
+        description: 攻击力 +6。
+        modifiers:
+          - {stat: attack, operations: [{op: Add, value: 6}]}
+      3:
+        description: 攻击力 +9。
+        modifiers:
+          - {stat: attack, operations: [{op: Add, value: 9}]}
+      4:
+        description: 攻击力 +12，会心率 +5%。
+        modifiers:
+          - {stat: attack, operations: [{op: Add, value: 12}]}
+          - {stat: affinity, operations: [{op: Add, value: 5}]}
+      5:
+        description: 攻击力 +15，会心率 +5%。
+        modifiers:
+          - {stat: attack, operations: [{op: Add, value: 15}]}
+          - {stat: affinity, operations: [{op: Add, value: 5}]}
+      6:
+        description: 攻击力 +18，会心率 +5%。
+        modifiers:
+          - {stat: attack, operations: [{op: Add, value: 18}]}
+          - {stat: affinity, operations: [{op: Add, value: 5}]}
+      7:
+        description: 攻击力 +21，会心率 +5%。
+        modifiers:
+          - {stat: attack, operations: [{op: Add, value: 21}]}
+          - {stat: affinity, operations: [{op: Add, value: 5}]}
+
+  critical_eye:
+    name: 看破
+    cap: 7
+    levels:
+      1:
+        description: 会心率 +5%。
+        modifiers:
+          - {stat: affinity, operations: [{op: Add, value: 5}]}
+      2:
+        description: 会心率 +10%。
+        modifiers:
+          - {stat: affinity, operations: [{op: Add, value: 10}]}
+      3:
+        description: 会心率 +15%。
+        modifiers:
+          - {stat: affinity, operations: [{op: Add, value: 15}]}
+      4:
+        description: 会心率 +20%。
+        modifiers:
+          - {stat: affinity, operations: [{op: Add, value: 20}]}
+      5:
+        description: 会心率 +25%。
+        modifiers:
+          - {stat: affinity, operations: [{op: Add, value: 25}]}
+      6:
+        description: 会心率 +30%。
+        modifiers:
+          - {stat: affinity, operations: [{op: Add, value: 30}]}
+      7:
+        description: 会心率 +40%。
+        modifiers:
+          - {stat: affinity, operations: [{op: Add, value: 40}]}
+
+  critical_boost:
+    name: 超会心
+    cap: 3
+    levels:
+      1: {description: 正会心的物理伤害倍率变为 1.30。}
+      2: {description: 正会心的物理伤害倍率变为 1.35。}
+      3: {description: 正会心的物理伤害倍率变为 1.40。, native_skills: [150]}
+
+  weakness_exploit:
+    name: 弱点特效
+    cap: 3
+    levels:
+      1: {description: 命中物理肉质 ≥45 的部位时，会心率 +15%。, hit_affinity: {min_zone: 45, bonus: 15}}
+      2: {description: 命中物理肉质 ≥45 的部位时，会心率 +30%。, hit_affinity: {min_zone: 45, bonus: 30}}
+      3: {description: 命中物理肉质 ≥45 的部位时，会心率 +50%。, hit_affinity: {min_zone: 45, bonus: 50}}
+
+  critical_draw:
+    name: 拔刀术【技】
+    cap: 3
+    levels:
+      1: {description: 拔刀后 5 秒内会心率 +10%，纳刀时结束。}
+      2: {description: 拔刀后 5 秒内会心率 +25%，纳刀时结束。}
+      3: {description: 拔刀后 5 秒内会心率 +40%，纳刀时结束。}
+
+  agitator:
+    name: 挑战者
+    cap: 5
+    levels:
+      1: {description: 大型怪物发怒时，攻击力 +4，会心率 +5%。}
+      2: {description: 大型怪物发怒时，攻击力 +8，会心率 +5%。}
+      3: {description: 大型怪物发怒时，攻击力 +12，会心率 +7%。}
+      4: {description: 大型怪物发怒时，攻击力 +16，会心率 +7%。}
+      5: {description: 大型怪物发怒时，攻击力 +20，会心率 +10%。}
+
+  peak_performance:
+    name: 无伤
+    cap: 3
+    levels:
+      1: {description: 体力全满时攻击力 +5。}
+      2: {description: 体力全满时攻击力 +10。}
+      3: {description: 体力全满时攻击力 +20。, native_skills: [183]}
+
+  resentment:
+    name: 怨恨
+    cap: 5
+    levels:
+      1: {description: 有可回复的红色体力时攻击力 +5。}
+      2: {description: 有可回复的红色体力时攻击力 +10。}
+      3: {description: 有可回复的红色体力时攻击力 +15。}
+      4: {description: 有可回复的红色体力时攻击力 +20。, native_skills: [190]}
+      5: {description: 有可回复的红色体力时攻击力 +25。}
+
+  heroics:
+    name: 火场怪力
+    cap: 5
+    levels:
+      1: {description: 体力不超过 35% 时防御力 +50。}
+      2: {description: 体力不超过 35% 时攻击力 +5%，防御力 +50。}
+      3: {description: 体力不超过 35% 时攻击力 +5%，防御力 +100。}
+      4: {description: 体力不超过 35% 时攻击力 +10%，防御力 +100。}
+      5: {description: 体力不超过 35% 时攻击力 +15%，防御力 +100。}
+
+  fortify:
+    name: 不屈
+    cap: 1
+    levels:
+      1: {description: 每次力尽时攻击力 +10%、防御力 +15%，每场任务最多两次。, native_skills: [189]}
+
+  latent_power:
+    name: 力量解放
+    cap: 5
+    levels:
+      1: {description: 交战 300 秒或累计受伤 180 时，120 秒内会心率 +10%，耗耐 −30%。}
+      2: {description: 交战 300 秒或累计受伤 180 时，120 秒内会心率 +20%，耗耐 −30%。}
+      3: {description: 交战 300 秒或累计受伤 180 时，120 秒内会心率 +30%，耗耐 −50%。}
+      4: {description: 交战 300 秒或累计受伤 180 时，120 秒内会心率 +40%，耗耐 −50%。}
+      5: {description: 交战 300 秒或累计受伤 180 时，120 秒内会心率 +50%，耗耐 −50%。}
+
+  maximum_might:
+    name: 精神抖擞
+    cap: 3
+    levels:
+      1: {description: 满耐力持续 5 秒后会心率 +10%，耗耐后保留 2 秒。}
+      2: {description: 满耐力持续 5 秒后会心率 +20%，耗耐后保留 3 秒。}
+      3: {description: 满耐力持续 5 秒后会心率 +30%，耗耐后保留 3 秒。}
+
+  offensive_guard:
+    name: 攻击守势
+    cap: 3
+    levels:
+      1: {description: 开始防御后 0.5 秒内格挡成功，12 秒内攻击力 +5%。}
+      2: {description: 开始防御后 0.5 秒内格挡成功，12 秒内攻击力 +10%。}
+      3: {description: 开始防御后 0.5 秒内格挡成功，12 秒内攻击力 +15%。}
+
+  coalescence:
+    name: 转祸为福
+    cap: 3
+    levels:
+      1: {description: 异常解除后 90 秒内，攻击力 +12，元素 +3，异常积蓄 +5%。}
+      2: {description: 异常解除后 90 秒内，攻击力 +15，元素 +6，异常积蓄 +10%。}
+      3: {description: 异常解除后 90 秒内，攻击力 +18，元素 +9，异常积蓄 +15%。}
+
+  non_elemental_boost:
+    name: 无属性强化
+    cap: 1
+    levels:
+      1: {description: 无元素及异常的武器基础攻击力 +5%。可用属性弹的弩除外。}
+
+  fire_attack:
+    name: 火属性攻击强化
+    cap: 6
+    levels:
+      1: {description: 武器已有的火属性 +3。}
+      2: {description: 武器已有的火属性 +6。}
+      3: {description: 武器已有的火属性 +10。}
+      4: {description: 武器已有的火属性 ×1.05 后 +10。}
+      5: {description: 武器已有的火属性 ×1.10 后 +10。}
+      6: {description: 武器已有的火属性 ×1.20 后 +10。}
+
+  water_attack:
+    name: 水属性攻击强化
+    cap: 6
+    levels:
+      1: {description: 武器已有的水属性 +3。}
+      2: {description: 武器已有的水属性 +6。}
+      3: {description: 武器已有的水属性 +10。}
+      4: {description: 武器已有的水属性 ×1.05 后 +10。}
+      5: {description: 武器已有的水属性 ×1.10 后 +10。}
+      6: {description: 武器已有的水属性 ×1.20 后 +10。}
+
+  thunder_attack:
+    name: 雷属性攻击强化
+    cap: 6
+    levels:
+      1: {description: 武器已有的雷属性 +3。}
+      2: {description: 武器已有的雷属性 +6。}
+      3: {description: 武器已有的雷属性 +10。}
+      4: {description: 武器已有的雷属性 ×1.05 后 +10。}
+      5: {description: 武器已有的雷属性 ×1.10 后 +10。}
+      6: {description: 武器已有的雷属性 ×1.20 后 +10。}
+
+  ice_attack:
+    name: 冰属性攻击强化
+    cap: 6
+    levels:
+      1: {description: 武器已有的冰属性 +3。}
+      2: {description: 武器已有的冰属性 +6。}
+      3: {description: 武器已有的冰属性 +10。}
+      4: {description: 武器已有的冰属性 ×1.05 后 +10。}
+      5: {description: 武器已有的冰属性 ×1.10 后 +10。}
+      6: {description: 武器已有的冰属性 ×1.20 后 +10。}
+
+  dragon_attack:
+    name: 龙属性攻击强化
+    cap: 6
+    levels:
+      1: {description: 武器已有的龙属性 +3。}
+      2: {description: 武器已有的龙属性 +6。}
+      3: {description: 武器已有的龙属性 +10。}
+      4: {description: 武器已有的龙属性 ×1.05 后 +10。}
+      5: {description: 武器已有的龙属性 ×1.10 后 +10。}
+      6: {description: 武器已有的龙属性 ×1.20 后 +10。}
+
+  poison_attack:
+    name: 毒属性强化
+    cap: 4
+    levels:
+      1: {description: 已有的毒积蓄值 ×1.05 后 +1。}
+      2: {description: 已有的毒积蓄值 ×1.10 后 +1。}
+      3: {description: 已有的毒积蓄值 ×1.20 后 +1。}
+      4: {description: 已有的毒积蓄值 ×1.30 后 +1。}
+
+  paralysis_attack:
+    name: 麻痹属性强化
+    cap: 4
+    levels:
+      1: {description: 已有的麻痹积蓄值 ×1.05 后 +1。}
+      2: {description: 已有的麻痹积蓄值 ×1.10 后 +1。}
+      3: {description: 已有的麻痹积蓄值 ×1.20 后 +1。}
+      4: {description: 已有的麻痹积蓄值 ×1.30 后 +1。}
+
+  sleep_attack:
+    name: 睡眠属性强化
+    cap: 4
+    levels:
+      1: {description: 已有的睡眠积蓄值 ×1.05 后 +1。}
+      2: {description: 已有的睡眠积蓄值 ×1.10 后 +1。}
+      3: {description: 已有的睡眠积蓄值 ×1.20 后 +1。}
+      4: {description: 已有的睡眠积蓄值 ×1.30 后 +1。}
+
+  blast_attack:
+    name: 爆破属性强化
+    cap: 4
+    levels:
+      1: {description: 已有的爆破积蓄值 ×1.05 后 +1。}
+      2: {description: 已有的爆破积蓄值 ×1.10 后 +1。}
+      3: {description: 已有的爆破积蓄值 ×1.20 后 +1。}
+      4: {description: 已有的爆破积蓄值 ×1.30 后 +1。}
+
+  partbreaker:
+    name: 破坏王
+    cap: 3
+    levels:
+      1: {description: 尚可破坏的部位受到的破坏积蓄 +10%。}
+      2: {description: 尚可破坏的部位受到的破坏积蓄 +20%。}
+      3: {description: 尚可破坏的部位受到的破坏积蓄 +30%。, native_skills: [177]}
+
+  slugger:
+    name: 击晕术
+    cap: 3
+    levels:
+      1: {description: 攻击的昏厥积蓄 +20%。}
+      2: {description: 攻击的昏厥积蓄 +30%。}
+      3: {description: 攻击的昏厥积蓄 +40%。}
+
+  stamina_thief:
+    name: 夺取耐力
+    cap: 3
+    levels:
+      1: {description: 攻击的减气值 +20%。, native_skills: [173]}
+      2: {description: 攻击的减气值 +30%。}
+      3: {description: 攻击的减气值 +40%。}
+
+  airborne:
+    name: 飞燕
+    cap: 1
+    levels:
+      1: {description: 跳跃攻击的物理伤害 +30%。}
+
+  diversion:
+    name: 佯动攻击
+    cap: 1
+    levels:
+      1: {description: 命中时引起的仇恨增加一倍。}
+
+  critical_element:
+    name: 会心攻击【属性】
+    cap: 1
+    levels:
+      1: {description: 会心攻击提高武器的元素伤害。, native_skills: [149]}
+
+  critical_status:
+    name: 会心攻击【特殊】
+    cap: 1
+    levels:
+      1: {description: 会心攻击提高异常状态积蓄值。, native_skills: [148]}
+
+  master_mounter:
+    name: 骑乘名人
+    cap: 1
+    levels:
+      1: {description: 更容易骑乘怪物，骑乘时更有利。, native_skills: [197]}

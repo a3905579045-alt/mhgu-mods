@@ -20,7 +20,7 @@ core::arch::global_asm!(
     ".type mhgu_style_stamina,%function",
     "mhgu_style_stamina:",
     "vmov s0,r1",
-    "mov r1,#0",
+    "mov r1,r3",
     "bx r2",
     ".global mhgu_style_movement_rate",
     ".hidden mhgu_style_movement_rate",
@@ -34,7 +34,7 @@ core::arch::global_asm!(
     "pop {{r4,pc}}",
 );
 unsafe extern "C" {
-    fn mhgu_style_stamina(actor: u32, amount: u32, entry: u32);
+    fn mhgu_style_stamina(actor: u32, amount: u32, entry: u32, source: u32);
     fn mhgu_style_movement_rate(actor: u32) -> u32;
 }
 
@@ -229,7 +229,7 @@ pub unsafe fn recover_airborne(actor: u32, position: [f32; 3]) -> bool {
 /// The actor must be a live hunter on the game thread.
 pub unsafe fn stamina(actor: u32, amount: f32, continuous: bool) {
     let offset = if continuous { 0x2a5ce4 } else { 0x2a5ebc };
-    unsafe { mhgu_style_stamina(actor, amount.to_bits(), entry(offset) as u32) }
+    unsafe { mhgu_style_stamina(actor, amount.to_bits(), entry(offset) as u32, 0) }
 }
 
 /// Charge a discrete stamina cost, then shorten Dash Juice and the stamina melody.
@@ -238,10 +238,25 @@ pub unsafe fn stamina(actor: u32, amount: f32, continuous: bool) {
 /// # Safety
 /// The actor must be a live controlled quest hunter on the game thread.
 pub unsafe fn spend_stamina(actor: u32, cost: f32, waiver_frames: f32) {
+    unsafe { stamina(actor, -cost, false) };
+    unsafe { shorten_waiver(actor, waiver_frames) };
+}
+
+/// Charge a style's evade without changing when it records the action.
+/// The tag only identifies the fee. It does not start an evade or grant invulnerability.
+///
+/// # Safety
+/// The actor must be a live controlled quest hunter on the game thread.
+pub unsafe fn spend_evade_stamina(actor: u32, cost: f32, waiver_frames: f32) {
+    // 2A6018 checks only source == 1 (wall meal). GU treats 2 exactly as 0.
+    unsafe { mhgu_style_stamina(actor, (-cost).to_bits(), entry(0x2a5ebc) as u32, 2) };
+    unsafe { shorten_waiver(actor, waiver_frames) };
+}
+
+unsafe fn shorten_waiver(actor: u32, waiver_frames: f32) {
     const DASH_JUICE: Field<f32> = Field::at(10500);
     const MELODY: Field<f32> = Field::at(10768);
 
-    unsafe { stamina(actor, -cost, false) };
     if waiver_frames <= 0. {
         return;
     }

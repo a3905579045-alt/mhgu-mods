@@ -456,6 +456,13 @@ unsafe fn update_child(owner: u32) -> u32 {
     let kind = unsafe { read::<u32>(owner, 132) };
     // The two charm-only controllers build private filtered lists with GU indices.
     let state = unsafe { read::<u32>(owner, 88) };
+    let mut back = false;
+    if crate::weapon::projection::input(owner, state, &mut back) {
+        return 1;
+    }
+    if back {
+        return crate::weapon::projection::native_back(|| original!(owner));
+    }
     if !matches!(kind, 0 | 2 | 4 | 5)
         || !matches!(state, 1 | 2)
         || !crate::save::character_loaded()

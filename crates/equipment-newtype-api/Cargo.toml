@@ -1,0 +1,14 @@
+[package]
+name = "equipment-newtype-api"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+compiler = ["dep:equipment-newtype-core"]
+
+[dependencies]
+equipment-newtype-core = { path = "../equipment-newtype-core", optional = true }
+
+[target.'cfg(all(target_arch = "arm", target_endian = "little"))'.dependencies]
+mhgu-sdk = { path = "../mhgu-sdk" }

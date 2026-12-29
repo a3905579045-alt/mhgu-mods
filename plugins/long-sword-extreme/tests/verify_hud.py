@@ -286,6 +286,46 @@ def replay(g, actor, begin, tick, set_action, drawn, target, shape):
         g.run(0x1720D4, 0, hit, target, 0, actor, 3)
         g.run(g.hooks[0x119F574], actor, hit, target, 1)
 
+    # EPR1 supplies the controller only. GU must still receive the raw 28
+    # once, while the independent cut gauge gets a 32-point base award.
+    # At 5%, three awards make 100 points (cell 7), not 3 * 33 (cell 6).
+    for skill, gain, spirit, cut in (
+        (0, 5, 28, 100), (0, 20, 28, 115), (152, 5, 33, 114), (153, 20, 22, 75),
+    ):
+        with g.weapon_modifiers(actor, gain=gain):
+            begin(0)
+            g.put(actor + 10112, 0)
+            for _ in range(3):
+                vertical_slash()
+            assert g.get(actor + 10112) == spirit * 3
+            draw()
+            assert cell() == 60 * cut // 850, (skill, gain, cell())
+    skill = 0
+    with g.weapon_modifiers(actor, gain=10):
+        for reset in ("release", "faint"):
+            begin(0)
+            g.put(actor + 10112, 0)
+            for _ in range(3):
+                vertical_slash()  # 105 points and 60 hundredths.
+            set_action(1, 0)
+            if reset == "release":
+                assert tick(0, common=1 << 8) == 76
+            else:
+                block("h", actor + 5078, 0)
+                tick(0)
+                block("h", actor + 5078, 100)
+            g.put(actor + 10112, 0)
+            vertical_slash()
+            vertical_slash()
+            draw()
+            assert cell() == 4, reset  # 70, not 71 from a stale remainder.
+        begin(0)
+        set_action(16, 54)
+        g.run(g.hooks[0x119ED98], actor, 1)
+        draw()
+        assert cell() == 30  # Sakura is always a fixed 425.
+    print("GU LS Focus: raw spirit, carried cut fractions, resets and fixed Sakura reward passed")
+
     for skill, expected in ((152, 33), (153, 22)):
         begin(0)
         g.put(actor + 10112, 0)
@@ -350,6 +390,25 @@ def replay(g, actor, begin, tick, set_action, drawn, target, shape):
     draw()
     assert cell() >= 60, cell()
     drawn[0] = 1
+
+    # The controller and GU's full-spirit timer start from the same duration.
+    # An active refresh replaces the previous timer, without extending the art.
+    begin(0)
+    set_action(1, 0)
+    block("f", actor + 13112, 120.)
+    for bonus, duration in ((0, 1800), (10, 1980), (20, 2160), (40, 2520)):
+        with g.weapon_modifiers(actor, duration=bonus):
+            g.run(g.hooks[0x119EE7C], actor)
+        assert floats(actor + 13108, 1) == (duration,)
+        assert floats(actor + 13112, 1) == (120.,)
+        block("f", actor + 28, duration - 1)
+        tick(0)
+        assert abs(attack_factor() - 2.59) < 0.001
+    block("f", actor + 28, 1.)
+    tick(0)
+    assert attack_factor() == 2.
+    block("f", actor + 13112, 0.)
+    print("GU LS Power Prolonger: full-spirit refresh, physical expiry and untouched art timer passed")
 
     # All three tiers spend their gauge once on entering the attack. No
     # contact, including on the low/mid lead-in clips, is needed to clear it.

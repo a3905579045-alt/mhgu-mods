@@ -1,0 +1,21 @@
+[package]
+name = "equipment-newtype-core"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = ["compiler"]
+compiler = ["dep:serde_yaml_ng", "serde_cbor/std"]
+
+[[example]]
+name = "compile"
+required-features = ["compiler"]
+
+[dependencies]
+serde = { version = "1", default-features = false, features = ["alloc", "derive"] }
+serde_json = { version = "1", default-features = false, features = ["alloc"] }
+serde_cbor = { version = "0.11", default-features = false, features = ["alloc"] }
+serde_yaml_ng = { version = "0.10", optional = true }
+ruzstd = { version = "0.9.1", default-features = false, features = ["hash"] }
+twox-hash = { version = "2", default-features = false, features = ["xxhash64"] }

@@ -1,14 +1,14 @@
 //! Elden Ring Hemorrhage (出血) status accumulation, burst settlement, and multiplayer sync.
 //!
 //! Kept strictly inside `plugins/tarnished` per SDK boundaries:
-//! - Deterministic buildup per hit from `floor(level.attack / 10) * bleed_mv / 100`.
-//! - Respects MHGU Status Atk (+2/+1/-1), Felyne Specialist (combined cap 1.25x),
+//! - Buildup uses a tenth of weapon attack, after infusion for the Newtype bleed feature.
+//! - Classic respects MHGU Status Atk (+2/+1/-1), Felyne Specialist (combined cap 1.25x),
 //!   and Critical Status (independent 1.20x on positive crits).
 //! - Unified thresholds: Large 300 / +150 / cap 1200; Small 150 / +75 / cap 600.
 //! - 4.5s grace window then 10/s decay; 0.5s post-proc lockout prevents double-proc.
 //! - Burst damage: `floor(attack_power * 0.55) + min(floor(max_hp * 0.025), 350)` via
 //!   `DirectHit::mark_hit().apply()` on the monster simulation owner only.
-use crate::{STYLE_ID, rivers};
+use crate::{STYLE_ID, armament::BLEED_BYTE, equipment, infusion, rivers};
 use mhgu_sdk::{
     combat::{
         collision::hurt::{HurtScene, Monster, MonsterSpawn},
@@ -23,13 +23,12 @@ use mhgu_sdk::{
     },
     particle::Anchor,
     sync::Shared,
-    weapon::{EquipmentId, style::remote},
+    weapon::{EquipmentId, customization, style::remote},
 };
 use mhgu_utilities_api::damage_numbers::{self, DamageStyle};
 
 /// `mhgu::HunterDamageV2` & `mhgu::DamageNumbersV1` source for Hemorrhage bursts.
-pub const HEMORRHAGE_SOURCE: DamageSource =
-    DamageSource::new(u32::from_le_bytes(*b"ELDR"), 1);
+pub const HEMORRHAGE_SOURCE: DamageSource = DamageSource::new(u32::from_le_bytes(*b"ELDR"), 1);
 
 const HEMORRHAGE_FX_ROUTE: usize = 2;
 const HEMORRHAGE_SE_CUE: u8 = 15;
@@ -131,29 +130,28 @@ pub fn burst_amount(attack_power: u16, max_health: u32) -> u16 {
     (raw_part + hp_part).clamp(1, i16::MAX as u32) as u16
 }
 
-pub fn level_bleed_base(equipment_id: u16, upgrade: u16) -> Option<u16> {
-    let manager = EquipmentManager::current()?;
-    let id = EquipmentId::new(equipment_id)?;
-    let level = manager.weapons().level(id, upgrade)?;
-    Some((level.attack.max(0) as u16) / 10)
+pub fn base(attack: i16) -> u16 {
+    attack.max(0) as u16 / 10
 }
 
-fn equipped_bleed_base(actor: u32) -> Option<u32> {
+// GU's native details page can also be inspecting a Newtype teammate.
+pub fn panel_base(id: u16, upgrade: u16, params: customization::CustomParams) -> Option<u16> {
     let manager = EquipmentManager::current()?;
-    let EquipmentView::Weapon { id, level, .. } =
-        (unsafe { manager.equipped(actor, EquipmentSlot::Weapon)? })
-    else {
-        return None;
-    };
-    let upgrade = level.saturating_sub(1);
-    let attack = manager.weapons().level(EquipmentId::new(id)?, upgrade)?.attack;
-    Some((attack.max(0) as u32) / 10)
+    let attack = manager
+        .weapons()
+        .level(EquipmentId::new(id)?, upgrade)?
+        .attack;
+    Some(base(if params[BLEED_BYTE] == 1 {
+        infusion::resolve(params).attack(attack)
+    } else {
+        attack
+    }))
 }
 
-fn slot_for<'a>(
-    targets: &'a mut [Option<BleedTarget>; TARGET_SLOTS],
+fn slot_for(
+    targets: &mut [Option<BleedTarget>; TARGET_SLOTS],
     spawn: MonsterSpawn,
-) -> Option<&'a mut BleedTarget> {
+) -> Option<&mut BleedTarget> {
     if let Some(i) = targets
         .iter()
         .position(|slot| slot.is_some_and(|t| t.spawn == spawn))
@@ -203,21 +201,26 @@ fn emit_proc_media(scene: &HurtScene<'_>, monster: &Monster<'_>, position: [f32;
         .play_hunter_at(scene.hunter(), HEMORRHAGE_SE_CUE, position);
 }
 
-/// Accumulate Hemorrhage buildup on the monster simulation owner when a bleed-tagged
-/// Tarnished hit connects (`contact.tag` = bleed MV in percent, `0` = no bleed).
-pub extern "C" fn on_part(actor: u32, contact: &PartContact) {
-    if contact.tag == 0 || !contact.owned {
-        return;
-    }
-    let Some(hunter) = (unsafe { Hunter::from_raw(actor) }) else {
-        return;
+fn buildup(hunter: Hunter<'_>, contact: &PartContact) -> Option<u32> {
+    let actor = hunter.actor_address();
+    let manager = EquipmentManager::current()?;
+    let view = unsafe { manager.equipped(actor, EquipmentSlot::Weapon)? };
+    let EquipmentView::Weapon { id, level, .. } = view else {
+        return None;
     };
-    let Some(base) = equipped_bleed_base(actor) else {
-        return;
-    };
-    if base == 0 {
-        return;
+    if !equipment::binding(manager, view)?.set.armament.bleed {
+        return None;
     }
+    // The Newtype feature travels with the actor via WCM2. Only weapon
+    // attack and this move's bleed coefficient contribute to its charge.
+    if unsafe { customization::params_for_actor(actor) }?[BLEED_BYTE] == 1 {
+        return Some(u32::from(base(hunter.weapon_attack()?)) * u32::from(contact.tag) / 100);
+    }
+
+    let attack = manager
+        .weapons()
+        .level(EquipmentId::new(id)?, level.saturating_sub(1))?
+        .attack;
     // MHGU Status Atk multipliers (`0xe690c`) + Felyne Specialist (`has_food_skill(6)`), capped at 1.25.
     let mut status = if unsafe {
         hunter.has_skill(SKILL_STATUS_PLUS_2)
@@ -244,8 +247,21 @@ pub extern "C" fn on_part(actor: u32, contact: &PartContact) {
         1.0
     };
 
-    let buildup =
-        (base as f32 * f32::from(contact.tag) / 100.0 * status * crit + 1e-4) as u32;
+    Some((f32::from(base(attack)) * f32::from(contact.tag) / 100.0 * status * crit + 1e-4) as u32)
+}
+
+/// Accumulate Hemorrhage buildup on the monster simulation owner when a bleed-tagged
+/// Tarnished hit connects (`contact.tag` = bleed MV in percent, `0` = no bleed).
+pub extern "C" fn on_part(actor: u32, contact: &PartContact) {
+    if contact.tag == 0 || !contact.owned {
+        return;
+    }
+    let Some(hunter) = (unsafe { Hunter::from_raw(actor) }) else {
+        return;
+    };
+    let Some(buildup) = buildup(hunter, contact) else {
+        return;
+    };
     if buildup == 0 {
         return;
     }
@@ -287,7 +303,8 @@ pub extern "C" fn on_part(actor: u32, contact: &PartContact) {
 /// Advance lockout/decay timers and settle any triggered Hemorrhage bursts after GU's pass.
 pub extern "C" fn finish_pass(scene: &HurtScene<'_>, _active: bool) {
     let dt = scene.frames();
-    let mut bursts: [Option<(MonsterSpawn, PendingBurst, u16)>; TARGET_SLOTS] = [None; TARGET_SLOTS];
+    let mut bursts: [Option<(MonsterSpawn, PendingBurst, u16)>; TARGET_SLOTS] =
+        [None; TARGET_SLOTS];
     let mut count = 0usize;
 
     TARGETS.with(|targets| {

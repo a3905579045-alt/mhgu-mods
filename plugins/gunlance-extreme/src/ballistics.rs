@@ -7,6 +7,7 @@ use mhgu_sdk::{
         collision::{CachedHitShape, ContactPool, FixedDamage, scene_frames},
         hit::{HitContext, HitPolicy},
     },
+    equipment_session::ordnance_modifiers,
     hunter, particle,
     sync::Shared,
     weapon::{Element, style::remote::Roster},
@@ -147,7 +148,7 @@ fn profile(
     model: usize,
     attack: f32,
     grade: u32,
-    artillery: u32,
+    artillery_pct: u32,
     bombardier: bool,
     element: (Element, u16),
     element_skill: (u64, u64),
@@ -250,18 +251,11 @@ fn profile(
             base + family * 32 + usize::from(shot.chambers - 1) * 4,
         )
     };
-    let artillery = if artillery == 0 {
-        100
-    } else if matches!(shot.kind, Kind::Wyvern | Kind::Overload) {
-        110 + 10 * artillery
-    } else {
-        100 + 10 * artillery
-    };
     let bombardier = if bombardier { 11 } else { 10 };
     let physical = (((u64::from(raw)
         * u64::from(power)
         * u64::from(low_grade)
-        * u64::from(artillery)
+        * u64::from(artillery_pct)
         * bombardier
         / 1_000_000_000) as f32
         * chamber_multiplier) as u16)
@@ -352,6 +346,15 @@ pub(super) unsafe fn fire(
         } else {
             u32::from(hunter::has_skill(actor, 176))
         };
+        // These contacts bypass GU 47631C. Keep the classic tiers and use
+        // the projected percentage directly, without the FZ Wyvern premium.
+        let artillery_pct = if artillery == 0 {
+            100 + u32::from(ordnance_modifiers(actor).shelling)
+        } else if matches!(shot.kind, Kind::Wyvern | Kind::Overload) {
+            110 + 10 * artillery
+        } else {
+            100 + 10 * artillery
+        };
         let bombardier = hunter::has_food_skill(actor, 42);
         let directions: &[u8] = match shot.angle {
             2 => &[2, 3],
@@ -380,7 +383,7 @@ pub(super) unsafe fn fire(
                     index,
                     attack,
                     grade,
-                    artillery,
+                    artillery_pct,
                     bombardier,
                     element,
                     element_skill,

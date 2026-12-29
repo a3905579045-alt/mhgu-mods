@@ -1,0 +1,30 @@
+recipes:
+  light_barrel_1:
+    name: 消音器
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "bowgun:mods", kind: 13}
+      group: light_barrel
+      modifiers:
+        - stat: {feature: "bowgun:mods", path: [barrel]}
+          operations: [{op: Override, value: 1}]
+
+  light_barrel_2:
+    name: 长枪管
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: {feature: "bowgun:mods", kind: 13}
+      group: light_barrel
+      modifiers:
+        - stat: {feature: "bowgun:mods", path: [barrel]}
+          operations: [{op: Override, value: 2}]
+
+  light_barrel_remove:
+    name: 枪口改造
+    product:
+      kind: augment
+      equipment: {feature: "bowgun:mods", kind: 13}
+      group: light_barrel
+      modifiers: []

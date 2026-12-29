@@ -1,0 +1,112 @@
+decorations:
+  attack:
+    color: [213, 152, 246]
+    name: 攻击珠
+    sell_price: 20
+    level: 1
+    category: combat
+    stats: {skills: {attack_boost: 1}}
+
+  eye:
+    color: [102, 218, 202]
+    name: 达人珠
+    sell_price: 20
+    level: 1
+    category: combat
+    stats: {skills: {critical_eye: 1}}
+
+  guard:
+    color: [237, 181, 104]
+    name: 铁壁珠
+    sell_price: 30
+    level: 2
+    category: combat
+    stats: {skills: {guard: 1}}
+
+  draw_element:
+    color: [248, 192, 99]
+    name: 拔属珠
+    sell_price: 30
+    level: 2
+    category: combat
+    stats: {skills: {draw_element: 1}}
+
+  tenderizer:
+    color: [252, 136, 119]
+    name: 痛击珠
+    sell_price: 30
+    level: 2
+    category: combat
+    stats: {skills: {weakness_exploit: 1}}
+
+  handicraft:
+    color: [137, 191, 255]
+    name: 匠珠
+    sell_price: 50
+    level: 3
+    category: combat
+    stats: {skills: {handicraft: 1}}
+
+  attack_2:
+    color: [213, 152, 246]
+    name: 攻击珠Ⅱ
+    sell_price: 80
+    level: 4
+    category: combat
+    stats: {skills: {attack_boost: 2}}
+
+  eye_2:
+    color: [102, 218, 202]
+    name: 达人珠Ⅱ
+    sell_price: 80
+    level: 4
+    category: combat
+    stats: {skills: {critical_eye: 2}}
+
+  guard_2:
+    color: [237, 181, 104]
+    name: 铁壁珠Ⅱ
+    sell_price: 80
+    level: 4
+    category: combat
+    stats: {skills: {guard: 2}}
+
+  handicraft_2:
+    color: [137, 191, 255]
+    name: 匠珠Ⅱ
+    sell_price: 80
+    level: 4
+    category: combat
+    stats: {skills: {handicraft: 2}}
+
+recipes:
+  make_tenderizer:
+    cost: {money: 100, materials: {318: 1}}
+    product: {kind: decorate, jewel: tenderizer}
+  make_draw_element:
+    cost: {money: 100, materials: {318: 1}}
+    product: {kind: decorate, jewel: draw_element}
+  make_eye:
+    cost: {money: 100, materials: {318: 1}}
+    product: {kind: decorate, jewel: eye}
+  make_attack:
+    cost: {money: 100, materials: {318: 1}}
+    product: {kind: decorate, jewel: attack}
+  make_guard:
+    cost: {money: 100, materials: {318: 1}}
+    product: {kind: decorate, jewel: guard}
+  make_handicraft:
+    cost: {money: 150, materials: {318: 2}}
+    product: {kind: decorate, jewel: handicraft}
+  make_attack_2:
+    cost: {money: 200, materials: {318: 3}}
+    product: {kind: decorate, jewel: attack_2}
+  make_eye_2:
+    cost: {money: 200, materials: {318: 3}}
+    product: {kind: decorate, jewel: eye_2}
+  make_guard_2:
+    cost: {money: 200, materials: {318: 3}}
+    product: {kind: decorate, jewel: guard_2}
+  make_handicraft_2:
+    cost: {money: 200, materials: {318: 3}}
+    product: {kind: decorate, jewel: handicraft_2}

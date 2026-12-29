@@ -151,5 +151,6 @@ fn register_weapon() -> Result<(), RegisterError> {
     if !unsafe { mhgu_sdk::hunter::party::enable_style(STYLE.id) } {
         return Err(RegisterError::Invalid);
     }
+    equipment_newtype_api::register_embedded_pack!();
     Ok(())
 }

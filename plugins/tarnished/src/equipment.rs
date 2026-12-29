@@ -1,5 +1,10 @@
 use crate::{
-    TYPE, ash::WeaponCategory, infusion, media::Media, moveset::Graph, rivers, ruins, starscourge,
+    TYPE,
+    armament::{Armament, WeaponCategory},
+    infusion,
+    media::Media,
+    moveset::Graph,
+    rivers, ruins, starscourge,
 };
 use core::{
     ffi::CStr,
@@ -22,9 +27,7 @@ use mhgu_sdk::{
 };
 
 pub struct Set {
-    pub name: &'static CStr,
-    pub category: WeaponCategory,
-    pub bleed: bool,
+    pub armament: &'static Armament,
     pub graph: Graph,
     pub motions: MotionBanks<1>,
     pub hands: [Socket; 2],
@@ -90,15 +93,15 @@ unsafe extern "C" fn instantiate(
     let Some(name) = view.get_cstr(c"set") else {
         return 0;
     };
-    let Some(index) = SETS.iter().position(|s| s.name == name) else {
+    let Some(index) = SETS
+        .iter()
+        .position(|s| s.armament.name.as_bytes() == name.to_bytes())
+    else {
         return 0;
     };
-    let category = match view.get_cstr(c"category") {
-        Some(raw) => match WeaponCategory::from_cstr(raw) {
-            Some(cat) => cat,
-            None => return 0,
-        },
-        None => SETS[index].category,
+    let key = view.get_cstr(c"category").map(CStr::to_bytes);
+    let Some(category) = SETS[index].armament.category(key) else {
+        return 0;
     };
     ((category as usize) << 8) | (index + 1)
 }
@@ -131,7 +134,7 @@ fn decode_handle(weapon: u16, handle: InstanceHandle) -> Option<Binding> {
     })
 }
 
-fn binding(manager: EquipmentManager, view: EquipmentView) -> Option<Binding> {
+pub fn binding(manager: EquipmentManager, view: EquipmentView) -> Option<Binding> {
     let EquipmentView::Weapon { class, id, .. } = view else {
         return None;
     };

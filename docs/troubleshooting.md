@@ -84,6 +84,7 @@
 
 ### 扩展武器偶尔播放底层武器动作
 
+- **Newtype 极之型大剑持刀后回退到公会动作**。用胧隐三件触发命中统计，在任务中站定后依次按 X、A、X+A。MHGURecomp 开启 `MHGU_LOG_MOVES=1` 后，检查 `[moves]` 的 `is` 记录。武器组 `0010` 应分别进入槽 32787、32768、32816。若实际是 19、0、1，且日志显示 `main+2ab9c4` 使 `main+2ab670` 转入解释器，更新 [SDK 命中来源](../plugins/mhgu-sdk-runtime/src/weapon/projection/modifiers/impact/source.rs)。步行拔刀横扫还应进入槽 32806，过滤原版指令行会干扰这条路线。
 - **GP 后跳到大剑防御、掉斩味或扣耐力**：核对 `2F2BA0` 可防结果、`2F0670` 结算与 `2AB670` 切招，确认 GP 返回 `Decision::InPlace`（规则见[注册与动作交接](reference/weapon-runtime.md#注册与动作交接)）。用[大剑](../plugins/great-sword-extreme/tests/verify_style.py)、[太刀](../plugins/long-sword-extreme/tests/verify_fidelity.py)、[斩斧](../plugins/switch-axe-extreme/tests/verify_port.py)与[铳枪](../plugins/gunlance-extreme/tests/verify_port.py)回放检查 GP 与普通格挡。
 - **GP 成功后被连续爆点击飞**：沿 GU `16B15C` 核对后续接触序号与猎人 `+11072` 的保护余量（4 刻格挡保护 + 下一次武器更新的 7 刻入场保护，见[受击恢复](reference/weapon-runtime.md#受击后的公共恢复)），并对照[极吼接触日志](../plugins/em057_11-howling-zinogre/docs/validation.md#实机复现)与[斩斧回放](../plugins/switch-axe-extreme/tests/verify_port.py)。
 - **私有动作误播原版片段**：检查 `29B7D4` 后私有 LMT 是否绑定至空闲槽 8–15，缺片或槽满时应返回 `0xffff`（`action::NO_MOTION`）而非误落入原生库（见[扩展动作库预读](reference/weapon-runtime.md#扩展动作库预读)与[双武器回放](../plugins/mhgu-sdk-runtime/tests/verify_expanded_motion.py)）。
@@ -96,7 +97,9 @@
 
 - **选对模板，写回却未执行。** 跟到虚表调用点核对参数。双剑 `11BAD38` 是 `2B76CC` 调用的命中调整虚函数，实参为猎人、接触对象、HDP 行指针和标志。此前把第三个实参当作攻击类别比较，导致处理提前返回。另一个武器修正的虚表入口参数不同，应逐个确认。
 - **拔刀斩延迟或命中阶段不对。** 区分事件到达帧、模板自带的延迟以及本次有效区间。事件触发后只传入剩余延迟，跨帧时扣掉已经过去的有效时间。大剑后退、横扫或蓄力接出的攻击应按当前片段与招式选择行。
-- **拔刀攻击吃不到拔刀术。** 从拔刀起手追到释放动作和命中构造。大剑与斩斧的拔刀蓄力通过 GU `2AB670` 为本次释放保留拔刀标记，普通切招会清掉该标记。命中构造须启用会心计算。拔刀术【力】还要求 HDP 第 34 字节为负的条件眩晕值，具体数值按 GU 对应武器的命中模板核对。回放时分别核对拔刀、持刀与后续连段，并单独验证会心和眩晕。见[大剑回放](../plugins/great-sword-extreme/tests/verify_style.py)及[双剑、片手、斩斧和铳枪回放](../plugins/mhgu-sdk-runtime/tests/verify_draw_attacks.py)。
+- **Newtype 胧隐已达件数却没有紫羽和增伤**。在任务中纳刀满 2 秒，检查背后紫羽和拔刀后 5 秒内首个命中招式的物理伤害。若拔刀术【技】也不结束，检查 [SDK 猎人更新](../plugins/mhgu-sdk-runtime/src/weapon/style/attack/stop.rs)是否接在 `29BAC8`。MHGURecomp 同时解释调用方和被调用方时，直接跳转可能绕过函数入口的挂钩。受击判定同理，检查 `29BD9C`。用[系列回放](../plugins/equipment-newtype/tests/world_series.py)的 `feather` 用例核对计时、粒子与实际倍率。
+- **Newtype 拔刀术【技】没有生效。** 检查 `2A2560` 是否将猎人从纳刀切换到持刀，再核对[条件回放](../plugins/equipment-newtype/tests/world_condition.py)中第 299 和 300 个计时单位的会心率。拔刀防御同样触发，重复设置持刀不会续时。
+- **原生拔刀攻击吃不到拔刀术。** 从拔刀起手追到释放动作和命中构造。大剑与斩斧的拔刀蓄力通过 GU `2AB670` 为本次释放保留拔刀标记，普通切招会清掉该标记。命中构造须启用会心计算。拔刀术【力】还要求 HDP 第 34 字节为负的条件眩晕值，具体数值按 GU 对应武器的命中模板核对。回放时分别核对拔刀、持刀与后续连段，并单独验证会心和眩晕。见[大剑回放](../plugins/great-sword-extreme/tests/verify_style.py)及[双剑、片手、斩斧和铳枪回放](../plugins/mhgu-sdk-runtime/tests/verify_draw_attacks.py)。
 - **加成未消费、同一招多次扣斩味、精准防御数值偏差。** 兽魂附身在首个有效大剑命中构造时进入原生修正，起手或空阶段保留。多段独立判定逐段声明斩味策略。精准防御按碰撞确认、受击反应、斩味和无敌计时分别对照，避免从看见回正动作推断所有伤害处理。见[大剑原生修正](../plugins/mhgu-sdk-runtime/src/weapon/style/routes.rs)、[防御接入](../plugins/mhgu-sdk-runtime/src/weapon/style/guard.rs)和[大剑命中数据](../plugins/great-sword-extreme/src/combat.rs)。
 - **精准防御有动作却挡不住攻击。** 分开检查 GP 窗口、来袭角、GU 命中标记和防御强化资格。注册器使用风格声明的半角补判时仍遵守 GU 的攻击排除规则。对需要防御强化的攻击，分别用有技能和无技能的装备验证。见[防御接入](../plugins/mhgu-sdk-runtime/src/weapon/style/guard.rs)。
 
@@ -109,6 +112,7 @@
 | 现象 | 已有案例与排查方法 |
 | --- | --- |
 | 空挥无声，或只有最后一段蓄力有声 | 先核对合成包的 SRQR/SBKR/ADPCM 是否和 NRO 一起安装，再查片段编号、事件标记、跨帧和循环触发。各蓄力阶段的事件单独检查。挥刀声应在空挥时可触发，命中和弹刀声由 GU 处理。 |
+| 极之型持刀跑步或回避时没有脚步和防具声 | 先查猎人 `+1204` 的实际动作库与槽位。私有片段检查武器 NRO 内嵌时间线的轨道 3、4，公共前滚检查 `pl_cmn` 槽 28。用[移动音效回放](reference/sound-requests.md#极之型移动音效)对照 GU 入队帧。 |
 | 长音已入队，下一次脚步或挥击就停了 | 从 `0x4EEAA4` 追到 `0xBF3070`。按[请求表](reference/sound-requests.md#gu-请求与声部)核对新请求的匹配模式、三键、优先级和平级策略、上限。另查音区重播保护和停声命令。炎角龙主吼 49 和脚步 1 应在同一组共享 22 个名额，89 与 49 共用录音但分组不同。运行[原生回放](reference/sound-requests.md#验证)后在客户端复核[实际采样数](../plugins/em007_11-varusaburosu/docs/research.md#开场与重燃)。 |
 | 爆速斧动作和声音错位、开盖音高异常或半途被打断后仍有持续音 | 核对 NRO 的 `sounds.rs` 和 ARC 来自同一批构建。武器 0 为空操作，公共 0 是停声，开合由公共 2、3 的请求变调控制。核对换片起始帧、同帧顺序和声音所有者。见[爆速斧音频回放](../plugins/accel-axe/docs/implementation.md#音频)。 |
 | 动作有音轨但部分音效无声 | 对每条可播放音轨核对成品 SRQR 请求、SBKR 音区和波形增益，并解码 ADPCM 检查有效信号。铳枪参考音库的 20、28 缺音区，3、12、13 有音区却指向仅 91 个采样的近静音波形。也要分别回放每个发射方向和动作阶段。全弹由原版状态函数提交声音，GU w09 炮弹的 FUP 音轨为空。见[铳枪离线回放](../plugins/gunlance-extreme/tests/verify_port.py)。 |

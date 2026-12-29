@@ -1,7 +1,7 @@
 //! 遗迹大剑的双手共持特大剑招式、蓄力重力爆发与战技「崩坏波」。
 //! 时序取自动作库，动作值按原版物理补正换算，重力波采用面板固定伤害。
 use crate::{
-    ash::{LIONS_CLAW_ID, WeaponCategory},
+    armament::{self, LIONS_CLAW_ID},
     equipment::Set,
     media::Media,
     moveset::{
@@ -44,9 +44,7 @@ const fn close_cut(frames: (u16, u16), motion: u16, stop: u8, near: Near) -> Hit
 }
 
 pub static SET: Set = Set {
-    name: c"ruins",
-    category: WeaponCategory::ColossalSword,
-    bleed: false,
+    armament: &armament::RUINS,
     graph: Graph {
         idle: IDLE,
         walk: WALK,

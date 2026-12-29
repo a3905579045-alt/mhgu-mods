@@ -15,7 +15,7 @@ EXTENSIONS = (("tonfa", 0x1101), ("magnet-spike", 0x1001))
 EMPTY = 0xFFFF
 
 
-def armor_catalog(g, data, tables):
+def armor_catalog(g, data, tables, indices=(0, 4, 5, 6, 138)):
     # The packed ASD row is 127 bytes, expanded by GU D75FC to 140 bytes.
     count = struct.unpack_from("<I", data, 4)[0]
     assert len(data) == 8 + 127 * count
@@ -39,7 +39,7 @@ def armor_catalog(g, data, tables):
     g.put(tables + 60, armor)
     g.put(armor + 100, count)
     rows = {}
-    for index in (0, 4, 5, 6, 138):
+    for index in indices:
         row = g.alloc(140)
         g.put(stream + 12, 8 + 127 * index)
         g.run(0xD75FC, row, stream)

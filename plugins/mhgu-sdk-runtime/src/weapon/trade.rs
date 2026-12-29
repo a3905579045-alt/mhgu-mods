@@ -495,13 +495,37 @@ fn wallet() -> u32 {
     global(0x1897f78)
 }
 
-fn balance() -> u32 {
+pub(super) extern "C" fn balance() -> u32 {
     let player = wallet();
     if player == 0 {
         0
     } else {
         unsafe { gu!(0x523178, player) }
     }
+}
+
+// GU 523150 clamps both ends. An independent inventory must never lose items
+// to the cap, so check the whole amount again immediately before crediting.
+pub(super) extern "C" fn external_credit(amount: u32, apply: bool) -> bool {
+    if !character_loaded() || wallet() == 0 || amount == 0 {
+        return false;
+    }
+    let before = balance();
+    let Some(total) = before.checked_add(amount).filter(|&n| n <= 9_999_999) else {
+        return false;
+    };
+    if !apply {
+        return true;
+    }
+    unsafe { gu!(0x523150, wallet(), amount) };
+    let after = balance();
+    if after == total {
+        return true;
+    }
+    if after != before {
+        unsafe { gu!(0x523150, wallet(), before.wrapping_sub(after)) };
+    }
+    false
 }
 
 pub(super) fn item_record(item: u16) -> u32 {
@@ -522,6 +546,43 @@ pub(super) fn available(item: u16) -> u32 {
 
 fn materials(mats: &[Material; 4]) -> impl Iterator<Item = Material> + '_ {
     mats.iter().copied().filter(|m| m.item != 0)
+}
+
+pub(crate) extern "C" fn progress() -> u16 {
+    let progress = global(0x18979f0);
+    if progress == 0 {
+        0
+    } else {
+        unsafe { read(progress + 994) }
+    }
+}
+
+// GU 6FBCFC debits the wallet once, then each ingredient from the pouch and box.
+// 194230 maps 2638..=2899 to the native decoration table even before it is live.
+pub(crate) extern "C" fn external_cost(money: u32, recipe: Recipe, apply: bool) -> bool {
+    if !character_loaded()
+        || !valid_recipe(&recipe)
+        || balance() < money
+        || (money != 0 && wallet() == 0)
+        || materials(&recipe.materials).any(|m| {
+            (2638..=2899).contains(&m.item)
+                || item_record(m.item) == 0
+                || available(m.item) < u32::from(m.quantity)
+        })
+    {
+        return false;
+    }
+    if !apply || (money == 0 && recipe == Recipe::EMPTY) {
+        return true;
+    }
+    spend_checked(money, &recipe.materials, || unsafe {
+        if money != 0 {
+            gu!(0x523150, wallet(), money.wrapping_neg());
+        }
+        for m in materials(&recipe.materials) {
+            gu!(0x54ff80, u32::from(m.item), u32::from(m.quantity));
+        }
+    })
 }
 
 fn discovered(table: u32, item: u16) -> bool {

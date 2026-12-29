@@ -1,0 +1,134 @@
+decorations:
+  marathon_runner:
+    name: 强走珠
+    level: 2
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 60
+    stats: {skills: {marathon_runner: 1}}
+
+  constitution:
+    name: 体术珠
+    level: 2
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 120
+    stats: {skills: {constitution: 1}}
+
+  stamina_surge:
+    name: 早气珠
+    level: 2
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 120
+    stats: {skills: {stamina_surge: 1}}
+
+  hunger_resistance:
+    name: 无食珠
+    level: 1
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 20
+    stats: {skills: {hunger_resistance: 1}}
+
+  resuscitate:
+    name: 绝路珠
+    level: 1
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 120
+    stats: {skills: {resuscitate: 1}}
+
+  evade_window:
+    name: 回避珠
+    level: 2
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 120
+    stats: {skills: {evade_window: 1}}
+
+  evade_extender:
+    name: 跳跃珠
+    level: 2
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 60
+    stats: {skills: {evade_extender: 1}}
+
+  quick_sheath:
+    name: 速纳珠
+    level: 1
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 120
+    stats: {skills: {quick_sheath: 1}}
+
+  acrobat:
+    name: 受身珠
+    level: 3
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 120
+    stats: {skills: {acrobat: 1}}
+
+  constitution_2:
+    name: 体术珠Ⅱ
+    level: 4
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 480
+    stats: {skills: {constitution: 2}}
+
+  hunger_resistance_2:
+    name: 无食珠Ⅱ
+    level: 4
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 480
+    stats: {skills: {hunger_resistance: 2}}
+
+  evade_window_2:
+    name: 回避珠Ⅱ
+    level: 4
+    category: 机动与耐力
+    color: [112, 229, 214]
+    sell_price: 480
+    stats: {skills: {evade_window: 2}}
+
+recipes:
+  make_marathon_runner:
+    cost: {money: 300, materials: {340: 1, 845: 1, 16: 2}}
+    product: {kind: decorate, jewel: marathon_runner}
+  make_constitution:
+    cost: {money: 600, materials: {341: 1, 686: 1, 398: 2}}
+    product: {kind: decorate, jewel: constitution}
+  make_stamina_surge:
+    cost: {money: 600, materials: {341: 1, 1248: 1, 414: 2}}
+    product: {kind: decorate, jewel: stamina_surge}
+  make_hunger_resistance:
+    cost: {money: 100, materials: {339: 1, 392: 1, 50: 1}}
+    product: {kind: decorate, jewel: hunger_resistance}
+  make_resuscitate:
+    cost: {money: 600, materials: {341: 1, 554: 2, 396: 2}}
+    product: {kind: decorate, jewel: resuscitate}
+  make_evade_window:
+    cost: {money: 600, materials: {341: 1, 1329: 1}}
+    product: {kind: decorate, jewel: evade_window}
+  make_evade_extender:
+    cost: {money: 300, materials: {340: 1, 1125: 1, 542: 2}}
+    product: {kind: decorate, jewel: evade_extender}
+  make_quick_sheath:
+    cost: {money: 600, materials: {341: 1, 587: 2}}
+    product: {kind: decorate, jewel: quick_sheath}
+  make_acrobat:
+    cost: {money: 600, materials: {341: 1, 1121: 2, 791: 1}}
+    product: {kind: decorate, jewel: acrobat}
+  make_constitution_2:
+    cost: {money: 2400, materials: {343: 1, 782: 1, 593: 2}}
+    product: {kind: decorate, jewel: constitution_2}
+  make_hunger_resistance_2:
+    cost: {money: 2400, materials: {343: 1, 422: 2, 50: 3}}
+    product: {kind: decorate, jewel: hunger_resistance_2}
+  make_evade_window_2:
+    cost: {money: 2400, materials: {343: 1, 1325: 2, 664: 1}}
+    product: {kind: decorate, jewel: evade_window_2}

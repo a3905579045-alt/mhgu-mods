@@ -288,6 +288,25 @@ impl<'a> MonsterContext<'a> {
         (part < 8).then(|| self.status.get(Field::at(957 + 12 * usize::from(part))))
     }
 
+    /// GU 98540 / 99F98 select the DTP (part, stagger count) rows by quest
+    /// mode. A count of 255 is handled separately by 9D4F4, never by a flinch.
+    pub fn stagger_break_thresholds(&self) -> impl Iterator<Item = (u8, u8)> + '_ {
+        let data = unsafe { Object::at(self.actor.get(Field::at(30192))) };
+        let rows = data.and_then(|d| unsafe { Object::at(d.get(Field::at(100))) });
+        let count = data.map_or(0, |d| d.get::<u8>(Field::at(140)));
+        rows.into_iter().flat_map(move |rows| {
+            let alternate = unsafe { crate::memory::singleton(0x188ad90) }.is_some_and(|quest| {
+                let mode: unsafe extern "C" fn(u32) -> u32 =
+                    unsafe { core::mem::transmute(entry(0x3a8d68)) };
+                unsafe { mode(quest.addr()) > 4 }
+            });
+            (0..usize::from(count))
+                .map(move |i| rows.get::<[u8; 4]>(Field::at(4 * i)))
+                .take_while(|row| row[0] != u8::MAX)
+                .map(move |row| (row[0], row[1 + usize::from(alternate)]))
+        })
+    }
+
     /// Part selected by GU for its current group-10 break reaction (9A828).
     pub fn break_reaction_part(&self) -> u8 {
         (self.status.get::<u8>(Field::at(23755)) >> 3) & 7
@@ -363,8 +382,7 @@ impl<'a> MonsterContext<'a> {
     pub fn drop_material(&self, position: [f32; 3]) -> bool {
         self.locally_owned()
             && position.into_iter().all(f32::is_finite)
-            && self.actor.get::<u32>(Field::at(30184)) != 0
-            && (0..5).all(|i| self.actor.get::<u32>(Field::at(30260 + 4 * i)) != 0)
+            && crate::combat::collision::hurt::material_tables_ready(self.actor)
             && crate::combat::collision::hurt::drop_material(self.actor, position)
     }
 

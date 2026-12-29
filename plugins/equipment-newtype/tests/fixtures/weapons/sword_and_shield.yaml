@@ -1,0 +1,36 @@
+groups:
+  ore_sns: {name: 矿石派生, order: 10}
+
+equipment:
+  iron_sns:
+    group: ore_sns
+    slot: weapon
+    name: 铁制片手剑
+    model: {kind: 8, row: 1}
+    stats: {attack: 120, affinity: 0, sockets: {1: 1}}
+    features:
+      "native:special": {}
+      "melee:sharpness": {curve: 12, level: 4}
+
+  steel_sns:
+    group: ore_sns
+    slot: weapon
+    name: 钢制片手剑
+    model: {kind: 8, row: 2}
+    stats: {attack: 180, affinity: 10, sockets: {1: 1}}
+    features:
+      "native:special": {}
+      "melee:sharpness": {curve: 18, level: 8}
+
+recipes:
+  derive_iron_sns_steel_sns:
+    cost: {money: 180, materials: {318: 1}}
+    product: {kind: derive, from: iron_sns, into: steel_sns}
+
+  make_iron_sns:
+    cost: {money: 180, materials: {318: 1}}
+    product: {kind: craft, equipment: iron_sns}
+
+  make_steel_sns:
+    cost: {money: 360, materials: {318: 2}}
+    product: {kind: craft, equipment: steel_sns}

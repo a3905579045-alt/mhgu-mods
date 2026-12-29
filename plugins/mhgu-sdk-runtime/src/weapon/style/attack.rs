@@ -28,6 +28,7 @@ use mhgu_sdk::{
 pub(super) use legacy::submit;
 pub(crate) use lifecycle::Recipient;
 use lifecycle::{BLADES, Candidate};
+pub(in crate::weapon) use stop::enable_clock;
 
 mod cursor;
 mod legacy;
@@ -80,6 +81,9 @@ fn configure(id: u32, edit: impl FnOnce(&mut Bindings)) -> bool {
     }
     if bindings.hooks.on_damage.is_some() {
         crate::monster::damage::enable();
+    }
+    if bindings.hooks.hitstop.is_some() {
+        enable_clock(forge::mem::text_addr());
     }
     true
 }
@@ -151,6 +155,7 @@ pub(super) fn begin_hunt() {
     stop::reset();
     stun::reset();
     lifecycle::reset();
+    crate::weapon::projection::modifiers::impact::begin_hunt();
     for entry in super::registered_entries() {
         if let Some(begin) = entry.hit.with(|b| b.hooks.begin_hunt) {
             begin();
@@ -226,6 +231,18 @@ unsafe fn mark(hit: u32, target: u32, kind: u32) -> u32 {
         }
     }
     result
+}
+
+// The evade check in 16B15C and hurt-row selection in 16C0C0 can both
+// run in the interpreter. Route this call through the same detour once.
+#[unsafe(naked)]
+pub(in crate::weapon) unsafe extern "C" fn intersect_call() {
+    core::arch::naked_asm!("mov r2,r7", "bl {resolve}", "bx r0", resolve = sym resolve_intersection);
+}
+
+unsafe extern "C" fn resolve_intersection(manager: u32, hit: u32, target: u32) -> u32 {
+    unsafe { intersect_monster::__detour(manager, hit, target) };
+    forge::mem::text_addr() + 0x16b518
 }
 
 #[forge::hook(offset = 0x16c0c0)]
@@ -307,6 +324,12 @@ pub(super) unsafe fn contact(actor: u32, hit: u32, target: u32, part: u32, facto
 
 pub(crate) unsafe fn receipt(actor: u32, hit: u32, target: u32) -> Option<Recipient> {
     Some(unsafe { Candidate::find(actor, hit, target) }?.recipient)
+}
+
+/// Registered detached strikes have their own lifetime and serial, even if
+/// the launching hunter is already playing a different action.
+pub(crate) unsafe fn detached(actor: u32, hit: u32, target: u32) -> bool {
+    blade_hand(actor, hit).is_none() && unsafe { Candidate::find(actor, hit, target) }.is_some()
 }
 
 unsafe fn notify_contact(actor: u32, hit: u32, target: u32, part: u32, affinity: *const f32) {
@@ -414,7 +437,11 @@ unsafe fn resolve_affinity(
 ) -> u32 {
     unsafe {
         let (mut result, zone) = weights::resolve(actor, hit, target, || {
+            let previous = crate::weapon::projection::before_affinity(actor, hit, target, part);
             let result = original!(manager, hit, target, part, actor, affinity);
+            if let Some(value) = previous {
+                crate::gu::set(hit, 144, value);
+            }
             let zone = crate::monster::damage::observed_zone(actor, hit, target, part);
             (result, zone)
         });

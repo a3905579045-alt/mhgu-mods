@@ -1,0 +1,21 @@
+manifest: {namespace: weapons, version: 1}
+definitions:
+  recipes:
+    scope_1:
+      name: 安装瞄准镜
+      cost: {money: 110}
+      product:
+        kind: augment
+        equipment: {feature: "bowgun:mods"}
+        group: scope
+        modifiers:
+          - stat: {feature: "bowgun:mods", path: [scope]}
+            operations: [{op: Override, value: 1}]
+
+    scope_remove:
+      name: 瞄准镜
+      product:
+        kind: augment
+        equipment: {feature: "bowgun:mods"}
+        group: scope
+        modifiers: []

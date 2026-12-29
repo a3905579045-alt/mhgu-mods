@@ -1,0 +1,215 @@
+# 红盔偏重防御，β 把两级防御换成体术。
+a617_0: {skills: {defense_boost: 2, constitution: 1}}
+a617_1: {skills: {defense_boost: 2, marathon_runner: 1}, sockets: {1: 2}}
+a617_2: {skills: {defense_boost: 1, constitution: 1}, sockets: {1: 3}}
+a617_3: {skills: {defense_boost: 2, marathon_runner: 1}, sockets: {1: 2}}
+a617_4: {skills: {constitution: 1, marathon_runner: 1}, sockets: {1: 1}}
+a618_0: {skills: {defense_boost: 1, constitution: 2}}
+a618_1: {skills: {defense_boost: 2, marathon_runner: 1}, sockets: {1: 2}}
+a618_2: {skills: {constitution: 2}, sockets: {1: 3}}
+a618_3: {skills: {defense_boost: 2, marathon_runner: 1}, sockets: {1: 2}}
+a618_4: {skills: {constitution: 1, marathon_runner: 1}, sockets: {1: 1}}
+
+# 大雪主擅长跳跃和长距离翻滚，腕脚分别补回避性能或体术。
+a619_0: {skills: {jump_master: 1, recovery_speed: 1}, sockets: {1: 3}}
+a619_1: {skills: {recovery_speed: 2, coldproof: 1}, sockets: {1: 2}}
+a619_2: {skills: {evade_window: 2, evade_extender: 1}}
+a619_3: {skills: {evade_extender: 2, constitution: 1}, sockets: {1: 1}}
+a619_4: {skills: {evade_window: 1, acrobat: 1}, sockets: {1: 2}}
+a620_0: {skills: {jump_master: 1, recovery_speed: 1}, sockets: {1: 3}}
+a620_1: {skills: {recovery_speed: 2, coldproof: 1}, sockets: {1: 2}}
+a620_2: {skills: {constitution: 2, evade_extender: 1}}
+a620_3: {skills: {evade_extender: 2, constitution: 1}, sockets: {1: 1}}
+a620_4: {skills: {constitution: 1, acrobat: 1}, sockets: {1: 2}}
+
+# 矛碎保留死里逃生和精灵加护，α 兼顾格挡，β 拉开距离。
+a621_0: {skills: {resuscitate: 1, divine_blessing: 1}, sockets: {1: 3}}
+a621_1: {skills: {divine_blessing: 2, constitution: 1}, sockets: {1: 2}}
+a621_2: {skills: {guard: 2, constitution: 1}, sockets: {1: 1}}
+a621_3: {skills: {evade_window: 2, constitution: 1}}
+a621_4: {skills: {guard: 1, constitution: 1}, sockets: {1: 2}}
+a622_0: {skills: {resuscitate: 1, divine_blessing: 1}, sockets: {1: 3}}
+a622_1: {skills: {divine_blessing: 2, constitution: 1}, sockets: {1: 2}}
+a622_2: {skills: {evade_extender: 2, constitution: 1}, sockets: {1: 1}}
+a622_3: {skills: {evade_window: 2, constitution: 1}}
+a622_4: {skills: {evade_extender: 1, constitution: 1}, sockets: {1: 2}}
+
+# 紫毒姬兼顾用毒与支援，β 腕可为弓追加毒瓶。
+a623_0: {skills: {critical_eye: 2, poison_attack: 1}}
+a623_1: {skills: {wide_range: 2, critical_eye: 1}, sockets: {1: 2}}
+a623_2: {skills: {poison_attack: 2, recovery_up: 1}, sockets: {1: 2}}
+a623_3: {skills: {critical_eye: 2, wide_range: 1}, sockets: {1: 1}}
+a623_4: {skills: {poison_attack: 1, recovery_up: 1}, sockets: {1: 3}}
+a624_0: {skills: {critical_eye: 2, poison_attack: 1}}
+a624_1: {skills: {wide_range: 2, critical_eye: 1}, sockets: {1: 2}}
+a624_2: {skills: {poison_attack: 2, poison_coating: 1}, sockets: {1: 2}}
+a624_3: {skills: {critical_eye: 2, wide_range: 1}, sockets: {1: 1}}
+a624_4: {skills: {poison_attack: 1, constitution: 1}, sockets: {1: 3}}
+
+# 岩穿以炮术和弱点特效为主，α 强化格挡，β 扩充弹仓。
+a625_0: {skills: {weakness_exploit: 1, artillery: 1}, sockets: {1: 2}}
+a625_1: {skills: {guard: 2, partbreaker: 1}, sockets: {1: 1}}
+a625_2: {skills: {artillery: 2, guard: 1}, sockets: {1: 2}}
+a625_3: {skills: {guard: 2}, sockets: {1: 3}}
+a625_4: {skills: {weakness_exploit: 2}}
+a626_0: {skills: {weakness_exploit: 1, artillery: 1}, sockets: {1: 2}}
+a626_1: {skills: {ammo_up: 2, partbreaker: 1}, sockets: {1: 1}}
+a626_2: {skills: {artillery: 2, ammo_up: 1}, sockets: {1: 2}}
+a626_3: {skills: {evade_extender: 2}, sockets: {1: 3}}
+a626_4: {skills: {weakness_exploit: 2}}
+
+# 白疾风两款共享看破、超会心和回避性能，身脚在回避距离与体术之间取舍。
+a627_0: {skills: {critical_eye: 2, critical_boost: 1}}
+a627_1: {skills: {evade_window: 2, evade_extender: 1}, sockets: {1: 3}}
+a627_2: {skills: {critical_eye: 1, critical_boost: 1}, sockets: {1: 2}}
+a627_3: {skills: {critical_eye: 2, evade_window: 1}, sockets: {1: 1}}
+a627_4: {skills: {evade_extender: 1, critical_boost: 1}, sockets: {1: 2}}
+a628_0: {skills: {critical_eye: 2, critical_boost: 1}}
+a628_1: {skills: {evade_window: 2, constitution: 1}, sockets: {1: 3}}
+a628_2: {skills: {critical_eye: 1, critical_boost: 1}, sockets: {1: 2}}
+a628_3: {skills: {critical_eye: 2, evade_window: 1}, sockets: {1: 1}}
+a628_4: {skills: {constitution: 1, critical_boost: 1}, sockets: {1: 2}}
+
+# 宝缠方便采矿，腕部可选击晕术或特殊射击强化。
+a629_0: {skills: {geologist: 2, hunger_resistance: 1}, sockets: {1: 2}}
+a629_1: {skills: {partbreaker: 1, tremor_resistance: 1}, sockets: {1: 2}}
+a629_2: {skills: {slugger: 2, geologist: 1}, sockets: {1: 1}}
+a629_3: {skills: {partbreaker: 2, hunger_resistance: 1}}
+a629_4: {skills: {hunger_resistance: 1, marathon_runner: 1}, sockets: {1: 3}}
+a630_0: {skills: {geologist: 2, hunger_resistance: 1}, sockets: {1: 2}}
+a630_1: {skills: {partbreaker: 1, tremor_resistance: 1}, sockets: {1: 2}}
+a630_2: {skills: {special_ammo_boost: 2, geologist: 1}, sockets: {1: 1}}
+a630_3: {skills: {partbreaker: 2, hunger_resistance: 1}}
+a630_4: {skills: {hunger_resistance: 1, constitution: 1}, sockets: {1: 3}}
+
+# 独眼在怪物发怒时提高会心，五件提供挑战者 3。
+a631_0: {skills: {stun_resistance: 2, critical_eye: 1}, sockets: {1: 3}}
+a631_1: {skills: {agitator: 1, critical_eye: 1}, sockets: {1: 2}}
+a631_2: {skills: {critical_eye: 2, evade_window: 1}, sockets: {1: 1}}
+a631_3: {skills: {agitator: 2, stun_resistance: 1}}
+a631_4: {skills: {critical_eye: 1, evade_window: 1}, sockets: {1: 2}}
+a632_0: {skills: {stun_resistance: 2, critical_eye: 1}, sockets: {1: 3}}
+a632_1: {skills: {agitator: 1, critical_eye: 1}, sockets: {1: 2}}
+a632_2: {skills: {critical_eye: 2, constitution: 1}, sockets: {1: 1}}
+a632_3: {skills: {agitator: 2, stun_resistance: 1}}
+a632_4: {skills: {critical_eye: 1, constitution: 1}, sockets: {1: 2}}
+
+# 黑炎王用耳塞抵御咆哮，β 将两级风压耐性换成回避距离提升。
+a633_0: {skills: {earplugs: 2, weakness_exploit: 1}, sockets: {1: 1}}
+a633_1: {skills: {windproof: 2, earplugs: 1}, sockets: {1: 2}}
+a633_2: {skills: {weakness_exploit: 2, windproof: 1}}
+a633_3: {skills: {earplugs: 2}, sockets: {1: 2}}
+a633_4: {skills: {windproof: 2}, sockets: {1: 3}}
+a634_0: {skills: {earplugs: 2, weakness_exploit: 1}, sockets: {1: 1}}
+a634_1: {skills: {windproof: 2, earplugs: 1}, sockets: {1: 2}}
+a634_2: {skills: {weakness_exploit: 2, windproof: 1}}
+a634_3: {skills: {earplugs: 2}, sockets: {1: 2}}
+a634_4: {skills: {evade_extender: 2}, sockets: {1: 3}}
+
+# 金雷公兼顾耗耐和回复，α 偏跑者，β 偏体术。
+a635_0: {skills: {latent_power: 2, constitution: 1}, sockets: {1: 1}}
+a635_1: {skills: {stamina_surge: 2, marathon_runner: 1}}
+a635_2: {skills: {constitution: 1, marathon_runner: 1}, sockets: {1: 2}}
+a635_3: {skills: {latent_power: 1, stamina_surge: 1}, sockets: {1: 3}}
+a635_4: {skills: {constitution: 1, marathon_runner: 1}, sockets: {1: 2}}
+a636_0: {skills: {latent_power: 2, constitution: 1}, sockets: {1: 1}}
+a636_1: {skills: {stamina_surge: 2, marathon_runner: 1}}
+a636_2: {skills: {constitution: 2}, sockets: {1: 2}}
+a636_3: {skills: {latent_power: 1, stamina_surge: 1}, sockets: {1: 3}}
+a636_4: {skills: {constitution: 1, marathon_runner: 1}, sockets: {1: 2}}
+
+# 荒钩爪擅长破坏部位，α 适合反复拔刀，β 强化通常弹与通常箭。
+a637_0: {skills: {earplugs: 2, partbreaker: 1}, sockets: {1: 1}}
+a637_1: {skills: {attack_boost: 2, partbreaker: 1}, sockets: {1: 2}}
+a637_2: {skills: {critical_draw: 1, quick_sheath: 1}, sockets: {1: 2}}
+a637_3: {skills: {partbreaker: 1, quick_sheath: 1}, sockets: {1: 3}}
+a637_4: {skills: {critical_draw: 2, quick_sheath: 1}}
+a638_0: {skills: {earplugs: 2, partbreaker: 1}, sockets: {1: 1}}
+a638_1: {skills: {attack_boost: 2, partbreaker: 1}, sockets: {1: 2}}
+a638_2: {skills: {normal_shots: 1, ammo_up: 1}, sockets: {1: 2}}
+a638_3: {skills: {partbreaker: 1, ammo_up: 1}, sockets: {1: 3}}
+a638_4: {skills: {normal_shots: 1, ammo_up: 1}}
+
+# 烬灭刃保留精灵加护，α 侧重磨刀和锋利度，β 补装填与爆破瓶。
+a639_0: {skills: {divine_blessing: 1, blast_attack: 1}, sockets: {1: 3}}
+a639_1: {skills: {divine_blessing: 2, handicraft: 1}, sockets: {1: 2}}
+a639_2: {skills: {speed_sharpening: 2, protective_polish: 1}, sockets: {1: 1}}
+a639_3: {skills: {handicraft: 2, speed_sharpening: 1}}
+a639_4: {skills: {handicraft: 2}, sockets: {1: 2}}
+a640_0: {skills: {divine_blessing: 1, blast_attack: 1}, sockets: {1: 3}}
+a640_1: {skills: {divine_blessing: 2, ammo_up: 1}, sockets: {1: 2}}
+a640_2: {skills: {special_ammo_boost: 2, blast_coating: 1}, sockets: {1: 1}}
+a640_3: {skills: {ammo_up: 2, constitution: 1}}
+a640_4: {skills: {constitution: 2}, sockets: {1: 2}}
+
+# 铠裂保留纳刀术，α 配合格挡反击，β 强化贯通弹与龙之箭。
+a1108_0: {skills: {quick_sheath: 1, guard: 1}, sockets: {1: 2}}
+a1108_1: {skills: {offensive_guard: 2, quick_sheath: 1}}
+a1108_2: {skills: {guard: 2, guard_up: 1}, sockets: {1: 1}}
+a1108_3: {skills: {guard: 2, offensive_guard: 1}, sockets: {1: 2}}
+a1108_4: {skills: {attack_boost: 2}, sockets: {1: 3}}
+a1109_0: {skills: {quick_sheath: 1, piercing_shots: 1}, sockets: {1: 2}}
+a1109_1: {skills: {ammo_up: 2, quick_sheath: 1}}
+a1109_2: {skills: {evade_extender: 2, piercing_shots: 1}, sockets: {1: 1}}
+a1109_3: {skills: {constitution: 2, ammo_up: 1}, sockets: {1: 2}}
+a1109_4: {skills: {attack_boost: 2}, sockets: {1: 3}}
+
+# 胧隐便于潜伏和收刀，α 加快磨刀，β 扩充弹仓。
+a1110_0: {skills: {stealth: 2, earplugs: 1}, sockets: {1: 2}}
+a1110_1: {skills: {earplugs: 2, quick_sheath: 1}}
+a1110_2: {skills: {speed_sharpening: 2, stealth: 1}, sockets: {1: 1}}
+a1110_3: {skills: {quick_sheath: 2}, sockets: {1: 3}}
+a1110_4: {skills: {speed_sharpening: 1, speed_eating: 1}, sockets: {1: 2}}
+a1111_0: {skills: {stealth: 2, earplugs: 1}, sockets: {1: 2}}
+a1111_1: {skills: {earplugs: 2, quick_sheath: 1}}
+a1111_2: {skills: {ammo_up: 2, stealth: 1}, sockets: {1: 1}}
+a1111_3: {skills: {quick_sheath: 2}, sockets: {1: 3}}
+a1111_4: {skills: {ammo_up: 1, speed_eating: 1}, sockets: {1: 2}}
+
+# 天眼两款都提供看破 5，α 偏回避性能，β 偏体术。
+a1112_0: {skills: {critical_eye: 2, constitution: 1}, sockets: {1: 1}}
+a1112_1: {skills: {evade_window: 1, critical_eye: 1}, sockets: {1: 3}}
+a1112_2: {skills: {evade_window: 2, constitution: 1}, sockets: {1: 2}}
+a1112_3: {skills: {critical_eye: 2, evade_window: 1}}
+a1112_4: {skills: {evade_window: 1, constitution: 1}, sockets: {1: 2}}
+a1113_0: {skills: {critical_eye: 2, constitution: 1}, sockets: {1: 1}}
+a1113_1: {skills: {evade_window: 1, critical_eye: 1}, sockets: {1: 3}}
+a1113_2: {skills: {evade_window: 1, constitution: 2}, sockets: {1: 2}}
+a1113_3: {skills: {critical_eye: 2, evade_window: 1}}
+a1113_4: {skills: {constitution: 2}, sockets: {1: 2}}
+
+# 青电主以飞燕和看破为主，α 补匠，β 兼顾弓与弩。
+a1114_0: {skills: {critical_eye: 2, airborne: 1}, sockets: {1: 1}}
+a1114_1: {skills: {critical_eye: 1, handicraft: 1}, sockets: {1: 2}}
+a1114_2: {skills: {handicraft: 2, critical_eye: 1}}
+a1114_3: {skills: {critical_eye: 2}, sockets: {1: 3}}
+a1114_4: {skills: {handicraft: 2}, sockets: {1: 2}}
+a1115_0: {skills: {critical_eye: 2, airborne: 1}, sockets: {1: 1}}
+a1115_1: {skills: {critical_eye: 1, bow_charge_plus: 1}, sockets: {1: 2}}
+a1115_2: {skills: {special_ammo_boost: 2, critical_eye: 1}}
+a1115_3: {skills: {critical_eye: 2}, sockets: {1: 3}}
+a1115_4: {skills: {ammo_up: 2}, sockets: {1: 2}}
+
+# 银峰加快蓄力和耐力回复，α 适合钝器，β 强化通常弹与通常箭。
+a1116_0: {skills: {focus: 1, stamina_surge: 1}, sockets: {1: 2}}
+a1116_1: {skills: {focus: 2, marathon_runner: 1}}
+a1116_2: {skills: {bludgeoner: 1, tremor_resistance: 1}, sockets: {1: 2}}
+a1116_3: {skills: {attack_boost: 2}, sockets: {1: 3}}
+a1116_4: {skills: {stamina_surge: 2, tremor_resistance: 1}, sockets: {1: 1}}
+a1117_0: {skills: {focus: 1, stamina_surge: 1}, sockets: {1: 2}}
+a1117_1: {skills: {focus: 2, marathon_runner: 1}}
+a1117_2: {skills: {normal_shots: 1, constitution: 1}, sockets: {1: 2}}
+a1117_3: {skills: {attack_boost: 2}, sockets: {1: 3}}
+a1117_4: {skills: {stamina_surge: 2, normal_shots: 1}, sockets: {1: 1}}
+
+# 鏖魔在受伤后加强进攻，α 更耐震，β 更倚重火场怪力。
+a1118_0: {skills: {attack_boost: 2, resentment: 1}, sockets: {1: 1}}
+a1118_1: {skills: {heroics: 1, tremor_resistance: 1}, sockets: {1: 3}}
+a1118_2: {skills: {resentment: 2, attack_boost: 1}}
+a1118_3: {skills: {attack_boost: 2, heroics: 1}, sockets: {1: 2}}
+a1118_4: {skills: {tremor_resistance: 2, heroics: 1}, sockets: {1: 2}}
+a1119_0: {skills: {attack_boost: 2, resentment: 1}, sockets: {1: 1}}
+a1119_1: {skills: {heroics: 2}, sockets: {1: 3}}
+a1119_2: {skills: {resentment: 2, attack_boost: 1}}
+a1119_3: {skills: {attack_boost: 2, heroics: 1}, sockets: {1: 2}}
+a1119_4: {skills: {tremor_resistance: 1, heroics: 2}, sockets: {1: 2}}

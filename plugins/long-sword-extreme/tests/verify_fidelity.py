@@ -623,6 +623,57 @@ def replay(g, actor, descriptor, set_action, allow_transition):
     put_float(actor + 1284, 24)
     tick(24)
     assert motions[-1] == (1407, 20, 0) and submits[count:] == [(28, 0, 10)]
+
+    # Hold A until the exact thrust gate. The initial two units belong to
+    # the stance, while the dash counts only updates that kept R held.
+    stub(0x2864C4, lambda _, candidate, *__: int(candidate == skill))
+    g.cpu.hook_del(g.traps.pop(0x2A309C))
+    for skill, reduction, thrust, dash in (
+        (0, 0, 120, 90), (0, 5, 114, 85.5), (0, 10, 108, 81), (0, 15, 102, 76.5),
+        (152, 15, 100, 72), (153, 15, 150, 108),
+    ):
+        with g.weapon_modifiers(actor, charge=reduction, gain=20):
+            begin(47)
+            for frame in range(2, thrust, 2):
+                assert tick(frame, held=0x100) == 47, (skill, reduction, frame)
+            assert tick(thrust, held=0x100) == 52
+            assert number(actor + 5296) == 1.
+            for elapsed, strong in ((dash - 0.5, False), (dash, True)):
+                begin(71)
+                put_float(actor + 28, elapsed)
+                assert tick(28, common=1 << 27) == 71
+                put_float(actor + 28, 2)
+                assert tick(30) == 72, (skill, reduction, elapsed)
+                assert g.get(actor + 10112) == (80 if strong else 100)
+                count = len(submits)
+                assert tick(17) == 72 and len(submits) == count
+                assert tick(18) == 72 and tick(18) == 72
+                assert submits[count:] == [(70 if strong else 18, 0, 14)]
+                assert tick(48, common=(1 << 70) | (1 << 27)) == 72
+                assert tick(50) == 7
+    stub(0x2864C4, lambda *_: 0)
+    with g.weapon_modifiers(actor, charge=15, gain=20):
+        begin(47)
+        g.put(actor + 10112, 99)
+        assert tick(30, held=0x100) == 49
+        begin(82)
+        g.put(actor + 10112, 19)
+        put_float(actor + 28, 100)
+        assert tick(28, common=1 << 27) == 82
+        put_float(actor + 28, 2)
+        assert tick(30) == 72 and g.get(actor + 10112) == 19
+        assert tick(18) == 72 and submits[-1] == (18, 0, 14)
+        # The long R command is an input distinction, not a charge meter.
+        begin(0)
+        set_action(1, 0)
+        for elapsed in range(2, 28, 2):
+            command = (1 << 27) | (1 << 70 if elapsed == 2 else 0)
+            assert tick(0, common=command, strength=0) == -0x8000
+        assert tick(0, common=1 << 27, strength=0) == 56
+        assert g.get(actor + 10112) == 0
+    stub(0x2A309C, lambda *_: 0)
+    print("GU LS Focus: thrust and dash gates, skill precedence, cost, hit and follow-up passed")
+
     # A second R tap after the running slash enters Spirit I. Its contact
     # must be armed on the active clip, after any pause or skipped frame.
     for gauge, state, power in ((100, 7, 37), (0, 18, 17)):
@@ -1282,21 +1333,25 @@ def replay(g, actor, descriptor, set_action, allow_transition):
         assert set(layers(route)).issubset(emitted), (state, emitted)
 
     stub(0x3267D0, capture_unit)
-    half(peer + 9482, 0x8000 + 71)
-    g.cpu.mem_write(peer + 5, b"\0")
-    g.run(0x282DA8, peer)
-    units.clear()
-    for frame in range(2, 130, 2):
-        playhead(peer, frame)
-        g.run(0x282DA8, peer)
-    auras = [unit for selector, unit in units if selector in layers(19)]
-    assert len(auras) == 3
-    for route in (15, 16):
-        assert set(layers(route)).issubset(selector for selector, _ in units)
-    half(peer + 9478, 64)
-    half(peer + 9482, 1)
-    g.run(g.hooks[0x16ABAC], g.alloc(8300))
-    assert all(g.cpu.mem_read(unit + 48, 1) == b"\x02" for unit in auras)
+    for owner, ready in ((actor, 90), (peer, 78)):
+        with g.weapon_modifiers(owner, charge=15):
+            half(peer + 9478, 16)
+            half(peer + 9482, 0x8000 + 71)
+            g.cpu.mem_write(peer + 5, b"\0")
+            g.run(0x282DA8, peer)
+            units.clear()
+            for frame in range(2, 130, 2):
+                playhead(peer, frame)
+                g.run(0x282DA8, peer)
+                auras = [unit for selector, unit in units if selector in layers(19)]
+                assert len(auras) == (3 if frame >= ready else 0), (owner, frame)
+            assert [sel for sel, _ in units if sel in layers(20)] == layers(20)
+            for route in (15, 16):
+                assert set(layers(route)).issubset(selector for selector, _ in units)
+            half(peer + 9478, 64)
+            half(peer + 9482, 1)
+            g.run(g.hooks[0x16ABAC], g.alloc(8300))
+            assert all(g.cpu.mem_read(unit + 48, 1) == b"\x02" for unit in auras)
     g.put(g.get(0x1885B58) + 32, 0)
     stub(0x53A06C, motion)
     stub(0x3267D0, capture)

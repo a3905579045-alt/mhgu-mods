@@ -1,0 +1,919 @@
+groups:
+  charm_attack_boost: {name: 攻击护石, order: 10}
+  charm_non_elemental_boost: {name: 无击护石, order: 20}
+  charm_critical_eye: {name: 达人护石, order: 30}
+  charm_minds_eye: {name: 心眼护石, order: 40}
+  charm_critical_boost: {name: 超心护石, order: 50}
+  charm_weakness_exploit: {name: 痛击护石, order: 60}
+  charm_critical_draw: {name: 拔刀护石, order: 70}
+  charm_agitator: {name: 挑战护石, order: 80}
+  charm_peak_performance: {name: 无伤护石, order: 90}
+  charm_resentment: {name: 逆上护石, order: 100}
+  charm_heroics: {name: 底力护石, order: 110}
+  charm_latent_power: {name: 全开护石, order: 120}
+  charm_maximum_might: {name: 浑身护石, order: 130}
+  charm_offensive_guard: {name: 守势护石, order: 140}
+  charm_coalescence: {name: 转福护石, order: 150}
+  charm_resuscitate: {name: 绝路护石, order: 160}
+  charm_fire_attack: {name: 火炎护石, order: 170}
+  charm_water_attack: {name: 流水护石, order: 180}
+  charm_thunder_attack: {name: 雷光护石, order: 190}
+  charm_ice_attack: {name: 冰结护石, order: 200}
+  charm_dragon_attack: {name: 破龙护石, order: 210}
+  charm_poison_attack: {name: 毒护石, order: 220}
+  charm_poison_coating: {name: 毒瓶护石, order: 230}
+  charm_paralysis_attack: {name: 麻痹护石, order: 240}
+  charm_paralysis_coating: {name: 痹瓶护石, order: 250}
+  charm_sleep_attack: {name: 睡眠护石, order: 260}
+  charm_sleep_coating: {name: 眠瓶护石, order: 270}
+  charm_blast_attack: {name: 爆破护石, order: 280}
+  charm_blast_coating: {name: 爆瓶护石, order: 290}
+  charm_partbreaker: {name: 重击护石, order: 300}
+  charm_slugger: {name: 击晕护石, order: 310}
+  charm_stamina_thief: {name: 夺气护石, order: 320}
+  charm_fortify: {name: 逆境护石, order: 330}
+  charm_airborne: {name: 飞燕护石, order: 340}
+
+equipment:
+  charm_attack_boost_1:
+    group: charm_attack_boost
+    slot: charm
+    name: 攻击护石Ⅰ
+    rarity: 1
+    stats: {skills: {attack_boost: 1}}
+
+  charm_attack_boost_2:
+    group: charm_attack_boost
+    slot: charm
+    name: 攻击护石Ⅱ
+    rarity: 4
+    stats: {skills: {attack_boost: 2}}
+
+  charm_attack_boost_3:
+    group: charm_attack_boost
+    slot: charm
+    name: 攻击护石Ⅲ
+    rarity: 8
+    stats: {skills: {attack_boost: 3}}
+
+  charm_attack_boost_4:
+    group: charm_attack_boost
+    slot: charm
+    name: 攻击护石Ⅳ
+    rarity: 10
+    stats: {skills: {attack_boost: 4}}
+
+  charm_non_elemental_boost:
+    group: charm_non_elemental_boost
+    slot: charm
+    name: 无击护石
+    rarity: 9
+    stats: {skills: {attack_boost: 2, non_elemental_boost: 1}}
+
+  charm_critical_eye_1:
+    group: charm_critical_eye
+    slot: charm
+    name: 达人护石Ⅰ
+    rarity: 1
+    stats: {skills: {critical_eye: 1}}
+
+  charm_critical_eye_2:
+    group: charm_critical_eye
+    slot: charm
+    name: 达人护石Ⅱ
+    rarity: 5
+    stats: {skills: {critical_eye: 2}}
+
+  charm_critical_eye_3:
+    group: charm_critical_eye
+    slot: charm
+    name: 达人护石Ⅲ
+    rarity: 8
+    stats: {skills: {critical_eye: 3}}
+
+  charm_critical_eye_4:
+    group: charm_critical_eye
+    slot: charm
+    name: 达人护石Ⅳ
+    rarity: 10
+    stats: {skills: {critical_eye: 4}}
+
+  charm_minds_eye:
+    group: charm_minds_eye
+    slot: charm
+    name: 心眼护石
+    rarity: 9
+    stats: {skills: {critical_eye: 2, minds_eye: 1}}
+
+  charm_critical_boost_1:
+    group: charm_critical_boost
+    slot: charm
+    name: 超心护石Ⅰ
+    rarity: 7
+    stats: {skills: {critical_boost: 1}}
+
+  charm_critical_boost_2:
+    group: charm_critical_boost
+    slot: charm
+    name: 超心护石Ⅱ
+    rarity: 10
+    stats: {skills: {critical_boost: 2}}
+
+  charm_weakness_exploit_1:
+    group: charm_weakness_exploit
+    slot: charm
+    name: 痛击护石Ⅰ
+    rarity: 7
+    stats: {skills: {weakness_exploit: 1}}
+
+  charm_weakness_exploit_2:
+    group: charm_weakness_exploit
+    slot: charm
+    name: 痛击护石Ⅱ
+    rarity: 10
+    stats: {skills: {weakness_exploit: 2}}
+
+  charm_critical_draw_1:
+    group: charm_critical_draw
+    slot: charm
+    name: 拔刀护石Ⅰ
+    rarity: 5
+    stats: {skills: {critical_draw: 1}}
+
+  charm_critical_draw_2:
+    group: charm_critical_draw
+    slot: charm
+    name: 拔刀护石Ⅱ
+    rarity: 7
+    stats: {skills: {critical_draw: 2}}
+
+  charm_critical_draw_3:
+    group: charm_critical_draw
+    slot: charm
+    name: 拔刀护石Ⅲ
+    rarity: 9
+    stats: {skills: {critical_draw: 3}}
+
+  charm_agitator_1:
+    group: charm_agitator
+    slot: charm
+    name: 挑战护石Ⅰ
+    rarity: 6
+    stats: {skills: {agitator: 1}}
+
+  charm_agitator_2:
+    group: charm_agitator
+    slot: charm
+    name: 挑战护石Ⅱ
+    rarity: 7
+    stats: {skills: {agitator: 2}}
+
+  charm_agitator_3:
+    group: charm_agitator
+    slot: charm
+    name: 挑战护石Ⅲ
+    rarity: 10
+    stats: {skills: {agitator: 3}}
+
+  charm_peak_performance_1:
+    group: charm_peak_performance
+    slot: charm
+    name: 无伤护石Ⅰ
+    rarity: 6
+    stats: {skills: {peak_performance: 1}}
+
+  charm_peak_performance_2:
+    group: charm_peak_performance
+    slot: charm
+    name: 无伤护石Ⅱ
+    rarity: 9
+    stats: {skills: {peak_performance: 2}}
+
+  charm_resentment_1:
+    group: charm_resentment
+    slot: charm
+    name: 逆上护石Ⅰ
+    rarity: 3
+    stats: {skills: {resentment: 1}}
+
+  charm_resentment_2:
+    group: charm_resentment
+    slot: charm
+    name: 逆上护石Ⅱ
+    rarity: 6
+    stats: {skills: {resentment: 2}}
+
+  charm_resentment_3:
+    group: charm_resentment
+    slot: charm
+    name: 逆上护石Ⅲ
+    rarity: 9
+    stats: {skills: {resentment: 3}}
+
+  charm_heroics_1:
+    group: charm_heroics
+    slot: charm
+    name: 底力护石Ⅰ
+    rarity: 1
+    stats: {skills: {heroics: 1}}
+
+  charm_heroics_2:
+    group: charm_heroics
+    slot: charm
+    name: 底力护石Ⅱ
+    rarity: 3
+    stats: {skills: {heroics: 2}}
+
+  charm_heroics_3:
+    group: charm_heroics
+    slot: charm
+    name: 底力护石Ⅲ
+    rarity: 6
+    stats: {skills: {heroics: 3}}
+
+  charm_latent_power_1:
+    group: charm_latent_power
+    slot: charm
+    name: 全开护石Ⅰ
+    rarity: 3
+    stats: {skills: {latent_power: 1}}
+
+  charm_latent_power_2:
+    group: charm_latent_power
+    slot: charm
+    name: 全开护石Ⅱ
+    rarity: 6
+    stats: {skills: {latent_power: 2}}
+
+  charm_latent_power_3:
+    group: charm_latent_power
+    slot: charm
+    name: 全开护石Ⅲ
+    rarity: 9
+    stats: {skills: {latent_power: 3}}
+
+  charm_maximum_might_1:
+    group: charm_maximum_might
+    slot: charm
+    name: 浑身护石Ⅰ
+    rarity: 5
+    stats: {skills: {maximum_might: 1}}
+
+  charm_maximum_might_2:
+    group: charm_maximum_might
+    slot: charm
+    name: 浑身护石Ⅱ
+    rarity: 9
+    stats: {skills: {maximum_might: 2}}
+
+  charm_offensive_guard_1:
+    group: charm_offensive_guard
+    slot: charm
+    name: 守势护石Ⅰ
+    rarity: 4
+    stats: {skills: {offensive_guard: 1}}
+
+  charm_offensive_guard_2:
+    group: charm_offensive_guard
+    slot: charm
+    name: 守势护石Ⅱ
+    rarity: 9
+    stats: {skills: {offensive_guard: 2}}
+
+  charm_coalescence_1:
+    group: charm_coalescence
+    slot: charm
+    name: 转福护石Ⅰ
+    rarity: 6
+    stats: {skills: {coalescence: 1}}
+
+  charm_coalescence_2:
+    group: charm_coalescence
+    slot: charm
+    name: 转福护石Ⅱ
+    rarity: 9
+    stats: {skills: {coalescence: 2}}
+
+  charm_coalescence_3:
+    group: charm_coalescence
+    slot: charm
+    name: 转福护石Ⅲ
+    rarity: 10
+    stats: {skills: {coalescence: 3}}
+
+  charm_resuscitate:
+    group: charm_resuscitate
+    slot: charm
+    name: 绝路护石
+    rarity: 10
+    stats: {skills: {coalescence: 2, resuscitate: 1}}
+
+  charm_fire_attack_1:
+    group: charm_fire_attack
+    slot: charm
+    name: 火炎护石Ⅰ
+    rarity: 1
+    stats: {skills: {fire_attack: 1}}
+
+  charm_fire_attack_2:
+    group: charm_fire_attack
+    slot: charm
+    name: 火炎护石Ⅱ
+    rarity: 3
+    stats: {skills: {fire_attack: 2}}
+
+  charm_fire_attack_3:
+    group: charm_fire_attack
+    slot: charm
+    name: 火炎护石Ⅲ
+    rarity: 6
+    stats: {skills: {fire_attack: 3}}
+
+  charm_fire_attack_4:
+    group: charm_fire_attack
+    slot: charm
+    name: 火炎护石Ⅳ
+    rarity: 9
+    stats: {skills: {fire_attack: 4}}
+
+  charm_water_attack_1:
+    group: charm_water_attack
+    slot: charm
+    name: 流水护石Ⅰ
+    rarity: 1
+    stats: {skills: {water_attack: 1}}
+
+  charm_water_attack_2:
+    group: charm_water_attack
+    slot: charm
+    name: 流水护石Ⅱ
+    rarity: 3
+    stats: {skills: {water_attack: 2}}
+
+  charm_water_attack_3:
+    group: charm_water_attack
+    slot: charm
+    name: 流水护石Ⅲ
+    rarity: 6
+    stats: {skills: {water_attack: 3}}
+
+  charm_water_attack_4:
+    group: charm_water_attack
+    slot: charm
+    name: 流水护石Ⅳ
+    rarity: 9
+    stats: {skills: {water_attack: 4}}
+
+  charm_thunder_attack_1:
+    group: charm_thunder_attack
+    slot: charm
+    name: 雷光护石Ⅰ
+    rarity: 2
+    stats: {skills: {thunder_attack: 1}}
+
+  charm_thunder_attack_2:
+    group: charm_thunder_attack
+    slot: charm
+    name: 雷光护石Ⅱ
+    rarity: 3
+    stats: {skills: {thunder_attack: 2}}
+
+  charm_thunder_attack_3:
+    group: charm_thunder_attack
+    slot: charm
+    name: 雷光护石Ⅲ
+    rarity: 6
+    stats: {skills: {thunder_attack: 3}}
+
+  charm_thunder_attack_4:
+    group: charm_thunder_attack
+    slot: charm
+    name: 雷光护石Ⅳ
+    rarity: 9
+    stats: {skills: {thunder_attack: 4}}
+
+  charm_ice_attack_1:
+    group: charm_ice_attack
+    slot: charm
+    name: 冰结护石Ⅰ
+    rarity: 1
+    stats: {skills: {ice_attack: 1}}
+
+  charm_ice_attack_2:
+    group: charm_ice_attack
+    slot: charm
+    name: 冰结护石Ⅱ
+    rarity: 3
+    stats: {skills: {ice_attack: 2}}
+
+  charm_ice_attack_3:
+    group: charm_ice_attack
+    slot: charm
+    name: 冰结护石Ⅲ
+    rarity: 5
+    stats: {skills: {ice_attack: 3}}
+
+  charm_ice_attack_4:
+    group: charm_ice_attack
+    slot: charm
+    name: 冰结护石Ⅳ
+    rarity: 9
+    stats: {skills: {ice_attack: 4}}
+
+  charm_dragon_attack_1:
+    group: charm_dragon_attack
+    slot: charm
+    name: 破龙护石Ⅰ
+    rarity: 3
+    stats: {skills: {dragon_attack: 1}}
+
+  charm_dragon_attack_2:
+    group: charm_dragon_attack
+    slot: charm
+    name: 破龙护石Ⅱ
+    rarity: 6
+    stats: {skills: {dragon_attack: 2}}
+
+  charm_dragon_attack_3:
+    group: charm_dragon_attack
+    slot: charm
+    name: 破龙护石Ⅲ
+    rarity: 7
+    stats: {skills: {dragon_attack: 3}}
+
+  charm_dragon_attack_4:
+    group: charm_dragon_attack
+    slot: charm
+    name: 破龙护石Ⅳ
+    rarity: 10
+    stats: {skills: {dragon_attack: 4}}
+
+  charm_poison_attack_1:
+    group: charm_poison_attack
+    slot: charm
+    name: 毒护石Ⅰ
+    rarity: 2
+    stats: {skills: {poison_attack: 1}}
+
+  charm_poison_attack_2:
+    group: charm_poison_attack
+    slot: charm
+    name: 毒护石Ⅱ
+    rarity: 4
+    stats: {skills: {poison_attack: 2}}
+
+  charm_poison_attack_3:
+    group: charm_poison_attack
+    slot: charm
+    name: 毒护石Ⅲ
+    rarity: 8
+    stats: {skills: {poison_attack: 3}}
+
+  charm_poison_coating:
+    group: charm_poison_coating
+    slot: charm
+    name: 毒瓶护石
+    rarity: 6
+    stats: {skills: {poison_attack: 2, poison_coating: 1}}
+
+  charm_paralysis_attack_1:
+    group: charm_paralysis_attack
+    slot: charm
+    name: 麻痹护石Ⅰ
+    rarity: 2
+    stats: {skills: {paralysis_attack: 1}}
+
+  charm_paralysis_attack_2:
+    group: charm_paralysis_attack
+    slot: charm
+    name: 麻痹护石Ⅱ
+    rarity: 5
+    stats: {skills: {paralysis_attack: 2}}
+
+  charm_paralysis_attack_3:
+    group: charm_paralysis_attack
+    slot: charm
+    name: 麻痹护石Ⅲ
+    rarity: 9
+    stats: {skills: {paralysis_attack: 3}}
+
+  charm_paralysis_coating:
+    group: charm_paralysis_coating
+    slot: charm
+    name: 痹瓶护石
+    rarity: 6
+    stats: {skills: {paralysis_attack: 2, paralysis_coating: 1}}
+
+  charm_sleep_attack_1:
+    group: charm_sleep_attack
+    slot: charm
+    name: 睡眠护石Ⅰ
+    rarity: 2
+    stats: {skills: {sleep_attack: 1}}
+
+  charm_sleep_attack_2:
+    group: charm_sleep_attack
+    slot: charm
+    name: 睡眠护石Ⅱ
+    rarity: 5
+    stats: {skills: {sleep_attack: 2}}
+
+  charm_sleep_attack_3:
+    group: charm_sleep_attack
+    slot: charm
+    name: 睡眠护石Ⅲ
+    rarity: 8
+    stats: {skills: {sleep_attack: 3}}
+
+  charm_sleep_coating:
+    group: charm_sleep_coating
+    slot: charm
+    name: 眠瓶护石
+    rarity: 6
+    stats: {skills: {sleep_attack: 2, sleep_coating: 1}}
+
+  charm_blast_attack_1:
+    group: charm_blast_attack
+    slot: charm
+    name: 爆破护石Ⅰ
+    rarity: 3
+    stats: {skills: {blast_attack: 1}}
+
+  charm_blast_attack_2:
+    group: charm_blast_attack
+    slot: charm
+    name: 爆破护石Ⅱ
+    rarity: 7
+    stats: {skills: {blast_attack: 2}}
+
+  charm_blast_attack_3:
+    group: charm_blast_attack
+    slot: charm
+    name: 爆破护石Ⅲ
+    rarity: 10
+    stats: {skills: {blast_attack: 3}}
+
+  charm_blast_coating:
+    group: charm_blast_coating
+    slot: charm
+    name: 爆瓶护石
+    rarity: 9
+    stats: {skills: {blast_attack: 2, blast_coating: 1}}
+
+  charm_partbreaker_1:
+    group: charm_partbreaker
+    slot: charm
+    name: 重击护石Ⅰ
+    rarity: 2
+    stats: {skills: {partbreaker: 1}}
+
+  charm_partbreaker_2:
+    group: charm_partbreaker
+    slot: charm
+    name: 重击护石Ⅱ
+    rarity: 6
+    stats: {skills: {partbreaker: 2}}
+
+  charm_partbreaker_3:
+    group: charm_partbreaker
+    slot: charm
+    name: 重击护石Ⅲ
+    rarity: 8
+    stats: {skills: {partbreaker: 3}}
+
+  charm_slugger_1:
+    group: charm_slugger
+    slot: charm
+    name: 击晕护石Ⅰ
+    rarity: 2
+    stats: {skills: {slugger: 1}}
+
+  charm_slugger_2:
+    group: charm_slugger
+    slot: charm
+    name: 击晕护石Ⅱ
+    rarity: 5
+    stats: {skills: {slugger: 2}}
+
+  charm_slugger_3:
+    group: charm_slugger
+    slot: charm
+    name: 击晕护石Ⅲ
+    rarity: 9
+    stats: {skills: {slugger: 3}}
+
+  charm_stamina_thief_1:
+    group: charm_stamina_thief
+    slot: charm
+    name: 夺气护石Ⅰ
+    rarity: 1
+    stats: {skills: {stamina_thief: 1}}
+
+  charm_stamina_thief_2:
+    group: charm_stamina_thief
+    slot: charm
+    name: 夺气护石Ⅱ
+    rarity: 3
+    stats: {skills: {stamina_thief: 2}}
+
+  charm_stamina_thief_3:
+    group: charm_stamina_thief
+    slot: charm
+    name: 夺气护石Ⅲ
+    rarity: 6
+    stats: {skills: {stamina_thief: 3}}
+
+  charm_fortify:
+    group: charm_fortify
+    slot: charm
+    name: 逆境护石
+    rarity: 6
+    stats: {skills: {fortify: 1, adrenaline: 1}}
+
+  charm_airborne:
+    group: charm_airborne
+    slot: charm
+    name: 飞燕护石
+    rarity: 5
+    stats: {skills: {airborne: 1, jump_master: 1}}
+
+recipes:
+  make_charm_attack_boost_1:
+    cost: {money: 300, materials: {339: 1, 586: 3}}
+    product: {kind: craft, equipment: charm_attack_boost_1}
+  derive_charm_attack_boost_2:
+    cost: {money: 2400, materials: {339: 2, 761: 2}}
+    product: {kind: derive, from: charm_attack_boost_1, into: charm_attack_boost_2}
+  derive_charm_attack_boost_3:
+    cost: {money: 9600, materials: {343: 1, 1204: 2}}
+    product: {kind: derive, from: charm_attack_boost_2, into: charm_attack_boost_3}
+  derive_charm_attack_boost_4:
+    cost: {money: 21600, materials: {344: 2, 1525: 1}}
+    product: {kind: derive, from: charm_attack_boost_3, into: charm_attack_boost_4}
+  derive_charm_non_elemental_boost:
+    cost: {money: 14400, materials: {339: 2, 1427: 2}}
+    product: {kind: derive, from: charm_attack_boost_2, into: charm_non_elemental_boost}
+  make_charm_non_elemental_boost:
+    cost: {money: 17100, materials: {339: 5, 586: 3, 761: 2, 1427: 2}}
+    product: {kind: craft, equipment: charm_non_elemental_boost}
+  make_charm_critical_eye_1:
+    cost: {money: 300, materials: {339: 1, 576: 2}}
+    product: {kind: craft, equipment: charm_critical_eye_1}
+  derive_charm_critical_eye_2:
+    cost: {money: 3600, materials: {339: 2, 714: 1}}
+    product: {kind: derive, from: charm_critical_eye_1, into: charm_critical_eye_2}
+  derive_charm_critical_eye_3:
+    cost: {money: 9600, materials: {343: 1, 1122: 2}}
+    product: {kind: derive, from: charm_critical_eye_2, into: charm_critical_eye_3}
+  derive_charm_critical_eye_4:
+    cost: {money: 21600, materials: {344: 2, 1423: 1}}
+    product: {kind: derive, from: charm_critical_eye_3, into: charm_critical_eye_4}
+  derive_charm_minds_eye:
+    cost: {money: 14400, materials: {339: 2, 1411: 2}}
+    product: {kind: derive, from: charm_critical_eye_2, into: charm_minds_eye}
+  make_charm_minds_eye:
+    cost: {money: 18300, materials: {339: 5, 576: 2, 714: 1, 1411: 2}}
+    product: {kind: craft, equipment: charm_minds_eye}
+  make_charm_critical_boost_1:
+    cost: {money: 7200, materials: {342: 1, 1504: 1}}
+    product: {kind: craft, equipment: charm_critical_boost_1}
+  derive_charm_critical_boost_2:
+    cost: {money: 21600, materials: {344: 2, 1505: 1}}
+    product: {kind: derive, from: charm_critical_boost_1, into: charm_critical_boost_2}
+  make_charm_weakness_exploit_1:
+    cost: {money: 7200, materials: {342: 1, 1216: 1}}
+    product: {kind: craft, equipment: charm_weakness_exploit_1}
+  derive_charm_weakness_exploit_2:
+    cost: {money: 21600, materials: {344: 2, 1217: 1}}
+    product: {kind: derive, from: charm_weakness_exploit_1, into: charm_weakness_exploit_2}
+  make_charm_critical_draw_1:
+    cost: {money: 3600, materials: {341: 1, 1128: 1}}
+    product: {kind: craft, equipment: charm_critical_draw_1}
+  derive_charm_critical_draw_2:
+    cost: {money: 7200, materials: {342: 1, 1410: 2}}
+    product: {kind: derive, from: charm_critical_draw_1, into: charm_critical_draw_2}
+  derive_charm_critical_draw_3:
+    cost: {money: 14400, materials: {343: 2, 1405: 2}}
+    product: {kind: derive, from: charm_critical_draw_2, into: charm_critical_draw_3}
+  make_charm_agitator_1:
+    cost: {money: 5400, materials: {341: 1, 1376: 2}}
+    product: {kind: craft, equipment: charm_agitator_1}
+  derive_charm_agitator_2:
+    cost: {money: 7200, materials: {342: 1, 1071: 2}}
+    product: {kind: derive, from: charm_agitator_1, into: charm_agitator_2}
+  derive_charm_agitator_3:
+    cost: {money: 21600, materials: {344: 1, 1499: 1}}
+    product: {kind: derive, from: charm_agitator_2, into: charm_agitator_3}
+  make_charm_peak_performance_1:
+    cost: {money: 5400, materials: {341: 1, 1324: 1}}
+    product: {kind: craft, equipment: charm_peak_performance_1}
+  derive_charm_peak_performance_2:
+    cost: {money: 14400, materials: {343: 2, 1474: 1}}
+    product: {kind: derive, from: charm_peak_performance_1, into: charm_peak_performance_2}
+  make_charm_resentment_1:
+    cost: {money: 1200, materials: {340: 1, 1439: 2}}
+    product: {kind: craft, equipment: charm_resentment_1}
+  derive_charm_resentment_2:
+    cost: {money: 5400, materials: {341: 1, 1506: 2}}
+    product: {kind: derive, from: charm_resentment_1, into: charm_resentment_2}
+  derive_charm_resentment_3:
+    cost: {money: 14400, materials: {343: 2, 1507: 2}}
+    product: {kind: derive, from: charm_resentment_2, into: charm_resentment_3}
+  make_charm_heroics_1:
+    cost: {money: 300, materials: {339: 1, 914: 2}}
+    product: {kind: craft, equipment: charm_heroics_1}
+  derive_charm_heroics_2:
+    cost: {money: 1200, materials: {340: 1, 1050: 2}}
+    product: {kind: derive, from: charm_heroics_1, into: charm_heroics_2}
+  derive_charm_heroics_3:
+    cost: {money: 5400, materials: {341: 2, 1387: 1}}
+    product: {kind: derive, from: charm_heroics_2, into: charm_heroics_3}
+  make_charm_latent_power_1:
+    cost: {money: 1200, materials: {340: 1, 1241: 2}}
+    product: {kind: craft, equipment: charm_latent_power_1}
+  derive_charm_latent_power_2:
+    cost: {money: 5400, materials: {341: 1, 1242: 2}}
+    product: {kind: derive, from: charm_latent_power_1, into: charm_latent_power_2}
+  derive_charm_latent_power_3:
+    cost: {money: 14400, materials: {343: 2, 1243: 2}}
+    product: {kind: derive, from: charm_latent_power_2, into: charm_latent_power_3}
+  make_charm_maximum_might_1:
+    cost: {money: 3600, materials: {341: 1, 778: 2}}
+    product: {kind: craft, equipment: charm_maximum_might_1}
+  derive_charm_maximum_might_2:
+    cost: {money: 14400, materials: {343: 2, 1492: 2}}
+    product: {kind: derive, from: charm_maximum_might_1, into: charm_maximum_might_2}
+  make_charm_offensive_guard_1:
+    cost: {money: 2400, materials: {341: 1, 981: 1}}
+    product: {kind: craft, equipment: charm_offensive_guard_1}
+  derive_charm_offensive_guard_2:
+    cost: {money: 14400, materials: {343: 2, 1164: 2}}
+    product: {kind: derive, from: charm_offensive_guard_1, into: charm_offensive_guard_2}
+  make_charm_coalescence_1:
+    cost: {money: 5400, materials: {341: 1, 1446: 1}}
+    product: {kind: craft, equipment: charm_coalescence_1}
+  derive_charm_coalescence_2:
+    cost: {money: 14400, materials: {341: 2, 1444: 2}}
+    product: {kind: derive, from: charm_coalescence_1, into: charm_coalescence_2}
+  derive_charm_coalescence_3:
+    cost: {money: 21600, materials: {344: 1, 1471: 2}}
+    product: {kind: derive, from: charm_coalescence_2, into: charm_coalescence_3}
+  derive_charm_resuscitate:
+    cost: {money: 21600, materials: {341: 2, 1465: 1}}
+    product: {kind: derive, from: charm_coalescence_2, into: charm_resuscitate}
+  make_charm_resuscitate:
+    cost: {money: 41400, materials: {341: 5, 1446: 1, 1444: 2, 1465: 1}}
+    product: {kind: craft, equipment: charm_resuscitate}
+  make_charm_fire_attack_1:
+    cost: {money: 300, materials: {339: 1, 460: 1}}
+    product: {kind: craft, equipment: charm_fire_attack_1}
+  derive_charm_fire_attack_2:
+    cost: {money: 1200, materials: {340: 1, 1202: 2}}
+    product: {kind: derive, from: charm_fire_attack_1, into: charm_fire_attack_2}
+  derive_charm_fire_attack_3:
+    cost: {money: 5400, materials: {341: 1, 1355: 1}}
+    product: {kind: derive, from: charm_fire_attack_2, into: charm_fire_attack_3}
+  derive_charm_fire_attack_4:
+    cost: {money: 14400, materials: {343: 2, 1356: 2}}
+    product: {kind: derive, from: charm_fire_attack_3, into: charm_fire_attack_4}
+  make_charm_water_attack_1:
+    cost: {money: 300, materials: {339: 1, 839: 2}}
+    product: {kind: craft, equipment: charm_water_attack_1}
+  derive_charm_water_attack_2:
+    cost: {money: 1200, materials: {340: 1, 1320: 2}}
+    product: {kind: derive, from: charm_water_attack_1, into: charm_water_attack_2}
+  derive_charm_water_attack_3:
+    cost: {money: 5400, materials: {341: 1, 1330: 2}}
+    product: {kind: derive, from: charm_water_attack_2, into: charm_water_attack_3}
+  derive_charm_water_attack_4:
+    cost: {money: 14400, materials: {343: 2, 1331: 2}}
+    product: {kind: derive, from: charm_water_attack_3, into: charm_water_attack_4}
+  make_charm_thunder_attack_1:
+    cost: {money: 600, materials: {340: 1, 463: 1}}
+    product: {kind: craft, equipment: charm_thunder_attack_1}
+  derive_charm_thunder_attack_2:
+    cost: {money: 1200, materials: {340: 2, 1272: 2}}
+    product: {kind: derive, from: charm_thunder_attack_1, into: charm_thunder_attack_2}
+  derive_charm_thunder_attack_3:
+    cost: {money: 5400, materials: {341: 1, 1273: 2}}
+    product: {kind: derive, from: charm_thunder_attack_2, into: charm_thunder_attack_3}
+  derive_charm_thunder_attack_4:
+    cost: {money: 14400, materials: {343: 2, 1274: 2}}
+    product: {kind: derive, from: charm_thunder_attack_3, into: charm_thunder_attack_4}
+  make_charm_ice_attack_1:
+    cost: {money: 300, materials: {339: 1, 657: 2}}
+    product: {kind: craft, equipment: charm_ice_attack_1}
+  derive_charm_ice_attack_2:
+    cost: {money: 1200, materials: {340: 1, 1309: 1}}
+    product: {kind: derive, from: charm_ice_attack_1, into: charm_ice_attack_2}
+  derive_charm_ice_attack_3:
+    cost: {money: 3600, materials: {341: 1, 943: 2}}
+    product: {kind: derive, from: charm_ice_attack_2, into: charm_ice_attack_3}
+  derive_charm_ice_attack_4:
+    cost: {money: 14400, materials: {343: 2, 1147: 2}}
+    product: {kind: derive, from: charm_ice_attack_3, into: charm_ice_attack_4}
+  make_charm_dragon_attack_1:
+    cost: {money: 1200, materials: {340: 1, 1462: 1}}
+    product: {kind: craft, equipment: charm_dragon_attack_1}
+  derive_charm_dragon_attack_2:
+    cost: {money: 5400, materials: {341: 1, 1440: 2}}
+    product: {kind: derive, from: charm_dragon_attack_1, into: charm_dragon_attack_2}
+  derive_charm_dragon_attack_3:
+    cost: {money: 7200, materials: {342: 1, 506: 2}}
+    product: {kind: derive, from: charm_dragon_attack_2, into: charm_dragon_attack_3}
+  derive_charm_dragon_attack_4:
+    cost: {money: 21600, materials: {344: 1, 507: 2}}
+    product: {kind: derive, from: charm_dragon_attack_3, into: charm_dragon_attack_4}
+  make_charm_poison_attack_1:
+    cost: {money: 600, materials: {340: 1, 451: 1}}
+    product: {kind: craft, equipment: charm_poison_attack_1}
+  derive_charm_poison_attack_2:
+    cost: {money: 2400, materials: {340: 2, 452: 1}}
+    product: {kind: derive, from: charm_poison_attack_1, into: charm_poison_attack_2}
+  derive_charm_poison_attack_3:
+    cost: {money: 9600, materials: {343: 1, 453: 2}}
+    product: {kind: derive, from: charm_poison_attack_2, into: charm_poison_attack_3}
+  derive_charm_poison_coating:
+    cost: {money: 5400, materials: {340: 2, 508: 1}}
+    product: {kind: derive, from: charm_poison_attack_2, into: charm_poison_coating}
+  make_charm_poison_coating:
+    cost: {money: 8400, materials: {340: 5, 451: 1, 452: 1, 508: 1}}
+    product: {kind: craft, equipment: charm_poison_coating}
+  make_charm_paralysis_attack_1:
+    cost: {money: 600, materials: {340: 1, 454: 1}}
+    product: {kind: craft, equipment: charm_paralysis_attack_1}
+  derive_charm_paralysis_attack_2:
+    cost: {money: 3600, materials: {340: 2, 675: 2}}
+    product: {kind: derive, from: charm_paralysis_attack_1, into: charm_paralysis_attack_2}
+  derive_charm_paralysis_attack_3:
+    cost: {money: 14400, materials: {343: 2, 511: 1}}
+    product: {kind: derive, from: charm_paralysis_attack_2, into: charm_paralysis_attack_3}
+  derive_charm_paralysis_coating:
+    cost: {money: 5400, materials: {340: 2, 510: 1}}
+    product: {kind: derive, from: charm_paralysis_attack_2, into: charm_paralysis_coating}
+  make_charm_paralysis_coating:
+    cost: {money: 9600, materials: {340: 5, 454: 1, 675: 2, 510: 1}}
+    product: {kind: craft, equipment: charm_paralysis_coating}
+  make_charm_sleep_attack_1:
+    cost: {money: 600, materials: {340: 1, 457: 1}}
+    product: {kind: craft, equipment: charm_sleep_attack_1}
+  derive_charm_sleep_attack_2:
+    cost: {money: 3600, materials: {340: 2, 708: 2}}
+    product: {kind: derive, from: charm_sleep_attack_1, into: charm_sleep_attack_2}
+  derive_charm_sleep_attack_3:
+    cost: {money: 9600, materials: {343: 1, 459: 1}}
+    product: {kind: derive, from: charm_sleep_attack_2, into: charm_sleep_attack_3}
+  derive_charm_sleep_coating:
+    cost: {money: 5400, materials: {340: 2, 512: 1}}
+    product: {kind: derive, from: charm_sleep_attack_2, into: charm_sleep_coating}
+  make_charm_sleep_coating:
+    cost: {money: 9600, materials: {340: 5, 457: 1, 708: 2, 512: 1}}
+    product: {kind: craft, equipment: charm_sleep_coating}
+  make_charm_blast_attack_1:
+    cost: {money: 1200, materials: {340: 1, 1080: 2}}
+    product: {kind: craft, equipment: charm_blast_attack_1}
+  derive_charm_blast_attack_2:
+    cost: {money: 7200, materials: {340: 2, 1074: 2}}
+    product: {kind: derive, from: charm_blast_attack_1, into: charm_blast_attack_2}
+  derive_charm_blast_attack_3:
+    cost: {money: 21600, materials: {344: 1, 517: 1}}
+    product: {kind: derive, from: charm_blast_attack_2, into: charm_blast_attack_3}
+  derive_charm_blast_coating:
+    cost: {money: 14400, materials: {340: 2, 1081: 2}}
+    product: {kind: derive, from: charm_blast_attack_2, into: charm_blast_coating}
+  make_charm_blast_coating:
+    cost: {money: 22800, materials: {340: 5, 1080: 2, 1074: 2, 1081: 2}}
+    product: {kind: craft, equipment: charm_blast_coating}
+  make_charm_partbreaker_1:
+    cost: {money: 600, materials: {340: 1, 998: 2}}
+    product: {kind: craft, equipment: charm_partbreaker_1}
+  derive_charm_partbreaker_2:
+    cost: {money: 5400, materials: {341: 1, 1103: 1}}
+    product: {kind: derive, from: charm_partbreaker_1, into: charm_partbreaker_2}
+  derive_charm_partbreaker_3:
+    cost: {money: 9600, materials: {343: 1, 1036: 2}}
+    product: {kind: derive, from: charm_partbreaker_2, into: charm_partbreaker_3}
+  make_charm_slugger_1:
+    cost: {money: 600, materials: {340: 1, 920: 1}}
+    product: {kind: craft, equipment: charm_slugger_1}
+  derive_charm_slugger_2:
+    cost: {money: 3600, materials: {341: 1, 1041: 1}}
+    product: {kind: derive, from: charm_slugger_1, into: charm_slugger_2}
+  derive_charm_slugger_3:
+    cost: {money: 14400, materials: {343: 2, 1305: 1}}
+    product: {kind: derive, from: charm_slugger_2, into: charm_slugger_3}
+  make_charm_stamina_thief_1:
+    cost: {money: 300, materials: {339: 1, 423: 2}}
+    product: {kind: craft, equipment: charm_stamina_thief_1}
+  derive_charm_stamina_thief_2:
+    cost: {money: 1200, materials: {340: 1, 1386: 2}}
+    product: {kind: derive, from: charm_stamina_thief_1, into: charm_stamina_thief_2}
+  derive_charm_stamina_thief_3:
+    cost: {money: 5400, materials: {341: 2, 1512: 2}}
+    product: {kind: derive, from: charm_stamina_thief_2, into: charm_stamina_thief_3}
+  make_charm_fortify:
+    cost: {money: 5400, materials: {341: 1, 1379: 2, 1491: 1}}
+    product: {kind: craft, equipment: charm_fortify}
+  make_charm_airborne:
+    cost: {money: 3600, materials: {341: 1, 711: 1, 789: 2}}
+    product: {kind: craft, equipment: charm_airborne}

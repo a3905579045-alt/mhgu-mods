@@ -1,0 +1,390 @@
+//! Ordinary ammunition uses stable slot IDs. Empty internal slots have no shell.
+use super::*;
+use mhgu_sdk::weapon::native::SpecialShot;
+use weapon::bowgun::{
+    AMMO, Barrel, Bowgun, INTERNAL, MODS, RAPID, SHELL_KEYS, SIEGE, internal_item_id, shell_id,
+};
+
+const PER_COLUMN: usize = 8;
+const PER_PAGE: usize = 2 * PER_COLUMN;
+
+pub(super) fn project(gun: &Bowgun, w: &mut host::WeaponData) {
+    let barrel = match gun.barrel {
+        Barrel::Standard => 0,
+        Barrel::Silencer => 2,
+        Barrel::Shield => 16,
+        Barrel::Long | Barrel::Power => 4,
+    };
+    w.modifications = barrel | if gun.scope { 8 } else { 0 };
+    let level = &mut w.level;
+    level.deviation = gun.deviation;
+    level.reload_speed = gun.reload;
+    level.recoil = gun.recoil;
+    level.special_shots = gun.special_shots;
+    level.load_shell_count = gun.ammo.map(|slot| slot.map_or(0, |a| a.capacity));
+    level.load_enable_shell = gun
+        .ammo
+        .map(|slot| u8::from(slot.is_some_and(|a| a.enabled)));
+    level.unique_shell = gun.internal.map(|slot| slot.map_or(74, |a| a.shell));
+    level.unique_have_shell_count = gun.internal.map(|slot| slot.map_or(0, |a| a.carry));
+    level.unique_shell_count = gun.internal.map(|slot| slot.map_or(0, |a| a.capacity));
+}
+
+fn barrel_name(barrel: Barrel) -> &'static str {
+    match barrel {
+        Barrel::Standard => "无",
+        Barrel::Silencer => "消音器",
+        Barrel::Shield => "盾牌",
+        Barrel::Long => "长枪管",
+        Barrel::Power => "动力枪管",
+    }
+}
+
+pub(super) fn summary(c: &mut Canvas, Rect(x, mut y, w, h): Rect, gun: &Bowgun, full: bool) -> i32 {
+    let barrel = if gun.barrel == Barrel::Standard {
+        "标准"
+    } else {
+        barrel_name(gun.barrel)
+    };
+    if full {
+        let mut line = |key: &str, text: &str| {
+            field(c, Rect(x, y, w, h), key, text, WHITE);
+            y += h;
+        };
+        line("枪口改造", barrel);
+        line("瞄准镜", if gun.scope { "已安装" } else { "无" });
+        line("装填速度", &gun.reload.to_string());
+        line("基础反动", &gun.recoil.to_string());
+        line("偏移", &gun.deviation.to_string());
+    } else {
+        let mods = if gun.scope {
+            format!("{barrel} · 瞄准镜")
+        } else {
+            barrel.into()
+        };
+        c.label(Rect(x, y, 56, h), 18, PALE, Left, "改造");
+        c.label(Rect(x + 56, y, w - 56, h), 18, WHITE, Right, &mods);
+        y += h;
+        rule(c, x, y, w);
+    }
+    y
+}
+
+const NAMES: [&str; SHELL_KEYS.len()] = [
+    "通常弹1",
+    "通常弹2",
+    "通常弹3",
+    "贯通弹1",
+    "贯通弹2",
+    "贯通弹3",
+    "散弹1",
+    "散弹2",
+    "散弹3",
+    "穿甲榴弹1",
+    "穿甲榴弹2",
+    "穿甲榴弹3",
+    "扩散弹1",
+    "扩散弹2",
+    "扩散弹3",
+    "火炎弹",
+    "水冷弹",
+    "电击弹",
+    "冰结弹",
+    "灭龙弹",
+    "毒弹1",
+    "毒弹2",
+    "麻痹弹1",
+    "麻痹弹2",
+    "睡眠弹1",
+    "睡眠弹2",
+    "减气弹1",
+    "减气弹2",
+    "回复弹1",
+    "回复弹2",
+    "染色弹",
+    "捕获麻醉弹",
+    "炼金狩技弹药",
+];
+
+fn name(key: &str) -> &str {
+    shell_id(key).map_or(key, |i| NAMES[i])
+}
+
+fn shell_name(id: usize) -> String {
+    if let Some(&name) = NAMES.get(id) {
+        return name.into();
+    }
+    let Some(item) = internal_item_id(id) else {
+        return "—".into();
+    };
+    mhgu_sdk::item::name(item).unwrap_or_else(|| format!("内藏弹 #{id}"))
+}
+
+fn shot(heavy: bool, row: u8) -> Option<SpecialShot> {
+    if heavy {
+        SpecialShot::siege(row)
+    } else {
+        SpecialShot::rapid(row)
+    }
+}
+
+fn shot_count(heavy: bool, count: u8) -> String {
+    match count {
+        0 => "—".into(),
+        n if heavy => format!("{n}发"),
+        n => format!("×{n}"),
+    }
+}
+
+fn shot_value(heavy: bool, row: u8) -> String {
+    match shot(heavy, row) {
+        Some(shot) => format!(
+            "{}{}",
+            shell_name(shot.shell.into()),
+            shot_count(heavy, shot.count)
+        ),
+        None if row == 0 => "—".into(),
+        None => format!("#{row}"),
+    }
+}
+
+fn special(gun: &Bowgun) -> [u8; 74] {
+    let mut counts = [0; 74];
+    for shot in gun
+        .special_shots
+        .iter()
+        .filter_map(|&row| shot(gun.heavy, row))
+    {
+        counts[shot.shell as usize] = shot.count;
+    }
+    counts
+}
+
+pub(super) fn details(gun: &Bowgun, rows: &mut Vec<Row>) {
+    let counts = special(gun);
+    let extra = |id: usize| match counts[id] {
+        0 => String::new(),
+        n => format!(
+            " {}{}",
+            if gun.heavy { "蹲射" } else { "速射" },
+            shot_count(gun.heavy, n)
+        ),
+    };
+    for (i, slot) in gun.ammo.iter().enumerate() {
+        let Some(ammo) = slot else {
+            continue;
+        };
+        let locked = if ammo.enabled { "" } else { " 未解锁" };
+        rows.push(Row::Text(format!(
+            "{}  {}发{}{locked}",
+            shell_name(i),
+            ammo.capacity,
+            extra(i)
+        )));
+    }
+    for ammo in gun.internal.iter().flatten() {
+        let id = usize::from(ammo.shell);
+        rows.push(Row::Text(format!(
+            "{}  {}发 / {}{}",
+            shell_name(id),
+            ammo.capacity,
+            ammo.carry,
+            extra(id)
+        )));
+    }
+}
+
+fn toggle(on: bool) -> &'static str {
+    if on { "开" } else { "关" }
+}
+
+pub(super) fn rows(
+    out: &mut Vec<Row>,
+    id: &str,
+    gun: &Bowgun,
+    panel: &Panel,
+    before: Option<&Panel>,
+) {
+    let previous = before.filter(|p| p.features.contains_key(id));
+    let old = previous.and_then(|p| p.weapon.as_ref()?.bowgun());
+    match id {
+        AMMO => {
+            // Compare the original map keys, including added or removed shell types.
+            if let Some(previous) = previous {
+                out.extend(view::rows(
+                    &panel.features[AMMO].data["ammo"],
+                    Some(&previous.features[AMMO].data["ammo"]),
+                    |path| match path {
+                        [key, "capacity"] => name(key).into(),
+                        [key, "enabled"] => format!("{} 可用", name(key)),
+                        _ => String::new(),
+                    },
+                    |path, raw| match path {
+                        [_, "enabled"] => toggle(raw == "1").into(),
+                        _ => raw,
+                    },
+                ));
+            }
+            entry(out, "偏移", gun.deviation, old.map(|g| g.deviation));
+            entry(out, "基础反动", gun.recoil, old.map(|g| g.recoil));
+            entry(out, "装填速度", gun.reload, old.map(|g| g.reload));
+        }
+        MODS => {
+            formatted(
+                out,
+                "枪口改造",
+                gun.barrel,
+                old.map(|g| g.barrel),
+                barrel_name,
+            );
+            formatted(out, "瞄准镜", gun.scope, old.map(|g| g.scope), toggle);
+        }
+        // On the details page these properties are already attached to their shell.
+        INTERNAL if before.is_some() => {
+            let f = &panel.features[INTERNAL];
+            out.extend(view::rows(
+                &f.data,
+                previous.map(|p| &p.features[INTERNAL].data),
+                |path| {
+                    let [key, index] = path else {
+                        return String::new();
+                    };
+                    let label = match *key {
+                        "shell" => "弹种",
+                        "carry" => "携带",
+                        "capacity" => "弹仓",
+                        _ => key,
+                    };
+                    format!("内藏弹{} {label}", index.parse::<usize>().unwrap_or(0) + 1)
+                },
+                |path, raw| match path {
+                    ["shell", _] => raw.parse().map(shell_name).unwrap_or(raw),
+                    _ => raw,
+                },
+            ));
+        }
+        RAPID | SIEGE if before.is_some() => {
+            let label = if gun.heavy { "蹲射" } else { "速射" };
+            for (i, &row) in gun.special_shots.iter().enumerate() {
+                formatted(out, label, row, old.map(|g| g.special_shots[i]), |r| {
+                    shot_value(gun.heavy, r)
+                });
+            }
+        }
+        _ => {}
+    }
+}
+
+fn standard(gun: &Bowgun) -> impl Iterator<Item = (usize, u8)> + '_ {
+    gun.ammo
+        .iter()
+        .enumerate()
+        .filter_map(|(i, slot)| slot.filter(|a| a.enabled).map(|a| (i, a.capacity)))
+}
+
+fn standard_pages(gun: &Bowgun) -> usize {
+    standard(gun).count().div_ceil(PER_PAGE)
+}
+
+pub(super) fn pages(gun: &Bowgun) -> usize {
+    standard_pages(gun) + usize::from(gun.internal.iter().any(Option::is_some))
+}
+
+pub(super) fn page(c: &mut Canvas, r: Rect, gun: &Bowgun, page: usize, counter: &str) {
+    let inside = page >= standard_pages(gun);
+    let title = if inside { "内藏弹" } else { "弹种表" };
+    let Rect(x, y, w, _) = page_body(c, r, title, counter);
+    let special = special(gun);
+    let rows: Vec<_> = if inside {
+        gun.internal
+            .iter()
+            .flatten()
+            .map(|a| (usize::from(a.shell), a.capacity, Some(a.carry)))
+            .collect()
+    } else {
+        standard(gun)
+            .skip(page * PER_PAGE)
+            .take(PER_PAGE)
+            .map(|(id, cap)| (id, cap, None))
+            .collect()
+    };
+    let cols = if rows.len() > PER_COLUMN { 2 } else { 1 };
+    let width = (w + 20) / cols - 20;
+    for col in 0..cols {
+        let x = x + col * (width + 20);
+        let extra = if inside { 90 } else { 0 };
+        let mag = x + width - 151 - extra;
+        let last = x + width - 79;
+        for (x, w, align, title) in [
+            (x, mag - x, Left, "弹种"),
+            (mag, 70, Right, "装填"),
+            (last, 79, Right, if gun.heavy { "蹲射" } else { "速射" }),
+        ] {
+            c.label(Rect(x, y, w, 36), 17, GOLD, align, title);
+        }
+        if inside {
+            c.label(Rect(mag + 79, y, 80, 36), 17, GOLD, Right, "携带");
+        }
+        rule(c, x, y + 38, width);
+        for (j, &(shell, capacity, carry)) in rows
+            .iter()
+            .skip(col as usize * PER_COLUMN)
+            .take(PER_COLUMN)
+            .enumerate()
+        {
+            let top = y + 43 + 53 * j as i32;
+            if j % 2 == 1 {
+                c.fill(Rect(x - 4, top, width + 8, 51), ROW_ALT);
+            }
+            if let Some(carry) = carry {
+                c.label(
+                    Rect(mag + 79, top, 80, 52),
+                    20,
+                    WHITE,
+                    Right,
+                    &carry.to_string(),
+                );
+            }
+            let name = shell_name(shell);
+            let burst = special[shell];
+            c.label(
+                Rect(x, top, mag - x + 15, 52),
+                if cols == 1 { 20 } else { 17 },
+                WHITE,
+                Left,
+                &name,
+            );
+            if cols == 1 && i32::from(capacity) * 16 <= mag - x - 163 {
+                icons::rounds(
+                    c,
+                    x + 151,
+                    top + 8,
+                    mag - x - 158,
+                    capacity as usize,
+                    capacity as usize,
+                );
+            }
+            c.label(
+                Rect(mag, top, 70, 52),
+                20,
+                WHITE,
+                Right,
+                &format!("{capacity}发"),
+            );
+            let shot = shot_count(gun.heavy, burst);
+            if burst != 0 {
+                pill(
+                    c,
+                    Rect(last + 14, top + 12, 65, 28),
+                    &shot,
+                    MINT,
+                    0xd0182b24,
+                    0x906ed6bc,
+                );
+            } else {
+                c.label(Rect(last, top, 79, 52), 20, DIM, Right, &shot);
+            }
+            rule(c, x, top + 52, width);
+        }
+    }
+}

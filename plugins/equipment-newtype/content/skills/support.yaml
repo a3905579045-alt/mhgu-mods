@@ -1,0 +1,70 @@
+skills:
+  item_prolonger:
+    name: 道具使用强化
+    cap: 3
+    levels:
+      1: {description: 增益道具的效果时间 +10%。}
+      2: {description: 增益道具的效果时间 +25%。}
+      3: {description: 增益道具的效果时间 +50%。, native_skills: [217]}
+
+  free_meal:
+    name: 满足感
+    cap: 1
+    levels:
+      1: {description: 使用食物或药品时有 25% 概率不消耗道具。, native_skills: [230]}
+
+  speed_eating:
+    name: 快吃
+    cap: 3
+    levels:
+      1: {description: 吃喝道具所需时间 −10%。}
+      2: {description: 吃喝道具所需时间 −20%。}
+      3: {description: 吃喝道具所需时间 −30%。}
+
+  bombardier:
+    name: 炸弹客
+    cap: 3
+    levels:
+      1: {description: 爆桶类道具伤害 +10%。}
+      2: {description: 爆桶类道具伤害 +20%。}
+      3: {description: 爆桶类道具伤害 +30%。}
+
+  mushroomancer:
+    name: 最爱蘑菇
+    cap: 3
+    levels:
+      1: {description: 可以食用青菇、毒菇。}
+      2: {description: 追加可食用的爆炸菇、麻痹菇。}
+      3: {description: 追加可食用的曼陀罗、疲劳菇、心跳加速菇。, native_skills: [232]}
+
+  wide_range:
+    name: 广域化
+    cap: 5
+    levels:
+      1: {description: 附近的同伴可获得部分道具效果的三分之一。, native_skills: [220]}
+      2: {description: 较大范围内的同伴可获得部分道具效果的三分之一。, native_skills: [220]}
+      3: {description: 较大范围内的同伴可获得部分道具效果的三分之二。, native_skills: [220]}
+      4: {description: 同区的同伴可获得部分道具效果的三分之二。, native_skills: [220]}
+      5: {description: 同区的同伴可获得部分道具效果的全部。, native_skills: [219]}
+
+  palico_rally:
+    name: 指示随从
+    cap: 5
+    levels:
+      1: {description: 同行随从猫的攻击力和防御力 +5%。}
+      2: {description: 同行随从猫的攻击力和防御力 +10%。, native_skills: [195]}
+      3: {description: 同行随从猫的攻击力和防御力 +15%。}
+      4: {description: 同行随从猫的攻击力和防御力 +20%。}
+      5: {description: 同行随从猫的攻击力和防御力 +25%。}
+
+  dungmaster:
+    name: 异臭名人
+    cap: 1
+    levels:
+      1: {description: 提高异臭球驱赶怪物的成功率。}
+
+  flash_pro:
+    name: 闪光强化
+    cap: 1
+    levels:
+      1: {description: 闪光球命中半径 +30%。}

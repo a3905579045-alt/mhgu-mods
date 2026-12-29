@@ -1,8 +1,10 @@
 use crate::program::{self, param};
 use mhgu_sdk::{
     combat::melee::PartContact,
+    equipment_session::weapon_modifiers,
     hunter::party::HunterStates,
     weapon::style::{
+        action::ChargeSkill,
         hud::{GaugePlate, METER_SPRITES, Meter, MeterSprite, MeterTrack, Signal},
         movement,
     },
@@ -27,6 +29,7 @@ struct Gauges {
     form: u8,
     combo: u16,
     ex: u16,
+    ex_remainder: u8,
     shown_combo: u16,
     shown_ex: u16,
     frame_remainder: f32,
@@ -48,6 +51,7 @@ const EMPTY: Gauges = Gauges {
     form: program::INITIAL_FORM,
     combo: 0,
     ex: 0,
+    ex_remainder: 0,
     shown_combo: 0,
     shown_ex: 0,
     frame_remainder: 0.,
@@ -90,10 +94,25 @@ impl Gauges {
         if !self.ex_enabled && self.resonance == 0. {
             return;
         }
-        self.ex = self
-            .ex
-            .saturating_add((base * u32::from(program::gain(self.tier(), evade)) / 1000) as u16)
-            .min(CAP);
+        // 81EC9936 selects the EX row after updating C. Resonance refills
+        // both gauges every tick, independently of ordinary gain bonuses.
+        let rate = u32::from(program::gain(self.tier(), evade));
+        let mut gain = u32::from((base * rate / 1000) as u16);
+        if self.resonance == 0. {
+            let modifiers = weapon_modifiers(self.actor);
+            if modifiers.gauge_gain_pct != 0
+                && matches!(
+                    unsafe { ChargeSkill::equipped(self.actor) },
+                    ChargeSkill::Normal
+                )
+            {
+                gain = modifiers.gauge_gain_int(gain, &mut self.ex_remainder);
+            }
+        }
+        self.ex = (u32::from(self.ex) + gain).min(u32::from(CAP)) as u16;
+        if self.ex == CAP {
+            self.ex_remainder = 0;
+        }
     }
 
     // 81ECA62C eases the displayed halfwords by a rounded-up eighth of
@@ -218,7 +237,7 @@ pub extern "C" fn evade_contact(scene: &mhgu_sdk::combat::collision::attack::Att
                 g.build(u32::from(power) * 15 / 2, true);
             }
             if !invulnerable && strike.bonus {
-                g.evade_bonus = 2. * f32::from(param(1446));
+                g.evade_bonus = weapon_modifiers(actor).power_duration(2. * f32::from(param(1446)));
                 g.evade_bonus_pulse.reset();
                 show_bonus = true;
                 strike.bonus = false;
@@ -290,7 +309,8 @@ pub fn resonate(actor: u32, parts: u8) {
         if g.resonance <= 0. {
             g.resonance_peak = 0.;
         }
-        g.resonance = (g.resonance + 2. * f32::from(ticks)).min(2. * f32::from(u16::MAX));
+        let duration = weapon_modifiers(actor).power_duration(2. * f32::from(ticks));
+        g.resonance = (g.resonance + duration).min(2. * f32::from(u16::MAX));
         g.resonance_peak = g.resonance_peak.max(g.resonance);
     });
 }

@@ -17,6 +17,7 @@ use mhgu_sdk::combat::hit::{HitPolicy, take_deflection};
 use mhgu_sdk::weapon::controller::ExitReason;
 use mhgu_sdk::{
     combat::melee,
+    equipment_session::weapon_modifiers,
     hunter,
     hunter::party::HunterStates,
     motion::MotionFrame,
@@ -107,6 +108,7 @@ struct Battle {
     burst_groups: u8,
     overchambered: bool,
     heat_blade: f32,
+    heat_blade_total: f32,
     breath_lock: f32,
     afterblasts: shell::Afterblasts,
     ignition_cooldown: f32,
@@ -137,7 +139,7 @@ static DISCHARGE: HunterStates<Option<(u8, u8)>> = HunterStates::new(|| None);
 #[derive(Clone, Copy)]
 struct IgnitionHud {
     owner: (u32, u32),
-    active: f32,
+    heat_fraction: f32,
     cooldown: f32,
     cooldown_total: f32,
     quick_reload: f32,
@@ -149,9 +151,8 @@ pub(super) fn ignition_hud(actor: u32, equipment: u32) -> (bool, f32) {
     }) else {
         return (false, 1.);
     };
-    if state.active > 0. {
-        let remaining = state.active / program::timer(program::IGNITION);
-        (true, remaining.clamp(0., 1.))
+    if state.heat_fraction > 0. {
+        (true, state.heat_fraction)
     } else {
         let remaining = state.cooldown / state.cooldown_total.max(1.);
         (false, (1. - remaining).clamp(0., 1.))
@@ -309,7 +310,7 @@ impl Battle {
             }
             native!(0x2a2560, a, 1);
             if self.controlled && program::common_hop(state) {
-                movement::stamina(a, -150., false);
+                movement::spend_evade_stamina(a, 150., 0.);
                 movement::defer_stamina_recovery(a);
                 movement::set_evade_invulnerability(a, GU_EVADE_BASE_FRAMES + evade_bonus_frames(a));
                 movement::record_drawn_evade(a, movement::DrawnEvade::LanceHop);
@@ -499,7 +500,10 @@ impl Battle {
                         self.commit_transition(if state == 3 { 104 } else { 105 }, yaw);
                         return true;
                     }
-                    let duration = program::timer(program::WYVERN_WINDUP);
+                    // Only the sender runs this clock. The peer waits for the
+                    // accepted discharge action, including its final aim.
+                    let duration =
+                        weapon_modifiers(actor).charge_time(program::timer(program::WYVERN_WINDUP));
                     let elapsed = dt.min((duration - self.windup).max(0.));
                     self.windup += elapsed;
                     // 81206EFE uses 8172C3D4 for horizontal aim, but reads
@@ -746,29 +750,21 @@ impl Battle {
                             ignition_strike(actor, value, cursor.time.frame, late);
                         }
                     }
-                    12 => {
+                    12 | 13 => {
                         self.reload_rounds = if replay_shells {
-                            let missing = shell::capacity(actor).saturating_sub(shell::ammo(actor));
-                            shell::reload(actor, true);
-                            self.quick_reload = 0.;
-                            missing
+                            if kind == 12 {
+                                self.quick_reload = 0.;
+                            }
+                            shell::reload(actor, kind == 12, self.controlled)
                         } else {
                             // Older peers still get the animation and its cue.
                             1
                         };
                     }
-                    13 => {
-                        self.reload_rounds = if replay_shells {
-                            let missing = shell::can_reload(actor);
-                            shell::reload(actor, false);
-                            u8::from(missing)
-                        } else {
-                            1
-                        };
-                    }
                     14 if replay_shells => self.rounds = shell::consume(actor, 1),
                     15 if replay_shells => {
-                        self.quick_reload = program::timer(program::QUICK_RELOAD)
+                        self.quick_reload = weapon_modifiers(actor)
+                            .power_duration(program::timer(program::QUICK_RELOAD));
                     }
                     16 => self.ignite(),
                     17 | 18 => {
@@ -1371,7 +1367,7 @@ impl Battle {
     }
 
     // Position events are independent of private action changes and windup snapshots.
-    // 11 + 10 bits at four GU frames cover the full 120 s flame and 64 s steam.
+    // The original 11 + 10 bits store flame and steam in four-frame units.
     fn sync_timers(&mut self, elapsed: f32) {
         if self.fx_owner != 0 {
             return;
@@ -1394,7 +1390,9 @@ impl Battle {
     }
 
     fn ignite(&mut self) {
-        self.heat_blade = program::timer(program::IGNITION);
+        self.heat_blade_total =
+            weapon_modifiers(self.actor).power_duration(program::timer(program::IGNITION));
+        self.heat_blade = self.heat_blade_total;
         self.ignition_cooldown = 0.;
         unsafe {
             fx::ignition(self.actor);
@@ -1412,7 +1410,7 @@ impl Battle {
         }
         let hud = IgnitionHud {
             owner: (self.actor, self.equipment),
-            active: self.heat_blade,
+            heat_fraction: (self.heat_blade / self.heat_blade_total.max(1.)).clamp(0., 1.),
             cooldown: self.ignition_cooldown,
             cooldown_total: self.ignition_cooldown_total,
             quick_reload: self.quick_reload,
@@ -1922,6 +1920,7 @@ pub(super) unsafe extern "C" fn suspend(actor: u32) {
                 controlled: true,
                 area: b.area,
                 heat_blade: b.heat_blade,
+                heat_blade_total: b.heat_blade_total,
                 breath_lock: b.breath_lock,
                 ignition_cooldown: b.ignition_cooldown,
                 ignition_cooldown_total: b.ignition_cooldown_total,
@@ -2072,7 +2071,13 @@ pub(super) extern "C" fn receive_timers(event: &remote::PositionEvent) {
         if battle.steam > 0. && steam == 0. {
             battle.muzzle.stop();
         }
-        battle.heat_blade = heat;
+        // A saturated snapshot is only a lower bound. Preserve the longer
+        // timer from the peer's cue until an exact snapshot arrives.
+        battle.heat_blade = if heat == 4. * 2047. {
+            battle.heat_blade.max(heat)
+        } else {
+            heat
+        };
         battle.steam = steam;
     });
 }

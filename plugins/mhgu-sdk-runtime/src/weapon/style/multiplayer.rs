@@ -231,7 +231,7 @@ unsafe fn unpack_action(packet: u32, actor: u32) -> u32 {
         // sheathe dispatcher starts/finishes the clip on a later update.
         PEER_SHEATHE.update(index, actor, |saved, _| *saved = hint);
     }
-    let result = original!(packet, actor);
+    let result = crate::weapon::projection::modifiers::peer_action(actor, || original!(packet, actor));
     unsafe {
         if packet == 0 || actor == 0 {
             return result;

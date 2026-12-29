@@ -1,6 +1,7 @@
 //! Correlate a hunter contact with GU's accepted damage inside one hit-check call.
 use super::MonsterContext;
 use crate::gu::{gu, read};
+use crate::weapon::projection::modifiers::impact;
 use alloc::vec::Vec;
 use core::sync::atomic::{AtomicBool, Ordering};
 use mhgu_sdk::{
@@ -9,6 +10,9 @@ use mhgu_sdk::{
     service::on_game_thread,
     sync::Shared,
 };
+
+mod weapon;
+pub(crate) use weapon::{before, blast, current};
 
 struct Roll {
     position: [f32; 3],
@@ -26,6 +30,9 @@ struct Contact {
     status_crit: bool,
     hitzone: u8,
     roll: Option<Roll>,
+    weapon: Option<weapon::WeaponHit>,
+    part_break: Option<impact::BreakContact>,
+    private_melee: Option<u32>,
     receipt: Option<crate::weapon::style::attack::Recipient>,
     event: Option<HunterDamage>,
 }
@@ -137,6 +144,9 @@ unsafe fn dispatch(
             status_crit: false,
             hitzone: 0,
             roll: None,
+            weapon: None,
+            part_break: None,
+            private_melee: None,
             receipt: None,
             event: None,
         });
@@ -146,8 +156,19 @@ unsafe fn dispatch(
     if let Some(contact) = completed
         && let Some(event) = contact.event
     {
+        if let Some(pending) = contact.part_break {
+            pending.finish(&event);
+        }
+        if let Some(weapon) = contact.weapon {
+            weapon.applied(&event);
+        }
         if let Some(recipient) = contact.receipt {
             recipient.applied(&event);
+        }
+        if event.amount > 0
+            && let Some(actor) = contact.private_melee
+        {
+            crate::weapon::projection::melee(actor);
         }
         notify(&event);
     }
@@ -162,30 +183,33 @@ unsafe extern "C" fn apply_status() {
     core::arch::naked_asm!(
         "ldr r1,[sp,#0x34]",
         "vmov r0,s0",
-        "str r0,[sp,#0x34]",
-        "push {{r0,lr}}",
         "mov r2,r0",
         "mov r0,r6",
         "bl {record}",
-        "mov ip,r0",
-        "pop {{r0,lr}}",
-        "bx ip",
+        "str r0,[sp,#0x34]",
+        "bx r1",
         record = sym record_status,
     );
 }
 
-extern "C" fn record_status(hit: u32, before: u32, after: u32) -> u32 {
-    if before > 0 && after > before && on_game_thread() {
+extern "C" fn record_status(hit: u32, before: u32, mut after: u32) -> u64 {
+    if before > 0 && on_game_thread() {
         CURRENT.with(|slot| {
             if let Some(c) = slot
                 && c.hit == hit
                 && c.roll.is_some()
             {
-                c.status_crit = unsafe { read::<u32>(hit, 72) } & 0x2000_0000 == 0;
+                if let Some(w) = &c.weapon
+                    && let Some(rate) = impact::rate(w.reply.critical_status)
+                {
+                    after = (before as f32 * rate) as u32;
+                }
+                c.status_crit =
+                    after > before && unsafe { read::<u32>(hit, 72) } & 0x2000_0000 == 0;
             }
         });
     }
-    forge::mem::text_addr() + 0x17733c
+    (u64::from(forge::mem::text_addr() + 0x17733c) << 32) | u64::from(after)
 }
 
 // GU 176AD0 has already filtered skill 149, excluded projectiles and
@@ -208,10 +232,9 @@ unsafe extern "C" fn apply_element() {
         "vmov r1,s20",
         "mov r2,r4",
         "bl {record}",
-        "mov ip,r0",
-        "vmov s0,r4",
+        "vmov s0,r0",
         "pop {{r4,lr}}",
-        "bx ip",
+        "bx r1",
         target = sym element_multiplier,
         record = sym record_element,
     );
@@ -221,23 +244,28 @@ extern "C" fn element_multiplier() -> u32 {
     forge::mem::text_addr() + 0x2ad1cc
 }
 
-extern "C" fn record_element(hit: u32, value: u32, multiplier: u32) -> u32 {
-    if f32::from_bits(value) > 0. && f32::from_bits(multiplier) > 1. && on_game_thread() {
+extern "C" fn record_element(hit: u32, value: u32, mut multiplier: u32) -> u64 {
+    if f32::from_bits(value) > 0. && on_game_thread() {
         CURRENT.with(|slot| {
             if let Some(c) = slot
                 && c.hit == hit
                 && c.roll.is_some()
             {
-                c.elemental = true;
+                if let Some(w) = &c.weapon
+                    && let Some(rate) = impact::rate(w.reply.critical_element)
+                {
+                    multiplier = rate.to_bits();
+                }
+                c.elemental = f32::from_bits(multiplier) > 1.;
             }
         });
     }
-    forge::mem::text_addr() + 0x17729c
+    (u64::from(forge::mem::text_addr() + 0x17729c) << 32) | u64::from(multiplier)
 }
 
 // Match 17885C's Weakness Exploit choice. The weights choose the
 // physical channel, but the threshold is applied to its unscaled value.
-unsafe fn physical_zone(actor: u32, hit: u32, target: u32, part: u32) -> u8 {
+pub(crate) unsafe fn physical_zone(actor: u32, hit: u32, target: u32, part: u32) -> u8 {
     unsafe {
         let flags = read::<u32>(hit, 48);
         if flags & 0x21 == 0 {
@@ -274,19 +302,53 @@ pub(crate) unsafe fn observed_zone(actor: u32, hit: u32, target: u32, part: u32)
     Some(unsafe { physical_zone(actor, hit, target, part) })
 }
 
-// Capture the final multiplier after any registered affinity changes.
+// Apply a projected positive critical floor to GU's roll before either
+// observers or GU's physical calculation consume it. Never roll again.
 pub(crate) unsafe fn resolved(
     actor: u32,
     hit: u32,
     target: u32,
     part: u32,
-    affinity: *const f32,
+    affinity: *mut f32,
     zone: u8,
 ) {
     if affinity.is_null() {
         return;
     }
-    let local = unsafe { hunter::local() } == Some(actor);
+    let player = unsafe { hunter::local() };
+    let local = player == Some(actor);
+    let projected = player.and_then(impact::params).unwrap_or_default();
+    // 17885C skips clearing +84 if +50 bit 1 is clear. A pooled HDP
+    // can therefore still contain the previous strike's critical flag.
+    let positive =
+        unsafe { read::<u8>(hit, 50) & 2 != 0 && read::<u8>(hit, 84) == 2 && affinity.read() > 1. };
+    if positive {
+        let floor = current(hit, |h, r| if h.fixed { 0 } else { r.positive_critical });
+        let floor = if local {
+            projected.positive_critical.max(floor)
+        } else {
+            floor
+        };
+        let minimum = f32::from(floor) / 100.;
+        if unsafe { affinity.read() } < minimum {
+            unsafe { affinity.write(minimum) };
+        }
+    }
+    // GU pools native 177 and ordinary contacts, regardless of hit order.
+    // Snapshot before either queue is written, but only publish accepted hits.
+    let part_break = player
+        .filter(|_| projected.part_break != 0 || impact::hits_enabled())
+        .and_then(|id| {
+            impact::BreakContact::begin(
+                actor,
+                hit,
+                target,
+                part,
+                id,
+                projected.part_break,
+                positive,
+            )
+        });
     let receipt = unsafe { crate::weapon::style::attack::receipt(actor, hit, target) };
     CURRENT.with(|slot| {
         let Some(c) = slot else { return };
@@ -294,7 +356,17 @@ pub(crate) unsafe fn resolved(
             return;
         }
         c.hitzone = zone;
+        if let Some(w) = &mut c.weapon {
+            w.hit.positive = positive && !w.hit.fixed;
+        }
         c.receipt = receipt;
+        c.part_break = part_break;
+        // Sample the owner and contact flags before callbacks can reuse the
+        // hit buffer. Publish only after this exact contact commits damage.
+        c.private_melee = (local
+            && crate::weapon::projection::in_battle(actor)
+            && unsafe { read::<u32>(hit, 48) } & 0x21 == 0x20)
+            .then_some(actor);
         unsafe {
             c.roll = Some(Roll {
                 position: read(hit, 32),

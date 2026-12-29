@@ -1,0 +1,112 @@
+groups:
+  rathalos_lbg_path: {name: 火龙派生, order: 20}
+  ore_lbg: {name: 矿石派生, order: 10}
+
+equipment:
+  rathalos_lbg:
+    group: rathalos_lbg_path
+    slot: weapon
+    name: 火龙轻弩
+    model: {kind: 13, row: 36}
+    stats: {attack: 280, affinity: 15}
+    features:
+      "bowgun:ammo":
+        reload_speed: 5
+        recoil: 6
+        ammo:
+          normal_2: {capacity: 6}
+          pierce_2: {capacity: 4}
+        deviation: 1
+      "bowgun:rapid": {rows: [2, 0, 0, 0, 0]}
+      "bowgun:mods": {}
+      "bowgun:internal":
+        shell: [60, 74, 74, 74, 74]
+        carry: [20, 0, 0, 0, 0]
+        capacity: [4, 0, 0, 0, 0]
+      "native:special": {}
+
+  iron_lbg:
+    group: ore_lbg
+    slot: weapon
+    name: 铁制轻弩
+    model: {kind: 13, row: 1}
+    stats: {attack: 120, affinity: 0, sockets: {1: 1}}
+    features:
+      "native:special": {}
+      "bowgun:ammo":
+        reload_speed: 5
+        recoil: 6
+        deviation: 0
+        ammo:
+          normal_1: {capacity: 6}
+          normal_2: {capacity: 5}
+          pierce_2: {capacity: 3}
+          shell_6: {capacity: 3, enabled: 0}
+      "bowgun:mods": {}
+      "bowgun:internal":
+        shell: [60, 74, 74, 74, 74]
+        carry: [20, 0, 0, 0, 0]
+        capacity: [4, 0, 0, 0, 0]
+      "bowgun:rapid": {rows: [1, 0, 0, 0, 0]}
+
+recipes:
+  derive_iron_lbg_rathalos_lbg:
+    cost: {money: 300, materials: {318: 2}}
+    product: {kind: derive, from: iron_lbg, into: rathalos_lbg}
+
+  make_rathalos_lbg:
+    cost: {money: 480, materials: {318: 3}}
+    product: {kind: craft, equipment: rathalos_lbg}
+
+  # 只增加通常弹 2 的弹仓容量
+  normal_up:
+    name: 通常弹2 +2
+    cost: {money: 100, materials: {318: 2}}
+    product:
+      kind: augment
+      equipment: rathalos_lbg
+      modifiers:
+        - stat: {feature: "bowgun:ammo", path: [ammo, normal_2, capacity]}
+          operations: [{op: Add, value: 2}]
+
+  reset_shells:
+    name: 原有方案
+    cost: {money: 50, materials: {318: 1}}
+    product:
+      kind: augment
+      equipment: rathalos_lbg
+      modifiers: []
+
+  make_iron_lbg:
+    cost: {money: 180, materials: {318: 1}}
+    product: {kind: craft, equipment: iron_lbg}
+
+  rapid_2:
+    name: 通常弹2 速射
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: iron_lbg
+      group: rapid
+      modifiers:
+        - stat: {feature: "bowgun:rapid", path: [rows, "0"]}
+          operations: [{op: Override, value: 2}]
+
+  rapid_remove:
+    name: 速射
+    product:
+      kind: augment
+      equipment: {feature: "bowgun:rapid"}
+      group: rapid
+      modifiers: []
+
+  burst:
+    name: 通常弹2 四连发
+    cost: {money: 110}
+    product:
+      kind: augment
+      equipment: rathalos_lbg
+      group: rapid
+      modifiers:
+        - stat: {feature: "bowgun:rapid", path: [rows, "0"]}
+          operations: [{op: Override, value: 3}]

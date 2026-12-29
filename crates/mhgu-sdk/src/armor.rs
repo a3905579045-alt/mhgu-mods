@@ -234,7 +234,10 @@ impl Default for ArmorSeriesRegistration {
 #[cfg(all(target_arch = "arm", target_endian = "little"))]
 mod runtime {
     use super::ArmorSeriesRegistration;
-    use crate::service;
+    use crate::{
+        memory::{Field, Object, singleton},
+        service,
+    };
     #[deprecated(note = "Use mhgu_sdk::equipment::when_ready")]
     pub fn when_ready(init: extern "C" fn()) {
         crate::equipment::when_ready(init);
@@ -249,6 +252,31 @@ mod runtime {
 
     const SERVICE: service::Endpoint<Service> =
         service::Endpoint::new(c"mhgu::ArmorRegistry", *b"ARM1");
+
+    /// Whether this armor part has a model for the local hunter. Does not
+    /// test weapon compatibility. Returns None before the live tables exist.
+    pub fn fits_hunter(kind: u16, row: u16) -> Option<bool> {
+        if !service::on_game_thread() {
+            return None;
+        }
+        unsafe {
+            let tables = singleton(0x1856b18)?;
+            let series = Object::at(tables.get(Field::at(60)))?;
+            if !(1..=5).contains(&kind) || u32::from(row) >= series.get::<u32>(Field::at(100)) {
+                return Some(false);
+            }
+            // 13C208 returns an eight-byte wrapper. D75FC expands the five
+            // part flags at +10 and the two model flags at +18 in its ASD row.
+            let parts = Object::at(tables.get(Field::at(28 + 4 * usize::from(kind))))?;
+            let data = Object::at(parts.get(Field::at(8 * usize::from(row) + 4)))?;
+            let sex = singleton(0x1885b58)?.get::<u8>(Field::at(124 + 1240));
+            Some(
+                sex <= 1
+                    && data.get::<u8>(Field::at(9 + usize::from(kind))) != 0
+                    && data.get::<u8>(Field::at(18 + usize::from(sex))) != 0,
+            )
+        }
+    }
 
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     pub enum Error {

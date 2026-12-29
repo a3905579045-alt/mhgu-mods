@@ -685,9 +685,9 @@ def verify_magnetic_steps(g, actor, set_action, tick, meter, sounds, confirm_wor
         g.cpu.hook_del(g.traps.pop(address))
         g.stub(address, callback)
 
-    distance_skill = 0
+    native_skill = 0
     g.cpu.hook_del(g.traps.pop(0x2864C4))
-    g.stub(0x2864C4, lambda _, candidate, *__: int(candidate == distance_skill))
+    g.stub(0x2864C4, lambda _, candidate, *__: int(candidate == native_skill))
     evades = []
     for address, label in ((0x2A645C, "blight"), (0x2DF834, "fire"), (0x2DF9D0, "scale")):
         if address in g.traps:
@@ -758,7 +758,8 @@ def verify_magnetic_steps(g, actor, set_action, tick, meter, sounds, confirm_wor
         tick(A)
         expect(23 if impact else 6, 1413 if impact else 1048)
         g.cpu.mem_write(actor + 5136, bytes(2))
-    for charge_ticks, successor in ((0, 36), (19, 36), (20, 35), (35, 36)):
+
+    def slam(charge_ticks, successor, modifier=0):
         reset()
         tick(SPECIAL, native_pad=True)
         tick(frame=99., ended=True)
@@ -769,12 +770,24 @@ def verify_magnetic_steps(g, actor, set_action, tick, meter, sounds, confirm_wor
         tick(held=A, frame=50.)
         for clock in range(charge_ticks):
             tick(held=A, frame=52. + clock)
-        if charge_ticks == 35:
+        if successor is None:
             expect(36, 1082)  # The overcharge must release even while held.
         else:
             # Releasing A is independent of a held aim or step modifier.
-            tick(held={0: 0, 19: R, 20: ZL}[charge_ticks], frame=90.)
+            expect(34, 1080)
+            tick(held=modifier, frame=90.)
             expect(successor, 1082)
+
+    slam(0, 36)
+    # The release update counts as one tick. The 14-tick hold window
+    # after charging stays constant, including with native Focus or Slow.
+    for native_skill, reduction, threshold in ((0, 0, 20), (0, 15, 17), (152, 15, 16), (153, 15, 24)):
+        with g.weapon_modifiers(actor, charge=reduction):
+            slam(threshold - 1, 36, R)
+            slam(threshold, 35, ZL)
+            slam(threshold + 13, 35)
+            slam(threshold + 15, None)
+    native_skill = 0
     reset()
     for impact, steps in (
         (False, ((107, 1493), (108, 1494), (106, 1464))),
@@ -868,15 +881,15 @@ def verify_magnetic_steps(g, actor, set_action, tick, meter, sounds, confirm_wor
             tick(frame=1.)
             assert meter()[0] == [16.] * segments + [0.] * (5 - segments)
             position = bytes(g.cpu.mem_read(actor + 64, 12))
-            for distance_skill in (0, 166):
+            for native_skill in (0, 166):
                 tick(frame=2., next_frame=4.)
-                delta = 240. / 34. if distance_skill else 0.
+                delta = 240. / 34. if native_skill else 0.
                 expected = {Y: (delta, 0.), A: (-delta, 0.), B: (0., -delta)}[button]
                 origin_x, _, origin_z = struct.unpack("<3f", position)
                 assert math.isclose(at(64) - origin_x, expected[0], abs_tol=0.001)
                 assert math.isclose(at(72) - origin_z, expected[1], abs_tol=0.001)
                 g.cpu.mem_write(actor + 64, position)
-            distance_skill = 0
+            native_skill = 0
             before = struct.unpack("<3f", position)
             apply_root_motion(g, actor, clip, 0, 10)
             dx, _, dz = (at(actor_offset) - value for actor_offset, value in zip((64, 68, 72), before))
@@ -4934,17 +4947,33 @@ def verify_magnetic_charge(g, actor, monster, hurt, collision, set_action, tick,
     skills = ()
     g.cpu.hook_del(g.traps.pop(0x2864C4))
     g.stub(0x2864C4, lambda _, skill, *__: int(skill in skills))
-    for skills, affinity, roll, critical, gain in (
-        ((152,), 100, 0, 2, 381),   # floor(43 * 1.25) * 6 * 120%
-        ((153,), -100, 0, 1, 153),  # floor(43 * 0.75) * 6 * 80%
-        ((150,), 100, 0, 2, 360),   # GU Critical Boost, multiplier 1.4
-        ((), 25, 99, 0, 258),       # No critical hit on this roll
+    for skills, adjustment, affinity, roll, critical, gain in (
+        ((152,), 20, 100, 0, 2, 381),   # floor(43 * 1.25) * 6 * 120%
+        ((153,), 20, -100, 0, 1, 153),  # floor(43 * 0.75) * 6 * 80%
+        ((150,), 0, 100, 0, 2, 360),    # GU Critical Boost, multiplier 1.4
+        ((), 0, 25, 99, 0, 258),        # No critical hit on this roll
     ):
         hit = draw(affinity)
         before = meter()[0][0]
-        damage(hit, affinity, roll, critical)
+        with g.weapon_modifiers(actor, gain=adjustment):
+            damage(hit, affinity, roll, critical)
         assert math.isclose(meter()[0][0] - before, gain * 16 / 2000, abs_tol=.001)
     g.cpu.mem_write(g.get(actor + 5060) + 802, bytes(2))
+
+    # Only actual contact scales. Carry 0.6 units across hits, then drop
+    # the fraction when passive recovery caps the meter.
+    with g.weapon_modifiers(actor, gain=20):
+        for gain in (309, 310, 309):
+            hit = draw(0)
+            before = sum(meter()[0])
+            damage(hit, 0, 0, 0)
+            assert math.isclose(sum(meter()[0]) - before, gain * 16 / 2000, abs_tol=.001)
+        elapsed(3000.)
+        assert charge_attack() == 0x8000 + 12
+        damage(draw(0), 0, 0, 0)
+        assert math.isclose(sum(meter()[0]), 8309 * 16 / 2000, abs_tol=.001)
+        elapsed(60.)
+        assert math.isclose(sum(meter()[0]), 8509 * 16 / 2000, abs_tol=.001)
 
     # Refill to maximum, then compare the opposite form against the Vita clock.
     elapsed(3000.)
@@ -5034,7 +5063,6 @@ def verify_attack_hitstop(g, actor, hit, monster, part):
     # Only the target's resolved hitzone and the end of the hunter tick are fixtures.
     settle = g.originals[0x16DB68]
     g.cpu.hook_del(g.traps.pop(settle))
-    hunter_tick = g.originals[0x29CEC4]
     factor = g.alloc(4)
     saved_hit = bytes(g.cpu.mem_read(hit, 184))
     saved_timers = bytes(g.cpu.mem_read(actor + 10156, 8))
@@ -5047,7 +5075,7 @@ def verify_attack_hitstop(g, actor, hit, monster, part):
         return struct.unpack("<2f", g.cpu.mem_read(actor + 10156, 8))
 
     def update():
-        g.run(g.hooks[0x29CEC4], actor)
+        g.hunter_clock(actor)
 
     def contact(ratio, ticks=2, resolver=0x178030):
         g.cpu.mem_write(hit + 108, bytes([0x90 | ticks]))
@@ -5128,11 +5156,14 @@ def verify_attack_hitstop(g, actor, hit, monster, part):
 
 
 def verify_magnetic_boost(g, actor, monster, collision, set_action, tick, meter):
-    equipment = g.get(actor + 5060)
-    g.put(actor + 5060, g.alloc(1376))
-    set_action(1, 0)
-    g.run(DISPATCH, actor)
-    g.put(actor + 5060, equipment)
+    def reset():
+        equipment = g.get(actor + 5060)
+        g.put(actor + 5060, g.alloc(1376))
+        set_action(1, 0)
+        g.run(DISPATCH, actor)
+        g.put(actor + 5060, equipment)
+
+    reset()
     tracks = lambda: meter(boost_tracks=True)
     slash, impact, active, cooling = 0xfff26752, 0xff71b6ef, 0xffffc76b, 0xff8d8d8d
     assert tracks() == [(0., slash), (0., impact)]
@@ -5205,6 +5236,14 @@ def verify_magnetic_boost(g, actor, monster, collision, set_action, tick, meter)
 
     hit(X, 43, contact=False)
     assert tracks() == [(0., slash), (0., impact)]
+    # Impact leaves .75. Seven slash hits give 249.9, which would
+    # incorrectly reach the 25% marker with a shared remainder.
+    with g.weapon_modifiers(actor, gain=5):
+        hit(X | A, 44)
+        for _ in range(7):
+            hit(X, 43)
+        assert tracks() == [(16. * 24 / 100, slash), (16. * 3 / 100, impact)]
+    reset()
     for _ in range(29):
         hit(X, 43)
     assert 15. < tracks()[0][0] < 16. and tracks()[1] == (0., impact)
@@ -5254,13 +5293,20 @@ def verify_magnetic_boost(g, actor, monster, collision, set_action, tick, meter)
     # floor(floor(43 * 1.25) * 1.10) * 6 = 348
     assert math.isclose(sum(meter()[0]) - before, 348 * 16 / 2000, abs_tol=.001)
 
-    for _ in range(29):
+    # Each impact gains floor(44 * .8) * 1.1 = 38.5. Truncating
+    # the bonus per hit would miss the cap on the 26th contact.
+    with g.weapon_modifiers(actor, gain=10):
+        for _ in range(25):
+            hit(X | A, 44)
+        assert tracks()[1] == (16. * 96 / 100, impact)
         hit(X | A, 44)
     assert 15. < tracks()[0][0] < 16. and tracks()[0][1] == active
     assert tracks()[1] == (16., impact)
     elapsed(2.)
-    boost(0x8000 + 164, 1452)
-    impact_end = time + 4800.
+    with g.weapon_modifiers(actor, duration=40):
+        boost(0x8000 + 164, 1452)
+    impact_end = time + 6720.
+    assert tracks()[1] == (16., active)
     start = len(effects)
     elapsed(33.)
     assert len(effects) == start
@@ -5273,6 +5319,8 @@ def verify_magnetic_boost(g, actor, monster, collision, set_action, tick, meter)
     boosted_impact = capture_action(g, actor), capture_position(g, actor)
     set_action(1, 0)
     idle_boost = capture_action(g, actor), capture_position(g, actor)
+    elapsed(impact_end - 3360. - time)
+    assert tracks()[1] == (8., active)
     elapsed(slash_end - time)
     assert tracks()[0] == (16., cooling) and tracks()[1][1] == active
     expired_slash = capture_position(g, actor)
@@ -5291,7 +5339,9 @@ def verify_magnetic_boost(g, actor, monster, collision, set_action, tick, meter)
     assert tracks()[0] == (0., slash) and tracks()[1][1] == cooling
     hit(X, 43)
     assert tracks()[0][0] > 0.
-    elapsed(impact_end + 6000. - time)
+    elapsed(impact_end + 5999. - time)
+    assert tracks()[1][1] == cooling
+    elapsed(1.)
     assert tracks()[1] == (0., impact)
     assert len(effects) == stopped_at
     for unit in list(live):

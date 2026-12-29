@@ -327,7 +327,7 @@ pub(super) fn register(w: ParsedNativeWeapon) -> Result<u16, i32> {
         view::install(base);
         crate::weapon::stats::install_native_queries(base);
         crate::weapon::model::projection::install(base);
-        forge::install_hook!(base, base_for_record);
+        install_base_query(base);
         forge::install_hook!(base, display_base);
         forge::install_hook!(base, level_for_record);
         unsafe {
@@ -400,9 +400,21 @@ fn native(record: u32) -> Option<(&'static Native, u16)> {
     Some((shown.definition.native?, shown.upgrade))
 }
 
+// The first private loadout or high-ID definition installs the same query.
+// Enabling a loadout alone must not activate the wide catalogue or its hooks.
+pub(super) fn install_base_query(base: u32) {
+    static QUERY: AtomicBool = AtomicBool::new(false);
+    if !QUERY.swap(true, Ordering::AcqRel) {
+        forge::install_hook!(base, base_for_record);
+    }
+}
+
 #[forge::hook(offset = 0x13f03c)]
 unsafe fn base_for_record(manager: u32, record: u32) -> u32 {
-    if let Some((n, rank)) = native(record) {
+    if let Some(row) = crate::equipment::private_weapon::base_for_record(record) {
+        return row;
+    }
+    if enabled() && let Some((n, rank)) = native(record) {
         return n.bases.at(rank);
     }
     original!(manager, record)

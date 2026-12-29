@@ -10,7 +10,7 @@
       "model": "er\\tarnished\\model",
       "offhand_model": "er\\tarnished\\offhand",
       "traits": [
-        { "template": "tarnished:moveset", "params": { "set": "starscourge", "category": "colossal_sword" } }
+        { "template": "tarnished:moveset", "params": { "set": "starscourge" } }
       ],
       "price": 100,
       "shop": true,
@@ -33,7 +33,7 @@
       "details": "以崩塌遗迹石块打磨而成的双手特大剑。蓄力重攻击与战技「崩坏波」能引发沿地面推进的重力爆破。",
       "model": "er\\tarnished_ruins\\model",
       "traits": [
-        { "template": "tarnished:moveset", "params": { "set": "ruins", "category": "colossal_sword" } }
+        { "template": "tarnished:moveset", "params": { "set": "ruins" } }
       ],
       "price": 100,
       "shop": true,
@@ -57,7 +57,7 @@
       "model": "er\\tarnished_rivers\\model",
       "offhand_model": "er\\tarnished_rivers\\scabbard",
       "traits": [
-        { "template": "tarnished:moveset", "params": { "set": "rivers", "category": "katana" } }
+        { "template": "tarnished:moveset", "params": { "set": "rivers" } }
       ],
       "price": 100,
       "shop": true,

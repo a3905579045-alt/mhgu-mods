@@ -715,6 +715,30 @@ def verify_ignition_hud():
         tick()
         assert g.get(a + 10100) == 140
         draw(False, progress=0.)
+    # Sample the skill at ignition. Neither the art nor the cooldown is prolonged.
+    for owner, burn in ((peer, 7200), (a, 10080)):
+        g.put(a + 10100, 240)
+        g.put(a + 28, real(2))
+        with g.weapon_modifiers(owner, duration=40, charge=15):
+            ignite()
+            set_action(1, 0)
+            g.put(a + 28, real(burn // 2))
+            tick()
+            draw(True, progress=.5)
+            breathe(a, 0, 204)
+            check_timer(0, 1800, 1800)
+            set_action(1, 0)
+            g.run(g.get(controls + 24), a)
+            assert g.run(g.get(controls + 28), a, 0, 0)
+        g.put(a + 28, real(1800 + burn // 2))
+        tick()
+        lock(0)
+        draw(True, progress=.5)
+        g.put(a + 28, real(burn // 2 + 1200))
+        tick()
+        draw(False, progress=.5)
+        assert g.get(a + 10100) == 140
+    print("GL: ignition refresh, suspended HUD, native art duration and cooldown passed")
     breathe(a, 0, 204)
     g.exit_controller(tick_style, a)
     lock(0)
@@ -1309,6 +1333,76 @@ def verify_sprint_and_strong_guard():
     print("Gunlance: sprint/brake, strong-guard turn, stride and recovery at 30/60 Hz, and SDK-only guard passed")
 
 
+def verify_modifiers(g, a, peer, start, tick, state, ammo, shell_hits):
+    def shot():
+        hit, = shell_hits
+        shell_hits.clear()
+        return tuple(g.half(hit + field) for field in (56, 80, 156))
+
+    for owner, ready, buff in ((peer, 100, 460), (a, 85, 644)):
+        # Normal Lv3, zero base attack. Each direction also exercises one
+        # artillery tier. Only the physical channel and new cooldown change.
+        for opening, release, pct, cut in ((3, 59, 10, 15), (37, 60, 20, 30), (38, 61, 30, 50)):
+            with g.weapon_modifiers(owner, charge=15, gain=20, shelling=pct, cooldown=cut):
+                scale = 100 + (pct if owner == a else 0)
+                start(5)
+                start(1)
+                assert shot() == (30 * scale // 100, 10, 20)
+                start(opening)
+                tick(48, end=True)
+                g.put(a + 28, real(ready - 1))
+                tick(2)
+                assert state() == opening
+                g.put(a + 28, real(1))
+                tick(4)
+                assert state() == release and not shell_hits
+                tick(2)
+                assert shot() == (62 * scale // 100, 18, 50)
+                cooldown = 2400 - (24 * cut if owner == a else 0)
+                assert memory_float(g, a + 13096) == cooldown
+                tick(2)
+                assert not shell_hits and memory_float(g, a + 13096) == cooldown
+                g.put(a + 13096, 0)
+        with g.weapon_modifiers(owner, charge=15, duration=40, shelling=30, cooldown=50):
+            # The follow-up input window isn't Wyvern Fire's charge clock.
+            start(5)
+            start(47)
+            tick(48, end=True)
+            g.put(a + 28, real(59))
+            tick(2)
+            assert state() == 47 and ammo() == 4
+            g.put(a + 28, real(1))
+            tick(4)
+            assert state() == 48
+            tick(2)
+            # One chamber multiplies the truncated physical value by 3.15.
+            assert shot() == (252 if owner == a else 195, 56, 50)
+            assert memory_float(g, a + 13096) == (1560 if owner == a else 3120)
+            g.put(a + 13096, 0)
+
+            fire = []
+            for elapsed in (buff - 1, buff):
+                start(39)
+                tick(30, end=True)
+                g.put(a + 28, real(elapsed))
+                start(1)
+                assert len(shell_hits) == 1 and ammo() == 4
+                fire.append(g.half(shell_hits.pop() + 80))
+                g.put(a + 28, real(1))
+            assert fire[0] == int(fire[1] * 1.5) > fire[1], fire
+            start(34)
+            tick(49)
+            assert not shell_hits
+            tick(50)
+            tick(50)
+            assert len(shell_hits) == 2 and ammo() == 3
+            assert [g.half(hit + 56) for hit in shell_hits] == ([23, 35] if owner == a else [18, 27])
+            shell_hits.clear()
+            g.run(0x2AD4F4, a, -3 & 0xFFFFFFFF)
+    g.put(a + 28, real(2))
+    print("GL: charge, quick reload, three artillery tiers, physical-only scaling and cooldown passed")
+
+
 def verify_actions():
     g, a, equipment, peer, _ = scene()
     allow_transition = True
@@ -1469,7 +1563,12 @@ def verify_actions():
     g.stub(0x13EFDC4, lambda p, n, *_: g.cpu.mem_write(p, bytes(n)))
     g.stub(0x887648, lambda *_: 0)
     g.stub(0x887660, lambda *_: 0)
-    g.stub(0x168960, lambda hit, *_: shell_hits.append(hit) or 0)
+    def capture_shell(hit, _, owner, row):
+        # Mirror the physical halfword copied by GU's HDP constructor.
+        g.cpu.mem_write(hit + 56, bytes(g.cpu.mem_read(row + 4, 2)))
+        shell_hits.append(hit)
+
+    g.stub(0x168960, capture_shell)
     matrix = g.alloc(64)
     floats(g, matrix, (1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1))
     g.put(a + 1172, matrix)
@@ -1881,6 +1980,7 @@ def verify_actions():
     tick(40)
     assert ammo() == 0 and shots() == 5
     clear_shots()
+    verify_modifiers(g, a, peer, start, tick, state, ammo, shell_hits)
     start(3)
     tick(40, end=True)
     for _ in range(49):
@@ -2965,7 +3065,11 @@ def verify_aa_flare():
         g.cpu.mem_write(actor + 1206, bytes([4 if end else 0]))
         g.run(g.hooks[WEAPON_DISPATCH], actor)
 
-    for tier, skill, cooldown in ((0, 0, 2400), (1, 176, 1920), (2, 175, 1200)):
+    for tier, skill, cut, cooldown in (
+        (0, 0, 0, 2400), (1, 176, 0, 1920), (2, 175, 0, 1200),
+        (0, 0, 15, 2040), (1, 0, 30, 1680), (2, 0, 50, 1200),
+        (2, 287, 50, 1200),  # The Classic tier already reduced the timer.
+    ):
         motions.clear()
         flashes.clear()
         projectiles.clear()
@@ -2988,7 +3092,8 @@ def verify_aa_flare():
         tick(0, 0)
         tick(58, 60)
         assert g.half(actor + 9482) == 135 + tier, (tier, g.half(actor + 9482), motions)
-        tick(0, 0)
+        with g.weapon_modifiers(actor, cooldown=cut):
+            tick(0, 0)
         assert motions[-1] == 7152 and g.cpu.mem_read(actor + 13100, 1) == b"\x01"
         assert 30 <= g.get(actor + 13104) <= 32 and memory_float(g, actor + 13096) == cooldown
         g.run(0x11A9A54, actor)

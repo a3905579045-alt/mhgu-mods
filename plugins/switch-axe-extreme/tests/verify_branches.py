@@ -2,9 +2,17 @@
 
 import math
 import struct
+import subprocess
 from unicorn.arm_const import UC_ARM_REG_S0, UC_ARM_REG_S1, UC_ARM_REG_SP
 
 from verify_assets import Machine, MEM
+
+
+def hud_address(root):
+    elf = root / "target/armv7a-none-eabi/release/libswitch_axe_extreme.so"
+    symbols = subprocess.check_output(["nm", str(elf)], text=True).splitlines()
+    hud, = (line for line in symbols if line.split()[-1].split(".")[0].endswith("6battle3HUD"))
+    return 0x9200000 + int(hud.split()[0], 16)
 
 
 class Frontier:
@@ -214,7 +222,8 @@ def replay(g, repo, actor, remote, tick, inputs, set_action):
         timer, = struct.unpack("<f", g.cpu.mem_read(actor + 11072, 4))
         assert timer == {58: 14., 167: 60.}.get(state, 18.), state
     num(actor + 5088, 900)
-    for skill, lower, upper in ((0, 60, 270), (152, 48, 216), (153, 72, 324)):
+
+    def check_charge(lower, upper, *, rate=None):
         fz_skill = {0: None, 152: 0x12e, 153: 0x130}[skill]
         reference.m.trap(0x8114690c, lambda _, id, *__: int(id == fz_skill))
         reference.m.call(0x8181848c, reference.actor)
@@ -223,7 +232,12 @@ def replay(g, repo, actor, remote, tick, inputs, set_action):
             clear_input()
             num(actor + 5296, 1)
             enter(state)
-            assert g.cpu.mem_read(actor + 5296, 4) == expected_rate
+            actual = g.cpu.mem_read(actor + 5296, 4)
+            if rate is None:
+                assert actual == expected_rate
+            else:
+                value, = struct.unpack("<f", actual)
+                assert math.isclose(value, rate, rel_tol=1e-6), (state, value, rate)
         num(actor + 5296, 1)
         for sword in (False, True):
             for elapsed, level in (
@@ -255,6 +269,7 @@ def replay(g, repo, actor, remote, tick, inputs, set_action):
                         g.put(inputs + 16, 1 << 2)
                     num(actor + 28, elapsed)
                     frame(70)
+                    assert g.get(actor + 5296) == 0x3F800000  # R does not speed up the attack.
                     expected, _ = reference.release(branch, sword=sword, level=level)
                     assert current() == expected, (
                         branch,
@@ -264,6 +279,15 @@ def replay(g, repo, actor, remote, tick, inputs, set_action):
                         current(),
                         expected,
                     )
+
+    native_windows = ((152, 48, 216), (153, 72, 324))
+    for skill, lower, upper in ((0, 60, 270), *native_windows):
+        check_charge(lower, upper)
+    with g.weapon_modifiers(actor, charge=15, gain=20, duration=40):
+        for skill, lower, upper in native_windows:
+            check_charge(lower, upper)
+        skill = 0
+        check_charge(51, 229.5, rate=1 / .85)
 
     # Record the row submitted by the NRO, and feed actual GU contact callbacks
     # separately from animation time. Only authored blade rows 24/25 count.
@@ -298,6 +322,48 @@ def replay(g, repo, actor, remote, tick, inputs, set_action):
 
     def hit():
         g.run(g.hooks[0x178030], 0, actor + 12320, target, part, 0, actor, factor, 0)
+
+    hud = hud_address(repo / "plugins/switch-axe-extreme")
+
+    def axe_hits(count):
+        enter(0)
+        frame(56)
+        for _ in range(count):
+            hit()
+        frame(57)
+        return g.half(hud)
+
+    # EPR1 supplies the controller only. Native slash must still see six per
+    # contact. Classic skills round per hit even when five arrive in one tick.
+    with g.weapon_modifiers(actor, gain=20, duration=40):
+        for skill, slash, light, absorb in ((152, 35, 185, 90), (153, 20, 170, 60), (0, 30, 186, 90)):
+            g.exit_controller(tick, 0)
+            g.put(actor + 13100, 0)
+            assert axe_hits(5) == light
+            enter(90)
+            frame(8)
+            assert g.half(hud) == light + absorb
+            assert g.get(actor + 13100) == slash
+    with g.weapon_modifiers(actor, gain=10):
+        for success in (90, 92):
+            g.exit_controller(tick, 0)
+            assert axe_hits(1) == 156  # 6.6
+            g.exit_controller(tick, 0)
+            assert axe_hits(1) == 156  # a fresh hunter cannot spend the old .6
+            for expected in (239, 300):  # 6.6 + 82.5, then cap and discard overflow
+                enter(success)
+                frame(8)
+                frame(8)
+                assert g.half(hud) == expected
+            enter(94)
+            enter(110)
+            enter(152)
+            frame(8)
+            drained = g.half(hud)
+            enter(31)  # Return to axe before the next credited contact.
+            recovered = axe_hits(1)
+            assert (drained, recovered) == (293, 299), (success, drained, recovered)
+    print("GU switch axe: charge clocks, native skill priority, separate gauges and light carry passed.")
 
     from weapon_feedback import Feedback
     feedback = Feedback(g, actor)
@@ -418,6 +484,13 @@ def replay(g, repo, actor, remote, tick, inputs, set_action):
         return 1
 
     stub(0x53A06C, play)
+    for owner, expected in ((actor, 1.), (remote, 1 / .85)):
+        with g.weapon_modifiers(owner, charge=15, gain=20):
+            for state in (123, 124, 128, 129):
+                receive(remote, state)
+                rate, = struct.unpack("<f", g.cpu.mem_read(remote + 5296, 4))
+                assert math.isclose(rate, expected, rel_tol=1e-6), (owner, state, rate)
+    num(remote + 5296, 1)
     for action, clip in ((179, 1055), (178, 1479)):
         receive(remote, action)
         start, = struct.unpack("<f", g.cpu.mem_read(remote + 1280, 4))

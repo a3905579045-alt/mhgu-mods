@@ -1,0 +1,191 @@
+//! NTC v1: fixed little-endian directory followed by typed CBOR metadata and definitions.
+//! Maps are ordered and enum variants have explicit names. No Rust memory layout is persisted.
+use crate::{
+    Result,
+    content::{Catalog, Table},
+};
+use alloc::{
+    format,
+    string::{String, ToString},
+    vec::Vec,
+};
+use core::hash::Hasher;
+use serde::{Deserialize, Serialize};
+use twox_hash::XxHash64;
+
+#[cfg(feature = "compiler")]
+mod compiler;
+#[cfg(feature = "compiler")]
+pub use compiler::read_source;
+
+fn hash(data: &[u8]) -> u64 {
+    let mut h = XxHash64::with_seed(0);
+    h.write(data);
+    h.finish()
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Manifest {
+    pub namespace: String,
+    pub version: u32,
+    #[serde(default)]
+    pub requires: Table<u32>,
+}
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Pack {
+    pub manifest: Manifest,
+    pub definitions: Catalog,
+}
+const HEADER: usize = 24;
+const MAGIC: &[u8; 4] = b"NTC\x01";
+pub const LIMIT: usize = 4 * 1024 * 1024;
+
+impl Pack {
+    fn check(&mut self) -> Result<()> {
+        if self.manifest.version == 0 || self.manifest.namespace.is_empty() {
+            return Err("invalid pack identity".into());
+        }
+        crate::weapon::bind_templates(&mut self.definitions)?;
+        for (name, def) in &self.definitions.equipment {
+            for (id, feature) in &def.features {
+                let version = self
+                    .definitions
+                    .templates
+                    .get(id)
+                    .map(|t| t.version)
+                    .or_else(|| self.manifest.requires.get(id).copied());
+                if version != Some(feature.version) {
+                    return Err(format!(
+                        "{name}: unbound template {id} v{}",
+                        feature.version
+                    ));
+                }
+            }
+        }
+        self.definitions.validate_definitions(false)
+    }
+    pub fn encode(&self) -> Result<Vec<u8>> {
+        let meta = serde_cbor::to_vec(&self.manifest).map_err(|e| e.to_string())?;
+        // Keep the serialized contract limited to the authored fields and feature
+        // versions. The game supplies its native schemas just as the compiler did.
+        let mut portable = self.definitions.clone();
+        portable
+            .templates
+            .retain(|name, _| !crate::weapon::builtin(name));
+        let data = serde_cbor::to_vec(&portable).map_err(|e| e.to_string())?;
+        let offset = (HEADER + meta.len()).next_multiple_of(4);
+        if offset + data.len() > LIMIT {
+            return Err("pack too large".into());
+        }
+        let mut out = Vec::with_capacity(offset + data.len());
+        out.extend_from_slice(MAGIC);
+        for n in [meta.len(), offset, data.len()] {
+            out.extend_from_slice(&(n as u32).to_le_bytes());
+        }
+        out.resize(HEADER, 0);
+        out.extend_from_slice(&meta);
+        out.resize(offset, 0);
+        out.extend_from_slice(&data);
+        let checksum = hash(&out[HEADER..]);
+        out[16..24].copy_from_slice(&checksum.to_le_bytes());
+        Ok(out)
+    }
+    pub fn read(bytes: &[u8]) -> Result<Self> {
+        if !(HEADER..=LIMIT).contains(&bytes.len()) || &bytes[..4] != MAGIC {
+            return Err("unknown NTC version or size".into());
+        }
+        let word = |i: usize| u32::from_le_bytes(bytes[i..i + 4].try_into().unwrap()) as usize;
+        let (meta, offset, size) = (word(4), word(8), word(12));
+        if meta > bytes.len() - HEADER
+            || offset != (HEADER + meta).next_multiple_of(4)
+            || offset.checked_add(size) != Some(bytes.len())
+            || hash(&bytes[HEADER..]).to_le_bytes() != bytes[16..24]
+        {
+            return Err("invalid NTC directory or checksum".into());
+        }
+        let mut pack = Self {
+            manifest: serde_cbor::from_slice(&bytes[HEADER..HEADER + meta])
+                .map_err(|e| e.to_string())?,
+            definitions: serde_cbor::from_slice(&bytes[offset..]).map_err(|e| e.to_string())?,
+        };
+        pack.check()?;
+        Ok(pack)
+    }
+}
+
+#[derive(Default)]
+pub struct Registry {
+    packs: Table<Pack>,
+}
+
+impl Registry {
+    pub fn register(&mut self, pack: Pack) -> Result<bool> {
+        let id = pack.manifest.namespace.clone();
+        if let Some(old) = self.packs.get(&id) {
+            return if *old == pack {
+                Ok(false)
+            } else {
+                Err(format!("conflicting pack {id}"))
+            };
+        }
+        // Reject the incoming pack here. A later collision must not prevent
+        // unrelated, already registered equipment from loading on every slot.
+        for previous in self.packs.values() {
+            if pack.definitions.starter.is_some() && previous.definitions.starter.is_some() {
+                return Err(format!("{id}: conflicting starter"));
+            }
+            macro_rules! check {
+                ($($field:ident),+) => {$(
+                    for (key, value) in &pack.definitions.$field {
+                        if previous.definitions.$field.get(key).is_some_and(|old| old != value) {
+                            return Err(format!("{id}: conflicting {} {key:?}", stringify!($field)));
+                        }
+                    }
+                )+}
+            }
+            check!(
+                groups,
+                equipment,
+                skills,
+                series,
+                decorations,
+                recipes,
+                templates,
+                migrations
+            );
+        }
+        self.packs.insert(id, pack);
+        Ok(true)
+    }
+
+    /// Consume the packs so binding never keeps a second copy of the equipment tree.
+    /// A missing template is diagnosed when its equipment panel is requested.
+    pub fn bind(self) -> Result<Catalog> {
+        let mut catalog = Catalog::default();
+        for pack in self.packs.into_values() {
+            let mut input = pack.definitions;
+            if input.starter.is_some() {
+                catalog.starter = input.starter;
+            }
+            macro_rules! merge {
+                ($($table:ident),+) => {$(
+                    catalog.$table.append(&mut input.$table);
+                )+}
+            }
+            merge!(
+                groups,
+                equipment,
+                skills,
+                series,
+                decorations,
+                recipes,
+                templates,
+                migrations
+            );
+        }
+        catalog.validate()?;
+        Ok(catalog)
+    }
+}

@@ -234,6 +234,9 @@ pub(super) unsafe fn active_equipment(equipment: u32) -> Option<&'static Entry> 
     if equipment == 0 {
         return None;
     }
+    if let Some(extra) = crate::weapon::projection::bound_style(equipment) {
+        return extra;
+    }
     active(unsafe { profile::equipment_weapon(equipment) })
 }
 
@@ -248,6 +251,16 @@ pub(crate) fn active(weapon: u32) -> Option<&'static Entry> {
 extern "C" fn selected(weapon: u32) -> u32 {
     if controller::player_mode_active() {
         return 0;
+    }
+    if let Some(equipment) = crate::weapon::projection::local_binding()
+        && let Some(extra) = crate::weapon::projection::bound_style(equipment)
+    {
+        return extra
+            .or_else(|| {
+                unsafe { crate::weapon::records::display(equipment) }.and_then(|w| w.definition.entry)
+            })
+            .filter(|entry| entry.style.weapon == weapon)
+            .map_or(0, |entry| entry.style.id);
     }
     inventory::selected()
         .filter(|(_, entry)| entry.style.weapon == weapon)
@@ -395,6 +408,7 @@ unsafe fn init_hunter(actor: u32) -> u32 {
     let result = original!(actor);
     if actor != 0 && unsafe { local_hunter() == actor && hunter::is_quest(actor) } {
         attack::begin_hunt();
+        unsafe { crate::weapon::projection::modifiers::init_sharpness(actor) };
         // A restored loadout can enter a quest without opening the equipment
         // box first. Apply the same expanded-weapon art compatibility there.
         validate_arts(actor, unsafe { inventory::actor_equipment(actor) });
@@ -402,9 +416,10 @@ unsafe fn init_hunter(actor: u32) -> u32 {
     if let Some(entry) = unsafe { controlled_entry(actor) } {
         let callback = entry.prepare.load(Ordering::Acquire);
         if !callback.is_null() {
+            let equipment = unsafe { inventory::actor_equipment(actor) };
             if entry.kind.is_some()
                 && let Some(display) =
-                    unsafe { crate::weapon::records::display(inventory::actor_equipment(actor)) }
+                    unsafe { crate::weapon::records::display(equipment) }
                 && let Some(model) = display.definition.model
             {
                 // Expanded equipment can carry its private motions alongside

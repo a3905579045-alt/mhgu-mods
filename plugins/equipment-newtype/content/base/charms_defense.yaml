@@ -1,0 +1,807 @@
+groups:
+  charm_defense_boost: {name: 防御护石, order: 490}
+  charm_diversion: {name: 佯动护石, order: 500}
+  charm_health_boost: {name: 体力护石, order: 510}
+  charm_recovery_speed: {name: 早复护石, order: 520}
+  charm_recovery_up: {name: 治愈护石, order: 530}
+  charm_divine_blessing: {name: 加护护石, order: 540}
+  charm_guard: {name: 铁壁护石, order: 550}
+  charm_guard_up: {name: 强壁护石, order: 560}
+  charm_flinch_free: {name: 耐冲护石, order: 570}
+  charm_earplugs: {name: 防音护石, order: 580}
+  charm_windproof: {name: 防风护石, order: 590}
+  charm_tremor_resistance: {name: 耐震护石, order: 600}
+  charm_fire_resistance: {name: 耐火护石, order: 610}
+  charm_heat_guard: {name: 耐暑护石, order: 620}
+  charm_water_resistance: {name: 耐水护石, order: 630}
+  charm_muck_resistance: {name: 耐泥护石, order: 640}
+  charm_thunder_resistance: {name: 耐雷护石, order: 650}
+  charm_ice_resistance: {name: 耐冰护石, order: 660}
+  charm_coldproof: {name: 耐寒护石, order: 670}
+  charm_dragon_resistance: {name: 耐龙护石, order: 680}
+  charm_blight_resistance: {name: 耐属护石, order: 690}
+  charm_poison_resistance: {name: 耐毒护石, order: 700}
+  charm_paralysis_resistance: {name: 耐麻护石, order: 710}
+  charm_sleep_resistance: {name: 耐眠护石, order: 720}
+  charm_stun_resistance: {name: 耐绝护石, order: 730}
+  charm_blast_resistance: {name: 耐爆护石, order: 740}
+  charm_bleeding_resistance: {name: 耐裂护石, order: 750}
+  charm_defense_lock: {name: 耐防护石, order: 760}
+
+equipment:
+  charm_defense_boost_1:
+    group: charm_defense_boost
+    slot: charm
+    name: 防御护石Ⅰ
+    rarity: 1
+    stats: {skills: {defense_boost: 1}}
+
+  charm_defense_boost_2:
+    group: charm_defense_boost
+    slot: charm
+    name: 防御护石Ⅱ
+    rarity: 2
+    stats: {skills: {defense_boost: 2}}
+
+  charm_defense_boost_3:
+    group: charm_defense_boost
+    slot: charm
+    name: 防御护石Ⅲ
+    rarity: 5
+    stats: {skills: {defense_boost: 3}}
+
+  charm_defense_boost_4:
+    group: charm_defense_boost
+    slot: charm
+    name: 防御护石Ⅳ
+    rarity: 9
+    stats: {skills: {defense_boost: 4}}
+
+  charm_diversion:
+    group: charm_diversion
+    slot: charm
+    name: 佯动护石
+    rarity: 3
+    stats: {skills: {defense_boost: 2, diversion: 1}}
+
+  charm_health_boost_1:
+    group: charm_health_boost
+    slot: charm
+    name: 体力护石Ⅰ
+    rarity: 1
+    stats: {skills: {health_boost: 1}}
+
+  charm_health_boost_2:
+    group: charm_health_boost
+    slot: charm
+    name: 体力护石Ⅱ
+    rarity: 4
+    stats: {skills: {health_boost: 2}}
+
+  charm_health_boost_3:
+    group: charm_health_boost
+    slot: charm
+    name: 体力护石Ⅲ
+    rarity: 8
+    stats: {skills: {health_boost: 3}}
+
+  charm_recovery_speed_1:
+    group: charm_recovery_speed
+    slot: charm
+    name: 早复护石Ⅰ
+    rarity: 1
+    stats: {skills: {recovery_speed: 1}}
+
+  charm_recovery_speed_2:
+    group: charm_recovery_speed
+    slot: charm
+    name: 早复护石Ⅱ
+    rarity: 2
+    stats: {skills: {recovery_speed: 2}}
+
+  charm_recovery_speed_3:
+    group: charm_recovery_speed
+    slot: charm
+    name: 早复护石Ⅲ
+    rarity: 5
+    stats: {skills: {recovery_speed: 3}}
+
+  charm_recovery_up_1:
+    group: charm_recovery_up
+    slot: charm
+    name: 治愈护石Ⅰ
+    rarity: 1
+    stats: {skills: {recovery_up: 1}}
+
+  charm_recovery_up_2:
+    group: charm_recovery_up
+    slot: charm
+    name: 治愈护石Ⅱ
+    rarity: 2
+    stats: {skills: {recovery_up: 2}}
+
+  charm_recovery_up_3:
+    group: charm_recovery_up
+    slot: charm
+    name: 治愈护石Ⅲ
+    rarity: 6
+    stats: {skills: {recovery_up: 3}}
+
+  charm_divine_blessing_1:
+    group: charm_divine_blessing
+    slot: charm
+    name: 加护护石Ⅰ
+    rarity: 2
+    stats: {skills: {divine_blessing: 1}}
+
+  charm_divine_blessing_2:
+    group: charm_divine_blessing
+    slot: charm
+    name: 加护护石Ⅱ
+    rarity: 6
+    stats: {skills: {divine_blessing: 2}}
+
+  charm_divine_blessing_3:
+    group: charm_divine_blessing
+    slot: charm
+    name: 加护护石Ⅲ
+    rarity: 9
+    stats: {skills: {divine_blessing: 3}}
+
+  charm_guard_1:
+    group: charm_guard
+    slot: charm
+    name: 铁壁护石Ⅰ
+    rarity: 1
+    stats: {skills: {guard: 1}}
+
+  charm_guard_2:
+    group: charm_guard
+    slot: charm
+    name: 铁壁护石Ⅱ
+    rarity: 4
+    stats: {skills: {guard: 2}}
+
+  charm_guard_3:
+    group: charm_guard
+    slot: charm
+    name: 铁壁护石Ⅲ
+    rarity: 8
+    stats: {skills: {guard: 3}}
+
+  charm_guard_4:
+    group: charm_guard
+    slot: charm
+    name: 铁壁护石Ⅳ
+    rarity: 10
+    stats: {skills: {guard: 4}}
+
+  charm_guard_up:
+    group: charm_guard_up
+    slot: charm
+    name: 强壁护石
+    rarity: 6
+    stats: {skills: {guard: 2, guard_up: 1}}
+
+  charm_flinch_free_1:
+    group: charm_flinch_free
+    slot: charm
+    name: 耐冲护石Ⅰ
+    rarity: 2
+    stats: {skills: {flinch_free: 1}}
+
+  charm_flinch_free_2:
+    group: charm_flinch_free
+    slot: charm
+    name: 耐冲护石Ⅱ
+    rarity: 4
+    stats: {skills: {flinch_free: 2}}
+
+  charm_flinch_free_3:
+    group: charm_flinch_free
+    slot: charm
+    name: 耐冲护石Ⅲ
+    rarity: 9
+    stats: {skills: {flinch_free: 3}}
+
+  charm_earplugs_1:
+    group: charm_earplugs
+    slot: charm
+    name: 防音护石Ⅰ
+    rarity: 1
+    stats: {skills: {earplugs: 1}}
+
+  charm_earplugs_2:
+    group: charm_earplugs
+    slot: charm
+    name: 防音护石Ⅱ
+    rarity: 2
+    stats: {skills: {earplugs: 2}}
+
+  charm_earplugs_3:
+    group: charm_earplugs
+    slot: charm
+    name: 防音护石Ⅲ
+    rarity: 6
+    stats: {skills: {earplugs: 3}}
+
+  charm_windproof_1:
+    group: charm_windproof
+    slot: charm
+    name: 防风护石Ⅰ
+    rarity: 2
+    stats: {skills: {windproof: 1}}
+
+  charm_windproof_2:
+    group: charm_windproof
+    slot: charm
+    name: 防风护石Ⅱ
+    rarity: 3
+    stats: {skills: {windproof: 2}}
+
+  charm_windproof_3:
+    group: charm_windproof
+    slot: charm
+    name: 防风护石Ⅲ
+    rarity: 7
+    stats: {skills: {windproof: 3}}
+
+  charm_tremor_resistance_1:
+    group: charm_tremor_resistance
+    slot: charm
+    name: 耐震护石Ⅰ
+    rarity: 2
+    stats: {skills: {tremor_resistance: 1}}
+
+  charm_tremor_resistance_2:
+    group: charm_tremor_resistance
+    slot: charm
+    name: 耐震护石Ⅱ
+    rarity: 6
+    stats: {skills: {tremor_resistance: 2}}
+
+  charm_tremor_resistance_3:
+    group: charm_tremor_resistance
+    slot: charm
+    name: 耐震护石Ⅲ
+    rarity: 9
+    stats: {skills: {tremor_resistance: 3}}
+
+  charm_fire_resistance_1:
+    group: charm_fire_resistance
+    slot: charm
+    name: 耐火护石Ⅰ
+    rarity: 1
+    stats: {skills: {fire_resistance: 1}}
+
+  charm_fire_resistance_2:
+    group: charm_fire_resistance
+    slot: charm
+    name: 耐火护石Ⅱ
+    rarity: 2
+    stats: {skills: {fire_resistance: 2}}
+
+  charm_fire_resistance_3:
+    group: charm_fire_resistance
+    slot: charm
+    name: 耐火护石Ⅲ
+    rarity: 5
+    stats: {skills: {fire_resistance: 3}}
+
+  charm_heat_guard:
+    group: charm_heat_guard
+    slot: charm
+    name: 耐暑护石
+    rarity: 3
+    stats: {skills: {fire_resistance: 2, heat_guard: 1}}
+
+  charm_water_resistance_1:
+    group: charm_water_resistance
+    slot: charm
+    name: 耐水护石Ⅰ
+    rarity: 1
+    stats: {skills: {water_resistance: 1}}
+
+  charm_water_resistance_2:
+    group: charm_water_resistance
+    slot: charm
+    name: 耐水护石Ⅱ
+    rarity: 2
+    stats: {skills: {water_resistance: 2}}
+
+  charm_water_resistance_3:
+    group: charm_water_resistance
+    slot: charm
+    name: 耐水护石Ⅲ
+    rarity: 4
+    stats: {skills: {water_resistance: 3}}
+
+  charm_muck_resistance:
+    group: charm_muck_resistance
+    slot: charm
+    name: 耐泥护石
+    rarity: 4
+    stats: {skills: {water_resistance: 2, muck_resistance: 1}}
+
+  charm_thunder_resistance_1:
+    group: charm_thunder_resistance
+    slot: charm
+    name: 耐雷护石Ⅰ
+    rarity: 1
+    stats: {skills: {thunder_resistance: 1}}
+
+  charm_thunder_resistance_2:
+    group: charm_thunder_resistance
+    slot: charm
+    name: 耐雷护石Ⅱ
+    rarity: 2
+    stats: {skills: {thunder_resistance: 2}}
+
+  charm_thunder_resistance_3:
+    group: charm_thunder_resistance
+    slot: charm
+    name: 耐雷护石Ⅲ
+    rarity: 6
+    stats: {skills: {thunder_resistance: 3}}
+
+  charm_ice_resistance_1:
+    group: charm_ice_resistance
+    slot: charm
+    name: 耐冰护石Ⅰ
+    rarity: 1
+    stats: {skills: {ice_resistance: 1}}
+
+  charm_ice_resistance_2:
+    group: charm_ice_resistance
+    slot: charm
+    name: 耐冰护石Ⅱ
+    rarity: 2
+    stats: {skills: {ice_resistance: 2}}
+
+  charm_ice_resistance_3:
+    group: charm_ice_resistance
+    slot: charm
+    name: 耐冰护石Ⅲ
+    rarity: 5
+    stats: {skills: {ice_resistance: 3}}
+
+  charm_coldproof:
+    group: charm_coldproof
+    slot: charm
+    name: 耐寒护石
+    rarity: 3
+    stats: {skills: {ice_resistance: 2, coldproof: 1}}
+
+  charm_dragon_resistance_1:
+    group: charm_dragon_resistance
+    slot: charm
+    name: 耐龙护石Ⅰ
+    rarity: 2
+    stats: {skills: {dragon_resistance: 1}}
+
+  charm_dragon_resistance_2:
+    group: charm_dragon_resistance
+    slot: charm
+    name: 耐龙护石Ⅱ
+    rarity: 3
+    stats: {skills: {dragon_resistance: 2}}
+
+  charm_dragon_resistance_3:
+    group: charm_dragon_resistance
+    slot: charm
+    name: 耐龙护石Ⅲ
+    rarity: 7
+    stats: {skills: {dragon_resistance: 3}}
+
+  charm_blight_resistance_1:
+    group: charm_blight_resistance
+    slot: charm
+    name: 耐属护石Ⅰ
+    rarity: 1
+    stats: {skills: {blight_resistance: 1}}
+
+  charm_blight_resistance_2:
+    group: charm_blight_resistance
+    slot: charm
+    name: 耐属护石Ⅱ
+    rarity: 3
+    stats: {skills: {blight_resistance: 2}}
+
+  charm_blight_resistance_3:
+    group: charm_blight_resistance
+    slot: charm
+    name: 耐属护石Ⅲ
+    rarity: 7
+    stats: {skills: {blight_resistance: 3}}
+
+  charm_poison_resistance_1:
+    group: charm_poison_resistance
+    slot: charm
+    name: 耐毒护石Ⅰ
+    rarity: 1
+    stats: {skills: {poison_resistance: 1}}
+
+  charm_poison_resistance_2:
+    group: charm_poison_resistance
+    slot: charm
+    name: 耐毒护石Ⅱ
+    rarity: 2
+    stats: {skills: {poison_resistance: 2}}
+
+  charm_poison_resistance_3:
+    group: charm_poison_resistance
+    slot: charm
+    name: 耐毒护石Ⅲ
+    rarity: 4
+    stats: {skills: {poison_resistance: 3}}
+
+  charm_paralysis_resistance_1:
+    group: charm_paralysis_resistance
+    slot: charm
+    name: 耐麻护石Ⅰ
+    rarity: 1
+    stats: {skills: {paralysis_resistance: 1}}
+
+  charm_paralysis_resistance_2:
+    group: charm_paralysis_resistance
+    slot: charm
+    name: 耐麻护石Ⅱ
+    rarity: 2
+    stats: {skills: {paralysis_resistance: 2}}
+
+  charm_paralysis_resistance_3:
+    group: charm_paralysis_resistance
+    slot: charm
+    name: 耐麻护石Ⅲ
+    rarity: 4
+    stats: {skills: {paralysis_resistance: 3}}
+
+  charm_sleep_resistance_1:
+    group: charm_sleep_resistance
+    slot: charm
+    name: 耐眠护石Ⅰ
+    rarity: 1
+    stats: {skills: {sleep_resistance: 1}}
+
+  charm_sleep_resistance_2:
+    group: charm_sleep_resistance
+    slot: charm
+    name: 耐眠护石Ⅱ
+    rarity: 2
+    stats: {skills: {sleep_resistance: 2}}
+
+  charm_sleep_resistance_3:
+    group: charm_sleep_resistance
+    slot: charm
+    name: 耐眠护石Ⅲ
+    rarity: 5
+    stats: {skills: {sleep_resistance: 3}}
+
+  charm_stun_resistance_1:
+    group: charm_stun_resistance
+    slot: charm
+    name: 耐绝护石Ⅰ
+    rarity: 1
+    stats: {skills: {stun_resistance: 1}}
+
+  charm_stun_resistance_2:
+    group: charm_stun_resistance
+    slot: charm
+    name: 耐绝护石Ⅱ
+    rarity: 4
+    stats: {skills: {stun_resistance: 2}}
+
+  charm_stun_resistance_3:
+    group: charm_stun_resistance
+    slot: charm
+    name: 耐绝护石Ⅲ
+    rarity: 6
+    stats: {skills: {stun_resistance: 3}}
+
+  charm_blast_resistance_1:
+    group: charm_blast_resistance
+    slot: charm
+    name: 耐爆护石Ⅰ
+    rarity: 2
+    stats: {skills: {blast_resistance: 1}}
+
+  charm_blast_resistance_2:
+    group: charm_blast_resistance
+    slot: charm
+    name: 耐爆护石Ⅱ
+    rarity: 3
+    stats: {skills: {blast_resistance: 2}}
+
+  charm_blast_resistance_3:
+    group: charm_blast_resistance
+    slot: charm
+    name: 耐爆护石Ⅲ
+    rarity: 6
+    stats: {skills: {blast_resistance: 3}}
+
+  charm_bleeding_resistance_1:
+    group: charm_bleeding_resistance
+    slot: charm
+    name: 耐裂护石Ⅰ
+    rarity: 1
+    stats: {skills: {bleeding_resistance: 1}}
+
+  charm_bleeding_resistance_2:
+    group: charm_bleeding_resistance
+    slot: charm
+    name: 耐裂护石Ⅱ
+    rarity: 2
+    stats: {skills: {bleeding_resistance: 2}}
+
+  charm_bleeding_resistance_3:
+    group: charm_bleeding_resistance
+    slot: charm
+    name: 耐裂护石Ⅲ
+    rarity: 6
+    stats: {skills: {bleeding_resistance: 3}}
+
+  charm_defense_lock_1:
+    group: charm_defense_lock
+    slot: charm
+    name: 耐防护石Ⅰ
+    rarity: 1
+    stats: {skills: {defense_lock: 1}}
+
+  charm_defense_lock_2:
+    group: charm_defense_lock
+    slot: charm
+    name: 耐防护石Ⅱ
+    rarity: 2
+    stats: {skills: {defense_lock: 2}}
+
+  charm_defense_lock_3:
+    group: charm_defense_lock
+    slot: charm
+    name: 耐防护石Ⅲ
+    rarity: 3
+    stats: {skills: {defense_lock: 3}}
+
+recipes:
+  make_charm_defense_boost_1:
+    cost: {money: 300, materials: {339: 1, 642: 2}}
+    product: {kind: craft, equipment: charm_defense_boost_1}
+  derive_charm_defense_boost_2:
+    cost: {money: 600, materials: {339: 2, 977: 2}}
+    product: {kind: derive, from: charm_defense_boost_1, into: charm_defense_boost_2}
+  derive_charm_defense_boost_3:
+    cost: {money: 3600, materials: {341: 1, 1156: 2}}
+    product: {kind: derive, from: charm_defense_boost_2, into: charm_defense_boost_3}
+  derive_charm_defense_boost_4:
+    cost: {money: 14400, materials: {343: 1, 1164: 2}}
+    product: {kind: derive, from: charm_defense_boost_3, into: charm_defense_boost_4}
+  derive_charm_diversion:
+    cost: {money: 1200, materials: {339: 2, 1378: 2}}
+    product: {kind: derive, from: charm_defense_boost_2, into: charm_diversion}
+  make_charm_diversion:
+    cost: {money: 2100, materials: {339: 5, 642: 2, 977: 2, 1378: 2}}
+    product: {kind: craft, equipment: charm_diversion}
+  make_charm_health_boost_1:
+    cost: {money: 300, materials: {339: 1, 11: 2}}
+    product: {kind: craft, equipment: charm_health_boost_1}
+  derive_charm_health_boost_2:
+    cost: {money: 2400, materials: {341: 1, 926: 2}}
+    product: {kind: derive, from: charm_health_boost_1, into: charm_health_boost_2}
+  derive_charm_health_boost_3:
+    cost: {money: 9600, materials: {343: 1, 927: 2}}
+    product: {kind: derive, from: charm_health_boost_2, into: charm_health_boost_3}
+  make_charm_recovery_speed_1:
+    cost: {money: 300, materials: {339: 1, 14: 2}}
+    product: {kind: craft, equipment: charm_recovery_speed_1}
+  derive_charm_recovery_speed_2:
+    cost: {money: 600, materials: {340: 1, 839: 2}}
+    product: {kind: derive, from: charm_recovery_speed_1, into: charm_recovery_speed_2}
+  derive_charm_recovery_speed_3:
+    cost: {money: 3600, materials: {341: 1, 1110: 2}}
+    product: {kind: derive, from: charm_recovery_speed_2, into: charm_recovery_speed_3}
+  make_charm_recovery_up_1:
+    cost: {money: 300, materials: {339: 1, 271: 4}}
+    product: {kind: craft, equipment: charm_recovery_up_1}
+  derive_charm_recovery_up_2:
+    cost: {money: 600, materials: {340: 1, 1109: 2}}
+    product: {kind: derive, from: charm_recovery_up_1, into: charm_recovery_up_2}
+  derive_charm_recovery_up_3:
+    cost: {money: 5400, materials: {341: 2, 1335: 2}}
+    product: {kind: derive, from: charm_recovery_up_2, into: charm_recovery_up_3}
+  make_charm_divine_blessing_1:
+    cost: {money: 600, materials: {340: 1, 1175: 2}}
+    product: {kind: craft, equipment: charm_divine_blessing_1}
+  derive_charm_divine_blessing_2:
+    cost: {money: 5400, materials: {341: 2, 1324: 2}}
+    product: {kind: derive, from: charm_divine_blessing_1, into: charm_divine_blessing_2}
+  derive_charm_divine_blessing_3:
+    cost: {money: 14400, materials: {343: 1, 1529: 1}}
+    product: {kind: derive, from: charm_divine_blessing_2, into: charm_divine_blessing_3}
+  make_charm_guard_1:
+    cost: {money: 300, materials: {339: 1, 559: 2}}
+    product: {kind: craft, equipment: charm_guard_1}
+  derive_charm_guard_2:
+    cost: {money: 2400, materials: {339: 2, 978: 2}}
+    product: {kind: derive, from: charm_guard_1, into: charm_guard_2}
+  derive_charm_guard_3:
+    cost: {money: 9600, materials: {343: 1, 1038: 2}}
+    product: {kind: derive, from: charm_guard_2, into: charm_guard_3}
+  derive_charm_guard_4:
+    cost: {money: 21600, materials: {344: 1, 1171: 1}}
+    product: {kind: derive, from: charm_guard_3, into: charm_guard_4}
+  derive_charm_guard_up:
+    cost: {money: 5400, materials: {339: 2, 1163: 3}}
+    product: {kind: derive, from: charm_guard_2, into: charm_guard_up}
+  make_charm_guard_up:
+    cost: {money: 8100, materials: {339: 5, 559: 2, 978: 2, 1163: 3}}
+    product: {kind: craft, equipment: charm_guard_up}
+  make_charm_flinch_free_1:
+    cost: {money: 600, materials: {340: 1, 645: 1}}
+    product: {kind: craft, equipment: charm_flinch_free_1}
+  derive_charm_flinch_free_2:
+    cost: {money: 2400, materials: {341: 1, 1037: 2}}
+    product: {kind: derive, from: charm_flinch_free_1, into: charm_flinch_free_2}
+  derive_charm_flinch_free_3:
+    cost: {money: 14400, materials: {343: 1, 1380: 2}}
+    product: {kind: derive, from: charm_flinch_free_2, into: charm_flinch_free_3}
+  make_charm_earplugs_1:
+    cost: {money: 300, materials: {339: 1, 450: 2}}
+    product: {kind: craft, equipment: charm_earplugs_1}
+  derive_charm_earplugs_2:
+    cost: {money: 600, materials: {340: 1, 688: 1}}
+    product: {kind: derive, from: charm_earplugs_1, into: charm_earplugs_2}
+  derive_charm_earplugs_3:
+    cost: {money: 5400, materials: {342: 1, 1379: 2}}
+    product: {kind: derive, from: charm_earplugs_2, into: charm_earplugs_3}
+  make_charm_windproof_1:
+    cost: {money: 600, materials: {340: 1, 693: 2}}
+    product: {kind: craft, equipment: charm_windproof_1}
+  derive_charm_windproof_2:
+    cost: {money: 1200, materials: {340: 2, 1208: 1}}
+    product: {kind: derive, from: charm_windproof_1, into: charm_windproof_2}
+  derive_charm_windproof_3:
+    cost: {money: 7200, materials: {342: 1, 1540: 2}}
+    product: {kind: derive, from: charm_windproof_2, into: charm_windproof_3}
+  make_charm_tremor_resistance_1:
+    cost: {money: 600, materials: {340: 1, 424: 2}}
+    product: {kind: craft, equipment: charm_tremor_resistance_1}
+  derive_charm_tremor_resistance_2:
+    cost: {money: 5400, materials: {341: 1, 1101: 1}}
+    product: {kind: derive, from: charm_tremor_resistance_1, into: charm_tremor_resistance_2}
+  derive_charm_tremor_resistance_3:
+    cost: {money: 14400, materials: {343: 1, 1302: 2}}
+    product: {kind: derive, from: charm_tremor_resistance_2, into: charm_tremor_resistance_3}
+  make_charm_fire_resistance_1:
+    cost: {money: 300, materials: {339: 1, 274: 4}}
+    product: {kind: craft, equipment: charm_fire_resistance_1}
+  derive_charm_fire_resistance_2:
+    cost: {money: 600, materials: {339: 2, 460: 1}}
+    product: {kind: derive, from: charm_fire_resistance_1, into: charm_fire_resistance_2}
+  derive_charm_fire_resistance_3:
+    cost: {money: 3600, materials: {341: 1, 461: 2}}
+    product: {kind: derive, from: charm_fire_resistance_2, into: charm_fire_resistance_3}
+  derive_charm_heat_guard:
+    cost: {money: 1200, materials: {339: 2, 1055: 1}}
+    product: {kind: derive, from: charm_fire_resistance_2, into: charm_heat_guard}
+  make_charm_heat_guard:
+    cost: {money: 2100, materials: {339: 5, 274: 4, 460: 1, 1055: 1}}
+    product: {kind: craft, equipment: charm_heat_guard}
+  make_charm_water_resistance_1:
+    cost: {money: 300, materials: {339: 1, 835: 2}}
+    product: {kind: craft, equipment: charm_water_resistance_1}
+  derive_charm_water_resistance_2:
+    cost: {money: 600, materials: {339: 2, 842: 2}}
+    product: {kind: derive, from: charm_water_resistance_1, into: charm_water_resistance_2}
+  derive_charm_water_resistance_3:
+    cost: {money: 2400, materials: {341: 1, 469: 2}}
+    product: {kind: derive, from: charm_water_resistance_2, into: charm_water_resistance_3}
+  derive_charm_muck_resistance:
+    cost: {money: 2400, materials: {339: 2, 1045: 2}}
+    product: {kind: derive, from: charm_water_resistance_2, into: charm_muck_resistance}
+  make_charm_muck_resistance:
+    cost: {money: 3300, materials: {339: 5, 835: 2, 842: 2, 1045: 2}}
+    product: {kind: craft, equipment: charm_muck_resistance}
+  make_charm_thunder_resistance_1:
+    cost: {money: 300, materials: {339: 1, 387: 3}}
+    product: {kind: craft, equipment: charm_thunder_resistance_1}
+  derive_charm_thunder_resistance_2:
+    cost: {money: 600, materials: {340: 1, 697: 2}}
+    product: {kind: derive, from: charm_thunder_resistance_1, into: charm_thunder_resistance_2}
+  derive_charm_thunder_resistance_3:
+    cost: {money: 5400, materials: {341: 1, 1239: 2}}
+    product: {kind: derive, from: charm_thunder_resistance_2, into: charm_thunder_resistance_3}
+  make_charm_ice_resistance_1:
+    cost: {money: 300, materials: {339: 1, 322: 2}}
+    product: {kind: craft, equipment: charm_ice_resistance_1}
+  derive_charm_ice_resistance_2:
+    cost: {money: 600, materials: {339: 2, 657: 2}}
+    product: {kind: derive, from: charm_ice_resistance_1, into: charm_ice_resistance_2}
+  derive_charm_ice_resistance_3:
+    cost: {money: 3600, materials: {341: 1, 466: 2}}
+    product: {kind: derive, from: charm_ice_resistance_2, into: charm_ice_resistance_3}
+  derive_charm_coldproof:
+    cost: {money: 1200, materials: {339: 2, 1297: 2}}
+    product: {kind: derive, from: charm_ice_resistance_2, into: charm_coldproof}
+  make_charm_coldproof:
+    cost: {money: 2100, materials: {339: 5, 322: 2, 657: 2, 1297: 2}}
+    product: {kind: craft, equipment: charm_coldproof}
+  make_charm_dragon_resistance_1:
+    cost: {money: 600, materials: {339: 1, 306: 2}}
+    product: {kind: craft, equipment: charm_dragon_resistance_1}
+  derive_charm_dragon_resistance_2:
+    cost: {money: 1200, materials: {340: 1, 1442: 2}}
+    product: {kind: derive, from: charm_dragon_resistance_1, into: charm_dragon_resistance_2}
+  derive_charm_dragon_resistance_3:
+    cost: {money: 7200, materials: {342: 1, 1690: 2}}
+    product: {kind: derive, from: charm_dragon_resistance_2, into: charm_dragon_resistance_3}
+  make_charm_blight_resistance_1:
+    cost: {money: 300, materials: {339: 1, 305: 4}}
+    product: {kind: craft, equipment: charm_blight_resistance_1}
+  derive_charm_blight_resistance_2:
+    cost: {money: 1200, materials: {340: 2, 1326: 2}}
+    product: {kind: derive, from: charm_blight_resistance_1, into: charm_blight_resistance_2}
+  derive_charm_blight_resistance_3:
+    cost: {money: 7200, materials: {342: 1, 1470: 2}}
+    product: {kind: derive, from: charm_blight_resistance_2, into: charm_blight_resistance_3}
+  make_charm_poison_resistance_1:
+    cost: {money: 300, materials: {339: 1, 273: 4}}
+    product: {kind: craft, equipment: charm_poison_resistance_1}
+  derive_charm_poison_resistance_2:
+    cost: {money: 600, materials: {340: 1, 616: 3}}
+    product: {kind: derive, from: charm_poison_resistance_1, into: charm_poison_resistance_2}
+  derive_charm_poison_resistance_3:
+    cost: {money: 2400, materials: {341: 1, 698: 2}}
+    product: {kind: derive, from: charm_poison_resistance_2, into: charm_poison_resistance_3}
+  make_charm_paralysis_resistance_1:
+    cost: {money: 300, materials: {339: 1, 603: 2}}
+    product: {kind: craft, equipment: charm_paralysis_resistance_1}
+  derive_charm_paralysis_resistance_2:
+    cost: {money: 600, materials: {340: 1, 674: 2}}
+    product: {kind: derive, from: charm_paralysis_resistance_1, into: charm_paralysis_resistance_2}
+  derive_charm_paralysis_resistance_3:
+    cost: {money: 2400, materials: {341: 1, 675: 2}}
+    product: {kind: derive, from: charm_paralysis_resistance_2, into: charm_paralysis_resistance_3}
+  make_charm_sleep_resistance_1:
+    cost: {money: 300, materials: {339: 1, 276: 4}}
+    product: {kind: craft, equipment: charm_sleep_resistance_1}
+  derive_charm_sleep_resistance_2:
+    cost: {money: 600, materials: {340: 1, 707: 2}}
+    product: {kind: derive, from: charm_sleep_resistance_1, into: charm_sleep_resistance_2}
+  derive_charm_sleep_resistance_3:
+    cost: {money: 3600, materials: {341: 1, 708: 2}}
+    product: {kind: derive, from: charm_sleep_resistance_2, into: charm_sleep_resistance_3}
+  make_charm_stun_resistance_1:
+    cost: {money: 300, materials: {339: 1, 571: 3}}
+    product: {kind: craft, equipment: charm_stun_resistance_1}
+  derive_charm_stun_resistance_2:
+    cost: {money: 2400, materials: {341: 1, 686: 2}}
+    product: {kind: derive, from: charm_stun_resistance_1, into: charm_stun_resistance_2}
+  derive_charm_stun_resistance_3:
+    cost: {money: 5400, materials: {342: 1, 1239: 2}}
+    product: {kind: derive, from: charm_stun_resistance_2, into: charm_stun_resistance_3}
+  make_charm_blast_resistance_1:
+    cost: {money: 600, materials: {340: 1, 680: 1}}
+    product: {kind: craft, equipment: charm_blast_resistance_1}
+  derive_charm_blast_resistance_2:
+    cost: {money: 1200, materials: {340: 2, 1080: 2}}
+    product: {kind: derive, from: charm_blast_resistance_1, into: charm_blast_resistance_2}
+  derive_charm_blast_resistance_3:
+    cost: {money: 5400, materials: {341: 2, 1071: 2}}
+    product: {kind: derive, from: charm_blast_resistance_2, into: charm_blast_resistance_3}
+  make_charm_bleeding_resistance_1:
+    cost: {money: 300, materials: {339: 1, 434: 3}}
+    product: {kind: craft, equipment: charm_bleeding_resistance_1}
+  derive_charm_bleeding_resistance_2:
+    cost: {money: 600, materials: {340: 1, 998: 1}}
+    product: {kind: derive, from: charm_bleeding_resistance_1, into: charm_bleeding_resistance_2}
+  derive_charm_bleeding_resistance_3:
+    cost: {money: 5400, materials: {341: 1, 1404: 2}}
+    product: {kind: derive, from: charm_bleeding_resistance_2, into: charm_bleeding_resistance_3}
+  make_charm_defense_lock_1:
+    cost: {money: 300, materials: {339: 1, 304: 3}}
+    product: {kind: craft, equipment: charm_defense_lock_1}
+  derive_charm_defense_lock_2:
+    cost: {money: 600, materials: {340: 1, 914: 2}}
+    product: {kind: derive, from: charm_defense_lock_1, into: charm_defense_lock_2}
+  derive_charm_defense_lock_3:
+    cost: {money: 1200, materials: {340: 2, 1050: 2}}
+    product: {kind: derive, from: charm_defense_lock_2, into: charm_defense_lock_3}

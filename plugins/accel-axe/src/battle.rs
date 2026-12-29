@@ -10,6 +10,7 @@ use crate::{
 };
 use mhgu_sdk::{
     character::Character,
+    equipment_session::weapon_modifiers,
     hunter,
     hunter::party::HunterStates,
     motion::MotionFrame,
@@ -727,7 +728,7 @@ unsafe extern "C" fn peer_tick(actor: u32, state: u8) {
                 // the local charge, without requiring the remote pad state.
                 let previous = p.charge_time;
                 p.charge_time +=
-                    elapsed * charge_rate(state) * if p.full_accel { 1.10 } else { 1. };
+                    elapsed * charge_rate(actor, state) * if p.full_accel { 1.10 } else { 1. };
                 if previous < CHARGE_CHANGE && p.charge_time >= CHARGE_CHANGE {
                     due = p.audio.charge_change();
                 }
@@ -1744,12 +1745,13 @@ unsafe fn enter_spin(actor: u32, entry: SpinEntry, b: &mut BattleState) -> bool 
 const MAX_CHARGE_LOOP: f32 = 60.0;
 const CHARGE_CHANGE: f32 = MAX_CHARGE_LOOP * 0.5;
 
-fn charge_rate(id: u8) -> f32 {
-    if id == ACT_BURST_CHARGE_COMBO {
+fn charge_rate(actor: u32, id: u8) -> f32 {
+    let base = if id == ACT_BURST_CHARGE_COMBO {
         1.20
     } else {
         0.80
-    }
+    };
+    weapon_modifiers(actor).charge_rate(base)
 }
 
 /// Release the private action only after GU accepts the roll or moving sheathe.
@@ -1996,7 +1998,7 @@ unsafe fn start_custom(actor: u32, id: u8, pad: &RawPad, b: &mut BattleState) {
     let base_rate = match id {
         ACT_JET_DASH_LOOP => dash_rate(b.dash_age, b.dash_frame),
         ACT_BURST_FALL_LOOP => 1.45,
-        ACT_BURST_CHARGE | ACT_BURST_CHARGE_COMBO => charge_rate(id),
+        ACT_BURST_CHARGE | ACT_BURST_CHARGE_COMBO => charge_rate(actor, id),
         ACT_RISING_SLASH => b.action_speed_mult,
         _ => 1.0,
     };
@@ -3154,7 +3156,7 @@ unsafe fn tick_custom(
                     } else {
                         b.hatch_slot = HATCH_STATIC_OPEN;
                     }
-                    let rate = charge_rate(id) * gauge::speed_rate(actor);
+                    let rate = charge_rate(actor, id) * gauge::speed_rate(actor);
                     unsafe { apply_motion_rate(actor, rate, b) };
                     if unsafe { b.cursor.play(actor, 1419, 0.0, 2.0) }.is_none() {
                         unsafe { enter_next(actor, ACT_FULL_BURST, 2.0, b) };

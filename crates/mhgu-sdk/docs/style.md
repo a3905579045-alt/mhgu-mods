@@ -52,6 +52,8 @@ GU 从武器动作组派发已登记的招式编号（0–255）。`Input` 提�
 
 [input](../src/weapon/style/input.rs) 读取 GU 的组合键状态、过滤后的 X／A 按下沿和当前附加肩键。通过 [movement](../src/weapon/style/movement.rs) 查询摇杆方向、应用朝向和使用原生耐力入口。方向派生用 `command_stick_yaw`，攻击执行时转向用 `attack_turn_yaw`，两者均读取猎人的 GU 指定方向类型。回避准入复用 `has_evade_stamina` 检查体术、料理和免耗效果。需要消耗强走时间的招式用 `spend_stamina` 先结算 GU 的单次耐力消耗，再以 60 Hz 帧数缩短强走药和强走旋律。读取任务专用字段前，用 [hunter::is_quest](../src/hunter.rs)（或 `Hunter::is_quest`）核对角色类型。
 
+若风格先扣耐力、后登记回避，在原扣费点调用 `movement::spend_evade_stamina(actor, cost, waiver_frames)`。传入正的 GU 耗耐值，强走时间按 60 Hz 帧数传入，不缩短时传 `0.`。这个入口只标明本次费用的用途。动作仍在原来的事件帧调用 `record_drawn_evade` 或 `record_airborne_evade`，无敌计时也独立设置。普通攻击和格挡即使有无敌帧，仍按各自原有路径扣费。
+
 需要读取按下时方向的风格可使用 `DeferredAttack`。仅在 GU 等待 X＋A 时保存过滤后的单键采样，确认同动作内的对应单键时取出。各风格自行选择需要采样的派生。
 
 风格招式可用 `movement::set_evade_invulnerability` 重设 GU 的回避无敌计时，或用 `grant_evade_invulnerability` 取当前余量和新时长中的较大值，用 `evade_invulnerability_remaining` 查询剩余时间；同理可用 `set_body_push_ignore`、`grant_body_push_ignore` 与 `body_push_ignore_remaining` 操作 GU 的体格防推挤计时（`actor + 5292`，供 `281920` / `17C9D0` 在有效期内跳过怪物模型推挤）。时长均以 GU 帧为单位，由招式根据当前技能和动作事件计算。

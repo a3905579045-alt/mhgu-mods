@@ -1,6 +1,6 @@
 //! 碎星大剑的双持轻攻击、重攻击和战技「唤星」。时序取自动作库，动作值和耐力按 GU 设置。
 use crate::{
-    ash::{LIONS_CLAW_ID, WeaponCategory},
+    armament::{self, LIONS_CLAW_ID},
     equipment::Set,
     media::Media,
     moveset::{
@@ -62,9 +62,7 @@ const fn gravity(
 }
 
 pub static SET: Set = Set {
-    name: c"starscourge",
-    category: WeaponCategory::ColossalSword,
-    bleed: false,
+    armament: &armament::STARSCOURGE,
     graph: Graph {
         idle: IDLE,
         walk: WALK,

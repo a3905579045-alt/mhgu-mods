@@ -83,11 +83,13 @@ python3 plugins/great-sword-extreme/tests/verify_assets.py
 | --- | --- | --- |
 | 输入与方向 | 组合、长按、松键、预输入、死区和肩键交换。分开记录选招时与执行时的方向 | 请求组与槽、实际动作、当前及目标朝向 |
 | 判定与防御 | 用 [`HitHooks` 与 `HitPolicy`](../../crates/mhgu-sdk/docs/combat.md#猎人攻击结算) 统一登记和提交刀身与独立攻击，标明接触序号、延迟、持续、命中停顿和资源消费。区分普通防御、原地防御点及反击 | HP、斩味、气绝、硬直、骑乘值、命中归属 |
+| 回避与耗耐 | 风格回避在原有时点调用 [`record_drawn_evade`](../../crates/mhgu-sdk/src/weapon/style/movement.rs)。回避专用的固定消耗用 `spend_evade_stamina`，保留扣费与回避登记的先后顺序。普通攻击和连续消耗保持原入口 | 实扣耐力、免耗、回避无敌时间、只登记一次、回避结束与真正避开攻击的区别 |
 | 槽与狩技 | 明确增减时机、暂停条件、上限和跨招保留。检查原生狩技后续与强制退出 | 逻辑值、HUD、狩技槽与可操作状态 |
+| 武器技能 | 按[出招猎人](../../crates/mhgu-sdk/docs/equipment.md#私有配装参数)查询调整量。自管蓄力、武器槽和强化计时用 `weapon_modifiers`，独立炮击与爆炸用 `ordnance_modifiers`。经 GU 结算的路径只提交基础值 | 无技能、分级调整、原生集中和杂念、满槽清余数、强化到期、炮击与属性分离、队友独立回放 |
 | 表现与清理 | 按事件或原版条件触发声音、粒子、镜头、震动。状态退出、切装、任务结束时清理循环对象 | 触发次数、挂点、持续时间、残留 |
 | 联机 | 通过 `remote::bind_playback` 等服务同步实际接受的动作，按名册槽和装备确认身份 | 发送与接收片段、命中结算端、进出区与换人后的状态 |
 
-具体接口与 GU 入口见[交接和命中](../reference/weapon-runtime.md#注册与动作交接)、[联机与资源](../../plugins/mhgu-sdk-runtime/docs/network.md)。在本插件 `src/manual.txt` 只写玩家要用的操作与提示，[分页和按键格式](../../plugins/mhgu-sdk-runtime/docs/styles.md#武器风格)由运行时统一解析。
+具体接口与 GU 入口见[交接和命中](../reference/weapon-runtime.md#注册与动作交接)、[联机与资源](../../plugins/mhgu-sdk-runtime/docs/network.md)。武器插件的 `src/manual.txt` 只列招式、按键、派生和必要的出招条件。[分页和按键格式](../../plugins/mhgu-sdk-runtime/docs/styles.md#武器风格)由运行时统一解析。装备获取、强化、客制和机制说明写在插件 README。
 
 ## 5. 按功能验收
 

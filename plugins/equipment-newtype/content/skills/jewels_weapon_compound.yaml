@@ -1,0 +1,288 @@
+decorations:
+  focus_divine_blessing:
+    name: 缩短·加护珠
+    level: 4
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 480
+    stats: {skills: {focus: 1, divine_blessing: 1}}
+
+  focus_recovery_up:
+    name: 缩短·治愈珠
+    level: 4
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 480
+    stats: {skills: {focus: 1, recovery_up: 1}}
+
+  focus_health_boost:
+    name: 缩短·体力珠
+    level: 4
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 480
+    stats: {skills: {focus: 1, health_boost: 1}}
+
+  focus_constitution:
+    name: 缩短·体术珠
+    level: 4
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 480
+    stats: {skills: {focus: 1, constitution: 1}}
+
+  focus_evade_window:
+    name: 缩短·回避珠
+    level: 4
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 480
+    stats: {skills: {focus: 1, evade_window: 1}}
+
+  power_prolonger_divine_blessing:
+    name: 昂扬·加护珠
+    level: 4
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 480
+    stats: {skills: {power_prolonger: 1, divine_blessing: 1}}
+
+  power_prolonger_recovery_up:
+    name: 昂扬·治愈珠
+    level: 4
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 480
+    stats: {skills: {power_prolonger: 1, recovery_up: 1}}
+
+  power_prolonger_health_boost:
+    name: 昂扬·体力珠
+    level: 4
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 480
+    stats: {skills: {power_prolonger: 1, health_boost: 1}}
+
+  power_prolonger_constitution:
+    name: 昂扬·体术珠
+    level: 4
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 480
+    stats: {skills: {power_prolonger: 1, constitution: 1}}
+
+  power_prolonger_evade_window:
+    name: 昂扬·回避珠
+    level: 4
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 480
+    stats: {skills: {power_prolonger: 1, evade_window: 1}}
+
+  handicraft_divine_blessing:
+    name: 匠·加护珠
+    level: 4
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 960
+    stats: {skills: {handicraft: 1, divine_blessing: 1}}
+
+  handicraft_recovery_up:
+    name: 匠·治愈珠
+    level: 4
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 960
+    stats: {skills: {handicraft: 1, recovery_up: 1}}
+
+  handicraft_health_boost:
+    name: 匠·体力珠
+    level: 4
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 960
+    stats: {skills: {handicraft: 1, health_boost: 1}}
+
+  handicraft_constitution:
+    name: 匠·体术珠
+    level: 4
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 960
+    stats: {skills: {handicraft: 1, constitution: 1}}
+
+  handicraft_evade_window:
+    name: 匠·回避珠
+    level: 4
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 960
+    stats: {skills: {handicraft: 1, evade_window: 1}}
+
+  speed_sharpening_constitution:
+    name: 研磨·体术珠
+    level: 4
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 480
+    stats: {skills: {speed_sharpening: 1, constitution: 1}}
+
+  speed_sharpening_evade_window:
+    name: 研磨·回避珠
+    level: 4
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 480
+    stats: {skills: {speed_sharpening: 1, evade_window: 1}}
+
+  speed_sharpening_attack_boost:
+    name: 研磨·攻击珠
+    level: 4
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 960
+    stats: {skills: {speed_sharpening: 1, attack_boost: 1}}
+
+  speed_sharpening_critical_eye:
+    name: 研磨·达人珠
+    level: 4
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 960
+    stats: {skills: {speed_sharpening: 1, critical_eye: 1}}
+
+  speed_sharpening_ammo_up:
+    name: 研磨·解放珠
+    level: 4
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 960
+    stats: {skills: {speed_sharpening: 1, ammo_up: 1}}
+
+  speed_sharpening_handicraft:
+    name: 研磨·匠珠
+    level: 4
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 960
+    stats: {skills: {speed_sharpening: 1, handicraft: 1}}
+
+  ammo_up_divine_blessing:
+    name: 解放·加护珠
+    level: 4
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 960
+    stats: {skills: {ammo_up: 1, divine_blessing: 1}}
+
+  ammo_up_recovery_up:
+    name: 解放·治愈珠
+    level: 4
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 960
+    stats: {skills: {ammo_up: 1, recovery_up: 1}}
+
+  ammo_up_health_boost:
+    name: 解放·体力珠
+    level: 4
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 960
+    stats: {skills: {ammo_up: 1, health_boost: 1}}
+
+  ammo_up_constitution:
+    name: 解放·体术珠
+    level: 4
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 960
+    stats: {skills: {ammo_up: 1, constitution: 1}}
+
+  ammo_up_evade_window:
+    name: 解放·回避珠
+    level: 4
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 960
+    stats: {skills: {ammo_up: 1, evade_window: 1}}
+
+recipes:
+  make_focus_divine_blessing:
+    cost: {money: 2400, materials: {343: 1, 1388: 1, 1177: 2}}
+    product: {kind: decorate, jewel: focus_divine_blessing}
+  make_focus_recovery_up:
+    cost: {money: 2400, materials: {343: 1, 1388: 1, 1111: 1}}
+    product: {kind: decorate, jewel: focus_recovery_up}
+  make_focus_health_boost:
+    cost: {money: 2400, materials: {343: 1, 1388: 1, 561: 2}}
+    product: {kind: decorate, jewel: focus_health_boost}
+  make_focus_constitution:
+    cost: {money: 2400, materials: {343: 1, 1388: 1, 664: 2}}
+    product: {kind: decorate, jewel: focus_constitution}
+  make_focus_evade_window:
+    cost: {money: 2400, materials: {343: 1, 1388: 1, 1122: 2}}
+    product: {kind: decorate, jewel: focus_evade_window}
+  make_power_prolonger_divine_blessing:
+    cost: {money: 2400, materials: {343: 1, 1254: 1, 1177: 2}}
+    product: {kind: decorate, jewel: power_prolonger_divine_blessing}
+  make_power_prolonger_recovery_up:
+    cost: {money: 2400, materials: {343: 1, 1254: 1, 1111: 1}}
+    product: {kind: decorate, jewel: power_prolonger_recovery_up}
+  make_power_prolonger_health_boost:
+    cost: {money: 2400, materials: {343: 1, 1254: 1, 561: 2}}
+    product: {kind: decorate, jewel: power_prolonger_health_boost}
+  make_power_prolonger_constitution:
+    cost: {money: 2400, materials: {343: 1, 1254: 1, 664: 2}}
+    product: {kind: decorate, jewel: power_prolonger_constitution}
+  make_power_prolonger_evade_window:
+    cost: {money: 2400, materials: {343: 1, 1254: 1, 1122: 2}}
+    product: {kind: decorate, jewel: power_prolonger_evade_window}
+  make_handicraft_divine_blessing:
+    cost: {money: 4800, materials: {344: 1, 1353: 2, 1177: 2}}
+    product: {kind: decorate, jewel: handicraft_divine_blessing}
+  make_handicraft_recovery_up:
+    cost: {money: 4800, materials: {344: 1, 1353: 2, 1111: 1}}
+    product: {kind: decorate, jewel: handicraft_recovery_up}
+  make_handicraft_health_boost:
+    cost: {money: 4800, materials: {344: 1, 1353: 2, 561: 2}}
+    product: {kind: decorate, jewel: handicraft_health_boost}
+  make_handicraft_constitution:
+    cost: {money: 4800, materials: {344: 1, 1353: 2, 782: 1}}
+    product: {kind: decorate, jewel: handicraft_constitution}
+  make_handicraft_evade_window:
+    cost: {money: 4800, materials: {344: 1, 1353: 2, 1325: 2}}
+    product: {kind: decorate, jewel: handicraft_evade_window}
+  make_speed_sharpening_constitution:
+    cost: {money: 2400, materials: {343: 1, 578: 2, 664: 2}}
+    product: {kind: decorate, jewel: speed_sharpening_constitution}
+  make_speed_sharpening_evade_window:
+    cost: {money: 2400, materials: {343: 1, 578: 2, 1122: 2}}
+    product: {kind: decorate, jewel: speed_sharpening_evade_window}
+  make_speed_sharpening_attack_boost:
+    cost: {money: 4800, materials: {344: 1, 578: 2, 1233: 2}}
+    product: {kind: decorate, jewel: speed_sharpening_attack_boost}
+  make_speed_sharpening_critical_eye:
+    cost: {money: 4800, materials: {344: 1, 578: 2, 1129: 1}}
+    product: {kind: decorate, jewel: speed_sharpening_critical_eye}
+  make_speed_sharpening_ammo_up:
+    cost: {money: 4800, materials: {344: 1, 578: 2, 1513: 1}}
+    product: {kind: decorate, jewel: speed_sharpening_ammo_up}
+  make_speed_sharpening_handicraft:
+    cost: {money: 4800, materials: {344: 1, 578: 2, 1353: 2}}
+    product: {kind: decorate, jewel: speed_sharpening_handicraft}
+  make_ammo_up_divine_blessing:
+    cost: {money: 4800, materials: {344: 1, 1513: 1, 1177: 2}}
+    product: {kind: decorate, jewel: ammo_up_divine_blessing}
+  make_ammo_up_recovery_up:
+    cost: {money: 4800, materials: {344: 1, 1513: 1, 1111: 1}}
+    product: {kind: decorate, jewel: ammo_up_recovery_up}
+  make_ammo_up_health_boost:
+    cost: {money: 4800, materials: {344: 1, 1513: 1, 561: 2}}
+    product: {kind: decorate, jewel: ammo_up_health_boost}
+  make_ammo_up_constitution:
+    cost: {money: 4800, materials: {344: 1, 1513: 1, 782: 1}}
+    product: {kind: decorate, jewel: ammo_up_constitution}
+  make_ammo_up_evade_window:
+    cost: {money: 4800, materials: {344: 1, 1513: 1, 1325: 2}}
+    product: {kind: decorate, jewel: ammo_up_evade_window}

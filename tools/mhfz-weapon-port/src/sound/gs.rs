@@ -160,12 +160,12 @@ pub(super) fn timeline(dat: &Path, weapon: usize) -> Result<(Vec<u8>, [BTreeSet<
             let r = word(&b, p + 4)? + 22 * j;
             let bank = match h(r + 2)? {
                 0 => 1,
-                1 if matches!(weapon, 9 | 11 | 13) => 3, // Hunter's current floor material.
-                5 if matches!(weapon, 9 | 11 | 13) => 4, // Armour attached to the source body slot.
+                1 => 3, // GU resolves the hunter's current floor material.
+                5 => 4, // FZ armour slot, resolved against the hunter's gear.
                 3 | 4 => 2,
                 6 => 0,
                 _ => continue,
-            }; // footsteps, armour: GU scene
+            };
             if weapon == 12 && h(r + 4)? == 4 {
                 // Conditional sheathing accent. The controller emits it in sword form.
                 continue;

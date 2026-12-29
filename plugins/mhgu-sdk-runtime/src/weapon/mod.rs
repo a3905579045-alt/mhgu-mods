@@ -9,6 +9,7 @@ pub(crate) mod menu;
 pub(crate) mod model;
 pub(crate) mod party;
 pub(crate) mod profile;
+pub(crate) mod projection;
 mod quest_equipment;
 pub(crate) mod records;
 pub(crate) mod resource;

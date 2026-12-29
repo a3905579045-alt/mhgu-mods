@@ -1,0 +1,433 @@
+#![cfg_attr(all(target_arch = "arm", target_endian = "little"), no_std)]
+extern crate alloc;
+
+#[cfg(any(test, all(target_arch = "arm", target_endian = "little")))]
+mod series;
+
+#[cfg(all(target_arch = "arm", target_endian = "little"))]
+mod combat;
+#[cfg(all(target_arch = "arm", target_endian = "little"))]
+mod features;
+#[cfg(all(target_arch = "arm", target_endian = "little"))]
+mod font;
+#[cfg(all(target_arch = "arm", target_endian = "little"))]
+mod game;
+#[cfg(all(target_arch = "arm", target_endian = "little"))]
+mod menu;
+#[cfg(all(target_arch = "arm", target_endian = "little"))]
+mod skills;
+#[cfg(all(target_arch = "arm", target_endian = "little"))]
+mod storage;
+
+#[cfg(all(target_arch = "arm", target_endian = "little"))]
+#[allow(clippy::not_unsafe_ptr_arg_deref)]
+mod entry {
+    use super::{combat, game, menu, storage};
+    use alloc::{string::String, sync::Arc};
+    use equipment_newtype_api as api;
+    use equipment_newtype_core::{
+        Result,
+        character::System,
+        content::Catalog,
+        pack::{LIMIT, Pack, Registry},
+        profile::{self, EquipmentSnapshot},
+        session::Session,
+    };
+    use forge::log::prelude::error;
+    use menu::panels::{Panels, overlay};
+    use mhgu_sdk::{equipment_session as host, sync::Shared};
+
+    struct Runtime {
+        registry: Option<Registry>,
+        definitions: Option<Arc<Catalog>>,
+        session: Option<Session>,
+        storage: storage::Storage,
+        panels: Panels,
+        menus_enabled: bool,
+        blocked: Option<String>,
+        combat: combat::Combat,
+    }
+    static STATE: Shared<Option<Runtime>> = Shared::new(None);
+
+    #[forge::entry]
+    fn start() {
+        mhgu_sdk::scene::when_ready(ready);
+    }
+
+    #[forge::imgui_free_render]
+    fn render_equipment() {
+        overlay::draw();
+    }
+
+    #[forge::imgui_render]
+    fn settings() {
+        overlay::settings();
+    }
+
+    extern "C" fn ready() {
+        if let Err(reason) = initialize() {
+            error!("equipment-newtype: {reason}");
+        }
+    }
+
+    fn initialize() -> Result<()> {
+        let bytes = host::read_resource(c"equipment-newtype/base.ntc", LIMIT as u32)?
+            .ok_or("missing base.ntc")?;
+        let mut registry = Registry::default();
+        registry.register(Pack::read(&bytes)?)?;
+        for path in [
+            c"equipment-newtype/skills.ntc",
+            c"equipment-newtype/weapons.ntc",
+            c"equipment-newtype/armor.ntc",
+        ] {
+            if let Some(bytes) = host::read_resource(path, LIMIT as u32)?
+                && let Err(reason) = Pack::read(&bytes).and_then(|pack| registry.register(pack))
+            {
+                error!("equipment-newtype: {path:?}: {reason}");
+            }
+        }
+        let runtime = Runtime {
+            registry: Some(registry),
+            definitions: None,
+            session: None,
+            storage: storage::Storage::default(),
+            panels: Panels::default(),
+            menus_enabled: false,
+            blocked: None,
+            combat: combat::Combat::default(),
+        };
+        STATE.with(|s| *s = Some(runtime));
+        let listener = host::Listener {
+            size: size_of::<host::Listener>() as u32,
+            character,
+            menu: page,
+            battle,
+        };
+        let profile = host::Profile {
+            tag: profile::TAG,
+            snapshot: publish_outfit,
+            inspect,
+            support: Some(support),
+        };
+        if !host::register_online(listener, profile, c"equipment-newtype", c"json.zst") {
+            return Err("equipment provider already registered".into());
+        }
+        let enabled = host::enable_menus();
+        STATE.with(|s| {
+            if let Some(runtime) = s {
+                runtime.menus_enabled = enabled;
+            }
+        });
+        static SERVICE: api::Service = api::Service {
+            size: size_of::<api::Service>() as u32,
+            register,
+            snapshot,
+            presentation,
+        };
+        // Publish drawing before RegistryV1 drains clients loaded before us.
+        static PANELS: api::panel::Service = api::panel::Service {
+            size: size_of::<api::panel::Service>() as u32,
+            register: register_panel,
+        };
+        if !unsafe { api::panel::publish(&PANELS) } {
+            error!("Newtype weapon panel service unavailable");
+        }
+        if !unsafe { api::publish(&SERVICE) } {
+            return Err("duplicate equipment service".into());
+        }
+        Ok(())
+    }
+
+    unsafe extern "C" fn register_panel(
+        id: *const core::ffi::c_char,
+        positions: u32,
+        title: *const core::ffi::c_char,
+        draw: api::panel::Draw,
+    ) -> bool {
+        if id.is_null() || title.is_null() {
+            return false;
+        }
+        let Ok(key) = unsafe { core::ffi::CStr::from_ptr(id) }.to_str() else {
+            return false;
+        };
+        let Ok(title) = unsafe { core::ffi::CStr::from_ptr(title) }.to_str() else {
+            return false;
+        };
+        STATE
+            .try_with(|s| {
+                s.as_mut().is_some_and(|r| {
+                    r.registry.is_some() && r.panels.register_panel(key, positions, title, draw)
+                })
+            })
+            .unwrap_or(false)
+    }
+
+    unsafe extern "C" fn presentation(desc: *const api::Presentation) -> bool {
+        STATE
+            .try_with(|s| {
+                s.as_mut()
+                    .is_some_and(|r| r.registry.is_some() && unsafe { r.combat.register(desc) })
+            })
+            .unwrap_or(false)
+    }
+
+    unsafe extern "C" fn battle(event: u32, actor: u32, reply: *mut host::BattleReply) -> bool {
+        let Some(reply) = (unsafe { reply.as_mut() }) else {
+            return false;
+        };
+        STATE
+            .try_with(|s| {
+                let runtime = s.as_mut()?;
+                runtime
+                    .combat
+                    .dispatch(
+                        event,
+                        actor,
+                        reply,
+                        runtime.session.as_ref()?.snapshot()?,
+                        runtime.definitions.as_deref()?,
+                    )
+                    .then_some(())
+            })
+            .flatten()
+            .is_some()
+    }
+
+    unsafe extern "C" fn register(ptr: *const u8, len: u32) -> bool {
+        if ptr.is_null() || len as usize > LIMIT {
+            return false;
+        }
+        let bytes = unsafe { core::slice::from_raw_parts(ptr, len as usize) };
+        STATE.with(|s| {
+            let Some(registry) = s.as_mut().and_then(|r| r.registry.as_mut()) else {
+                return false;
+            };
+            match Pack::read(bytes).and_then(|p| registry.register(p)) {
+                Ok(_) => true,
+                Err(reason) => {
+                    error!("equipment-newtype: {reason}");
+                    false
+                }
+            }
+        })
+    }
+
+    unsafe extern "C" fn snapshot(out: *mut api::Snapshot, size: u32) -> bool {
+        if out.is_null() || size < size_of::<api::Snapshot>() as u32 {
+            return false;
+        }
+        STATE
+            .try_with(|s| {
+                let session = s.as_ref()?.session.as_ref()?;
+                let snapshot = game::public_snapshot(session);
+                unsafe {
+                    out.write(snapshot);
+                }
+                Some(())
+            })
+            .flatten()
+            .is_some()
+    }
+
+    unsafe extern "C" fn publish_outfit(ctx: *mut (), sink: host::Sink) {
+        let bytes = STATE.try_with(|s| {
+            let session = s.as_mut()?.session.as_mut()?;
+            EquipmentSnapshot::capture(session)?.encode()
+        });
+        if let Some(Some(bytes)) = bytes {
+            unsafe { sink(ctx, bytes.as_ptr(), bytes.len() as u32) };
+        }
+    }
+
+    unsafe extern "C" fn support(
+        data: *const u8,
+        len: u32,
+        slot: u32,
+    ) -> mhgu_sdk::equipment::modifiers::Support {
+        let bytes = unsafe { core::slice::from_raw_parts(data, len as usize) };
+        let Some(outfit) = EquipmentSnapshot::decode(bytes) else {
+            return Default::default();
+        };
+        let mut effects = crate::skills::support(&outfit);
+        let catalog = STATE
+            .try_with(|s| s.as_ref()?.definitions.clone())
+            .flatten();
+        if let Some(catalog) = catalog {
+            crate::series::peer::bind(slot as usize, &outfit, &catalog, &mut effects);
+        }
+        effects
+    }
+
+    unsafe extern "C" fn inspect(
+        member: *const host::PeerEquipment,
+        keys: u32,
+        data: *const u8,
+        len: u32,
+    ) -> bool {
+        STATE
+            .try_with(|s| {
+                let runtime = s.as_mut()?;
+                if member.is_null() || !runtime.menus_enabled || !overlay::ready() {
+                    runtime.panels.close_peer();
+                    return None;
+                }
+                let member = unsafe { &*member };
+                let bytes = unsafe { core::slice::from_raw_parts(data, len as usize) };
+                let catalog = runtime.definitions.as_deref()?;
+                Some(runtime.panels.inspect(catalog, member, keys, bytes))
+            })
+            .flatten()
+            .unwrap_or(false)
+    }
+
+    impl Runtime {
+        fn load(&mut self, slot: u32, id: u64) -> Result<()> {
+            self.session = None;
+            self.panels.reset();
+            overlay::hide();
+            self.storage = storage::Storage::default();
+            if id == 0 {
+                return Err("no guild card identity".into());
+            }
+            // Registration closes at the first bind, including when it fails.
+            if let Some(registry) = self.registry.take() {
+                self.definitions = Some(Arc::new(registry.bind()?));
+            }
+            let catalog = self
+                .definitions
+                .as_ref()
+                .ok_or("invalid equipment catalog")?;
+            let mut session = Session::open(Arc::clone(catalog), id, storage::read(slot, id)?)?;
+            if let Some(current) = session.snapshot()
+                && let Err(reason) = game::activate(Some(current))
+            {
+                session.fallback(reason);
+            }
+            if let Some(reason) = session.unavailable() {
+                error!("equipment-newtype: {reason}");
+            }
+            self.session = Some(session);
+            Ok(())
+        }
+    }
+
+    extern "C" fn character(event: u32, slot: u32, id: u64) {
+        STATE.with(|s| {
+            let Some(runtime) = s.as_mut() else {
+                return;
+            };
+            let result = if event == host::LOAD {
+                let result = runtime.load(slot, id);
+                runtime.blocked = result.as_ref().err().cloned();
+                result
+            } else if let Some(session) = &mut runtime.session {
+                runtime.storage.event(event, slot, session)
+            } else {
+                return;
+            };
+            if let Err(reason) = result {
+                error!("equipment-newtype: slot {slot}: {reason}");
+            }
+        });
+    }
+
+    unsafe extern "C" fn page(event: u32, input: u32, flags: u32, page: *mut host::Page) -> u32 {
+        let Some(page) = (unsafe { page.as_mut() }) else {
+            return host::PASS;
+        };
+        let mut rename = None;
+        let reply = STATE.with(|state| {
+            let Some(runtime) = state.as_mut() else {
+                return host::PASS;
+            };
+            if event == host::ENTRY {
+                if runtime.session.is_none() && runtime.blocked.is_none() {
+                    return host::PASS;
+                }
+                page.push(menu::SWITCH_LABEL);
+                return host::DISPLAY;
+            }
+            if event == host::CLOSED {
+                if let Some(session) = &mut runtime.session {
+                    runtime.panels.close(session);
+                }
+                overlay::hide();
+                return host::PASS;
+            }
+            let ready = runtime.menus_enabled && overlay::ready();
+            let (Some(session), Some(catalog)) = (&mut runtime.session, &runtime.definitions)
+            else {
+                if runtime.blocked.is_some() && matches!(event, host::OPEN | host::INPUT) {
+                    return menu::warning(
+                        page,
+                        ready,
+                        input,
+                        false,
+                        "Newtype 无法读取",
+                        "原档已保留，请检查模组与存档",
+                    );
+                }
+                return host::PASS;
+            };
+            let panels = &mut runtime.panels;
+            let newtype = session.active() == System::Newtype;
+            let scene = panels.in_scene(event);
+            if !newtype && (scene || event == host::ROOT) {
+                panels.close(session);
+                return host::PASS;
+            }
+            // Never trade or switch while GU still owns an unfinished save.
+            if runtime.storage.must_retry() {
+                panels.close(session);
+                if scene {
+                    return host::PASS;
+                }
+                return menu::warning(
+                    page,
+                    ready,
+                    input,
+                    newtype,
+                    "装备保存未完成",
+                    "请再次正常保存",
+                );
+            }
+            if !ready {
+                // Drop the input that belonged to a disappearing overlay.
+                let lost = panels.open();
+                panels.close(session);
+                if scene {
+                    return if lost && input != 0 {
+                        host::DISMISS
+                    } else {
+                        host::PASS
+                    };
+                }
+                return menu::unavailable(session, if lost { 0 } else { input }, flags, page);
+            }
+            // If rendering resumed on a native notice, start a fresh panel.
+            // The dismiss/confirm edge from that notice cannot submit a command.
+            let event = if event == host::INPUT && !panels.open() {
+                if newtype { host::ROOT } else { host::OPEN }
+            } else {
+                event
+            };
+            let reply = panels.input(session, catalog, event, input, flags);
+            rename = panels.take_rename();
+            reply
+        });
+        if let Some((initial, revision)) = rename {
+            // The system keyboard owns the display and input while open. Never
+            // block a game or rendering callback behind the runtime lock.
+            overlay::hide();
+            let value = mhgu_sdk::keyboard::edit(c"组合名称", &initial, menu::panels::NAME_LIMIT);
+            STATE.with(|s| {
+                if let Some(r) = s.as_mut()
+                    && let (Some(session), Some(catalog)) = (&mut r.session, &r.definitions)
+                {
+                    r.panels.renamed(revision, value, session, catalog);
+                }
+            });
+        }
+        reply
+    }
+}

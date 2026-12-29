@@ -1,0 +1,224 @@
+manifest: {namespace: test-magnet-spike, version: 1}
+definitions:
+  templates:
+    "magnet_spike:magnetism":
+      registered_kind: 16
+      fields:
+        cost_pct:
+          type: int
+          label: 磁力消耗 %
+          parameter: MGCT
+          default: 100
+          min: 1
+          max: 500
+          operations: [Add, Override]
+        recharge_pct:
+          type: int
+          label: 磁力回复 %
+          parameter: MGRG
+          default: 100
+          min: 1
+          max: 500
+          operations: [Add, Override]
+
+  groups:
+    magnet_spike_4097_path: {name: "试作型磁斩锤－α", order: 70}
+    magnet_spike_4098_path: {name: 幻影神威, order: 80}
+
+  equipment:
+    magnet_spike_4097:
+      group: magnet_spike_4097_path
+      slot: weapon
+      name: "试作型磁斩锤－αⅠ"
+      model: {registered: true, kind: 16, row: 4097}
+      stats: {attack: 100}
+      features:
+        "native:special": {}
+        "melee:sharpness": {curve: 12, level: 0}
+        "magnet_spike:magnetism": {}
+
+    magnet_spike_4097_ii:
+      group: magnet_spike_4097_path
+      slot: weapon
+      name: "试作型磁斩锤－αⅡ"
+      model: {registered: true, kind: 16, row: 4097}
+      stats: {attack: 110}
+      features:
+        "native:special": {}
+        "melee:sharpness": {curve: 17, level: 5}
+        "magnet_spike:magnetism": {}
+
+    magnet_spike_4097_iii:
+      group: magnet_spike_4097_path
+      slot: weapon
+      name: "试作型磁斩锤－αⅢ"
+      model: {registered: true, kind: 16, row: 4097}
+      stats: {attack: 140, sockets: {1: 1}}
+      features:
+        "native:special": {}
+        "melee:sharpness": {curve: 13, level: 7}
+        "magnet_spike:magnetism": {}
+
+    magnet_spike_4097_iv:
+      group: magnet_spike_4097_path
+      slot: weapon
+      name: "试作型磁斩锤－αⅣ"
+      model: {registered: true, kind: 16, row: 4097}
+      stats: {attack: 170, sockets: {1: 1}}
+      features:
+        "native:special": {}
+        "melee:sharpness": {curve: 16, level: 9}
+        "magnet_spike:magnetism": {}
+
+    magnet_spike_4097_v:
+      group: magnet_spike_4097_path
+      slot: weapon
+      name: "试作型磁斩锤－αⅤ"
+      model: {registered: true, kind: 16, row: 4097}
+      stats: {attack: 210, sockets: {1: 1}}
+      features:
+        "native:special": {}
+        "melee:sharpness": {curve: 18, level: 9}
+        "magnet_spike:magnetism": {}
+
+    magnet_spike_4097_vi:
+      group: magnet_spike_4097_path
+      slot: weapon
+      name: "试作型磁斩锤－αⅥ"
+      model: {registered: true, kind: 16, row: 4097}
+      stats: {attack: 240, sockets: {1: 1, 2: 1}}
+      features:
+        "native:special": {}
+        "melee:sharpness": {curve: 68, level: 9}
+        "magnet_spike:magnetism": {}
+
+    magnet_spike_4097_vii:
+      group: magnet_spike_4097_path
+      slot: weapon
+      name: "试作型磁斩锤－αⅦ"
+      model: {registered: true, kind: 16, row: 4097}
+      stats: {attack: 270, sockets: {1: 1, 2: 1}}
+      features:
+        "native:special": {}
+        "melee:sharpness": {curve: 14, level: 10}
+        "magnet_spike:magnetism": {}
+
+    magnet_spike_4097_viii:
+      group: magnet_spike_4097_path
+      slot: weapon
+      name: "试作型磁斩锤－αⅧ"
+      model: {registered: true, kind: 16, row: 4097}
+      stats: {attack: 300, sockets: {1: 1, 2: 1, 3: 1}}
+      features:
+        "native:special": {}
+        "melee:sharpness": {curve: 129, level: 10}
+        "magnet_spike:magnetism": {}
+
+    magnet_spike_4098:
+      group: magnet_spike_4098_path
+      slot: weapon
+      name: 幻影神威Ⅰ
+      model: {registered: true, kind: 16, row: 4098}
+      stats: {attack: 300, sockets: {1: 1, 2: 1, 3: 1}}
+      features:
+        "native:special": {}
+        "melee:sharpness": {curve: 68, level: 9}
+        "magnet_spike:magnetism": {}
+
+    magnet_spike_4098_ii:
+      group: magnet_spike_4098_path
+      slot: weapon
+      name: 幻影神威Ⅱ
+      model: {registered: true, kind: 16, row: 4098}
+      stats: {attack: 320, sockets: {1: 1, 2: 1, 3: 1}}
+      features:
+        "native:special": {}
+        "melee:sharpness": {curve: 68, level: 10}
+        "magnet_spike:magnetism": {}
+
+    magnet_spike_4098_iii:
+      group: magnet_spike_4098_path
+      slot: weapon
+      name: 幻影神威Ⅲ
+      model: {registered: true, kind: 16, row: 4098}
+      stats: {attack: 335, sockets: {1: 1, 2: 1, 3: 1}}
+      features:
+        "native:special": {}
+        "melee:sharpness": {curve: 68, level: 10}
+        "magnet_spike:magnetism": {}
+
+  recipes:
+    derive_magnet_spike_4097_magnet_spike_4098:
+      cost: {money: 28450, materials: {331: 5, 333: 1, 428: 1}}
+      product: {kind: derive, from: magnet_spike_4097_v, into: magnet_spike_4098}
+    derive_magnet_spike_4097_ii:
+      cost: {money: 200, materials: {9: 1}}
+      product: {kind: derive, from: magnet_spike_4097, into: magnet_spike_4097_ii}
+    derive_magnet_spike_4097_iii:
+      cost: {money: 300, materials: {9: 1}}
+      product: {kind: derive, from: magnet_spike_4097_ii, into: magnet_spike_4097_iii}
+    derive_magnet_spike_4097_iv:
+      cost: {money: 400, materials: {9: 1}}
+      product: {kind: derive, from: magnet_spike_4097_iii, into: magnet_spike_4097_iv}
+    derive_magnet_spike_4097_v:
+      cost: {money: 500, materials: {9: 1}}
+      product: {kind: derive, from: magnet_spike_4097_iv, into: magnet_spike_4097_v}
+    derive_magnet_spike_4097_vi:
+      cost: {money: 600, materials: {9: 1}}
+      product: {kind: derive, from: magnet_spike_4097_v, into: magnet_spike_4097_vi}
+    derive_magnet_spike_4097_vii:
+      cost: {money: 700, materials: {9: 1}}
+      product: {kind: derive, from: magnet_spike_4097_vi, into: magnet_spike_4097_vii}
+    derive_magnet_spike_4097_viii:
+      cost: {money: 800, materials: {9: 1}}
+      product: {kind: derive, from: magnet_spike_4097_vii, into: magnet_spike_4097_viii}
+    make_magnet_spike_4097:
+      cost: {money: 150, materials: {9: 1}}
+      product: {kind: craft, equipment: magnet_spike_4097}
+    derive_magnet_spike_4098_ii:
+      cost: {money: 40000, materials: {331: 8, 333: 2, 428: 2}}
+      product: {kind: derive, from: magnet_spike_4098, into: magnet_spike_4098_ii}
+    derive_magnet_spike_4098_iii:
+      cost: {money: 60000, materials: {331: 10, 333: 3, 428: 3}}
+      product: {kind: derive, from: magnet_spike_4098_ii, into: magnet_spike_4098_iii}
+    make_magnet_spike_4098:
+      cost: {money: 30000, materials: {331: 5, 333: 1, 428: 1}}
+      product: {kind: craft, equipment: magnet_spike_4098}
+
+    magnet_cost_80:
+      name: 磁力消耗 80%
+      cost: {money: 110}
+      product:
+        kind: augment
+        equipment: {feature: "magnet_spike:magnetism"}
+        group: magnet_cost
+        modifiers:
+          - stat: {feature: "magnet_spike:magnetism", path: [cost_pct]}
+            operations: [{op: Override, value: 80}]
+
+    magnet_cost_remove:
+      name: 磁力消耗
+      product:
+        kind: augment
+        equipment: {feature: "magnet_spike:magnetism"}
+        group: magnet_cost
+        modifiers: []
+
+    magnet_gain_150:
+      name: 磁力回复 150%
+      cost: {money: 110}
+      product:
+        kind: augment
+        equipment: {feature: "magnet_spike:magnetism"}
+        group: magnet_gain
+        modifiers:
+          - stat: {feature: "magnet_spike:magnetism", path: [recharge_pct]}
+            operations: [{op: Override, value: 150}]
+
+    magnet_gain_remove:
+      name: 磁力回复
+      product:
+        kind: augment
+        equipment: {feature: "magnet_spike:magnetism"}
+        group: magnet_gain
+        modifiers: []

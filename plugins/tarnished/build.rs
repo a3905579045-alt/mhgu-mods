@@ -1,3 +1,12 @@
+#[allow(dead_code)]
+#[path = "src/armament.rs"]
+mod armament;
+#[allow(dead_code)]
+#[path = "src/infusion.rs"]
+mod infusion;
+#[path = "build/newtype.rs"]
+mod newtype;
+
 fn main() {
     if std::env::var("CARGO_CFG_TARGET_ARCH").as_deref() != Ok("arm")
         || std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("switch")
@@ -8,4 +17,14 @@ fn main() {
     println!("cargo:rustc-link-arg=-T{dir}/link/switch32.ld");
     println!("cargo:rustc-link-arg=--build-id=sha1");
     println!("cargo:rerun-if-changed=link/switch32.ld");
+    for input in [
+        "build/newtype.rs",
+        "newtype.yaml",
+        "equipment.json",
+        "src/armament.rs",
+        "src/infusion.rs",
+    ] {
+        println!("cargo:rerun-if-changed={input}");
+    }
+    newtype::compile();
 }
