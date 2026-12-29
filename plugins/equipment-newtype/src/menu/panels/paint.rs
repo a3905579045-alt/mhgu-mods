@@ -495,6 +495,10 @@ impl Panels {
         if !self.stats && self.limited && self.origin != host::STATUS {
             c.hits.modal();
         }
+        if let Some(editor) = &self.editor {
+            Self::name_dialog(&mut c, editor.text());
+            return c;
+        }
         if let Some(s) = &self.notice {
             Self::dialog(&mut c, "操作未完成", s, None);
         } else if let Some(Question::Wear { item, removes_arts }) =
@@ -539,6 +543,44 @@ impl Panels {
         }
         self.footer(&mut c, session);
         c
+    }
+
+    fn name_dialog(c: &mut Canvas, text: &str) {
+        c.hits.modal();
+        c.fill(Rect(0, 0, 1280, 720), 0x99090806);
+        panel(c, Rect(360, 240, 560, 240));
+        c.label(Rect(386, 257, 508, 40), 23, GOLD, Center, "组合名称");
+        rule(c, 386, 304, 508);
+        well(c, Rect(388, 320, 504, 64));
+        c.label(
+            Rect(405, 320, 382, 64),
+            24,
+            WHITE,
+            Left,
+            &format!("{text}▏"),
+        );
+        let used = text.encode_utf16().count();
+        c.label(
+            Rect(790, 320, 84, 64),
+            18,
+            if used > usize::from(NAME_LIMIT) {
+                RED
+            } else {
+                MINT
+            },
+            Right,
+            &format!("{used} / {NAME_LIMIT}"),
+        );
+        for (x, key, label) in [(388, A, "确认"), (650, B, "取消")] {
+            let r = Rect(x, 405, 242, 50);
+            c.hits.add(r, Target::Button(key));
+            if key == A {
+                active(c, r);
+            } else {
+                well(c, r);
+            }
+            c.label(r, 20, if key == A { LIME } else { WHITE }, Center, label);
+        }
     }
 
     fn trade_dialog(c: &mut Canvas, title: &str, request: &Preview, cancel: bool) {

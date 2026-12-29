@@ -1,5 +1,16 @@
 //! System keyboard handoff and preset naming.
 use super::*;
+use mhgu_sdk::keyboard::{Error, Update};
+use mhgu_ui::pointer::{Event, Target};
+
+pub(crate) const NAME_LIMIT: u16 = 12;
+
+pub(super) fn message(error: Error) -> &'static str {
+    match error {
+        Error::InvalidText => "组合名称无效",
+        Error::Unavailable => "无法打开输入键盘",
+    }
+}
 
 impl Panels {
     pub(super) fn save_armor_name(
@@ -54,10 +65,42 @@ impl Panels {
     pub(crate) fn take_rename(&mut self) -> Option<(String, u64)> {
         core::mem::take(&mut self.rename).then(|| (self.name.clone(), self.saved_revision))
     }
+
+    pub(super) fn edit_name(
+        &mut self,
+        keys: u32,
+        pointer: Option<Event>,
+        session: &mut Session,
+        catalog: &Catalog,
+    ) {
+        let Some(editor) = &mut self.editor else {
+            return;
+        };
+        let cancel = keys & B != 0 || pointer.is_some_and(pointer::back);
+        let submit = keys & A != 0 || pointer == Some(Event::Click(Target::Button(A)));
+        let value = match editor.poll() {
+            _ if cancel => Ok(None),
+            Err(error) => Err(error),
+            Ok(Update::Cancelled) => Ok(None),
+            Ok(Update::Submitted) => Ok(Some(editor.text().into())),
+            Ok(_) if submit => Ok(Some(editor.text().into())),
+            Ok(Update::Changed) => {
+                overlay::show(self.paint(session, catalog));
+                return;
+            }
+            Ok(Update::Idle) => {
+                overlay::touch();
+                return;
+            }
+        };
+        self.editor = None;
+        self.renamed(self.saved_revision, value, session, catalog);
+    }
+
     pub(crate) fn renamed(
         &mut self,
         revision: u64,
-        value: core::result::Result<Option<String>, mhgu_sdk::keyboard::Error>,
+        value: core::result::Result<Option<String>, Error>,
         session: &mut Session,
         catalog: &Catalog,
     ) {
@@ -68,7 +111,11 @@ impl Panels {
             return;
         }
         match value {
-            Ok(Some(name)) if !name.trim().is_empty() && !name.chars().any(char::is_control) => {
+            Ok(Some(name))
+                if !name.trim().is_empty()
+                    && !name.chars().any(char::is_control)
+                    && name.encode_utf16().count() <= usize::from(NAME_LIMIT) =>
+            {
                 self.name = name.trim().into();
                 if self.view() == Record {
                     self.refresh(session, catalog);
@@ -83,12 +130,8 @@ impl Panels {
                 }
             }
             Ok(None) => {}
-            Ok(Some(_)) | Err(mhgu_sdk::keyboard::Error::InvalidText) => {
-                self.notice = Some("组合名称无效".into())
-            }
-            Err(mhgu_sdk::keyboard::Error::Unavailable) => {
-                self.notice = Some("无法打开输入键盘".into())
-            }
+            Ok(Some(_)) => self.notice = Some(message(Error::InvalidText).into()),
+            Err(error) => self.notice = Some(message(error).into()),
         }
         overlay::show(self.paint(session, catalog));
     }

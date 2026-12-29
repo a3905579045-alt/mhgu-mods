@@ -213,7 +213,13 @@ SDK 实例的工房列表预留一行同名强化，另有七个派生目标。�
 
 独立近战类型用 `registered_kind`、`registered_id` 和 `upgrade` 选取实际注册武器，`registered_look` 仅选同类型外观。原生承载部位为类别 7，风格字节为 0。注册风格的动作和模型仍由原提供方负责。临时配装没有 Classic 实例号，`equipped()` 返回实际类型，`equipped_instance()` 返回 `None`。菜单扩展使用独立服务表，保留 `EquipmentSessionV3` 布局。
 
-游戏线程可以使用 [`keyboard::edit`](../src/keyboard.rs) 打开 GU 的全键盘。传入标题、初始值和长度上限，确认时返回新文本，取消返回 `Ok(None)`。调用前释放插件状态锁。[`item::name`](../src/item.rs) 通过当前语言的 `itemData` 消息表查询素材名称，包含已注册的扩展道具。
+游戏线程可以使用 [`keyboard::edit`](../src/keyboard.rs) 打开 GU 的全键盘。传入标题、初始值和长度上限，确认时返回新文本，取消返回 `Ok(None)`。调用前释放插件状态锁。
+
+自绘输入框可在游戏线程调用 [`keyboard::Inline::open`](../src/keyboard.rs)，用 `text()` 读取初始值及当前文本，逐帧调用 `poll()` 处理变化、确认和取消。两种键盘都接受 1–26 个 UTF-16 单元的长度上限。内联驱动忙或未初始化时返回 `Error::Unavailable`。结束或强制退出时在游戏线程释放句柄。由调用方选择键盘，SDK 不安装挂钩。
+
+GU 1.4 的 `0x191F6F8` 指向常驻驱动。空闲时由 `0x863924` 清理上次回复，`0x863978` 将阶段从 3 改为 4。原生更新 `0x862570` 调用 `0x862D88` 打开键盘并负责每帧 Calc。变化、移光标、确认与取消分别由 `0x863A24`、`0x863AC0`、`0x863B54`、`0x863C4C` 更新事件和文本。插件不替换原生回调。提前关闭沿用 `0x862D28`。
+
+[`item::name`](../src/item.rs) 通过当前语言的 `itemData` 消息表查询素材名称，包含已注册的扩展道具。
 
 具体原生调用和回退见[运行时装备会话](../../../plugins/mhgu-sdk-runtime/docs/equipment.md#私有装备会话)。
 

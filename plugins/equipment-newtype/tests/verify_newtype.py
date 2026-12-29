@@ -1851,6 +1851,7 @@ if __name__ == "__main__":
             "menu",
             "panels",
             "mouse",
+            "keyboard",
             "feedback",
             "showcase",
             "details",
@@ -1896,6 +1897,11 @@ if __name__ == "__main__":
         from feedback_cases import verify_feedback
 
         verify_feedback(image, Replay, PLAYER)
+
+    if case in (None, "keyboard"):
+        from keyboard_cases import verify_keyboard
+
+        verify_keyboard(image, Replay, FILE, unpack)
 
     if case in (None, "mouse"):
         from mouse_cases import verify_mouse

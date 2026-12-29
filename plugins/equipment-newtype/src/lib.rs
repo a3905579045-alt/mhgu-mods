@@ -419,7 +419,7 @@ mod entry {
             // The system keyboard owns the display and input while open. Never
             // block a game or rendering callback behind the runtime lock.
             overlay::hide();
-            let value = mhgu_sdk::keyboard::edit(c"组合名称", &initial, 12);
+            let value = mhgu_sdk::keyboard::edit(c"组合名称", &initial, menu::panels::NAME_LIMIT);
             STATE.with(|s| {
                 if let Some(r) = s.as_mut()
                     && let (Some(session), Some(catalog)) = (&mut r.session, &r.definitions)

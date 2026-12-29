@@ -20,6 +20,7 @@ use mhgu_ui::{ConfirmChoice, ConfirmModal, Version, canvas::Canvas};
 
 mod fitting;
 mod naming;
+pub(crate) use naming::NAME_LIMIT;
 mod navigation;
 mod transactions;
 
@@ -218,6 +219,7 @@ pub(crate) struct Panels {
     quantity: u32,
     name: String,
     rename: bool,
+    editor: Option<mhgu_sdk::keyboard::Inline>,
     detail_page: usize,
     changes: Vec<equipment_newtype_core::view::Row>,
     saved_revision: u64,
@@ -450,6 +452,13 @@ impl Panels {
         let repriced = free != self.game.free_crafting;
         self.game.free_crafting = free;
         let pointer = overlay::pointer(keys != 0 || event != host::INPUT || changed || repriced);
+        if self.editor.is_some() {
+            if event == host::INPUT && !changed && place.may_edit() {
+                self.edit_name(keys, pointer, session, catalog);
+                return host::OVERLAY;
+            }
+            self.editor = None;
+        }
         if event == host::INPUT && !changed && !repriced && keys == 0 && pointer.is_none() {
             if self.refresh_status() {
                 overlay::show(self.paint(session, catalog));
@@ -527,6 +536,15 @@ impl Panels {
             _ => {}
         }
         self.saved_revision = session.revision();
+        // Recomp exposes optional Forge mouse imports and implements text
+        // entry only for GU's inline keyboard. Keep ShowKeyboard on Switch.
+        if self.rename && mhgu_sdk::mouse::available() {
+            self.rename = false;
+            match mhgu_sdk::keyboard::Inline::open(&self.name, NAME_LIMIT) {
+                Ok(editor) => self.editor = Some(editor),
+                Err(error) => self.notice = Some(naming::message(error).into()),
+            }
+        }
         self.refresh_status();
         if self.origin != host::STATUS {
             self.update_fitting(session);
