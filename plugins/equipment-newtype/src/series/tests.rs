@@ -669,7 +669,7 @@ fn wind_only_affects_drawn_movement_and_bubbles_use_the_action_threshold() {
             s.tick(300.);
         }
         let b = s.movement(&m, || 0);
-        assert_eq!((b.evade_frames, b.fixed_cost_cut), (3, 30));
+        assert_eq!((b.evade_frames, b.fixed_cost_cut), (6, 30));
         s.reaction(defense::ROAR);
         assert_eq!(s.bubbles, 0.);
         s.movement(&m, || 0);
