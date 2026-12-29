@@ -242,7 +242,7 @@ def evade_scene(g, actor):
 
 
 def verify_evade(g, actor, callback, fixture, charge, bonus, serial=123,
-                 boosts=False, retire_first=False, projectile=False):
+                 boosts=False, retire_first=False, projectile=False, expected_gain=150):
     manager, hit, scene = fixture
     g.put(manager + 8224, hit)
     g.cpu.mem_write(hit + 5, bytes([1, 0, 0, 1]))
@@ -281,7 +281,7 @@ def verify_evade(g, actor, callback, fixture, charge, bonus, serial=123,
     g.put(hit + 96, 0)
     g.run(callback, scene)
     gained = charge() - base
-    assert gained > 0 and (boosts or gained == 150), gained
+    assert gained > 0 and (expected_gain is None or gained == expected_gain), gained
     if retire_first:
         assert not bonus()
         g.cpu.mem_write(actor + 11072, bytes(4))
@@ -844,6 +844,42 @@ def replay():
         return bool(g.run(g.get(callbacks[b"StylePositionState"]), actor) & 0x100)
 
     evasion = evade_scene(g, actor)
+    # Use GU's real skill bitset. C is 585, so each short hit gives 48 C
+    # and 60 EX before skill modifiers. A projected bonus must not stack.
+    equipment = g.get(actor + 5060)
+    old_status = g.get(equipment + 396)
+    status = g.alloc(1100)
+    g.put(equipment + 396, status)
+    g.cpu.hook_del(g.traps.pop(0x2864C4))
+    for skill, projected, expected in ((152, 0, 72), (266, 10, 72), (284, 0, 72),
+                                       (293, 0, 72), (153, 0, 48)):
+        word = status + 988 + 4 * (skill // 32)
+        g.put(word, 1 << (skill % 32))
+        before = charge()
+        with g.weapon_modifiers(actor, gain=projected):
+            g.run(callbacks["on_part"], actor, contact)
+        assert charge() - before == expected, (skill, charge() - before)
+        g.put(word, 0)
+    assert g.cpu.mem_read(meter + 8, 1)[0] == 33
+    g.put(status + 988 + 4 * (152 // 32), 1 << (152 % 32))
+    # Classic truncates each award, even with a pending Newtype fraction.
+    before = charge()
+    g.cpu.mem_write(contact + 11, bytes([1, 35, 45, 99]))
+    for _ in range(5):
+        g.run(callbacks["on_part"], actor, contact)
+    assert charge() == before + 5
+    g.cpu.mem_write(contact + 11, bytes([60, 35, 45, 60]))
+    verify_evade(g, actor, callbacks["attack_pass"], evasion, charge, evade_bonus,
+                 serial=122, expected_gain=180)
+    assert g.cpu.mem_read(meter + 8, 1)[0] == 39
+    g.put(equipment + 396, old_status)
+    g.stub(0x2864C4, lambda *_: 0)
+    # The carrier weapon may reject Focus on GU's status page.
+    g.stub(g.originals[0x4D0788], lambda *_: 0)
+    for skill in (152, 153, 266, 284, 293):
+        assert g.run(0x4D0788, 0, 0, equipment, skill) == 1, skill
+    g.cpu.hook_del(g.traps.pop(g.originals[0x4D0788]))
+    print("Classic Focus, compound skills and Slow passed for Tonfa EX and skill display")
     verify_evade(g, actor, callbacks["attack_pass"], evasion, charge, evade_bonus)
     # A sheathed roll can evade a hit whose immediate owner is a projectile.
     set_action(1, 6)
@@ -858,11 +894,9 @@ def replay():
     pad.poll(r | 0x10)
     pad.dispatch()
     assert changes[-1] == (16, 0x8000 + 77), changes
-    before = charge()
     with g.weapon_modifiers(actor, gain=20, duration=40):
         verify_evade(g, actor, callbacks["attack_pass"], evasion, charge, evade_bonus,
-                     serial=126, boosts=True, retire_first=True)
-    assert charge() == before + 180
+                     serial=126, boosts=True, retire_first=True, expected_gain=180)
     set_action(1, 0)
     pad.poll(0)
     dispatch_time(1259)
@@ -1033,7 +1067,7 @@ def replay():
     verify_air_recovery(g, actor, pad, set_action, tick, motions)
     def evade():
         verify_evade(g, actor, callbacks["attack_pass"], evasion, charge, evade_bonus,
-                     serial=124, boosts=True, retire_first=True)
+                     serial=124, boosts=True, retire_first=True, expected_gain=None)
 
     emits, routes, sounds = verify_combat_inputs(g, actor, pad, set_action, clock, charge, motions, archive, local_hit, evade, tick)
     # Standing draw (1002) extends both pistons at frame 10; guard (32:0) selects

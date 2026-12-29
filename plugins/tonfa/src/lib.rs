@@ -57,10 +57,11 @@ unsafe extern "C" fn run_commands(actor: u32, table: u32) -> *const mhgu_sdk::we
     }
 }
 extern "C" fn skill_applicable(skill: u32) -> i8 {
-    if matches!(skill, 172 | 173 | 175 | 176 | 265 | 287 | 302 | 306) {
-        1
-    } else {
-        -1
+    match skill {
+        // Focus, Slow and compound skills apply regardless of the GU carrier.
+        152 | 153 | 266 | 284 | 293 => 1,
+        172 | 173 | 175 | 176 | 265 | 287 | 302 | 306 => 1,
+        _ => -1,
     }
 }
 

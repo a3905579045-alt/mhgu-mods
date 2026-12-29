@@ -4,6 +4,7 @@
 
 ## 2026-12-30
 
+- 修复 Classic [穿龙棍](plugins/tonfa/README.md)的「集中」和「杂念」对 EX 积累不生效的问题。命中和成功回避获得的 EX 现在分别增加或减少 20%，含集中效果的复合技能同样生效。同步修正技能页显示。
 - 修复 [Newtype](plugins/equipment-newtype/README.md#切换与操作) 下从道具箱套用原版装备组合后再改风格可能导致的联机崩溃。装备组合和风格与狩技入口现在直达当前系统的对应页面。请同时更新 `mhgu-sdk.nro` 和 `equipment_newtype.nro`。
 
 ## 2026-12-29

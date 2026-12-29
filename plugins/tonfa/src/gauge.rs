@@ -99,15 +99,14 @@ impl Gauges {
         let rate = u32::from(program::gain(self.tier(), evade));
         let mut gain = u32::from((base * rate / 1000) as u16);
         if self.resonance == 0. {
-            let modifiers = weapon_modifiers(self.actor);
-            if modifiers.gauge_gain_pct != 0
-                && matches!(
-                    unsafe { ChargeSkill::equipped(self.actor) },
-                    ChargeSkill::Normal
-                )
-            {
-                gain = modifiers.gauge_gain_int(gain, &mut self.ex_remainder);
-            }
+            // GU 2A309C truncates each award. Only Newtype carries fractions.
+            gain = match unsafe { ChargeSkill::equipped(self.actor) } {
+                ChargeSkill::Focus => gain * 6 / 5,
+                ChargeSkill::Slow => gain * 4 / 5,
+                ChargeSkill::Normal => {
+                    weapon_modifiers(self.actor).gauge_gain_int(gain, &mut self.ex_remainder)
+                }
+            };
         }
         self.ex = (u32::from(self.ex) + gain).min(u32::from(CAP)) as u16;
         if self.ex == CAP {
