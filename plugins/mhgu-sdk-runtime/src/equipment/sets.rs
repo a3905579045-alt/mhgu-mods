@@ -10,7 +10,7 @@ use crate::{
     gu::{read, set},
     save::{CHARACTER, WEAPONS, custom_id},
     weapon::{
-        inventory, local_hunter, profile, records,
+        inventory, local_hunter, profile, projection, records,
         style::{Entry, active, arts, choose_style, registered_entry},
     },
 };
@@ -174,6 +174,10 @@ fn capture(save: u32, slot: u32, data: &SetRecord, weapon: u32, style: Option<Se
 
 #[forge::hook(offset = 0x146cb8)]
 unsafe fn store_set(save: u32, slot: u32) -> u32 {
+    // GU reads actor+5060 here. A private copy has no native box indices.
+    if projection::local_binding().is_some() {
+        return 0;
+    }
     let actor = unsafe { local_hunter() };
     let mut result = None;
     let out = pages::with_native(save, slot, true, |index| {
@@ -309,7 +313,7 @@ pub(crate) fn preview_missing(slot: u32) -> bool {
 
 #[forge::hook(offset = 0x146560)]
 unsafe fn apply_set(save: u32, slot: u32) -> u32 {
-    if pages::blocked(slot) {
+    if projection::local_binding().is_some() || pages::blocked(slot) {
         return 0;
     }
     let Some(record) = (unsafe { record(save, slot) }) else {

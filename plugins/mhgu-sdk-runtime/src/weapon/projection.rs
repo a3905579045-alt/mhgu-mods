@@ -478,7 +478,7 @@ pub(super) fn selected(slot: u32, source: u32) -> Option<Projected> {
 }
 
 // Keep native inventory queries independent of the hunter manager during startup.
-pub(super) fn local_binding() -> Option<u32> {
+pub(crate) fn local_binding() -> Option<u32> {
     if !private_weapon::active() {
         return None;
     }

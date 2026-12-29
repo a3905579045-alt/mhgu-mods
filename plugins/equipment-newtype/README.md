@@ -22,6 +22,8 @@
 
 [游戏内界面](src/menu/panels.rs)沿用[交互稿](../../docs/design/newtype-ui/index.html)的布局。进入自绘页时隐藏道具箱的原生菜单、子菜单和底部提示。装备箱、工房和商店的全身试穿使用深灰色背景。左摇杆左右旋转人物，上下调节俯仰，松开后保持角度。离开试穿时归还镜头。当前部位和焦点分开标记。按 X 查看「能力值」。左右方向键翻阅武器专页，鼠标可滚轮翻页或点击页码两侧的箭头。再按 X 或 B 收起。当前状态读 GU 结算的攻击、防御、会心、属性和火水雷冰龙五项耐性，体力和耐力显示上限。试装时显示候选配装的数值。换看其他武器会按穿戴规则更新风格、狩技槽和 SP，取消后保留原配装。换装、选孔、试珠、装备组合、登记和 Newtype 切换预览中，ZR 进入技能栏。上下选技能或系列效果，A 展开或收起来源，青色菱形标出贡献部位。按 ZL 或 B 回到原选项，试装保持不变。没有技能时，装备箱会隐藏技能栏的切换提示。
 
+道具箱主菜单的「装备组合」和「风格与狩技」可直达 Newtype 对应页面。按 B 退出后，光标回到进入时的选项。要使用原版组合或修改原版风格，请先切回 Classic。此功能需同时更新 `mhgu-sdk.nro` 和 `equipment_newtype.nro`。
+
 下面介绍各页操作。没有对应内容时，生产、客制和装饰品页显示空列表。防具强化仍列出已有防具，没有下一级配方时无法确认。
 
 | 标签 | 操作 |
@@ -240,6 +242,7 @@ python3 plugins/equipment-newtype/tests/verify_newtype.py --case feedback
 python3 plugins/equipment-newtype/tests/verify_newtype.py --case armor
 python3 plugins/equipment-newtype/tests/verify_newtype.py --case g-armor
 python3 plugins/equipment-newtype/tests/verify_newtype.py --case styles
+python3 plugins/equipment-newtype/tests/verify_newtype.py --case shortcuts
 python3 plugins/equipment-newtype/tests/verify_newtype.py --case draw
 python3 plugins/equipment-newtype/tests/verify_newtype.py --case showcase
 python3 plugins/equipment-newtype/tests/verify_newtype.py --case weapon-pages
@@ -252,6 +255,7 @@ swift plugins/equipment-newtype/tests/render_panels.swift
 
 | 用例 | 验收结果 |
 | --- | --- |
+| [`shortcuts`](tests/box_shortcuts.py) | 检查道具箱组合与风格入口、套用组合后改变风格、Classic 隔离与回退。另绕过入口保护回放 GU 原版组合重建猎人及发送前重算，确认旧猎人引用已解除 |
 | [`free-crafting`](tests/verify_newtype.py) | 操作 Forge 复选框，核对零金钱、零素材时的生产、派生、强化、客制、缺少前置、报价切换、立即穿戴、出售和恢复扣费 |
 | [`series`](tests/world_series.py) | 按正式门槛核对病毒、龙气、临时技能、补给、部破、掉落和混队时的控制权、动作与整备。连击和光鳞同时核对命中、通知、实际特效与力尽清理。红盔混搭天廻龙检查回复与攻防在同一帧生效。可单跑 `verify_world.py series` |
 | [系列清单](tests/series_catalog.py)与[特效](tests/verify_series_fx.py) | 对照效果表核对成员、门槛、二名固有技能及 α、β 逐部位孔位。[技能详情](tests/verify_series_skill_cards.py)检查红龙和金雷公的实际等级、说明和试穿取消。用 ARM 探针验证游戏 PEL、各层绘制数据、跟随、换区和清理。实际 GPU 显示、多人延迟和资源峰值仍需进游戏确认 |

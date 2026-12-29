@@ -40,6 +40,10 @@ pub const HUB: u32 = 4;
 pub const BLOCKED: u32 = 8;
 /// STATUS opened from the local hunter's Equipment Details entry.
 pub const EQUIPMENT_DETAILS: u32 = 1 << 4;
+/// Initial ROOT request from the item box's hunter equipment sets shortcut.
+pub const EQUIPMENT_SETS: u32 = 1 << 5;
+/// Initial ROOT request from the item box's hunting style and arts shortcut.
+pub const STYLE_AND_ARTS: u32 = 1 << 6;
 pub const ENTER: u32 = 1;
 pub const LEAVE: u32 = 2;
 pub const DRAW: u32 = 4;
@@ -348,7 +352,7 @@ fn menus() -> Option<&'static MenuService> {
     unsafe { MENUS.find_on_game_thread() }
 }
 
-/// Opt in to status and vendor callbacks on the registered listener.
+/// Opt in to status, vendor and item box shortcut callbacks on the registered listener.
 pub fn enable_menus() -> bool {
     menus().is_some_and(|s| (s.enable)())
 }

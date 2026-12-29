@@ -298,6 +298,13 @@ unsafe fn bind_equipment(source: u32, actor: u32) -> u32 {
     let Some(equipment) = equipment else {
         return original!(source, actor);
     };
+    // 27697C can copy a temporary outfit (including the retired hunter at
+    // +1292) back to the local record. GU would rebind it here, but for a
+    // private loadout only the copy owns the new actor. 227D68 still calls
+    // 26FC24 on the original before sending, even when it has no owner.
+    if let Some(base) = previous {
+        unsafe { gu!(0x26fd98, base) };
+    }
     let dest = equipment.address();
     OWNED.with(|owned| owned.insert(dest, (previous.unwrap_or(source), equipment)));
     unsafe { set(actor, 5060, dest) };

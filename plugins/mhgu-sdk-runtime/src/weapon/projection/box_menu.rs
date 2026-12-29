@@ -25,6 +25,7 @@ struct Entry {
 }
 
 static ENTRY: Shared<Option<Entry>> = Shared::new(None);
+static SHORTCUT: Shared<Option<(u32, u32)>> = Shared::new(None);
 static PAGE: Shared<Option<(u32, Page)>> = Shared::new(None);
 // Only the box owns the left menu. The description and key hints belong
 // to the resident UI, which can outlive (or be replaced before) this box.
@@ -42,7 +43,38 @@ pub(super) fn install(base: u32) {
     forge::install_hook!(base, close_box);
 }
 
+pub(super) fn install_shortcuts(base: u32) {
+    forge::install_hook!(base, open_sets);
+    forge::install_hook!(base, open_style);
+}
+
+// 713DB8 stores the selected row at +112 and the child controller at +116.
+// Run the equipment controller (5) instead of My Sets (6) or Style (7).
+// Keep +112 so 714598 restores the cursor to the row the player chose.
+unsafe fn shortcut(owner: u32, flag: u32) -> Option<u32> {
+    if !super::projected() || super::local_binding().is_none() {
+        return None;
+    }
+    unsafe {
+        set(owner, 116, 5u32);
+        let result = gu!(0x714b20, owner);
+        SHORTCUT.with(|s| *s = Some((owner, flag)));
+        Some(result)
+    }
+}
+
+#[forge::hook(offset = 0x714be4)]
+unsafe fn open_sets(owner: u32) -> u32 {
+    unsafe { shortcut(owner, api::EQUIPMENT_SETS) }.unwrap_or_else(|| original!(owner))
+}
+
+#[forge::hook(offset = 0x714d00)]
+unsafe fn open_style(owner: u32) -> u32 {
+    unsafe { shortcut(owner, api::STYLE_AND_ARTS) }.unwrap_or_else(|| original!(owner))
+}
+
 pub(super) fn reset() {
+    SHORTCUT.with(|s| *s = None);
     if let Some((owner, _)) = PAGE.with(Option::take)
         && let Some(listener) = extension::listener()
     {
@@ -323,7 +355,14 @@ pub(crate) fn input(owner: u32, state: u32, back: &mut bool) -> bool {
     }
     let input = if opened { pressed } else { 0 };
     let mut page = Page::EMPTY;
-    let reply = unsafe { (listener.menu)(event, input, flags(), &mut page) };
+    let shortcut = SHORTCUT.with(|s| s.take_if(|(id, _)| *id == owner));
+    let mut context = flags();
+    if event == api::ROOT
+        && let Some((_, flag)) = shortcut
+    {
+        context |= flag;
+    }
+    let reply = unsafe { (listener.menu)(event, input, context, &mut page) };
     super::commit();
     if reply == api::OVERLAY {
         // The provider owns drawing and focus. Leave GU's original six rows
