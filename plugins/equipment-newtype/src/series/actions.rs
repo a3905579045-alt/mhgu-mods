@@ -85,7 +85,7 @@ impl State {
         // elapsed time, while a clock sample may end a timed benefit.
         Adjustment {
             drawn_speed: 15 * u8::from(self.wind > s.elapsed && s.drawn),
-            evade_frames: 3 * u8::from(self.bubbles > s.elapsed),
+            evade_frames: crate::EVADE_WINDOW_FRAMES[3] * u8::from(self.bubbles > s.elapsed),
             fixed_cost_cut: 30 * u8::from(self.bubbles > s.elapsed),
             evade_cost_cut: 25 * u8::from(g.gust == 2 && self.veil > s.elapsed),
             hunger_speed: 100 * u8::from(g.hunger && !s.engaged),

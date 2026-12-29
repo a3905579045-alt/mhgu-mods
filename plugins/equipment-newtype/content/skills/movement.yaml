@@ -43,11 +43,11 @@ skills:
     name: 回避性能
     cap: 5
     levels:
-      1: {description: 普通回避的无敌时间延长 1 帧（60 帧制）。}
-      2: {description: 普通回避的无敌时间延长 2 帧（60 帧制）。}
-      3: {description: 普通回避的无敌时间延长 3 帧（60 帧制）。}
-      4: {description: 普通回避的无敌时间延长 4 帧（60 帧制）。}
-      5: {description: 普通回避的无敌时间延长 5 帧（60 帧制）。}
+      1: {description: 普通回避的无敌时间延长 2 帧（60 帧制）。}
+      2: {description: 普通回避的无敌时间延长 4 帧（60 帧制）。}
+      3: {description: 普通回避的无敌时间延长 6 帧（60 帧制）。}
+      4: {description: 普通回避的无敌时间延长 9 帧（60 帧制）。}
+      5: {description: 普通回避的无敌时间延长 12 帧（60 帧制）。}
 
   evade_extender:
     name: 回避距离提升

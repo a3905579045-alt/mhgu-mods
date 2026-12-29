@@ -216,23 +216,25 @@ def verify_levels(g, level):
     assert g.spend(0x2A3E50, 100) == -100
     verify_hunger(g, (2 / 3, 0.5, 0)[tier - 1])
     # Let GU dispatch the roll and set its actual cost, clock and clip.
-    for slot, clip, window in ((6, 28, 12 + level), (7, 22, 12 + level), (27, 28, 34)):
+    ordinary = (12, 14, 16, 18, 21, 24)[level]
+    for slot, clip, window in ((6, 28, ordinary), (7, 22, ordinary), (27, 28, 34)):
         g.action(1, slot)
         g.write_float(5088, 600)
         g.write_float(11072, 0)
         g.run(0x2CBFCC, a)
         assert g.clips[-1] == clip and g.number(11072) == window
         assert g.number(5088) == 600 - fixed
+    assert g.evade(slot=64) == ordinary  # Ground step with the same base clock.
     g.cpu.mem_write(g.eq + 1241, b"\3")  # Adept rolls do not get ordinary iframes.
     assert g.evade() == 0
     g.cpu.mem_write(g.eq + 1241, b"\0")
     for field in (10304, 10320):
         g.put(a + field, 1)
         assert g.active() == (0, 1)
-        assert g.evade() == 12 + max(3, level)
+        assert g.evade() == max(18, ordinary)
         assert g.spend() == min(fixed, 105)
         g.put(a + field, 0)
-        assert g.evade() == 12 + level and g.spend() == fixed
+        assert g.evade() == ordinary and g.spend() == fixed
     for slot, clip in ((2, 5003), (3, 5009), (161, 5240), (162, 5241)):
         g.action(1, slot)
         g.write_float(5296, 1)

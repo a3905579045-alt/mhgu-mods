@@ -1,6 +1,10 @@
 #![cfg_attr(all(target_arch = "arm", target_endian = "little"), no_std)]
 extern crate alloc;
 
+// Extra 60 Hz frames by level, shared by equipment, Resuscitate and Bubbly Dance.
+#[cfg(any(test, all(target_arch = "arm", target_endian = "little")))]
+const EVADE_WINDOW_FRAMES: [u8; 6] = [0, 2, 4, 6, 9, 12];
+
 #[cfg(any(test, all(target_arch = "arm", target_endian = "little")))]
 mod series;
 
