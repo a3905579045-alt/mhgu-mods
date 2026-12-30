@@ -789,6 +789,21 @@ def verify_magnetic_steps(g, actor, set_action, tick, meter, sounds, confirm_wor
             slam(threshold + 15, None)
     native_skill = 0
     reset()
+    for projected, native_skill, bonus in (
+        (2, 0, 2), (4, 0, 4), (6, 0, 6), (9, 0, 9), (12, 0, 12),
+        (12, 164, 12), (12, 163, 20), (0, 164, 10),
+    ):
+        with g.movement_modifiers(actor, frames=projected):
+            for impact in (False, True):
+                for button in (Y, A, B, X):
+                    reset()
+                    if impact:
+                        tick(SPECIAL, native_pad=True)
+                        tick(frame=99., ended=True)
+                    press(button)
+                    assert at(11072) == 18 + bonus, (impact, button, projected, native_skill, at(11072))
+                    assert at(5088) == 940.
+    native_skill = 0
     for impact, steps in (
         (False, ((107, 1493), (108, 1494), (106, 1464))),
         (True, ((116, 1480), (117, 1481), (158, 1447))),
@@ -1291,11 +1306,12 @@ def verify_evade_contact(g, actor, reset, press, expect, set_action, tick, sound
         assert not shock_contacts(g, collision) and not shock_fx
     g.put(actor + 5060, equipped)
 
-    step(A, 117, 1481)
+    with g.movement_modifiers(actor, frames=12):
+        step(A, 117, 1481)
+    assert struct.unpack("<f", g.cpu.mem_read(actor + 11072, 4)) == (30.,)
     for _ in range(7):
         contact(1, 900.)
-    # Extra GU Evasion frames must not extend the original contact window.
-    g.put(actor + 11072, 0x42000000)
+    # The projected evade window must not extend the 14-frame counter check.
     contact(1, 200.)
     tick(X, frame=22.)
     tick(frame=32.)
@@ -4009,7 +4025,8 @@ def verify_shot(g, actor, monster, status, monster_vt, hurt, collision, credit, 
     for keys, expected in ((B, 0), (ZL | B | A | X, 0x8000 + 66)):
         assert pad.poll(keys) & (1 << 3) == 0
         g.run(0x2E9D54, actor)
-        pad.dispatch()
+        with g.movement_modifiers(actor, frames=12):
+            pad.dispatch()
         assert state() == expected and g.half(actor + 9478) == (16 if expected else 1)
     assert g.half(actor + 1204) == 1429
     assert evades == [(actor, 0)]
@@ -4024,7 +4041,7 @@ def verify_shot(g, actor, monster, status, monster_vt, hurt, collision, credit, 
     # The selected point is on the hurt sphere, so it can be off the centerline.
     assert facing == g.half(actor + 5280) and abs(facing - 0x4000) < 0x800, facing
     assert configure[-1] == 0
-    assert g.get(actor + 11072) == struct.unpack("<I", struct.pack("<f", 28.))[0]
+    assert position(actor + 11072)[0] == 40.  # Repel's 28 plus the projected 12.
 
     def check_repel_effect(weapon_offset, pulse_offset, scale):
         point = visuals()[0][1]

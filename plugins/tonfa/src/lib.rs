@@ -146,6 +146,11 @@ fn register() -> Result<(), RegisterError> {
         return Err(RegisterError::Invalid);
     }
     trail::install();
+    mhgu_sdk::weapon::style::skills::observe_guards(STYLE_ID);
+    mhgu_sdk::weapon::style::skills::bind_evade_steps(STYLE_ID, |id| {
+        program::hop_clip(id).is_some()
+            || matches!(id, 6 | 7 | 77 | 80 | 84 | 85 | 100..=113 | 136 | 141 | 142)
+    });
     equipment_newtype_api::register_embedded_pack!();
     Ok(())
 }

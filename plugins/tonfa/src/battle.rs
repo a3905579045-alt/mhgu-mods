@@ -419,10 +419,12 @@ impl Battle {
                     } else {
                         2. * f32::from(value)
                     };
-                    let bonus = if event == 14 {
-                        unsafe { evade_bonus_frames(actor) }
-                    } else {
-                        0.
+                    let bonus = match (event, cursor.state) {
+                        (14, 1 | 34) => unsafe {
+                            mhfz_sdk::combat::native_evade_bonus_frames(actor)
+                        },
+                        (14, _) => unsafe { evade_bonus_frames(actor) },
+                        _ => 0.,
                     };
                     // 136 starts its second clip at 6, 141/142 start at 40.
                     // Only elapsed playback can count against the evade.
@@ -1107,7 +1109,7 @@ pub(super) unsafe extern "C" fn update(actor: u32, input: &Input) -> u32 {
             )
         };
         if let Some(id) = recovery.or_else(|| {
-            (extra_recovery && drawn && unsafe { movement::has_evade_stamina(actor, 150.) })
+            (extra_recovery && drawn && unsafe { movement::has_fixed_stamina(actor, 150.) })
                 .then_some(26)
         }) && unsafe { b.enter(actor, id) }
         {

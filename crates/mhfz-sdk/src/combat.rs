@@ -201,6 +201,15 @@ pub const GU_EVADE_BASE_FRAMES: f32 = 18.;
 /// The actor must be a live, equipped GU hunter on the game thread.
 #[cfg(all(target_arch = "arm", target_endian = "little"))]
 pub unsafe fn evade_bonus_frames(actor: u32) -> f32 {
+    let projected = mhgu_sdk::weapon::style::movement::style_modifiers(actor);
+    unsafe { native_evade_bonus_frames(actor) }.max(f32::from(projected.evade_frames))
+}
+
+/// Some non-evade events use the Frontier bonus but are not ordinary steps.
+/// # Safety
+/// The actor must be a live, equipped GU hunter on the game thread.
+#[cfg(all(target_arch = "arm", target_endian = "little"))]
+pub unsafe fn native_evade_bonus_frames(actor: u32) -> f32 {
     match unsafe { mhgu_sdk::hunter::evasion_level(actor) } {
         2.. => 10.,
         1 => 6.,
@@ -339,7 +348,7 @@ pub unsafe fn knockback_recovery_with_air(
                 let height = ((actor + 68) as *const f32).read() - ((actor + 4336) as *const f32).read();
                 if pressed && height >= 150. && let Some(id) = air
                     && matches!(motion(actor), 1013 | 1014 | 1019 | 1020)
-                    && movement::has_evade_stamina(actor, 150.)
+                    && movement::has_fixed_stamina(actor, 150.)
                 {
                     PENDING.store(0, Relaxed);
                     return Some(id);
@@ -359,7 +368,7 @@ pub unsafe fn knockback_recovery_with_air(
             }
             2 if ((actor + 11988) as *const u8).read() != 0 && motion(actor) == 1015 => {
                 let queued = PENDING.swap(0, Relaxed) == actor;
-                ((pressed || held || queued) && movement::has_evade_stamina(actor, 150.))
+                ((pressed || held || queued) && movement::has_fixed_stamina(actor, 150.))
                     .then_some(states[usize::from(current.1 - 6)])
             }
             _ => {

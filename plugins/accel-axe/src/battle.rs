@@ -1473,11 +1473,12 @@ unsafe fn grant_entry_protection(actor: u32, id: u8) {
         ACT_SPINNING_BURST => return unsafe { movement::grant_body_push_ignore(actor, 145.0) },
         _ => return,
     };
-    let bonus = match unsafe { hunter::evasion_level(actor) } {
+    let native: f32 = match unsafe { hunter::evasion_level(actor) } {
         2.. => 20.0,
         1 => 10.0,
         _ => 0.0,
     };
+    let bonus = native.max(f32::from(movement::style_modifiers(actor).evade_frames));
     unsafe {
         let step = movement::DrawnEvade::Step;
         if matches!(id, ACT_AIR_DASH_SLASH | ACT_BURST_FALL_LOOP) {

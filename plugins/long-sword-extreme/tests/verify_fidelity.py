@@ -92,6 +92,12 @@ def replay(g, actor, descriptor, set_action, allow_transition):
         assert evades == ([("blight", actor, 1), ("fire", actor, 2), ("scale", actor, 0)]
                           if expected else []), state
         assert number(actor + 11072) == {32: 18., 77: 44.}.get(state, 0.), state
+    with g.movement_modifiers(actor, frames=12):
+        for state, expected in ((32, 30), (77, 44), (5, 0)):
+            put_float(actor + 11072, 0)
+            begin(state)
+            tick(0)
+            assert number(actor + 11072) == expected, state
     shoulder_layout = g.get(0x1897F78) + 17518
     old_layout = bytes(g.cpu.mem_read(shoulder_layout, 1))
     def mapped(frame, held, previous, *, strength=0):

@@ -230,6 +230,8 @@ GU 1.4 的 `0x191F6F8` 指向常驻驱动。空闲时由 `0x863924` 清理上次
 
 [`mhgu::EquipmentProjectionV1`](../src/equipment_session.rs)（`EPR1`）把风格查询和私有配装提交放在同一张服务表中。`EquipmentSessionV3` 的 `Loadout`、事件和回复布局保持不变。调用均在游戏线程进行。
 
+风格自管的回避与防御使用可选的 [`mhgu::StyleSkillsV1`](../src/weapon/style/skills.rs)（`SSK1`）。`EPR1` 的返回记录和 `SRL4` 的规则表均有固定布局，因此把动作查询、步法登记和防御窗口观察放在一张新表中。旧运行时没有该表时，查询得到零调整，登记返回 `false`，风格仍可使用原生判定。详见[动作接口](style.md#命令运动与退出)。
+
 - 装备提供方用 `project_with(&loadout, extra_style, &modifiers)` 一次提交部位、风格和[调整量](../src/equipment/modifiers/mod.rs)。原版风格和独立武器传 `extra_style = 0`。没有额外参数时可直接用 `project(Some(&loadout))`。用 `project(None)` 撤销。
 - 使用 `register_online` 的提供方可选填 `Profile.support`。SDK 在 GU 复制出发配装时传入详情字节和队友槽位，由提供方返回 [Support](../src/equipment/modifiers/mod.rs) 中的道具共享、武器参数（含旋律）与可选的命中和观察回调。接收端按冻结资料匹配任务猎人。`observe` 只能观察本机回放的角色，角色释放时会收到重置信号。默认值保留 GU 原处理。
 - 运行时复制参数。若提供[条件回调](../src/equipment/modifiers/condition.rs)，函数必须在整段绑定期间可调用。由提供方根据采样决定触发条件、数值和计时，收到重置信号时清除旧状态。用 `active_effects(actor)` 读取已生效的状态，查询本身不推进计时。

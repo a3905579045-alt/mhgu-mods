@@ -98,3 +98,27 @@ pub struct Adjustment {
     /// Percent increase to natural hunger after interval adjustments.
     pub hunger_speed: u8,
 }
+
+/// Resolved for a controller managing its own movement. Values are zero for
+/// an unbound hunter. Native GU timers and stamina debits are already adjusted.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct StyleModifiers {
+    pub evade_frames: u8,
+    pub evade_distance: u8,
+    pub fixed_cost_cut: u8,
+    pub evade_cost_cut: u8,
+}
+
+/// Positive cost at GU 2A6080. Preserve native penalties, take the better
+/// general discount, then apply any additional evade-only reduction.
+pub fn fixed_cost(base: f32, native: f32, cut: u8, evade_cut: u8) -> f32 {
+    let discount = |cost: f32, pct: u8| {
+        if pct == 0 {
+            cost
+        } else {
+            cost * f32::from(100 - pct.min(100)) / 100.
+        }
+    };
+    discount(native.min(discount(base.max(native), cut)), evade_cut)
+}

@@ -150,6 +150,30 @@ extern "C" fn bind_in_place(style: u32, policy: guard::InPlacePolicy) -> bool {
     true
 }
 
+// Only styles opting in guarantee that their policies can be sampled without
+// a collision. Never set GUARD_ACTIVE: that would change GU's hit eligibility.
+pub(in crate::weapon) unsafe fn private_guard_active(actor: u32) -> bool {
+    unsafe {
+        let (group, slot) = action::current(actor);
+        let Some(id) = action::custom_id(group, slot) else {
+            return false;
+        };
+        let Some(entry) = controlled_entry(actor) else {
+            return false;
+        };
+        if !entry.observe_guards.load(Acquire) || !entry.style.actions.contains(id) {
+            return false;
+        }
+        in_place(entry, actor).is_some()
+            || entry.style.guard.is_some_and(|policy| {
+                matches!(
+                    policy(actor, &mut GuardResult::default()),
+                    Decision::InPlace | Decision::Precise
+                )
+            })
+    }
+}
+
 unsafe fn in_place(entry: &super::Entry, actor: u32) -> Option<&'static guard::InPlaceGuard> {
     let policy = entry.in_place_guard.load(Acquire);
     if policy.is_null() {

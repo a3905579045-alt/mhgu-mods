@@ -857,7 +857,9 @@ impl Battle {
                 _ => (0., 0.),
             };
             if side != 0. || forward != 0. {
-                let ticks = unsafe { movement::motion_frames(actor) } * 0.5;
+                // This scripted part of the hop is outside GU's root-motion pass.
+                let scale = 1. + f32::from(movement::style_modifiers(actor).evade_distance) / 100.;
+                let ticks = unsafe { movement::motion_frames(actor) } * 0.5 * scale;
                 unsafe { movement::displace_horizontal(actor, side * ticks, forward * ticks) };
             }
             let travel = match step.clip {
@@ -1691,7 +1693,7 @@ fn commands_pressed(
     completing_guard_pair: bool,
     state: Option<u8>,
 ) -> u32 {
-    let evade = input.command(3) && unsafe { read::<f32>(actor, 5088) >= 150. };
+    let evade = input.command(3) && unsafe { movement::has_evade_stamina(actor, 150.) };
     let pair = unsafe { read::<u32>(actor, 5188) };
     let x = input.weapon_command(0) || input.weapon_command(1);
     let a = input.weapon_command(2);
@@ -1718,8 +1720,9 @@ fn commands_pressed(
     let propulsion = !wyvern_fire
         && !guard_shot
         && r
-        && (evade || unsafe { read::<u16>(actor, 5112) } & PadButton::B as u16 != 0)
-        && unsafe { read::<f32>(actor, 5088) >= 150. };
+        && (evade
+            || (unsafe { read::<u16>(actor, 5112) } & PadButton::B as u16 != 0
+                && unsafe { movement::has_evade_stamina(actor, 150.) }));
     let mut bits = u32::from(evade && !propulsion)
         | (u32::from(propulsion) << 1) | (u32::from(sprint) << 2);
     if wyvern_fire {

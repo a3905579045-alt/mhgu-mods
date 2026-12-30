@@ -1226,6 +1226,32 @@ def verify_burst_damage_reports(g, actor, monster, contact, hit, elapsed, damage
         (1.0, 50, 1, 6, 0, 1, 0, 0, 0, 0, 0),
     ], events
 
+    # Both direct hits use the detonator's Artillery tier, exactly once, before
+    # the monster's 0.5 defense rate. Classic overrides an overlapping projection.
+    g.cpu.hook_del(g.traps.pop(0x2864C4))
+    g.stub(0x2864C4, lambda owner, skill, *_: int(owner == actor and skill == native))
+    for native, bonus, expected in ((0, 10, 11), (0, 20, 12), (0, 30, 13), (175, 30, 12)):
+        revision = 0x60 + expected + bool(native) * 10
+        g.cpu.mem_write(status + 23744, bytes([revision]))
+        g.cpu.mem_write(contact + 4, bytes([revision]))
+        with g.weapon_modifiers(actor, shelling=bonus):
+            g.cpu.mem_write(contact + 7, bytes([0]))
+            for _ in range(20):
+                hit(36)
+            hit(12)
+            events.clear()
+            elapsed(100)
+            assert [e[4] for e in events] == [expected], (native, bonus, events)
+            g.cpu.mem_write(contact + 7, bytes([6]))
+            for i in range(4):
+                hit(79 + i)
+            hit(91)
+            events.clear()
+            elapsed(72)
+            assert [e[4] for e in events] == [expected * 5], (native, bonus, events)
+    g.cpu.hook_del(g.traps.pop(0x2864C4))
+    g.stub(0x2864C4, lambda *_: 0)
+
     # Non-owned multiplayer client: previews defense-scaled display damage for
     # the finishing burst without queuing native 9D6F8 damage on the monster.
     g.cpu.mem_write(monster + 29728, b"\x00")
@@ -2581,6 +2607,13 @@ def verify_combat_inputs(g, actor, pad, set_action, clock, charge, motions, arch
         assert remaining == 18 + extra, (level, remaining)
         assert g.run(0x2A680C, actor) == 1
     stub(0x2A69DC, lambda *_: 0)
+    with g.movement_modifiers(actor, frames=9):
+        for slot, expected in ((202, 27), (141, 27), (40, 27), (145, 37),
+                               (1, 14), (34, 14), (26, 40)):
+            g.put(actor + 11072, 0)
+            private(slot, 0)
+            remaining, = struct.unpack("<f", g.cpu.mem_read(actor + 11072, 4))
+            assert remaining == expected, (slot, remaining)
     g.put(actor + 11072, 0)
     g.put(actor + 10288, 0)
     private(37, 0)
@@ -3071,12 +3104,14 @@ def verify_network(g, actor, monster, elapsed, damage):
     elapsed(30)
     receive(10, 0x50000 | head, 65535, frames(100))
     receive(11, 0x50000 | torso, 65535, frames(60))
-    receive(15, 0x20000, 256 + 12, 65535 | (6 << 16), source=2)
-    receive(15, 0x20000, 256 + 12, 65535 | (6 << 16), revision=8)
-    receive(13, 0x20000, 256 + 4, 65535 | (6 << 16))
+    # The low two bits identify the caster, independently of the packet sender.
+    peer_fist = 0x20000 | 1
+    receive(15, peer_fist, 256 + 12, 65535 | (6 << 16), source=2)
+    receive(15, peer_fist, 256 + 12, 65535 | (6 << 16), revision=8)
+    receive(13, peer_fist, 256 + 4, 65535 | (6 << 16))
     elapsed(29)
-    receive(13, 0x20000, 256 + 4, 65535 | (6 << 16))
-    receive(12, 0x20000, 256 + 12, 65535 | (6 << 16))
+    receive(13, peer_fist, 256 + 4, 65535 | (6 << 16))
+    receive(12, peer_fist, 256 + 12, 65535 | (6 << 16))
     assert damage() == base
     # The original owner leaves. The new owner finishes both group bursts
     # on the existing deadline and finishes the four-hit punch only once.
@@ -3086,10 +3121,11 @@ def verify_network(g, actor, monster, elapsed, damage):
     assert tuple(b - a for a, b in zip(base, after)) == (20, 0, 0, 0, 0, 0, 150, 0), (base, after)
     elapsed(41)
     assert damage() == after
-    elapsed(1)
-    assert damage()[6] == after[6] + 100
+    with g.weapon_modifiers(peer, shelling=20):
+        elapsed(1)
+    assert damage()[6] == after[6] + 120
     elapsed(72)
-    assert damage()[6] == after[6] + 100
+    assert damage()[6] == after[6] + 120
 
     # A hunter leaves the area before a new finisher's deadline. When the
     # hunter comes back the old hit must not replay on this console.

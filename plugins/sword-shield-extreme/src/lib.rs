@@ -100,6 +100,9 @@ mod entry {
             forge::log::prelude::warn!("Extreme SnS registration failed: {err:?}");
             return;
         }
+        mhgu_sdk::weapon::style::skills::bind_evade_steps(STYLE_ID, |id| {
+            matches!(id, program::BACKSTEP | 37..=39)
+        });
         let components = mhfz_sdk::weapon::Components {
             strike_weights: super::program::strike_weights,
             rules: &RULES,

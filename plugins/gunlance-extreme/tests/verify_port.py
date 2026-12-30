@@ -1587,6 +1587,12 @@ def verify_actions():
         g.put(a + 11072, 0)
         start(slot)
         assert g.get(a + 11072) == real(18.), slot
+    with g.movement_modifiers(a, frames=12):
+        for slot in (63, 64, 65, 66, 68, 69, 84, 85, 86, 106):
+            g.put(a + 11072, 0)
+            start(slot)
+            tick(0)
+            assert g.get(a + 11072) == real(100. if slot in (68, 69) else 30.), slot
 
     def ammo():
         return g.cpu.mem_read(a + 11138, 1)[0]

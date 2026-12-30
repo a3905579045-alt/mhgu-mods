@@ -109,6 +109,7 @@ fn register() -> Result<(), RegisterError> {
         c"褪色者",
         c"招式与派生随装备改变。可在工房绑定战灰与质变，按 ZR 发动战灰。",
     )?;
+    mhgu_sdk::weapon::style::skills::observe_guards(STYLE_ID);
     customization::bind(TYPE, &ash::PROVIDER)?;
     if !archive::bind(archive::Route {
         namespace: c"tarnished",

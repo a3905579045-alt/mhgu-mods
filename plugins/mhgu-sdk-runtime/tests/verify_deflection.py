@@ -527,6 +527,11 @@ def polish_followups(g, actor, begin, tick, transition, skills, set_action, subm
         tick(frame)
         # Clear GU's countdown between samples to check each refresh independently.
         steps = range(36, 41) if activation == 68 else (*range(73, 76), *range(83, 89))
+        with g.movement_modifiers(actor, frames=12):
+            for move in steps:
+                g.put(actor + 11072, 0)
+                enter(move)
+                assert struct.unpack("<f", g.cpu.mem_read(actor + 11072, 4))[0] == 30., move
         for move in (*steps, 0):
             for at, elapsed in ((0, 2.), (24, 1.), (36, 2.)):
                 g.cpu.mem_write(actor + 28, struct.pack("<f", elapsed))

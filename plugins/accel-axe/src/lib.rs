@@ -105,5 +105,6 @@ fn register() -> Result<(), RegisterError> {
     {
         return Err(RegisterError::Invalid);
     }
+    mhgu_sdk::weapon::style::skills::bind_evade_steps(STYLE_ID, |id| id == battle::ACT_BACK_AVOID);
     Ok(())
 }

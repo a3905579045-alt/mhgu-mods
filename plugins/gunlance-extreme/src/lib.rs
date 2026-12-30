@@ -110,6 +110,10 @@ mod entry {
             forge::log::prelude::warn!("Extreme Gunlance registration failed: {error:?}");
             return;
         }
+        mhgu_sdk::weapon::style::skills::observe_guards(STYLE_ID);
+        mhgu_sdk::weapon::style::skills::bind_evade_steps(STYLE_ID, |id| {
+            super::program::common_hop(id) || matches!(id, 63..=66)
+        });
         let components = mhfz_sdk::weapon::Components {
             strike_weights: mhfz_sdk::weapon::fixed_weights::<{ super::program::HITZONE_WEIGHTS }>,
             rules: &RULES,

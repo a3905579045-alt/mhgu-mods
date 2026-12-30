@@ -14,6 +14,7 @@ mod gauges;
 pub(crate) use gauges::{health_bar, init_weapon};
 pub(crate) mod impact;
 mod movement;
+pub(crate) use movement::style_modifiers;
 mod projectiles;
 mod utility;
 mod weapon;

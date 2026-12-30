@@ -8,6 +8,7 @@ use mhgu_sdk::{
         hit::DirectHit,
         melee::PartContact,
     },
+    equipment_session::ordnance_modifiers,
     hunter::{
         self,
         party::{self, Member, Role, Roster},
@@ -380,7 +381,9 @@ unsafe fn artillery_multiplier(actor: u32) -> f32 {
     } else if unsafe { hunter::has_skill(actor, 176) } {
         1.1
     } else {
-        1.0
+        // Both delayed bursts bypass GU's shelling damage routine. Resolve
+        // the original hunter's projection, including a confirmed peer.
+        f32::from(100 + u16::from(ordnance_modifiers(actor).shelling)) / 100.
     };
     if unsafe { hunter::has_food_skill(actor, 42) } {
         base * 1.1

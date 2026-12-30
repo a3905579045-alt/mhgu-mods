@@ -289,7 +289,9 @@ fn observe(actor: u32, elapsed: f32, guarded: bool, preparation: u8) {
             engaged: params.watch & COMBAT_BONUS != 0
                 && monsters != 0
                 && gu!(0x66f5c, monsters, actor) == 1,
-            guarding: read::<u32>(actor, 9488) & 16 != 0,
+            guarding: read::<u32>(actor, 9488) & 16 != 0
+                || (params.watch & TIMED_GUARD != 0
+                    && crate::weapon::style::private_guard_active(actor)),
             guarded,
             spawned: false,
             reset: true,

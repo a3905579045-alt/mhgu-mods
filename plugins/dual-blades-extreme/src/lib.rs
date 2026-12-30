@@ -110,6 +110,7 @@ mod entry {
             forge::log::prelude::warn!("Extreme DB registration failed: {err:?}");
             return;
         }
+        mhgu_sdk::weapon::style::skills::bind_evade_steps(STYLE_ID, battle::is_demon_step);
         let components = mhfz_sdk::weapon::Components {
             strike_weights: mhfz_sdk::weapon::fixed_weights::<{ super::program::HITZONE_WEIGHTS }>,
             rules: &RULES,

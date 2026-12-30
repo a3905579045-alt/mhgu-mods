@@ -151,6 +151,8 @@ fn register_weapon() -> Result<(), RegisterError> {
     if !unsafe { mhgu_sdk::hunter::party::enable_style(STYLE.id) } {
         return Err(RegisterError::Invalid);
     }
+    mhgu_sdk::weapon::style::skills::observe_guards(STYLE_ID);
+    mhgu_sdk::weapon::style::skills::bind_evade_steps(STYLE_ID, battle::ground_step);
     equipment_newtype_api::register_embedded_pack!();
     Ok(())
 }

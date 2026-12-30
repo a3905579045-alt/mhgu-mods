@@ -307,13 +307,12 @@ impl Battle {
         } else {
             self.sprint_input = (self.sprint_input - dt).max(0.);
         }
-        let enough = unsafe { read::<f32>(a, 5088) >= 150. };
         let mut bits = 0;
         let sector = yaw.map(program::input_sector);
         let shoulder = input.command(27);
         // GU w01 resolves X followed by R as command 4 without a new X edge.
         let shoulder_slash = input.weapon_command(4);
-        if input.command(3) && enough {
+        if input.command(3) && unsafe { movement::has_evade_stamina(a, 150.) } {
             bits |= 1;
             if shoulder && let Some(sector @ 1..=3) = sector {
                 bits |= 1 << [0, 17, 15, 16][sector];

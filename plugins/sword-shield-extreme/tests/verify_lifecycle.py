@@ -189,6 +189,15 @@ def attack_followups():
     assert tick(24, r | 0x80) == 37 and g.half(a + 1204) == 1453
     assert g.get(a + 11072) == float_bits(18)
     stick = False
+    with g.movement_modifiers(a, frames=12, fixed_cut=30):
+        for stamina, target in ((104, 0), (105, 57)):
+            start(0)
+            g.put(a + 5088, float_bits(stamina))
+            assert tick(24, 0x80) == target, stamina
+        assert g.get(a + 11072) == float_bits(30)
+        for slot in (37, 38, 39):
+            start(slot)
+            assert g.get(a + 11072) == float_bits(30)
 
     # Backstep -> X uses the source left/right sectors. A held rear stick
     # does not rotate the follow-up.

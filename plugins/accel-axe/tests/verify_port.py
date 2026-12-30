@@ -1562,6 +1562,13 @@ def verify_protection(g, actor, set_action):
             expected = base + bonus if state in (25, 13, 14, 26, 27, 16, 10) else base
             assert timers() == (expected, push, armor), (state, skill, timers())
             assert g.run(0x2A680C, actor) == bool(expected)
+    skill = 0
+    with g.movement_modifiers(actor, frames=12):
+        for state, expected, push in ((13, 40, 37), (14, 30, 18), (25, 30, 25),
+                                      (26, 30, 22), (27, 30, 22), (16, 30, 0),
+                                      (10, 30, 72), (18, 30, 0), (19, 0, 145)):
+            start(state)
+            assert timers()[:2] == (expected, push), (state, timers())
     skill = 95
     g.put(actor + 10100, 50)
     g.put(actor + 10104, 100)

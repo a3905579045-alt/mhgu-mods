@@ -89,6 +89,10 @@ const CMD_COMBO: u16 = 5;
 const CMD_SWEEP: u16 = 9;
 const CMD_SHOULDER_HELD: u16 = 18;
 
+pub(super) fn is_demon_step(state: u8) -> bool {
+    matches!(state, 36..=40 | 73..=75 | 83..=88)
+}
+
 fn single_attack_commands(buttons: u16, relative_yaw: u16) -> u32 {
     let mut bits = 0;
     if buttons & PAD_X != 0 {
@@ -464,7 +468,7 @@ impl Battle {
             let Some(state) = self.cursor.as_ref().map(|cursor| cursor.state) else {
                 return;
             };
-            let demon_step = matches!(state, 36..=40 | 73..=75 | 83..=88);
+            let demon_step = is_demon_step(state);
             // Keep recovery deferred even after the last authored event.
             if demon_step && !self.remote {
                 movement::defer_stamina_recovery(actor);
@@ -494,10 +498,10 @@ impl Battle {
                     5 => self.keep_poise = true,
                     6 | 7 => {
                         self.keep_evade = false;
-                        let extra = if kind == 7 {
-                            evade_bonus_frames(actor)
-                        } else {
-                            0.
+                        let extra = match kind {
+                            7 if demon_step => evade_bonus_frames(actor),
+                            7 => mhfz_sdk::combat::native_evade_bonus_frames(actor),
+                            _ => 0.,
                         };
                         let base = if kind == 7 && demon_step {
                             GU_EVADE_BASE_FRAMES
@@ -788,7 +792,7 @@ impl Battle {
                     };
                 }
                 let attack = if commands.has(CMD_SWEEP) {
-                    movement::has_evade_stamina(actor, EVADE_STAMINA_COST).then_some(AERIAL_DANCE)
+                    movement::has_fixed_stamina(actor, EVADE_STAMINA_COST).then_some(AERIAL_DANCE)
                 } else if commands.has(CMD_SLASH_DOWN) {
                     Some(DASH_SLASH)
                 } else {
