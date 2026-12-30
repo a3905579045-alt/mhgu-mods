@@ -91,6 +91,7 @@ fn register() -> Result<(), RegisterError> {
         || !hit::bind(
             STYLE_ID,
             &hit::HitHooks {
+                strike_skills: Some(battle::strike_skills),
                 expand: Some(media::expand),
                 on_strike: Some(gauge::on_hit),
                 ..Default::default()

@@ -88,10 +88,13 @@ fn configure(id: u32, edit: impl FnOnce(&mut Bindings)) -> bool {
     true
 }
 
-extern "C" fn bind(id: u32, hooks: &HitHooks) -> bool {
+unsafe extern "C" fn bind(id: u32, hooks: *const HitHooks) -> bool {
+    let Some((id, hooks)) = (unsafe { HitHooks::from_registration(id, hooks) }) else {
+        return false;
+    };
     configure(id, |b| {
         *b = Bindings {
-            hooks: *hooks,
+            hooks,
             ..Bindings::default()
         }
     })

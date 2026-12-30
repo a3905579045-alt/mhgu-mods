@@ -237,6 +237,21 @@ impl PeerEquipment {
 
 type SupportFn = unsafe extern "C" fn(data: *const u8, len: u32, slot: u32) -> Support;
 
+/// Departure effects for contacts resolved on a teammate's machine. Keep the
+/// original Support callback's return layout intact for older providers.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct BattleSupport {
+    pub base: Support,
+    /// Percentage bonuses before GU's normal truncation and break-stage checks.
+    pub jumping: u8,
+    pub stun: u8,
+    pub part_break: u8,
+}
+
+pub type BattleSupportFn =
+    unsafe extern "C" fn(data: *const u8, len: u32, slot: u32) -> BattleSupport;
+
 /// Optional public details for the GU roster. The format belongs to the provider.
 /// All callbacks run on the game thread. The snapshot sink must be used synchronously
 /// at most once. Both inspector pointers are valid for the call, or null on close.
@@ -267,6 +282,7 @@ pub struct OnlineListener {
     support: Option<SupportFn>,
     preview: Option<TitlePreview>,
     ready: Option<LoadReady>,
+    battle_support: Option<BattleSupportFn>,
 }
 
 /// Start preparation when the title movie ends. Poll before selection or
@@ -320,10 +336,19 @@ impl OnlineListener {
     /// # Safety
     /// The registration must be readable for the byte count in its header.
     pub unsafe fn ready(listener: *const Listener) -> Option<LoadReady> {
-        if unsafe { (*listener).size } < size_of::<Self>() as u32 {
+        if unsafe { (*listener).size } < core::mem::offset_of!(Self, battle_support) as u32 {
             return None;
         }
         unsafe { (*listener.cast::<Self>()).ready }
+    }
+
+    /// # Safety
+    /// The registration must be readable for the byte count in its header.
+    pub unsafe fn battle_support(listener: *const Listener) -> Option<BattleSupportFn> {
+        if unsafe { (*listener).size } < size_of::<Self>() as u32 {
+            return None;
+        }
+        unsafe { (*listener.cast::<Self>()).battle_support }
     }
 }
 
@@ -522,12 +547,26 @@ pub fn register_online_with_preview(
 /// Opt in to a nonblocking readiness check before LOAD. Older V3 runtimes
 /// ignore the trailing field, so LOAD must still handle unfinished work.
 pub fn register_online_with_preload(
+    listener: Listener,
+    profile: Profile,
+    prefix: &CStr,
+    extension: &CStr,
+    preview: Option<TitlePreview>,
+    ready: Option<LoadReady>,
+) -> bool {
+    register_online_with_support(listener, profile, prefix, extension, preview, ready, None)
+}
+
+/// Decode shared effects and attack bonuses in one pass over the existing
+/// departure payload. Older hosts call only Profile::support.
+pub fn register_online_with_support(
     mut listener: Listener,
     mut profile: Profile,
     prefix: &CStr,
     extension: &CStr,
     preview: Option<TitlePreview>,
     ready: Option<LoadReady>,
+    battle_support: Option<BattleSupportFn>,
 ) -> bool {
     listener.size = size_of::<OnlineListener>() as u32;
     let registration = OnlineListener {
@@ -536,6 +575,7 @@ pub fn register_online_with_preload(
         profile,
         preview,
         ready,
+        battle_support,
     };
     host().is_some_and(|s| unsafe {
         (s.register)(

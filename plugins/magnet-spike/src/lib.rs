@@ -122,6 +122,7 @@ fn register_weapon() -> Result<(), RegisterError> {
         components.bind_hits(
             &STYLE,
             mhgu_sdk::combat::hit::HitHooks {
+                strike_skills: Some(program::strike_skills),
                 begin_hunt: Some(bind::begin_hunt),
                 enqueue: Some(shock::pass),
                 expand: Some(shock::expand),

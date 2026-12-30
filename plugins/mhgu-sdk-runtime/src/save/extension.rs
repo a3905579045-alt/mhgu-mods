@@ -139,7 +139,8 @@ unsafe extern "C" fn register(
         }
         projection::install(base);
         if let Some(profile) = unsafe { api::OnlineListener::profile(listener) } {
-            profile::public::install(base, profile);
+            let support = unsafe { api::OnlineListener::battle_support(listener) };
+            profile::public::install(base, profile, support);
         }
     }
     accepted

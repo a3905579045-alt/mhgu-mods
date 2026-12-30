@@ -62,6 +62,20 @@ impl HitContext {
     }
 }
 
+/// Opt in per weapon contact. Neither option changes GU's mounting data.
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct StrikeSkills {
+    /// Apply the equipped jump-attack bonus to this physical hit.
+    pub jumping: bool,
+    /// Carry fractional stun bonuses to the next eligible hit on this monster.
+    pub fractional_stun: bool,
+}
+
+/// Sample the private action and current motion at submission, before recovery
+/// or another action can replace them. No callback is made for detached attacks.
+pub type StrikeRule = extern "C" fn(action: u8, motion: u16) -> StrikeSkills;
+
 /// A single descriptor per style. Scene callbacks run once per pass or hunter.
 /// Unless noted otherwise, target callbacks require a submitted contact. A blocked or missed hit
 /// can skip stages. Matching a part or rolling affinity does not commit damage.
@@ -100,6 +114,31 @@ pub struct HitHooks {
     pub on_damage: Option<extern "C" fn(&HitContext, &HunterDamage)>,
     /// End of this candidate test, including misses.
     pub on_finish: Option<extern "C" fn(&HitContext)>,
+    /// Optional eligibility for skill effects on this style's blades.
+    pub strike_skills: Option<StrikeRule>,
+}
+
+impl HitHooks {
+    /// An unextended HunterHitV1 registration carries a 16-bit style ID.
+    /// Only read the optional tail when the caller supplied its byte count.
+    /// # Safety
+    /// `hooks` must point to a descriptor of the indicated length, or the
+    /// original prefix ending at on_finish for an untagged registration.
+    #[doc(hidden)]
+    pub unsafe fn from_registration(id: u32, hooks: *const Self) -> Option<(u32, Self)> {
+        let len = (id >> 16) as usize;
+        if hooks.is_null() || (len != 0 && len != size_of::<Self>()) {
+            return None;
+        }
+        let mut out = Self::default();
+        let bytes = if len == 0 {
+            core::mem::offset_of!(Self, strike_skills)
+        } else {
+            len
+        };
+        unsafe { core::ptr::copy_nonoverlapping(hooks.cast::<u8>(), (&raw mut out).cast(), bytes) };
+        Some((id & 0xffff, out))
+    }
 }
 
 /// A delayed or scripted hit with a known GU stagger part. No HTS, hitzone
@@ -344,7 +383,7 @@ impl Default for HitPolicy {
 #[repr(C)]
 #[doc(hidden)]
 pub struct Service {
-    pub bind: extern "C" fn(u32, &HitHooks) -> bool,
+    pub bind: unsafe extern "C" fn(u32, *const HitHooks) -> bool,
     pub submit: unsafe extern "C" fn(u32, &Attack, &HitPolicy) -> bool,
     pub strike: unsafe extern "C" fn(u32, &Strike, u32, &HitPolicy) -> bool,
     pub record: unsafe extern "C" fn(u32, u32, &HitPolicy, Option<&StrikePower>) -> bool,
@@ -373,7 +412,15 @@ fn api() -> Option<&'static Service> {
 /// Register after the style. The runtime copies the descriptor and retains
 /// the function pointers. All participating NROs must remain resident.
 pub fn bind(style: u32, hooks: &HitHooks) -> bool {
-    api().is_some_and(|s| (s.bind)(style, hooks))
+    if style > u32::from(u16::MAX) {
+        return false;
+    }
+    api().is_some_and(|s| unsafe {
+        // Older runtimes reject out-of-range style IDs, then receive only
+        // the original prefix. Their hit and movement bindings remain usable.
+        let extended = style | ((size_of::<HitHooks>() as u32) << 16);
+        (hooks.strike_skills.is_some() && (s.bind)(extended, hooks)) || (s.bind)(style, hooks)
+    })
 }
 
 /// Consume this action's pending deflection once, during its controller tick.

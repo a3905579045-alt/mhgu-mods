@@ -66,6 +66,18 @@ pub const ACTIONS: Actions = Actions::new(24)
     .with(ACT_COMBO_2_FROM_BURST)
     .with(ACT_LATE_SLAM);
 
+pub extern "C" fn strike_skills(state: u8, clip: u16) -> mhgu_sdk::combat::hit::StrikeSkills {
+    // 15 can also strike from 1401 after early ground contact. The dive's
+    // separate landing explosion (17) and the ground dash (27) stay grounded.
+    mhgu_sdk::combat::hit::StrikeSkills {
+        jumping: matches!(
+            (state, clip),
+            (ACT_DASH_FALL, 1407) | (ACT_BURST_FALL_LOOP, 1409 | 1410) | (ACT_AIR_DASH_SLASH, 1451)
+        ),
+        ..Default::default()
+    }
+}
+
 fn axe_action(current: (u16, u16)) -> Option<u8> {
     action::custom_id(current.0, current.1).filter(|&id| ACTIONS.contains(id))
 }

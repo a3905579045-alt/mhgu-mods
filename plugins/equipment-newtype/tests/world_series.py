@@ -38,14 +38,17 @@ def armor():
     return test_equipment("armor-test", items, series=sets)
 
 
-def wear(g, rows, weapon="great_sword"):
+def wear(g, rows, weapon="bherna_great_sword", skills=None):
     pieces = [
         dict(id=n + 2, equipment=f"a{row}_{n}", armor_level=1)
         for n, row in enumerate(rows)
     ]
-    g.equip_file(
-        f"bherna_{weapon}", extra=pieces, armor=zip(SLOTS, range(2, 2 + len(pieces)))
-    )
+    if skills:
+        pieces[0]["modifiers"] = [
+            {"stat": {"skill": name}, "operations": [{"op": "Add", "value": n}]}
+            for name, n in skills.items()
+        ]
+    g.equip_file(weapon, extra=pieces, armor=zip(SLOTS, range(2, 2 + len(pieces))))
 
 
 class Hunt(conditions.Hunt):
@@ -460,15 +463,15 @@ def targets(image):
     )
 
 
-def party(image, *teams, weapons=()):
+def party(image, *teams, weapons=(), skills=(), modules=()):
     from inspect_room_profile import Endpoint, departure, roster
 
     tx = Endpoint(
-        image, ("plugin", "sdk"), fixtures=False, weapons=False, before_select=armor()
+        image, ("plugin", *modules, "sdk"), fixtures=False, weapons=False, before_select=armor()
     )
     classic = tx.send(details=False)
     rx = Endpoint(
-        image, ("sdk", "plugin"), fixtures=False, weapons=False, before_select=armor()
+        image, ("sdk", *modules, "plugin"), fixtures=False, weapons=False, before_select=armor()
     )
     g = rx.g
     g.grid_hooks |= Hunt.grid_hooks | {0x283090, 0x2A6844}
@@ -479,12 +482,18 @@ def party(image, *teams, weapons=()):
     for slot, team in enumerate(teams, 1):
         message = classic
         if team:
-            wear(tx.g, team, weapons[slot - 1] if weapons else "great_sword")
+            wear(
+                tx.g, team,
+                weapons[slot - 1] if weapons else "bherna_great_sword",
+                skills[slot - 1] if skills else None,
+            )
             message = tx.send()
         rx.receive(message, slot, transport=slot == 1)
-    assert 0x1770CC not in g.hooks
+    assert not {0x1770CC, 0x1774F8, 0x97DDC} & g.hooks.keys()
     departure(rx)
-    assert 0x1770CC in g.hooks
+    assert 0x1774F8 in g.hooks
+    if not skills:
+        assert 0x1770CC in g.hooks
     g.table = g.alloc(2400)
     noop = g.alloc(4)
     g.stub(noop, lambda *_: 0)
@@ -512,6 +521,37 @@ def party(image, *teams, weapons=()):
         g.run(0x26FD90, eq, actor)
         g.hunter_clock(actor)
     return g, actors
+
+
+def peer_strikes(image):
+    # No series threshold, no local projection and no native skills on the
+    # receiver. Only the sender's frozen outfit supplies the bonuses.
+    g, (first, second, classic) = party(
+        image, [631], [631], None,
+        skills=({"airborne": 1, "slugger": 3, "partbreaker": 1},
+                {"slugger": 1, "partbreaker": 3}),
+    )
+    impact.break_roster(g)
+    assert 0x1770CC not in g.hooks
+
+    def check(actor, air, stun, bonus):
+        g.run(0x9D67C, g.target)
+        assert impact.Hunt.strike(g, owner=actor, jump=True, stun=10)[:2] == (air, stun)
+        _, reset, burst = impact.direct_queue(g, actor)
+        reset()
+        burst(mark=True)
+        assert impact.Hunt.strike(g, owner=actor, append=True)[0] == 200
+        assert impact.Hunt.strike(g, owner=classic, append=True)[0] == 300
+        g.run(0x97DDC, g.target)
+        assert g.get(g.status + 880) == 700
+        assert g.half(g.status + 958) == 700 - 2 * bonus
+
+    check(first, 130, 14, 10)
+    check(second, 100, 12, 30)
+    check(classic, 100, 10, 0)
+    g.run(0x26FD90, g.get(first + 5060), 0)
+    assert impact.Hunt.strike(g, owner=first, jump=True, stun=10)[:2] == (100, 10)
+    print("Classic receiver: per-hunter jump, KO, ordinary and direct part damage passed")
 
 
 def peers(image):
@@ -606,7 +646,7 @@ def preparation(image):
         [639] * 5,
         [639] * 3,
         [639] * 5,
-        weapons=("light_bowgun", "bow", "great_sword"),
+        weapons=("bherna_light_bowgun", "bherna_bow", "bherna_great_sword"),
     )
     gun, bow, sword = actors
     g.put(g.table + 136, g.get(g.vt + 708))
@@ -704,6 +744,7 @@ CHECKS = {
         contacts,
         targets,
         peers,
+        peer_strikes,
         controller,
         movement,
         preparation,

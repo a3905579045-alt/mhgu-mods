@@ -6,11 +6,12 @@ from functools import cache
 from pack_source import FIXTURES, read_pack, test_equipment
 from verify_newtype import ROOT, Replay, enter_quest, find_service
 import world_condition as condition
+import world_impact as impact
 import world_movement as movement
 
 
 @cache
-def gear():
+def gear(slugger=0):
     weapons = read_pack(FIXTURES / "weapons.yaml")["definitions"]["equipment"]
     items = {k: weapons[k] for k in ("iron_db", "iron_ls", "iron_sa", "iron_sns", "iron_gl")}
     # XR has no production Newtype tree. Use its actual registered model.
@@ -26,21 +27,24 @@ def gear():
         "stats": {"skills": {
             "evade_window": 5, "evade_extender": 3, "constitution": 3,
             "guard": 5, "guard_up": 1, "offensive_guard": 3,
+            "artillery": 3, "razor_sharp": 1,
         }},
     }
+    if slugger:
+        items["style_head"]["stats"]["skills"].update(airborne=1, slugger=slugger)
     return test_equipment("style-test", items)
 
 
 class Hunt(condition.Hunt):
-    grid_hooks = condition.Hunt.grid_hooks | movement.HOOKS
+    grid_hooks = condition.Hunt.grid_hooks | movement.HOOKS | impact.HOOKS | {0x2A8A88}
     inline_hooks = condition.Hunt.inline_hooks | grid_hooks
     action = movement.Hunt.action
     write_float = movement.Hunt.write_float
     number = movement.Hunt.number
 
-    def __init__(self, image, module, weapon, style):
-        order = ("sdk", module, "plugin") if style else ("plugin", module, "sdk")
-        Replay.__init__(self, image, order, fixtures=False, weapons=False, before_select=gear())
+    def __init__(self, image, module, weapon, style, slugger=0):
+        order = ("sdk", module, "plugin") if style or slugger == 2 else ("plugin", module, "sdk")
+        Replay.__init__(self, image, order, fixtures=False, weapons=False, before_select=gear(slugger))
         head = dict(id=2, equipment="style_head", armor_level=1)
         self.equip_file(weapon, style=style, armor={"head": 2}, extra=[head])
         self.eq = enter_quest(self)
@@ -54,6 +58,131 @@ class Hunt(condition.Hunt):
         query = self.get(find_service(self, b"mhgu::StyleSkillsV1", b"SSK1"))
         assert self.run(query, self.actor) == int.from_bytes(bytes([12, 30, 30, 0]), "little")
         assert self.run(query, self.actor + 4) == 0
+
+
+AIR = {
+    "tonfa": (
+        [(9, 1463), (11, 0), (12, 0), (23, 0), (52, 1435), (53, 1436), (54, 1437),
+         (55, 0), (56, 0), (149, 0), (150, 0), (151, 0), (152, 0)],
+        [(1, 1400), (34, 0), (46, 1416)],
+    ),
+    "magnet-spike": (
+        [(59, 1016), (73, 1017), (94, 1421), (97, 1421)],
+        [(74, 1018), (105, 0), (157, 0)],
+    ),
+    "accel-axe": (
+        [(15, 1407), (16, 1409), (16, 1410), (26, 1451)],
+        [(15, 1401), (17, 1411), (27, 1453)],
+    ),
+}
+
+
+def blade_contact(g, a):
+    # Use the real GU blade constructor and damage dispatcher. Hold power and
+    # hitzone constant to compare the submitting action, including reused slots.
+    shape, vt, lookup, group, rows, entry = (g.alloc(n) for n in (112, 72, 4, 12, 4, 32))
+    g.put(shape, vt)
+    g.put(vt + 68, lookup)
+    g.stub(lookup, lambda *_: group)
+    g.put(group + 4, 1)
+    g.put(group + 8, rows)
+    g.put(rows, entry)
+    submit = g.get(find_service(g, b"mhgu::HunterHitV1", b"HIT1") + 8)
+    strike, policy = g.alloc(20), g.alloc(44)
+    blade = a + 12320
+    g.put(a + 5104, 3)
+    g.put(a + 10057, 0x41)
+
+    def arm(state, clip):
+        g.cpu.mem_write(a + 9478, struct.pack("<H2xH", 16, 0x8000 + state))
+        g.put(a + 4, 1 << 8)
+        g.put(a + 1204, clip)
+        for hit in (blade, a + 12504):
+            g.run(0x1687A8, hit)
+        g.cpu.mem_write(strike, struct.pack("<2fHBx5B", 0., 6., 100, 0, 1, 2, 0, 0, 0))
+        assert g.run(submit, a, strike, shape, policy), (a, state, clip)
+        assert g.half(blade + 58) == 1 and g.get(blade + 64) == 1
+        g.put(blade + 48, g.get(blade + 48) | 0x20000)
+        g.put(blade + 144, 99 << 16)
+        g.put(blade + 148, impact.bits(1))
+        g.put(blade + 152, impact.bits(1))
+
+    def settle():
+        g.run(0x9D67C, g.target)
+        p = g.point
+        g.run(0x170968, g.manager_hit, blade, g.target, p, p + 16, p + 32, g.part, 0)
+        return g.half(g.status + 1160), g.half(g.status + 1234)
+
+    return arm, settle, blade
+
+
+def prepare_blades(g):
+    tune, _ = impact.break_roster(g)
+    g.put(tune + 164, g.alloc(32))
+    g.stub(0x65FA04, lambda *_: 0x800)
+    for pc in (0x887648, 0x887660, 0xBAD1C, 0x1720D4):
+        if pc not in g.traps:
+            g.stub(pc, lambda *_: 0)
+
+
+def check_strikes(g, module, level):
+    a = g.actor
+    g.table = g.get(a)
+    g.cpu.hook_del(g.traps.pop(0x2864D4))
+    impact.Hunt.prepare_target(g)
+    prepare_blades(g)
+    arm, settle, blade = blade_contact(g, a)
+    air, ground = AIR[module]
+    for cases, damage in ((air, 130 if level else 100), (ground, 100)):
+        for state, clip in cases:
+            values = []
+            for _ in range(5):
+                arm(state, clip)
+                actual, ko = settle()
+                assert actual == damage, (module, state, clip, actual)
+                values.append(ko)
+            expected = (10, 12, 13, 14)[level] if module == "tonfa" else 10
+            assert sum(values) == expected, (module, level, values)
+    arm(*air[0])
+    g.action(16, 0x8000 + ground[0][0], 1)
+    g.put(a + 1204, ground[0][1])
+    assert settle()[0] == (130 if level else 100)  # Recovery started after submission.
+    g.put(blade + 64, 0x80000001)
+    assert settle()[0] == (130 if level else 100)  # Both paths qualify, apply once.
+    g.put(blade + 64, 1)
+    g.put(blade + 52, g.get(blade + 52) + 1)
+    assert settle() == (100, 2)  # A recycled native contact owns neither option.
+    if module == "tonfa" and level == 3:
+        g.put(a + 10352, 1)
+        arm(*ground[0])
+        assert settle()[1] == 2
+        g.cpu.mem_write(g.zone + 8, b"\0")
+        assert settle()[1] == 0
+        g.cpu.mem_write(g.zone + 8, b"\x64")
+        assert [settle()[1] for _ in range(4)] == [3, 3, 3, 3]
+        assert settle()[1] == 2
+        g.put(g.target + 46576, 58)
+        assert settle()[1] == 2  # Same roster slot, replacement monster.
+
+
+def check_peer_tonfa(image):
+    from world_series import party
+
+    g, peers = party(
+        image, [631], [631], None,
+        modules=("tonfa",),
+        weapons=("tonfa_trial_1", "tonfa_trial_1"),
+        skills=({"airborne": 1, "slugger": 3}, {"slugger": 1}),
+    )
+    g.put(g.table + 20, g.get(movement.VTABLE + 20))
+    g.put(g.run(g.get(g.table + 20)) + 16, 0x1886BB8)
+    prepare_blades(g)
+    first, second = (blade_contact(g, actor) for actor in peers[:2])
+    for ko1, ko2 in zip((2, 3, 3, 3, 3), (2, 2, 3, 2, 3)):
+        for (arm, settle, _), expected in ((first, (130, ko1)), (second, (100, ko2))):
+            arm(52, 1435)
+            assert settle() == expected
+    print("Two remote Tonfa users on one target: jump eligibility and KO fractions passed")
 
 
 def check_distance(g, steps, excluded):
@@ -172,6 +301,27 @@ def check_in_place(g, *, guard):
     assert g.active() == (condition.GUARD if guard else 0)
 
 
+def check_gunlance(g):
+    a = g.actor
+    assert g.ordnance_params(a) == (0, 30, 30, 30, 50)
+    assert not any(g.run(0x2864C4, a, skill) for skill in (175, 176, 287))
+    prepare_controller(g)
+    g.put(a + 5104, 4)
+    g.put(a + 10100, 240)
+    g.put(a + 10104, 350)
+    g.stub(0x53A058, lambda *_: 5001)
+    # A normal shell costs three points. GU Razor Sharp truncates that to one.
+    assert g.run(0x2864C4, a, 85)
+    g.cpu.mem_write(a + 11138, b"\x05\x00\x05")
+    g.action(16, 0x8001)
+    g.run(g.hooks[0x2B8178], a)
+    assert g.half(a + 1204) == 1401 and g.cpu.mem_read(a + 11138, 1)[0] == 4
+    assert g.get(a + 10100) == 239
+    g.action(16, 0x801C)
+    g.run(g.hooks[0x2B8178], a)
+    assert g.half(a + 1204) == 1427 and g.number(5296) == 1.5
+
+
 def check_starscourge(g):
     # The opening guard owns the frame before the private motion begins.
     a, hit = g.actor, g.alloc(8)
@@ -210,8 +360,15 @@ if __name__ == "__main__":
             check_magnet_guard(g)
         elif module == "tonfa":
             check_tonfa(g)
-        elif module in ("gunlance-extreme", "accel-axe"):
-            check_in_place(g, guard=module == "gunlance-extreme")
+        elif module == "gunlance-extreme":
+            check_in_place(g, guard=True)
+            check_gunlance(g)
+        elif module == "accel-axe":
+            check_in_place(g, guard=False)
         elif module == "tarnished":
             check_starscourge(g)
+        if module in AIR:
+            for level in ((0, 1, 2, 3) if module == "tonfa" else (3,)):
+                check_strikes(Hunt(image, module, weapon, style, level), module, level)
         print(module, "Newtype style skills passed")
+    check_peer_tonfa(image)

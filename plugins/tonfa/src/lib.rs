@@ -118,6 +118,7 @@ fn register() -> Result<(), RegisterError> {
         components.bind_hits(
             &STYLE,
             mhgu_sdk::combat::hit::HitHooks {
+                strike_skills: Some(flight::strike_skills),
                 begin_hunt: Some(dragon::reset),
                 hitstop: Some(media::contact_stop),
                 on_part: Some(gauge::impact),

@@ -255,7 +255,9 @@ python3 -B plugins/equipment-newtype/tests/inspect_room_profile.py
 
 如已构建六种极之型和三种扩展武器，运行 `python3 plugins/equipment-newtype/tests/verify_coexistence.py --all-weapons`。回放检查两条试作型路线的生产、派生、扣费、混队与读档，并按文件名、SDK 最先和 SDK 最后三种顺序检查 19 件赠装、14 类原版武器和 2 类试作型入口，以及三类原版客制。加上 `--tarnished` 时共加载 12 个 NRO，并检查褪色者分类和三个直产入口。
 
-[风格技能回放](tests/verify_style_skills.py)需要上述十个武器成品。运行 `python3 plugins/equipment-newtype/tests/verify_style_skills.py`，核对实际任务绑定、各风格的水平位移和排除动作、穿龙棍跳步扣耐与普通格挡、磁斩锤及穿龙棍防御点、铳枪强防和爆速斧强霸体。爆速斧仅由回放临时提供装备定义。
+[风格技能回放](tests/verify_style_skills.py)需要上述十个武器成品。运行 `python3 plugins/equipment-newtype/tests/verify_style_skills.py`，核对实际任务绑定、各风格的水平位移和排除动作、穿龙棍跳步扣耐与普通格挡、磁斩锤及穿龙棍防御点、铳枪强防、利刃与炮术点火，以及爆速斧强霸体。另查穿龙棍、磁斩锤和爆速斧的飞燕判定，穿龙棍逐级核对击晕术的小数积累。爆速斧仅由回放临时提供装备定义。
+
+运行 `python3 plugins/equipment-newtype/tests/verify_world.py impact` 核对破坏王各级的直接伤害、已破坏部位与同帧混合命中。运行 `python3 plugins/equipment-newtype/tests/world_series.py peer_strikes` 核对 Classic 主机按队友的出发配装结算飞燕、击晕术和破坏王。
 
 调试时用 `--case` 只运行受影响的流程，例如 `python3 plugins/equipment-newtype/tests/verify_newtype.py --case panels`。在 macOS 上如需对照排版，可选用 [AppKit 绘图脚本](tests/render_panels.swift)。它按成品的 ImGui 调用生成 PNG，使用随插件提供的字体和设计稿背景，输出到 `dist/newtype-replay/`。原生人物模型和实际字体栅格化仍需在游戏中观察。
 

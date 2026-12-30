@@ -8,7 +8,7 @@ use crate::{
 use alloc::sync::Arc;
 use mhgu_sdk::{
     equipment::modifiers::Support,
-    equipment_session::{PeerEquipment, Profile},
+    equipment_session::{BattleSupport, BattleSupportFn, PeerEquipment, Profile},
     hunter::party::{Member, Role},
     sync::Shared,
 };
@@ -16,6 +16,7 @@ use mhgu_sdk::{
 type Details = Option<Arc<[u8]>>;
 type Published = (Projected, Details);
 static PROVIDER: Shared<Option<Profile>> = Shared::new(None);
+static BATTLE_SUPPORT: Shared<Option<BattleSupportFn>> = Shared::new(None);
 static PUBLISHED: Shared<Option<Published>> = Shared::new(None);
 
 // GU 1.4 BBABF4 creates a stream over a 2048-byte stack allocation.
@@ -214,10 +215,17 @@ pub(super) fn incoming(update: &Incoming) -> Option<Received> {
     Some((peer, bytes))
 }
 
-pub(super) fn resolve_support((peer, bytes): &Received) -> Option<Support> {
-    let resolve = PROVIDER.with(|p| p.as_ref()?.support)?;
-    let effects = unsafe { resolve(bytes.as_ptr(), bytes.len() as u32, peer.slot) };
-    if effects == Support::default() {
+pub(super) fn resolve_support((peer, bytes): &Received) -> Option<BattleSupport> {
+    let effects = if let Some(resolve) = BATTLE_SUPPORT.with(|p| *p) {
+        unsafe { resolve(bytes.as_ptr(), bytes.len() as u32, peer.slot) }
+    } else {
+        let resolve = PROVIDER.with(|p| p.as_ref()?.support)?;
+        BattleSupport {
+            base: unsafe { resolve(bytes.as_ptr(), bytes.len() as u32, peer.slot) },
+            ..Default::default()
+        }
+    };
+    if effects == BattleSupport::default() {
         return None;
     }
     projection::modifiers::enable_support(peer.slot as usize, &effects);
@@ -227,10 +235,10 @@ pub(super) fn resolve_support((peer, bytes): &Received) -> Option<Support> {
 /// Only a remote actor bound to the matching, frozen GU quest record can
 /// originate a shared effect. A lobby profile alone grants no gameplay state.
 pub(in crate::weapon) fn support(actor: u32) -> Option<Support> {
-    supported_member(actor).map(|(_, support, _)| support)
+    supported_member(actor).map(|(_, support, _)| support.base)
 }
 
-pub(in crate::weapon) fn supported_member(actor: u32) -> Option<(Member, Support, u16)> {
+pub(in crate::weapon) fn supported_member(actor: u32) -> Option<(Member, BattleSupport, u16)> {
     use crate::weapon::{inventory, party, quest_equipment};
     if !mhgu_sdk::service::on_game_thread() {
         return None;
@@ -293,8 +301,9 @@ pub(in crate::weapon) fn close() {
     }
 }
 
-pub(crate) fn install(base: u32, provider: Profile) {
+pub(crate) fn install(base: u32, provider: Profile, support: Option<BattleSupportFn>) {
     PROVIDER.with(|p| *p = Some(provider));
+    BATTLE_SUPPORT.with(|p| *p = support);
     forge::install_hook!(base, encode);
     forge::install_hook!(base, dispatch);
     forge::install_hook!(base, decode);

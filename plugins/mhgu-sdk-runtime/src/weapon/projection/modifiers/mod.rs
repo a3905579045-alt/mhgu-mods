@@ -6,6 +6,7 @@ use core::sync::atomic::{AtomicBool, AtomicU8, Ordering::Relaxed};
 use mhgu_sdk::equipment::modifiers::{
     Active, Modifiers, Support, impact::Ordnance, weapon::Params,
 };
+use mhgu_sdk::equipment_session::BattleSupport;
 
 mod condition;
 pub(super) use condition::{stance_changed, temporary_skills};
@@ -45,6 +46,9 @@ pub(super) fn enable(m: &Modifiers) {
     if shots || m.impact != Default::default() {
         impact::install(forge::mem::text_addr());
     }
+    if m.impact.part_break != 0 {
+        impact::enable_break(forge::mem::text_addr());
+    }
     if m.impact.on_hit.is_some() {
         impact::enable_hits(forge::mem::text_addr());
     }
@@ -70,8 +74,13 @@ pub(super) fn enable(m: &Modifiers) {
 
 static PEER_COMBAT: AtomicBool = AtomicBool::new(false);
 
-pub(in crate::weapon) fn enable_support(slot: usize, p: &Support) {
+pub(in crate::weapon) fn enable_support(slot: usize, effects: &BattleSupport) {
     let base = forge::mem::text_addr();
+    let p = &effects.base;
+    let strikes = effects.jumping != 0 || effects.stun != 0;
+    if effects.part_break != 0 {
+        impact::enable_break(base);
+    }
     if p.items.native_skill != 0 {
         utility::install_sharing(base);
     }
@@ -81,8 +90,10 @@ pub(in crate::weapon) fn enable_support(slot: usize, p: &Support) {
     if p.preparation {
         weapon::install_sharpened(base);
     }
-    if p.on_hit.is_some() {
+    if strikes || p.on_hit.is_some() {
         impact::install(base);
+    }
+    if p.on_hit.is_some() {
         impact::enable_hits(base);
     }
     if p.target_weight_cut.is_some() {
@@ -94,7 +105,13 @@ pub(in crate::weapon) fn enable_support(slot: usize, p: &Support) {
             defense::install_contacts(base);
         }
     }
-    if p.observe.is_some() || p.on_hit.is_some() || p.movement.is_some() || p.on_evade.is_some() {
+    if strikes
+        || effects.part_break != 0
+        || p.observe.is_some()
+        || p.on_hit.is_some()
+        || p.movement.is_some()
+        || p.on_evade.is_some()
+    {
         PEER_COMBAT.store(true, Relaxed);
     }
 }
@@ -151,7 +168,15 @@ fn peer_support(actor: u32) -> Option<(Scope, Support)> {
         },
         faints: unsafe { read(actor, 10352) },
     };
-    Some((scope, p))
+    Some((scope, p.base))
+}
+
+fn peer_effects(actor: u32) -> Option<BattleSupport> {
+    if !PEER_COMBAT.load(Relaxed) {
+        return None;
+    }
+    let (member, effects, _) = public::supported_member(actor)?;
+    (unsafe { read::<u8>(actor, 4177) } == member.slot).then_some(effects)
 }
 
 fn with_equipment<T>(equipment: u32, get: impl FnOnce(&Modifiers) -> T) -> Option<T> {

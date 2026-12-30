@@ -8,7 +8,7 @@ use super::{
     records::{self, DisplayEquipment},
     style::{Entry, active_equipment, controller, registered_entry},
 };
-use mhgu_sdk::{equipment::modifiers::Support, sync::Shared};
+use mhgu_sdk::{equipment_session::BattleSupport, sync::Shared};
 
 const MANAGER: u32 = 0x1885b58;
 const NETWORK: u32 = 0x18843f0;
@@ -99,7 +99,7 @@ struct EquipmentProfile {
     manager: u32,
     identity: Option<WeaponIdentity>,
     details: Option<public::Received>,
-    support: Option<Support>,
+    support: Option<BattleSupport>,
 }
 
 impl EquipmentProfile {
@@ -122,8 +122,8 @@ impl EquipmentProfile {
     }
 }
 
-fn reset_observer(slot: usize, support: Option<Support>) {
-    if let Some(observe) = support.and_then(|s| s.observe) {
+fn reset_observer(slot: usize, support: Option<BattleSupport>) {
+    if let Some(observe) = support.and_then(|s| s.base.observe) {
         observe(&mhgu_sdk::equipment::modifiers::condition::Sample {
             slot: slot as u8,
             reset: true,

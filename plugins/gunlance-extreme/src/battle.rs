@@ -269,12 +269,8 @@ impl Battle {
                 .received_state
                 .take()
                 .filter(|&(action, _)| action == state);
-            let fast_ignition = state == program::HEAT_BLADE
-                && if self.controlled {
-                    shell::artillery_expert(a)
-                } else {
-                    received == Some((state, SKILL_MOTION))
-                };
+            // Only the Classic expert marker replaces the ammo snapshot.
+            let expert_packet = received == Some((program::HEAT_BLADE, SKILL_MOTION));
             self.short_recoil = if matches!(state, 48 | 50) {
                 slot != state || self.controlled && shell::reduced_recoil(a, false)
             } else {
@@ -285,11 +281,11 @@ impl Battle {
                         received == Some((state, SKILL_MOTION))
                     }
             };
-            self.synced_ammo = received.is_some() && !fast_ignition;
+            self.synced_ammo = received.is_some() && !expert_packet;
             if let Some((_, value)) = received {
                 if matches!(state, 48 | 50 | 73 | 74) {
                     self.chambered = value + 1;
-                } else if !fast_ignition && !self.short_recoil {
+                } else if !expert_packet && !self.short_recoil {
                     shell::sync_ammo(a, value);
                 }
             }
@@ -300,10 +296,19 @@ impl Battle {
             }
             self.ignition_release = None;
             if state == program::HEAT_BLADE {
+                let bonus = if self.controlled {
+                    shell::ignition_bonus(a)
+                } else if expert_packet {
+                    shell::EXPERT_IGNITION
+                } else {
+                    shell::projected_ignition(a)
+                };
+                let rate = f32::from(100 + bonus) / 100.;
                 self.ignition_blade_started = false;
-                self.ignition_wait = if fast_ignition { 54. } else { 82. };
-                // FZ 81207560 sets the rate for both steps of ignition.
-                action::set_motion_rate(a, if fast_ignition { 1.5 } else { 1. });
+                // 81207560 applies the rate to both clips. The blade cue
+                // waits 41 source ticks at 1x, truncated before converting to GU.
+                self.ignition_wait = 2. * f32::from((41. / rate) as u16);
+                action::set_motion_rate(a, rate);
             }
             if native!(0x2a2444, a) == 0 {
                 native!(0x2a264c, a, 1);
@@ -1433,9 +1438,8 @@ impl Battle {
             if self.controlled {
                 unsafe {
                     heat::unlock(self.actor, true);
-                    if shell::artillery_expert(self.actor) {
-                        self.ignition_cooldown *= 0.5;
-                    }
+                    let cut = shell::ignition_bonus(self.actor);
+                    self.ignition_cooldown *= f32::from(100 - cut) / 100.;
                 }
             }
             self.ignition_cooldown_total = self.ignition_cooldown;

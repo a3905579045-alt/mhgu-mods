@@ -552,12 +552,12 @@ def verify_ignition_hud():
     def ignite(rate=1.):
         set_action(16, 0x801C)
         tick()
-        assert memory_float(g, a + 5296) == rate
+        assert g.half(a + 1204) == 1427 and g.get(a + 5296) == real(rate)
         tick(147, end=True)
         tick()
         tick(147, end=True)
         assert g.half(a + 1204) == 1428
-        assert memory_float(g, a + 5296) == rate
+        assert g.get(a + 5296) == real(rate)
 
     def try_ignite(frame=0):
         g.put(inputs, 1 << 8)
@@ -780,6 +780,40 @@ def verify_ignition_hud():
         draw(False, progress=.5)
         assert g.get(a + 10100) == 140
     print("GL: ignition refresh, suspended HUD, native art duration and cooldown passed")
+    # Crossing expiry in a single update spends the excess on the new cooldown.
+    # Classic skills take precedence even if a projected bonus is also present.
+    for owner, skill, shelling, cut, rate, cooldown in (
+        (peer, 0, 30, 50, 1., 2400),
+        (a, 0, 10, 15, 1.15, 2040),
+        (a, 0, 20, 30, 1.30, 1680),
+        (a, 0, 30, 50, 1.50, 1200),
+        (a, 176, 30, 50, 1., 2400),
+        (a, 175, 10, 15, 1.50, 1200),
+        (a, 287, 20, 30, 1.50, 1200),
+    ):
+        if skill:
+            skills.add(skill)
+        g.put(a + 10100, 240)
+        g.put(a + 28, real(2))
+        with g.weapon_modifiers(owner, duration=40, charge=15, shelling=shelling, cooldown=cut):
+            ignite(rate)
+            draw(True)
+            set_action(1, 0)
+            burn = 10080 if owner == a else 7200
+            g.put(a + 28, real(burn + cooldown // 2))
+            tick()
+            draw(False, progress=.5)
+            assert g.get(a + 10100) == 140
+        skills.clear()
+        g.put(a + 28, real(cooldown // 2 - 1))
+        tick()
+        draw(False, progress=(cooldown - 1) / cooldown)
+        g.put(a + 28, real(0))
+        assert try_ignite() == 80
+        set_action(1, 0)
+        g.put(a + 28, real(1))
+        assert try_ignite() == 28
+    print("GL: both ignition clips, cooldown HUD and final input frame passed for all Artillery tiers")
     breathe(a, 0, 204)
     g.exit_controller(tick_style, a)
     lock(0)
@@ -2444,6 +2478,17 @@ def verify_actions():
     g.put(a + 28, real(2))
     start(0)
     assert attacks[-1][-1] == 0 and not set(blade_selectors(4)).intersection(v[0] for v in visuals)
+    release = (sound_banks["sound/se/pl/frontier_gl/blade"], 16)  # Element 5 from the last thrust.
+    for cut, ticks in ((15, 35), (30, 31), (50, 27)):
+        with g.weapon_modifiers(a, cooldown=cut):
+            start(28)
+            tick(100)
+            before = sounds.count(release)
+            for _ in range(ticks - 1):
+                tick(101)
+            assert sounds.count(release) == before
+            tick(101)
+            assert sounds.count(release) == before + 1
     start(28)
     for _ in range(2):
         tick(147, end=True)

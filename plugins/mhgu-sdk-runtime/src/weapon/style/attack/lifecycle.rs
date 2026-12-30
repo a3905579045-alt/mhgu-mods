@@ -9,7 +9,7 @@ use mhgu_sdk::{
     combat::{
         collision::hurt::{Monster, PartSelection as Selection},
         damage::HunterDamage,
-        hit::{DirectHit, HitContext, HitPolicy, PartPriority, Setting},
+        hit::{DirectHit, HitContext, HitPolicy, PartPriority, Setting, StrikeSkills},
         melee::{StrikePower, StrikeSource},
     },
     hunter::party::{HunterStates, Member},
@@ -24,6 +24,7 @@ pub(super) struct Record {
     pub serial: u16,
     pub weights: Option<weights::Contact>,
     pub strike: Option<RegisteredStrike>,
+    skills: StrikeSkills,
     pub priority: PartPriority,
     pub reaction: mhgu_sdk::combat::melee::MonsterReaction,
     pub tag: u16,
@@ -113,12 +114,21 @@ pub(super) unsafe fn prepare(
     } else {
         unsafe { weights::select(entry, hit, source, strike.is_some(), policy.hitzone_weights) }
     };
+    let skills = match source {
+        StrikeSource::Action(id) => entry
+            .hit
+            .with(|b| b.hooks.strike_skills)
+            .map(|classify| classify(id, unsafe { read(actor, 1204) }))
+            .unwrap_or_default(),
+        StrikeSource::World => StrikeSkills::default(),
+    };
     let record = Record {
         style: entry.style.id,
         slot: unsafe { action::current(actor) }.1,
         serial,
         weights,
         strike,
+        skills,
         priority: policy.part_priority,
         reaction: policy.reaction.or(Default::default()),
         tag: policy.tag,
@@ -177,9 +187,14 @@ pub(crate) struct Recipient {
     pub(super) key: Member,
     pub(super) entry: &'static Entry,
     pub(super) ctx: HitContext,
+    pub(crate) skills: StrikeSkills,
 }
 
 impl Recipient {
+    pub(crate) fn owner(&self) -> Member {
+        self.key
+    }
+
     fn current(&self) -> bool {
         party::find(self.ctx.actor) == Some(self.key)
             && (self.ctx.is_direct()
@@ -214,22 +229,30 @@ pub(super) extern "C" fn direct(
     if !monster.locally_owned() || request.part >= 8 {
         return 0;
     }
-    let recipient = issuer
+    let owner = issuer
         .copied()
-        .filter(|m| m.slot == request.hunter_slot && party::find(m.actor) == Some(*m))
-        .and_then(|key| {
-            Some(Recipient {
-                key,
-                entry: unsafe { contact_entry(key) }?,
-                ctx: HitContext {
-                    actor: key.actor,
-                    hit: 0,
-                    target: monster.actor_address(),
-                    serial: 0,
-                    tag: request.tag,
-                },
-            })
-        });
+        .filter(|m| m.slot == request.hunter_slot && party::find(m.actor) == Some(*m));
+    let part_break = owner.and_then(|key| {
+        crate::weapon::projection::modifiers::impact::BreakContact::direct(
+            key.actor,
+            monster.actor_address(),
+            request.part,
+        )
+    });
+    let recipient = owner.and_then(|key| {
+        Some(Recipient {
+            key,
+            skills: StrikeSkills::default(),
+            entry: unsafe { contact_entry(key) }?,
+            ctx: HitContext {
+                actor: key.actor,
+                hit: 0,
+                target: monster.actor_address(),
+                serial: 0,
+                tag: request.tag,
+            },
+        })
+    });
     let amount = crate::monster::damage::direct(|| {
         if request.mark_hit {
             monster.queue_part_hit(request.part, request.amount)
@@ -239,6 +262,9 @@ pub(super) extern "C" fn direct(
     });
     if amount > 0 {
         let event = request.event(monster, amount);
+        if let Some(pending) = part_break {
+            pending.finish(&event);
+        }
         if let Some(r) = recipient {
             r.applied(&event);
         }
@@ -274,7 +300,12 @@ impl Candidate {
             tag: record.tag,
         };
         Some(Self {
-            recipient: Recipient { key, entry, ctx },
+            recipient: Recipient {
+                key,
+                entry,
+                ctx,
+                skills: record.skills,
+            },
             record,
         })
     }

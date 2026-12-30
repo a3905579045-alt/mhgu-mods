@@ -13,13 +13,15 @@ mod ordnance;
 mod parts;
 mod shots;
 mod source;
-pub(crate) use parts::{BreakContact, break_state};
-pub(crate) use source::{attack, begin_hunt};
+mod stun;
+pub(crate) use parts::{
+    BreakContact, break_state, enabled as break_enabled, install as enable_break,
+};
+pub(crate) use source::attack;
 
-static HITS: AtomicBool = AtomicBool::new(false);
-
-pub(crate) fn hits_enabled() -> bool {
-    HITS.load(Ordering::Relaxed)
+pub(crate) fn begin_hunt() {
+    source::begin_hunt();
+    stun::reset();
 }
 
 pub(crate) fn hunter_slot(actor: u32) -> Option<u8> {
@@ -50,6 +52,20 @@ pub(crate) fn params(actor: u32) -> Option<Params> {
     super::with_actor(actor, |m| m.impact)
 }
 
+// A remote hunter's cEquip is only a carrier. Only replay the explicitly
+// published channels of the same frozen hunter, never the receiver's skills.
+fn strike_params(actor: u32) -> Option<Params> {
+    params(actor).or_else(|| {
+        let peer = super::peer_effects(actor)?;
+        Some(Params {
+            jumping: peer.jumping,
+            stun: peer.stun,
+            part_break: peer.part_break,
+            ..Default::default()
+        })
+    })
+}
+
 fn scale(value: f32, percent: u8) -> f32 {
     if percent == 0 || value <= 0. {
         value
@@ -63,6 +79,7 @@ pub(crate) fn rate(value: f32) -> Option<f32> {
 }
 
 pub(super) fn enable_hits(base: u32) {
+    static HITS: AtomicBool = AtomicBool::new(false);
     if !HITS.swap(true, Ordering::Relaxed) {
         source::install(base);
         inline(base, 0x1770cc, element);
@@ -110,7 +127,6 @@ pub(super) fn install(base: u32) {
     inline(base, 0x1774f8, physical);
     inline(base, 0x177c84, buildup);
     inline(base, 0x9e2c4, threat);
-    parts::install(base);
     shots::install(base);
     ordnance::install(base);
 }
@@ -268,8 +284,9 @@ unsafe extern "C" fn physical() {
 extern "C" fn jumping(actor: u32, hit: u32, reaction: u32, bits: u32) -> u64 {
     let flags = unsafe { read::<i32>(hit, 64) };
     let mut value = f32::from_bits(bits);
-    if (flags < 0 || matches!(reaction, 34..=36 | 73))
-        && let Some(p) = params(actor)
+    if let Some(p) = strike_params(actor)
+        && p.jumping != 0
+        && (flags < 0 || matches!(reaction, 34..=36 | 73) || damage::jumping(actor, hit))
     {
         value = scale(value, p.jumping);
     }
@@ -297,11 +314,13 @@ unsafe extern "C" fn buildup() {
 }
 
 extern "C" fn scale_buildup(actor: u32, amounts: &mut [u32; 2]) -> u32 {
-    if let Some(p) = params(actor) {
-        for (value, bonus) in amounts.iter_mut().zip([p.stun, p.exhaust]) {
-            if bonus != 0 && (1..=255).contains(value) {
-                *value = (*value * (100 + u32::from(bonus)) / 100).min(255);
-            }
+    if let Some(p) = strike_params(actor) {
+        let [stun, exhaust] = amounts;
+        if p.stun != 0 && (1..=255).contains(stun) {
+            *stun = stun::points(actor, *stun, p.stun);
+        }
+        if p.exhaust != 0 && (1..=255).contains(exhaust) {
+            *exhaust = (*exhaust * (100 + u32::from(p.exhaust)) / 100).min(255);
         }
     }
     forge::mem::text_addr() + 0x177c8c

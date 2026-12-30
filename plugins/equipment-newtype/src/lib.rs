@@ -104,13 +104,14 @@ mod entry {
             inspect,
             support: Some(support),
         };
-        if !host::register_online_with_preload(
+        if !host::register_online_with_support(
             listener,
             profile,
             c"equipment-newtype",
             c"json.zst",
             Some(title),
             Some(preload::ready),
+            Some(battle_support),
         ) {
             return Err("equipment provider already registered".into());
         }
@@ -255,6 +256,14 @@ mod entry {
         len: u32,
         slot: u32,
     ) -> mhgu_sdk::equipment::modifiers::Support {
+        unsafe { battle_support(data, len, slot) }.base
+    }
+
+    unsafe extern "C" fn battle_support(
+        data: *const u8,
+        len: u32,
+        slot: u32,
+    ) -> host::BattleSupport {
         let bytes = unsafe { core::slice::from_raw_parts(data, len as usize) };
         let Some(outfit) = EquipmentSnapshot::decode(bytes) else {
             return Default::default();
@@ -264,7 +273,7 @@ mod entry {
             .try_with(|s| s.as_ref()?.definitions.clone())
             .flatten();
         if let Some(catalog) = catalog {
-            crate::series::peer::bind(slot as usize, &outfit, &catalog, &mut effects);
+            crate::series::peer::bind(slot as usize, &outfit, &catalog, &mut effects.base);
         }
         effects
     }
