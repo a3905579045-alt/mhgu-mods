@@ -380,6 +380,8 @@ V1 没有给原生装备保存独立指纹。第一次迁移只能按当时的�
 
 [直接伤害](../src/weapon/projection/modifiers/defense/direct.rs)从 `0x29BD9C` 调用 `0x2EE508`，在单次接触范围内跟踪实际扣血，避免把场地伤害算入。普通回避在 `0x16B3D0` 用原生碰撞体核实本次攻击，被动回避按实际动作转换判定。回避完成、主动移动、狩技和实扣耐力由[移动事件](../src/weapon/projection/modifiers/movement/events.rs)分别上报。风格回避的显式费用标记不建立回避动作。
 
+铳枪（武器 9）入场时，`0x29B7D4` 经 `0x30225C` 调用虚表 +1544 的 `0x11B1350`。该函数先读装备字段 29 的基础弹数，再调用 `0x2AD4F4`，此时 SDK 才扩展上限。原生初始化完成后，[任务初始化回调](../src/weapon/projection/modifiers/gauges.rs)仅给本机绑定的铳枪通过 `0x2AD4F4` 补入 `extra_shells`，让实弹和显示计数一致。常规加弹、扣弹和盾斧装瓶均不触发这次补弹。
+
 [武器资源](../src/weapon/projection/modifiers/weapon/resource.rs)在 `0x2AD320`、`0x301738` 处理斩味与弹瓶扣除。正会心免消耗仅暂存 `0x176DD4` 调用 `0x178030` 时的斩味消耗，保留风格的肉质与命中回调。`0x1770B8` 读取本次会心结果，未出正会心时再扣除。手动[整备](../src/weapon/projection/modifiers/weapon/preparation.rs)要求实际完成，原生回避装填和自动装填不触发。
 
 [武器接触](../src/monster/damage/weapon.rs)复用 `0x170968` 的本次伤害上下文。动作入口和弹体绑定赋予招式标识，追加伤害经 `0x9D6F8` 结算任务防御率，跳过 `0x1722C0` 狩技积累。选敌时可按猎人临时降低 `0xC60D0` 参与比较的分数，保留仇恨累计和当前动作。专项回放位于 [命中](../tests/verify_impact.py)、[受击与回避](../tests/verify_defense_contacts.py)、[动作与耗耐](../tests/verify_movement_events.py)和[武器消耗](../tests/verify_weapon_resources.py)。

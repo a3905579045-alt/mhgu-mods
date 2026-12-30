@@ -11,7 +11,7 @@ mod condition;
 pub(super) use condition::{stance_changed, temporary_skills};
 mod defense;
 mod gauges;
-pub(crate) use gauges::{health_bar, init_sharpness};
+pub(crate) use gauges::{health_bar, init_weapon};
 pub(crate) mod impact;
 mod movement;
 mod projectiles;

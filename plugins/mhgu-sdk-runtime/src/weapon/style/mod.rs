@@ -408,7 +408,7 @@ unsafe fn init_hunter(actor: u32) -> u32 {
     let result = original!(actor);
     if actor != 0 && unsafe { local_hunter() == actor && hunter::is_quest(actor) } {
         attack::begin_hunt();
-        unsafe { crate::weapon::projection::modifiers::init_sharpness(actor) };
+        unsafe { crate::weapon::projection::modifiers::init_weapon(actor) };
         // A restored loadout can enter a quest without opening the equipment
         // box first. Apply the same expanded-weapon art compatibility there.
         validate_arts(actor, unsafe { inventory::actor_equipment(actor) });

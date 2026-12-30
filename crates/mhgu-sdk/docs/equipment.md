@@ -252,4 +252,6 @@ let gain = params.gauge_gain_int(base_gain, &mut gauge.remainder);
 let duration = params.power_duration(base_duration);
 ```
 
-[`Params`](../src/equipment/modifiers/weapon.rs) 的 `gauge_gain` 只放大浮点槽的正增量。整数槽用 `gauge_gain_int`，按猎人、按槽保存百分之一点的余数，满槽或重置时清零。扣费和直接填满沿用原值。`power_duration` 只延长普通武器强化，倒计时也可用 `elapsed / params.power_duration(1.)` 推进。狩技槽、狩技时长和冷却单独结算。`extra_shells` 与 `extra_phials` 只增加容量，不补装。
+[`Params`](../src/equipment/modifiers/weapon.rs) 的 `gauge_gain` 只放大浮点槽的正增量。整数槽用 `gauge_gain_int`，按猎人、按槽保存百分之一点的余数，满槽或重置时清零。扣费和直接填满沿用原值。`power_duration` 只延长普通武器强化，倒计时也可用 `elapsed / params.power_duration(1.)` 推进。狩技槽、狩技时长和冷却单独结算。
+
+`extra_shells` 增加铳枪弹仓容量，任务开始时一并装满新增容量，后续装填量由动作决定。`extra_phials` 只增加盾斧普通瓶容量，不补瓶。
