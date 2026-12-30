@@ -117,16 +117,28 @@ extern "C" fn heal_amount(actor: u32, amount: u32) -> u64 {
     resume(0x2a482c, amount + u32::from(extra))
 }
 
-// 29B7D4 has applied native level steps and set the initial colour. 2AD288
-// consumes and restores points against +10104, independently of those steps.
-pub(crate) unsafe fn init_sharpness(actor: u32) {
+// Run once after GU's 29B7D4 has initialized the weapon for this hunt.
+pub(crate) unsafe fn init_weapon(actor: u32) {
     unsafe {
         let eq = inventory::actor_equipment(actor);
-        let extra = with_equipment(eq, |m| m.sharpness).unwrap_or(0);
-        if extra == 0 || read::<u32>(eq, 1292) != actor {
+        let Some((sharpness, shells)) =
+            with_equipment(eq, |m| (m.sharpness, m.weapon.extra_shells))
+        else {
+            return;
+        };
+        if read::<u32>(eq, 1292) != actor {
             return;
         }
-        let limit = (read::<u32>(actor, 10104) + u32::from(extra)).min(450);
+        // 11B1350 reads the starting count before 2AD4F4 extends the cap.
+        // Use GU's counter update here, never on subsequent partial reloads.
+        if shells != 0 && read::<u8>(eq, 1236) == 9 {
+            gu!(0x2ad4f4, actor, u32::from(shells));
+        }
+        if sharpness == 0 {
+            return;
+        }
+        // 2AD288 consumes and restores points against +10104.
+        let limit = (read::<u32>(actor, 10104) + u32::from(sharpness)).min(450);
         set(actor, 10104, limit);
         set(actor, 10100, limit);
         set(actor, 5104, gu!(0x29cdfc, actor, limit));

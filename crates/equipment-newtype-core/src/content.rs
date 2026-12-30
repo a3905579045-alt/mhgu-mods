@@ -558,19 +558,21 @@ impl Catalog {
             .is_some_and(|level| equipment.accepts_jewel(id, level, jewel)))
     }
 
-    /// A fitting discards the detached jewels. Only the pending trade credits them.
+    /// Check the entire item before editing it. A missing definition must leave
+    /// its sockets intact. Only callers working on owned instances credit stock.
     pub(crate) fn detach_unfit(
         &self,
         item: &mut Instance,
         panel: &Panel,
     ) -> Result<Vec<(Id, u16, String)>> {
         let mut returned = Vec::new();
-        for (socket, jewel) in core::mem::take(&mut item.sockets) {
-            if self.fits(item, panel, socket, &jewel)? {
-                item.sockets.insert(socket, jewel);
-            } else {
-                returned.push((item.id, socket, jewel));
+        for (&socket, jewel) in &item.sockets {
+            if !self.fits(item, panel, socket, jewel)? {
+                returned.push((item.id, socket, jewel.clone()));
             }
+        }
+        for (_, socket, _) in &returned {
+            item.sockets.remove(socket);
         }
         Ok(returned)
     }

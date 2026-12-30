@@ -1,4 +1,4 @@
-use super::extension::notify;
+use super::extension::{load_ready, notify};
 use super::{CHARACTER, CharacterData, Header, Save, VERSION, fs};
 use crate::equipment::{grid, inventory::Bank};
 use alloc::vec::Vec;
@@ -315,6 +315,17 @@ unsafe fn update(manager: u32) -> u32 {
     unsafe {
         let mode = read::<u32>(manager, 56);
         let before = read::<u32>(manager, 60);
+        // 3DF760/3DF7E0 mark the manager busy (+104) before entering these
+        // initial states. Let the scene keep ticking before any I/O or slot
+        // selection. Never hold the confirm/cancel dialog or a pending write.
+        if matches!((mode, before), (1 | 4 | 5, 10) | (0, 1))
+            && read::<u8>(manager, 104) != 0
+            && read::<u8>(manager, 105) == 0
+            && !load_ready()
+        {
+            crate::gu::set(manager, 110, 1u8); // 3E6434's per-update flag
+            return 0;
+        }
         // New-slot states 4 and 5 already serialize the initial inventory.
         // Discard any previous character's page map before that happens.
         let out = if matches!((mode, before), (1 | 4 | 5, 14) | (0, 0..=6)) {

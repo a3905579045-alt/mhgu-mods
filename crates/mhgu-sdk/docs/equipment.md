@@ -174,6 +174,10 @@ SDK 实例的工房列表预留一行同名强化，另有七个派生目标。�
 | 调用或事件 | 约定 |
 | --- | --- |
 | `register_online` | 为同一提供方启用联机私有配装和一份可选详情。传入 `Listener`、`Profile`、前缀和扩展名。按注册结构的 `size` 读取附加描述符，`EquipmentSessionV3` 函数表和普通 `register` 不变 |
+| `register_online_with_preview` | 在 `register_online` 的参数后传入 `Some(TitlePreview)`，可为选人界面提供显示配装。SDK 仅在注册结构足够大时读取此字段。传入 `None`、旧版注册或旧版运行时均保留原预览 |
+| `register_online_with_preload` | 在预览回调之后追加可选的 `LoadReady`。片头影片退出后，运行时在游戏线程通知提供方开始准备。读取角色列表或创建角色前逐帧询问，首次询问也能触发准备。准备中返回 `false`，成功或失败后都应返回 `true`。不得在回调内等待后台任务。旧运行时忽略新增字段，提供方仍须处理提前到达的 `LOAD` |
+| `register_online_with_support` | 追加可选的 `BattleSupportFn`，出发时一次解析队友的 `Support` 和跳跃攻击、击晕、部位破坏百分比。旧运行时沿用 `Profile.support`，旧提供方的新增百分比均为零 |
+| `TitlePreview` | 首次 `LOAD` 前就可能收到。游戏线程传入槽号、公会卡身份、正式文件长度、上下文、`ReadRange` 和输出指针。按偏移读取指定字节数，短读或超界返回 `false`。上下文和指针只在回调内有效。验证该槽后写入 `Loadout` 并返回 `true`，失败返回 `false`。只用显示字段，宿主按预览槽的性别检查模型。不要激活配装或借用当前角色会话 |
 | `armor::fits_hunter(kind, row)` | 在游戏线程查询本地猎人的防具模型是否存在并适合角色性别。只检查防具部位和模型，不检查武器类型。表未就绪时返回 `None` |
 | `Profile::snapshot` | 当 `LOAD` 或菜单回调更新过投影，回调返回后才采集最终生效的公开字节。同步调用一次 `Sink`，没有详情可不调用。四字节 `tag`、编码和版本由提供方决定，宿主管理长度与发送预算 |
 | `Profile::inspect` | 宿主传入 [`PeerEquipment`](../src/equipment_session.rs)、按键和提供方只读字节。前者包含槽位、猎人名、武器类别、风格编号、狩技槽和 SP 位。原生字段与提供方字节可独立变化，指针只在调用期间有效。返回 `true` 显示自绘页，返回 `false` 沿用 GU。关闭时传空指针。查看不要求本机已有投影 |
@@ -228,6 +232,8 @@ GU 1.4 的 `0x191F6F8` 指向常驻驱动。空闲时由 `0x863924` 清理上次
 
 [`mhgu::EquipmentProjectionV1`](../src/equipment_session.rs)（`EPR1`）把风格查询和私有配装提交放在同一张服务表中。`EquipmentSessionV3` 的 `Loadout`、事件和回复布局保持不变。调用均在游戏线程进行。
 
+风格自管的回避与防御使用可选的 [`mhgu::StyleSkillsV1`](../src/weapon/style/skills.rs)（`SSK1`）。`EPR1` 的返回记录和 `SRL4` 的规则表均有固定布局，因此把动作查询、步法登记和防御窗口观察放在一张新表中。旧运行时没有该表时，查询得到零调整，登记返回 `false`，风格仍可使用原生判定。详见[动作接口](style.md#命令运动与退出)。
+
 - 装备提供方用 `project_with(&loadout, extra_style, &modifiers)` 一次提交部位、风格和[调整量](../src/equipment/modifiers/mod.rs)。原版风格和独立武器传 `extra_style = 0`。没有额外参数时可直接用 `project(Some(&loadout))`。用 `project(None)` 撤销。
 - 使用 `register_online` 的提供方可选填 `Profile.support`。SDK 在 GU 复制出发配装时传入详情字节和队友槽位，由提供方返回 [Support](../src/equipment/modifiers/mod.rs) 中的道具共享、武器参数（含旋律）与可选的命中和观察回调。接收端按冻结资料匹配任务猎人。`observe` 只能观察本机回放的角色，角色释放时会收到重置信号。默认值保留 GU 原处理。
 - 运行时复制参数。若提供[条件回调](../src/equipment/modifiers/condition.rs)，函数必须在整段绑定期间可调用。由提供方根据采样决定触发条件、数值和计时，收到重置信号时清除旧状态。用 `active_effects(actor)` 读取已生效的状态，查询本身不推进计时。
@@ -252,4 +258,6 @@ let gain = params.gauge_gain_int(base_gain, &mut gauge.remainder);
 let duration = params.power_duration(base_duration);
 ```
 
-[`Params`](../src/equipment/modifiers/weapon.rs) 的 `gauge_gain` 只放大浮点槽的正增量。整数槽用 `gauge_gain_int`，按猎人、按槽保存百分之一点的余数，满槽或重置时清零。扣费和直接填满沿用原值。`power_duration` 只延长普通武器强化，倒计时也可用 `elapsed / params.power_duration(1.)` 推进。狩技槽、狩技时长和冷却单独结算。`extra_shells` 与 `extra_phials` 只增加容量，不补装。
+[`Params`](../src/equipment/modifiers/weapon.rs) 的 `gauge_gain` 只放大浮点槽的正增量。整数槽用 `gauge_gain_int`，按猎人、按槽保存百分之一点的余数，满槽或重置时清零。扣费和直接填满沿用原值。`power_duration` 只延长普通武器强化，倒计时也可用 `elapsed / params.power_duration(1.)` 推进。狩技槽、狩技时长和冷却单独结算。
+
+`extra_shells` 增加铳枪弹仓容量，任务开始时一并装满新增容量，后续装填量由动作决定。`extra_phials` 只增加盾斧普通瓶容量，不补瓶。

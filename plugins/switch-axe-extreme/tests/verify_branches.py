@@ -221,6 +221,14 @@ def replay(g, repo, actor, remote, tick, inputs, set_action):
         assert evades == expected, (state, evades)
         timer, = struct.unpack("<f", g.cpu.mem_read(actor + 11072, 4))
         assert timer == {58: 14., 167: 60.}.get(state, 18.), state
+    with g.movement_modifiers(actor, frames=12):
+        for state in (36, 37, 58, 106, 107, 108, 119, 120, 152, 153, 154, 167):
+            num(actor + 5088, 900)
+            num(actor + 11072, 0)
+            enter(state)
+            frame(0)
+            timer, = struct.unpack("<f", g.cpu.mem_read(actor + 11072, 4))
+            assert timer == {58: 14., 167: 60.}.get(state, 30.), (state, timer)
     num(actor + 5088, 900)
 
     def check_charge(lower, upper, *, rate=None):

@@ -139,6 +139,25 @@ pub unsafe fn artillery_expert(actor: u32) -> bool {
         .any(|id| unsafe { hunter::has_skill(actor, id) })
 }
 
+pub(super) const EXPERT_IGNITION: u8 = 50;
+
+// The projected Wyvern Fire reduction is also the percentage increase
+// in ignition speed. Peer lookups use the sender's confirmed loadout.
+pub(super) fn projected_ignition(actor: u32) -> u8 {
+    ordnance_modifiers(actor).wyvern_cooldown_cut.min(EXPERT_IGNITION)
+}
+
+pub(super) unsafe fn ignition_bonus(actor: u32) -> u8 {
+    if unsafe { artillery_expert(actor) } {
+        EXPERT_IGNITION
+    } else if unsafe { hunter::has_skill(actor, 176) } {
+        // Classic Artillery Novice only shortens Wyvern Fire's cooldown.
+        0
+    } else {
+        projected_ignition(actor)
+    }
+}
+
 // GU skillData entries 268 and 286 include Recoil Down +2 (Stonefist).
 pub(super) unsafe fn reduced_recoil(actor: u32, include_first_tier: bool) -> bool {
     unsafe {

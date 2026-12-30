@@ -41,6 +41,29 @@ static CURRENT: Shared<Option<Contact>> = Shared::new(None);
 static OBSERVERS: Shared<Vec<HunterDamageFn>> = Shared::new(Vec::new());
 static ENABLED: AtomicBool = AtomicBool::new(false);
 
+/// Only the submitted blade that owns this damage pass can supply extra
+/// skill eligibility. The next action may already have started.
+pub(crate) fn jumping(actor: u32, hit: u32) -> bool {
+    CURRENT.with(|slot| {
+        slot.as_ref()
+            .filter(|c| c.hit == hit)
+            .and_then(|c| c.receipt)
+            .is_some_and(|r| r.owner().actor == actor && r.skills.jumping)
+    })
+}
+
+/// 177C84 runs after the damage queue has accepted this contact and before
+/// 9DB54 reads the selected KO coefficient. Do not carry from a rejected hit.
+pub(crate) fn stun_contact(actor: u32) -> Option<(hunter::party::Member, u32, u32)> {
+    CURRENT.with(|slot| {
+        let c = slot.as_ref()?;
+        let r = c.receipt?;
+        let owner = r.owner();
+        (owner.actor == actor && r.skills.fractional_stun && c.event.as_ref()?.amount > 0)
+            .then_some((owner, c.target, c.part))
+    })
+}
+
 extern "C" fn subscribe(observer: HunterDamageFn) -> bool {
     if !on_game_thread() {
         return false;
@@ -336,19 +359,9 @@ pub(crate) unsafe fn resolved(
     }
     // GU pools native 177 and ordinary contacts, regardless of hit order.
     // Snapshot before either queue is written, but only publish accepted hits.
-    let part_break = player
-        .filter(|_| projected.part_break != 0 || impact::hits_enabled())
-        .and_then(|id| {
-            impact::BreakContact::begin(
-                actor,
-                hit,
-                target,
-                part,
-                id,
-                projected.part_break,
-                positive,
-            )
-        });
+    let part_break = player.filter(|_| impact::break_enabled()).and_then(|id| {
+        impact::BreakContact::begin(actor, hit, target, part, id, projected.part_break, positive)
+    });
     let receipt = unsafe { crate::weapon::style::attack::receipt(actor, hit, target) };
     CURRENT.with(|slot| {
         let Some(c) = slot else { return };

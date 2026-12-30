@@ -1401,6 +1401,62 @@ def verify_armor(image, capture=None):
     )
 
 
+def verify_socket_update(image):
+    # An older chest had a second level-2 hole and a third hole. Only its
+    # first jewel still fits. The two saved requests own no extra copies.
+    mounted = {"1": "tenderizer", "2": "tenderizer", "3": "eye"}
+    equipped = {"weapon": 1, "chest": 2}
+    plans = [
+        dict(name=name, outfit=dict(equipped=equipped, style=0, arts=[], sp=0),
+             sockets={"2": {**mounted, "3": "eye_2"}})
+        for name in ("组合甲", "组合乙")
+    ]
+    for preferred, order in (("newtype", ["sdk", "plugin"]), ("classic", ["plugin", "sdk"])):
+        data = dict(
+            version=1, character_id=UID, generation=9, preferred_system=preferred,
+            equipped=equipped, next_id=4,
+            instances=[
+                dict(id=1, equipment="starter_blade"),
+                dict(id=2, equipment="rathalos_chest", armor_level=1, sockets=mounted),
+                dict(id=3, equipment="rathalos_chest", armor_level=1, sockets={"2": "guard"}),
+            ],
+            decorations={"eye": 2}, loadouts=plans,
+        )
+        old = subprocess.run(
+            ["zstd", "-q", "-c", "--check"], input=json.dumps(data).encode(),
+            capture_output=True, check=True,
+        ).stdout
+        g = Replay(image, order, {FILE: old})
+        start_ui(g)
+        assert g.snapshot()[1] == (preferred == "newtype"), g.logs[-5:]
+        if preferred == "classic":
+            g.check([X, DOWN, A], "恢复 Newtype")
+            g.check([B, A, A], "更换装备")
+        else:
+            g.check([0], "更换装备")
+        assert g.snapshot()[1] == 1 and g.snapshot()[5] == 2
+        assert g.files[FILE] == old
+        g.save(False)
+        assert g.files[FILE] == old and FILE + ".tmp" not in g.files
+        g.save()
+        assert g.files[FILE + ".bak"] == old
+        updated = unpack(g.files[FILE])
+        assert updated["generation"] == 10 and updated["preferred_system"] == "newtype"
+        assert updated["instances"][1]["sockets"] == {"1": "tenderizer"}
+        assert "sockets" not in updated["instances"][2]
+        assert updated["decorations"] == {"eye": 3, "tenderizer": 1, "guard": 1}
+        assert updated["loadouts"] == plans and updated["equipped"] == equipped
+        g.select()
+        g.save()
+        assert unpack(g.files[FILE]) == updated
+        g.check([0, R, R], "组合甲")
+        g.check([A, A], "孔位不符，将跳过 2 颗装饰品")
+        step(g, B, A, A)
+        g.save()
+        assert unpack(g.files[FILE]) == {**updated, "generation": 11}
+    print("Updated sockets: auto-restore, Classic switch, single refunds, presets and backup passed")
+
+
 def verify_wardrobe(image, capture=None):
     from panel_cases import ZR, install_localized_tables
 
@@ -1478,7 +1534,7 @@ def verify_wardrobe(image, capture=None):
     assert g.ruby() == 6 and g.get(PLAYER + 36) == 4000
     g.select()
     g.check([0, R, R], "我的组合 01")
-    assert "操作未完成" in step(g, A, A)
+    g.check([A, A], "孔位不符，将跳过 1 颗装饰品")
     step(g, B, B, L, L, L, L)
     workshop()
     choose(g, "②号孔 +1")
@@ -1876,6 +1932,7 @@ if __name__ == "__main__":
             "icons",
             "scenes",
             "styles",
+            "socket-update",
             "wardrobe",
             "armor",
             "g-armor",
@@ -1972,6 +2029,7 @@ if __name__ == "__main__":
         ("free-crafting", verify_free_crafting),
         ("menu", verify_menu),
         ("scenes", verify_scenes),
+        ("socket-update", verify_socket_update),
         (
             "styles",
             lambda image: verify_styles(image, capture if case == "styles" else None),

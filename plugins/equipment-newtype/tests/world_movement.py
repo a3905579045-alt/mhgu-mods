@@ -115,6 +115,7 @@ class Hunt(Replay):
         self.query = self.get(
             find_service(self, b"mhgu::EquipmentProjectionV1", b"EPR1") + 16
         )
+        self.style_movement = self.get(find_service(self, b"mhgu::StyleSkillsV1", b"SSK1"))
         self.result = self.alloc(8)
         self.put(self.actor, VTABLE)
         self.put(self.actor + 5068, 1)
@@ -191,6 +192,7 @@ def verify_native(g):
     assert g.skill(g.eq, 154) and g.skill(g.eq, 222)
     assert g.spend() == 150 and g.spend(0x2A5CE4, -100) == 50
     assert g.evade() == 12
+    assert g.run(g.style_movement, g.actor) == 0
     verify_hunger(g, 0.5)
 
 
@@ -217,6 +219,10 @@ def verify_levels(g, level):
     verify_hunger(g, (2 / 3, 0.5, 0)[tier - 1])
     # Let GU dispatch the roll and set its actual cost, clock and clip.
     ordinary = (12, 14, 16, 18, 21, 24)[level]
+    # Level 5 Constitution comes from GU skill 156. The controller
+    # receives only the extra, non-native reductions.
+    projected = bytes([ordinary - 12, 10 * tier, 10 * level if level < 5 else 0, 0])
+    assert g.run(g.style_movement, a).to_bytes(4, "little") == projected
     for slot, clip, window in ((6, 28, ordinary), (7, 22, ordinary), (27, 28, 34)):
         g.action(1, slot)
         g.write_float(5088, 600)
@@ -232,6 +238,7 @@ def verify_levels(g, level):
         g.put(a + field, 1)
         assert g.active() == (0, 1)
         assert g.evade() == max(18, ordinary)
+        assert g.run(g.style_movement, a) & 255 == max(6, ordinary - 12)
         assert g.spend() == min(fixed, 105)
         g.put(a + field, 0)
         assert g.evade() == ordinary and g.spend() == fixed
@@ -260,7 +267,7 @@ def verify_levels(g, level):
     assert g.spend() == fixed
 
 
-def verify_motion(g, level):
+def check_root_motion(g, cases):
     a = g.actor
 
     # One unrotated layer. Supply just the two curve samples, leaving
@@ -279,19 +286,7 @@ def verify_motion(g, level):
     for off in (92, 96, 100, 104, 1272, 1292, 1340, 3792, 3796, 3800):
         g.write_float(off, 1)
     g.write_float(1284, 30)
-    for group, slot, expected in (
-        (1, 6, min(3, level)),
-        (1, 55, min(3, level)),
-        (2, 6, 5 if level == 1 else 0),
-        (2, 7, 5 if level == 1 else 0),
-        (2, 1, 0),
-        (1, 36, 0),
-        (1, 39, 0),
-        (1, 166, 0),
-        (16, 51, 0),
-        (16, 53, 0),
-        (64, 6, 0),
-    ):
+    for group, slot, expected in cases:
         g.action(group, slot, 1)
         g.cpu.mem_write(a + 64, struct.pack("<3f", 100, 110, 100))
         g.cpu.mem_write(a + 1376, bytes(12))
@@ -305,6 +300,23 @@ def verify_motion(g, level):
         ), (group, slot)
     g.put(a + 240, 0)
     g.put(a + 1188, 0)
+
+
+def verify_motion(g, level):
+    a = g.actor
+    check_root_motion(g, (
+        (1, 6, min(3, level)),
+        (1, 55, min(3, level)),
+        (2, 6, 5 if level == 1 else 0),
+        (2, 7, 5 if level == 1 else 0),
+        (2, 1, 0),
+        (1, 36, 0),
+        (1, 39, 0),
+        (1, 166, 0),
+        (16, 51, 0),
+        (16, 53, 0),
+        (64, 6, 0),
+    ))
     assert g.evade(slot=166) == g.evade(slot=276) == 12
     g.write_float(5088, 600)
     g.s0(-150)
@@ -431,8 +443,10 @@ def verify_leave(g, level):
         g.run(0x2A6844, other, 0)
         assert g.get(other + 5088) == bits(450) and g.get(other + 11072) == bits(12)
         assert g.active(other) == (0, 0)
+        assert g.run(g.style_movement, other) == 0
     g.run(0x27A858, g.actor)
     assert g.active() == (0, 0)
+    assert g.run(g.style_movement, g.actor) == 0
     if level == 1:
         # Return to the village and equip the bare weapon in the same VM.
         # The next quest reuses the actor and all installed detours.

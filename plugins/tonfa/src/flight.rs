@@ -1,6 +1,15 @@
 use crate::program::param;
 use mhfz_sdk::combat::{EvadeClock, EvadeDistance};
-use mhgu_sdk::{motion::MotionFrame, weapon::style::movement};
+use mhgu_sdk::{combat::hit::StrikeSkills, motion::MotionFrame, weapon::style::movement};
+
+pub extern "C" fn strike_skills(state: u8, _: u16) -> StrikeSkills {
+    // Only contact events in flight: aerial pierce, takeoff kicks, the
+    // three air punches, both flying kicks and the four EX evade attacks.
+    StrikeSkills {
+        jumping: matches!(state, 9 | 11 | 12 | 23 | 52..=56 | 149..=152),
+        fractional_stun: true,
+    }
+}
 
 // FZ 81ED37F8 and 81ED2E5A integrate once per 30 Hz update. The hunter
 // LMT supplies the takeoff height before the downward velocity takes over.

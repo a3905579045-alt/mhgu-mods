@@ -145,6 +145,14 @@ pub fn is_bind_drop(state: u8) -> bool {
     matches!(state, 94 | 97)
 }
 
+pub extern "C" fn strike_skills(state: u8, _: u16) -> mhgu_sdk::combat::hit::StrikeSkills {
+    // Airborne melee only. The landing, bind sphere and finisher are distinct.
+    mhgu_sdk::combat::hit::StrikeSkills {
+        jumping: is_attraction_drop(state) || is_bind_drop(state),
+        ..Default::default()
+    }
+}
+
 pub fn flight_landing(state: u8) -> Option<u8> {
     // Landing table from FZ 8121FA84.
     match state {

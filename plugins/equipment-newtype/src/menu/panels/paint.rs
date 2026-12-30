@@ -789,6 +789,10 @@ impl Panels {
     }
 }
 fn adjustment_text(request: &Preview) -> String {
+    let skipped = request.skipped_decorations();
+    if skipped > 0 {
+        return format!("孔位不符，将跳过 {skipped} 颗装饰品");
+    }
     match (request.removed_tuning(), request.returned().len()) {
         (0, 0) => String::new(),
         (0, jewels) => format!("退还 {jewels} 颗装饰品"),

@@ -17,6 +17,7 @@ mod box_menu;
 mod element;
 pub(crate) mod modifiers;
 mod preview;
+pub(super) use preview::title;
 mod scene_menu;
 pub(super) mod smithy_menu;
 mod status_menu;
@@ -522,6 +523,11 @@ pub(super) unsafe fn fill(dest: u32, projected: &Projected) -> bool {
     // Install only after the source and the private row have both been
     // accepted, before GU recalculates this new copy for the first time.
     modifiers::enable(&projected.modifiers);
+    // GU checks native Partbreaker in 176AD0. Direct part damage skips
+    // that resolver, including on outfits with only native skills.
+    if view.skills.contains(&177) {
+        modifiers::impact::enable_break(forge::mem::text_addr());
+    }
     super::records::remember(dest, display);
     unsafe {
         for (i, part) in view.parts.iter().enumerate() {

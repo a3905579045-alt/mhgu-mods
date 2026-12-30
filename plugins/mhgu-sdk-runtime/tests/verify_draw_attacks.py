@@ -1,4 +1,4 @@
-"""Replay Extreme draw hits through GU's real affinity and KO calculation."""
+"""Check Extreme draw sockets and replay GU's affinity and KO calculation."""
 
 import itertools
 import struct
@@ -6,7 +6,7 @@ import zlib
 
 from unicorn import UC_HOOK_CODE, arm_const as arm
 
-from verify_weapon_arts import Scene, float_bits
+from verify_weapon_arts import REPO, Scene, float_bits
 from verify_style import CHANGE_ACTION, DB_DRAW_ROUTE, SA_DRAW_ROUTE, SNS_DRAW_ROUTE, quest_entries
 
 
@@ -107,6 +107,55 @@ class DrawScene(Scene):
         self.hits.clear()
         self.tick()
         return [(g.half(hit + 144), g.cpu.mem_read(hit + 86, 1)[0]) for hit in self.hits]
+
+
+def draw_sockets():
+    # Compare actual event IDs, since the same socket may occupy different
+    # mask bits in the retail and converted LMTs.
+    def timeline(data, slot):
+        header, = struct.unpack_from("<I", data, 8 + 4 * slot)
+        assert header, slot
+        frames, loop = struct.unpack_from("<Ii", data, header + 8)
+        assert loop == -1
+        events, = struct.unpack_from("<I", data, header + 52)
+        kinds = struct.unpack_from("<32H", data, events)
+        count, runs = struct.unpack_from("<II", data, events + 64)
+        trace = []
+        frame = 0
+        for mask, duration in struct.iter_unpack("<II", data[runs:runs + 8 * count]):
+            active = tuple(sorted(k for i, k in enumerate(kinds) if mask & (1 << i)))
+            trace.append((frame, active))
+            frame += duration
+        assert frame == frames and trace[-1] == (frames - 1, ())
+        return frames, trace[:-1]
+
+    # Integer references select the matching GU slot. Explicit traces cover
+    # FZ-specific timing, including the short w04 lead-in held at frame 0.
+    for weapon, name, cases in (
+        (0, "great-sword", {1002: (45, [(0, (2,)), (16, (1,))]),
+                            1431: (55, [(0, (2,)), (6, (1,)), (20, (3,))])}),
+        (1, "sword-shield", {1002: 2, 1010: (9, [(0, (2,)), (1, (3,))])}),
+        (7, "long-sword", {1002: (71, [(0, (2,)), (16, (1,)), (56, (3,))]),
+                           1415: 115, 1426: 126}),
+        (8, "switch-axe", {1002: (75, [(0, (2,)), (6, (1,)), (58, (3,))]),
+                           1412: 112, 1442: 142}),
+        (9, "gunlance", {1002: 2, 1010: 10, 1433: (39, [(0, (3,))])}),
+        (11, "dual-blades", {1002: 2, 1413: (27, [(0, (2,)), (4, (2, 11, 12))])}),
+    ):
+        plugin = name + "-extreme"
+        root = REPO / "plugins" / plugin / "dist" / plugin / "romfs/nativeNX/player/mot"
+        retail = next(zlib.decompress(raw) for path, kind, raw in quest_entries(f"w{weapon:02}.arc")
+                      if kind == 0x76820D81 and path.endswith(f"\\w{weapon:02}".encode()))
+        for clip, reference in cases.items():
+            expected = timeline(retail, reference) if isinstance(reference, int) else reference
+            bank, slot = divmod(clip - 1000, 100)
+            data = next(root.rglob(f"{bank}.lmt")).read_bytes()
+            for index in (slot, slot + 128):
+                if index != slot and not struct.unpack_from("<I", data, 8 + 4 * index)[0]:
+                    continue
+                actual = timeline(data, index)
+                assert actual == expected, (name, clip, index, actual, expected)
+    print("GU draw sockets: six styles, normal draws, attack openings and handoffs passed")
 
 
 def ground_draws():
@@ -372,6 +421,7 @@ def axe_charge():
 
 
 if __name__ == "__main__":
+    draw_sockets()
     ground_draws()
     gunlance_draw_chord()
     gunlance_blade_element()

@@ -38,12 +38,12 @@ def replay():
 
     g.stub(0x168960, capture)
 
-    def send(state, count):
+    def send(state, count, *, expert=False):
         g.put(manager + 28, sender)
         action(g, sender, 0x8000 + state)
         g.cpu.mem_write(sender + 11138, bytes([count]))
         g.run(0x1FED90, packet, sender, 0)
-        assert g.get(packet + 16) >> 16 & 15 == 8 + count
+        assert g.get(packet + 16) >> 16 & 15 == 8 + (7 if expert else count)
         g.put(manager + 28, local)
         g.run(0x1FF308, packet, peer)
         g.cpu.mem_write(peer + 1206, bytes(1))
@@ -105,6 +105,29 @@ def replay():
         assert fire() == (27, 15)
         advance(1)
         assert fire() == (27, 5)
+
+    # Keep all three payload bits for Newtype ammo. Only Classic Artillery
+    # Expert replaces the count with 7, even when both can play at 1.5x.
+    for owner, cut, rate, count in (
+        (local, 50, 1., 3), (peer, 15, 1.15, 0),
+        (peer, 30, 1.30, 5), (peer, 50, 1.50, 6),
+    ):
+        with g.weapon_modifiers(owner, cooldown=cut, shells=1):
+            assert send(28, count) == count
+            assert g.half(peer + 1204) == 1427
+            assert g.cpu.mem_read(peer + 5296, 4) == struct.pack("<f", rate)
+            ignite(peer)
+            assert g.cpu.mem_read(peer + 5296, 4) == struct.pack("<f", rate)
+            advance(7200)
+    g.cpu.hook_del(g.traps.pop(0x2864C4))
+    g.stub(0x2864C4, lambda actor, skill, *_: int(actor == sender and skill == 175))
+    assert send(28, 2, expert=True) == 6
+    assert g.cpu.mem_read(peer + 5296, 4) == struct.pack("<f", 1.5)
+    ignite(peer)
+    advance(7200)
+    g.cpu.hook_del(g.traps.pop(0x2864C4))
+    g.stub(0x2864C4, lambda *_: 0)
+    print("GL peers: ignition rates, six-shell ammo and Classic expert marker passed")
 
     for owner, lifetime in ((local, 7200), (peer, 10080)):
         with g.weapon_modifiers(owner, duration=40):

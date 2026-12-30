@@ -4,7 +4,7 @@ use crate::gu::{gu, read, set};
 use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use mhgu_sdk::{
     equipment::modifiers::Support,
-    equipment::modifiers::movement::{Adjustment, Art, Evade, Params, Sample},
+    equipment::modifiers::movement::{Adjustment, Art, Evade, Params, Sample, StyleModifiers},
     sync::Shared,
     weapon::style::action,
 };
@@ -59,6 +59,27 @@ pub(super) fn peer_attempt(actor: u32) -> Option<(u8, u32, Support)> {
 
 fn params(actor: u32) -> Option<Params> {
     with_actor(actor, |m| m.movement)
+}
+
+fn evade_frames(actor: u32, p: &Params) -> u8 {
+    if p.ailment_evade_frames > p.evade_frames && has_ailment(actor) {
+        p.ailment_evade_frames
+    } else {
+        p.evade_frames
+    }
+}
+
+pub(crate) extern "C" fn style_modifiers(actor: u32) -> StyleModifiers {
+    let Some(p) = params(actor) else {
+        return StyleModifiers::default();
+    };
+    let adjustment = events::adjustment(actor);
+    StyleModifiers {
+        evade_frames: evade_frames(actor, &p).max(adjustment.evade_frames),
+        evade_distance: p.evade_distance,
+        fixed_cost_cut: stamina::fixed_cut(actor, &p, adjustment.fixed_cost_cut, false),
+        evade_cost_cut: adjustment.evade_cost_cut,
+    }
 }
 
 struct TimedCost {
@@ -150,10 +171,7 @@ unsafe fn evade(actor: u32, kind: u32) -> u32 {
         && let Some(p) = params(actor)
         && unsafe { locomotion::ground_evade(actor) }
     {
-        let mut extra = p.evade_frames;
-        if p.ailment_evade_frames > extra && has_ailment(actor) {
-            extra = p.ailment_evade_frames;
-        }
+        let extra = evade_frames(actor, &p);
         let minimum = events::adjustment(actor).evade_frames;
         let window = unsafe { read::<f32>(actor, 11072) };
         if window > 0. && (extra != 0 || minimum != 0) {

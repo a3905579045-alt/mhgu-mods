@@ -759,7 +759,7 @@ impl Battle {
                 && state != DEFLECTION
                 && state < 74
                 && input.auxiliary_pressed != 0
-                && read::<f32>(p, 5088) >= 150.
+                && movement::has_fixed_stamina(p, 150.)
                 && read::<f32>(p, 10296) <= 0.;
             if brace {
                 movement::stamina(p, -150., false);

@@ -25,6 +25,17 @@ pub(super) unsafe fn ground_evade(actor: u32) -> bool {
         && matches!(unsafe { evade_kind(actor) }, Evade::Roll | Evade::Step)
 }
 
+// Distance alone can be active, with no observer or timer hook for this
+// action. Check the exact registered style and slot, not a previous evade.
+unsafe fn extended_step(actor: u32) -> bool {
+    let (group, slot) = unsafe { action::current(actor) };
+    if let Some(id) = action::custom_id(group, slot) {
+        return unsafe { crate::weapon::style::actor_entry(actor) }
+            .is_some_and(|entry| entry.extends_step(id));
+    }
+    unsafe { ground_evade(actor) }
+}
+
 pub(super) unsafe fn evade_kind(actor: u32) -> Evade {
     let weapon = || unsafe { read::<u8>(read(actor, 5060), 1236) };
     match unsafe { action::current(actor) } {
@@ -95,7 +106,7 @@ extern "C" fn motion(actor: u32, advance: unsafe extern "C" fn(u32)) -> u32 {
         // the bowgun's weapon-specific crouch or the transition to standing.
         if p.crouch_speed != 0 && matches!(unsafe { action::current(actor) }, (2, 6 | 7)) {
             p.crouch_speed
-        } else if p.evade_distance != 0 && unsafe { ground_evade(actor) } {
+        } else if p.evade_distance != 0 && unsafe { extended_step(actor) } {
             p.evade_distance
         } else if on_move && unsafe { action::weapon_drawn(actor) } {
             events::adjustment(actor).drawn_speed

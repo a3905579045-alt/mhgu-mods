@@ -4,6 +4,7 @@ use super::{
     read, stamina_reduction,
 };
 use core::ffi::c_void;
+use mhgu_sdk::equipment::modifiers::movement::fixed_cost as adjusted_cost;
 
 static mut ORIGINAL: *const c_void = core::ptr::null();
 
@@ -55,15 +56,14 @@ extern "C" fn fixed_amount(actor: u32, source: u32, raw: u32, bits: u32) -> u32 
         let wall = site == 0x2d1330;
         let adjustment = events::adjustment(actor);
         let cut = fixed_cut(actor, &p, adjustment.fixed_cost_cut, wall);
-        if cut != 0 {
-            // Preserve GU penalties and the better of its reduction and ours.
-            let basis = f32::from_bits(raw).min(value);
-            next = value.max(discount(basis, cut));
-        }
-        let extra = adjustment.evade_cost_cut;
-        if extra != 0 && (wall || source == 2 || evade_charge(actor, site)) {
-            next = discount(next, u16::from(extra.min(100)));
-        }
+        let extra = if adjustment.evade_cost_cut != 0
+            && (wall || source == 2 || evade_charge(actor, site))
+        {
+            adjustment.evade_cost_cut
+        } else {
+            0
+        };
+        next = -adjusted_cost(-f32::from_bits(raw), -value, cut, extra);
     }
     settle(actor, 1, next, p)
 }
@@ -124,7 +124,7 @@ extern "C" fn adjust(actor: u32, fixed: u32, bits: u32, caller: u32) -> u32 {
         // Keep the native rates for riding and Valor drains.
         Some(p) if value < 0. && fixed == 1 && !matches!(site, 0x2d2820 | 0x120bf2c) => {
             let dynamic = events::adjustment(actor).fixed_cost_cut;
-            discount(value, fixed_cut(actor, &p, dynamic, false))
+            discount(value, fixed_cut(actor, &p, dynamic, false).into())
         }
         Some(p) if value < 0. && fixed == 0 && matches!(site, 0x2a5e24 | 0x2a6228) => {
             let mut cut = cost_cut(actor, &p, p.continuous_cost_cut);
@@ -186,7 +186,7 @@ fn discount(value: f32, cut: u16) -> f32 {
     }
 }
 
-fn fixed_cut(actor: u32, p: &Params, dynamic: u8, wall: bool) -> u16 {
+pub(super) fn fixed_cut(actor: u32, p: &Params, dynamic: u8, wall: bool) -> u8 {
     let mut cut = p.fixed_cost_cut.max(dynamic);
     if wall {
         cut = cut.max(p.wall_cost_cut);
@@ -194,7 +194,7 @@ fn fixed_cut(actor: u32, p: &Params, dynamic: u8, wall: bool) -> u16 {
     if p.ailment_cost_cut > cut && has_ailment(actor) {
         cut = p.ailment_cost_cut;
     }
-    cost_cut(actor, p, cut)
+    cost_cut(actor, p, cut) as u8
 }
 
 fn cost_cut(actor: u32, p: &Params, mut cut: u8) -> u16 {

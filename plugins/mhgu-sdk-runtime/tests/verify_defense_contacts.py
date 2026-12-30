@@ -25,6 +25,7 @@ mod weapon {
         }
         pub struct Style { pub id: u32 }
         pub struct Entry { pub style: Style }
+        impl Entry { pub fn extends_step(&self, _: u8) -> bool { false } }
         pub unsafe fn actor_entry(_: u32) -> Option<Entry> { None }
     }
 }

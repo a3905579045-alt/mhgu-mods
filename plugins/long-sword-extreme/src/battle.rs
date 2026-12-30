@@ -235,7 +235,7 @@ impl Battle {
         unsafe {
             let mut bits = 1u32; // unconditional branches are tested by their eligibility predicate
             let yaw = relative(actor, input);
-            if input.command(3) && read::<f32>(actor, 5088) >= 150. {
+            if input.command(3) && enough_evade(actor) {
                 bits |= 1 << 1;
             }
             let sprint = self.sprint.update(input, dt);
@@ -1057,10 +1057,9 @@ impl Battle {
                 write(actor, 10288, read::<f32>(actor, 10288).max(8.));
             }
             let gauge = spirit(actor);
-            let enough = read::<f32>(actor, 5088) >= 150.;
             let eligible = |id| match id {
                 0 | 6 => true,
-                2 => enough,
+                2 => enough_evade(actor),
                 3 => gauge >= 20,
                 4 => gauge >= 25,
                 5 => gauge >= 50,
@@ -1368,7 +1367,7 @@ impl Battle {
 }
 
 unsafe fn enough_evade(actor: u32) -> bool {
-    unsafe { read::<f32>(actor, 5088) >= 150. }
+    unsafe { movement::has_evade_stamina(actor, 150.) }
 }
 unsafe fn a_held(actor: u32) -> bool {
     unsafe { read::<u16>(actor, 5108) & 0x100 != 0 }

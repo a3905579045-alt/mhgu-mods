@@ -35,6 +35,7 @@ class ProfileReplay(Replay):
             0x202764,
             0x202894,
             0x274400,
+            0x2A8A88,  # A remote style can submit its own blade template.
             0x9FC3D8,
             0x2776D4,
             0x273BE0,

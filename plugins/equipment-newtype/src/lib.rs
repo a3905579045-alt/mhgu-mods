@@ -1,4 +1,5 @@
 #![cfg_attr(all(target_arch = "arm", target_endian = "little"), no_std)]
+#![cfg_attr(all(target_arch = "arm", target_endian = "little"), feature(linkage))]
 extern crate alloc;
 
 // Extra 60 Hz frames by level, shared by equipment, Resuscitate and Bubbly Dance.
@@ -22,10 +23,13 @@ mod menu;
 mod skills;
 #[cfg(all(target_arch = "arm", target_endian = "little"))]
 mod storage;
+#[cfg(all(target_arch = "arm", target_endian = "little"))]
+mod worker;
 
 #[cfg(all(target_arch = "arm", target_endian = "little"))]
 #[allow(clippy::not_unsafe_ptr_arg_deref)]
 mod entry {
+    mod preload;
     use super::{combat, game, menu, storage};
     use alloc::{string::String, sync::Arc};
     use equipment_newtype_api as api;
@@ -35,6 +39,7 @@ mod entry {
         content::Catalog,
         pack::{LIMIT, Pack, Registry},
         profile::{self, EquipmentSnapshot},
+        save::preview::Preview,
         session::Session,
     };
     use forge::log::prelude::error;
@@ -75,23 +80,9 @@ mod entry {
     }
 
     fn initialize() -> Result<()> {
-        let bytes = host::read_resource(c"equipment-newtype/base.ntc", LIMIT as u32)?
-            .ok_or("missing base.ntc")?;
-        let mut registry = Registry::default();
-        registry.register(Pack::read(&bytes)?)?;
-        for path in [
-            c"equipment-newtype/skills.ntc",
-            c"equipment-newtype/weapons.ntc",
-            c"equipment-newtype/armor.ntc",
-        ] {
-            if let Some(bytes) = host::read_resource(path, LIMIT as u32)?
-                && let Err(reason) = Pack::read(&bytes).and_then(|pack| registry.register(pack))
-            {
-                error!("equipment-newtype: {path:?}: {reason}");
-            }
-        }
+        let inputs = preload::Inputs::read()?;
         let runtime = Runtime {
-            registry: Some(registry),
+            registry: None,
             definitions: None,
             session: None,
             storage: storage::Storage::default(),
@@ -113,7 +104,15 @@ mod entry {
             inspect,
             support: Some(support),
         };
-        if !host::register_online(listener, profile, c"equipment-newtype", c"json.zst") {
+        if !host::register_online_with_support(
+            listener,
+            profile,
+            c"equipment-newtype",
+            c"json.zst",
+            Some(title),
+            Some(preload::ready),
+            Some(battle_support),
+        ) {
             return Err("equipment provider already registered".into());
         }
         let enabled = host::enable_menus();
@@ -122,6 +121,15 @@ mod entry {
                 runtime.menus_enabled = enabled;
             }
         });
+        inputs.start()
+    }
+
+    fn publish(registry: Registry) -> Result<()> {
+        // Publish without holding STATE. Draining the startup queue calls
+        // register, register_panel and presentation on this same thread.
+        STATE
+            .with(|s| s.as_mut().map(|runtime| runtime.registry = Some(registry)))
+            .ok_or("equipment provider unavailable")?;
         static SERVICE: api::Service = api::Service {
             size: size_of::<api::Service>() as u32,
             register,
@@ -248,6 +256,14 @@ mod entry {
         len: u32,
         slot: u32,
     ) -> mhgu_sdk::equipment::modifiers::Support {
+        unsafe { battle_support(data, len, slot) }.base
+    }
+
+    unsafe extern "C" fn battle_support(
+        data: *const u8,
+        len: u32,
+        slot: u32,
+    ) -> host::BattleSupport {
         let bytes = unsafe { core::slice::from_raw_parts(data, len as usize) };
         let Some(outfit) = EquipmentSnapshot::decode(bytes) else {
             return Default::default();
@@ -257,7 +273,7 @@ mod entry {
             .try_with(|s| s.as_ref()?.definitions.clone())
             .flatten();
         if let Some(catalog) = catalog {
-            crate::series::peer::bind(slot as usize, &outfit, &catalog, &mut effects);
+            crate::series::peer::bind(slot as usize, &outfit, &catalog, &mut effects.base);
         }
         effects
     }
@@ -284,7 +300,44 @@ mod entry {
             .unwrap_or(false)
     }
 
+    unsafe extern "C" fn title(
+        _slot: u32,
+        id: u64,
+        len: u32,
+        ctx: *const (),
+        read: host::ReadRange,
+        out: *mut host::Loadout,
+    ) -> bool {
+        let Some(out) = (unsafe { out.as_mut() }) else {
+            return false;
+        };
+        let Some(preview) = Preview::read(len as usize, id, |offset, bytes| unsafe {
+            read(ctx, offset as u32, bytes.as_mut_ptr(), bytes.len() as u32)
+        }) else {
+            return false;
+        };
+        let catalog = STATE.try_with(|s| s.as_mut()?.catalog().ok()).flatten();
+        let Some(view) = catalog
+            .and_then(|c| preview.resolve(c))
+            .and_then(|s| game::title(&s).ok())
+        else {
+            return false;
+        };
+        *out = view;
+        true
+    }
+
     impl Runtime {
+        fn catalog(&mut self) -> Result<Arc<Catalog>> {
+            // Registration closes at the first bind, including when it fails.
+            if let Some(registry) = self.registry.take() {
+                self.definitions = Some(Arc::new(registry.bind()?));
+            }
+            self.definitions
+                .clone()
+                .ok_or_else(|| "invalid equipment catalog".into())
+        }
+
         fn load(&mut self, slot: u32, id: u64) -> Result<()> {
             self.session = None;
             self.panels.reset();
@@ -293,15 +346,7 @@ mod entry {
             if id == 0 {
                 return Err("no guild card identity".into());
             }
-            // Registration closes at the first bind, including when it fails.
-            if let Some(registry) = self.registry.take() {
-                self.definitions = Some(Arc::new(registry.bind()?));
-            }
-            let catalog = self
-                .definitions
-                .as_ref()
-                .ok_or("invalid equipment catalog")?;
-            let mut session = Session::open(Arc::clone(catalog), id, storage::read(slot, id)?)?;
+            let mut session = storage::load(self.catalog()?, slot, id)?;
             if let Some(current) = session.snapshot()
                 && let Err(reason) = game::activate(Some(current))
             {
@@ -316,6 +361,10 @@ mod entry {
     }
 
     extern "C" fn character(event: u32, slot: u32, id: u64) {
+        if event == host::LOAD {
+            // Older V3 hosts do not poll preparation before LOAD.
+            preload::finish();
+        }
         STATE.with(|s| {
             let Some(runtime) = s.as_mut() else {
                 return;

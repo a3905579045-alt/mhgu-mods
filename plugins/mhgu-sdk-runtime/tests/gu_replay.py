@@ -177,6 +177,22 @@ class Game:
         return update
 
     @contextmanager
+    def movement_modifiers(self, actor, *, frames=0, distance=0, fixed_cut=0, evade_cut=0):
+        """Inject a per-hunter SSK1 result without changing GU's native skill IDs."""
+        from verify_equipment_registry import find_service
+
+        slot = find_service(self, b"mhgu::StyleSkillsV1", b"SSK1")
+        original, stub = self.get(slot), self.alloc(4)
+        value = int.from_bytes(bytes((frames, distance, fixed_cut, evade_cut)), "little")
+        self.stub(stub, lambda hunter, *_: value if hunter == actor else 0)
+        self.put(slot, stub)
+        try:
+            yield
+        finally:
+            self.put(slot, original)
+            self.cpu.hook_del(self.traps.pop(stub))
+
+    @contextmanager
     def weapon_modifiers(self, actor, *, charge=0, gain=0, duration=0, shells=0, phials=0,
                          shelling=0, cooldown=0):
         """Supply one hunter's weapon and ordnance adjustments to a packaged controller."""

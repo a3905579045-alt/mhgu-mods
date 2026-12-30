@@ -71,7 +71,7 @@ fn recorded_evade(state: u8) -> bool {
     ground_step(state) || matches!(state, 66 | 67)
 }
 
-fn ground_step(state: u8) -> bool {
+pub(super) fn ground_step(state: u8) -> bool {
     matches!(
         state,
         11 | 12 | 38 | 39 | 51 | 53 | 106..=108 | 116 | 117 | 135 | 136 | 138 | 146 | 158
@@ -460,7 +460,13 @@ impl Battle {
                     } else {
                         2. * f32::from(value)
                     };
-                    let frames = base + 2. * f32::from(bonus) - late;
+                    // The weapon table is in 30 Hz ticks. The projected
+                    // bonus is already in GU frames and applies to evades only.
+                    let mut extra = 2. * f32::from(bonus);
+                    if event == 8 && recorded_evade(state) {
+                        extra = extra.max(f32::from(movement::style_modifiers(actor).evade_frames));
+                    }
+                    let frames = base + extra - late;
                     if matches!(state, 57 | 76 | 77 | 113..=115) {
                         // 8121F57C runs the current state's events before this branch.
                         timers.guard_protection =

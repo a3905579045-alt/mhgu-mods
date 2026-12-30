@@ -169,7 +169,7 @@ pub unsafe extern "C" fn guard(actor: u32, _: *mut guard::GuardResult) -> guard:
 }
 
 unsafe fn affordable(actor: u32, m: &Move) -> bool {
-    m.cost == 0 || unsafe { movement::has_evade_stamina(actor, f32::from(m.cost)) }
+    m.cost == 0 || unsafe { movement::has_fixed_stamina(actor, f32::from(m.cost)) }
 }
 
 enum Entry {

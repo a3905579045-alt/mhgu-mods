@@ -17,6 +17,7 @@ mod deflection;
 mod effect;
 mod ground_input;
 mod guard;
+pub(super) use guard::private_guard_active;
 mod manual;
 mod menu;
 pub(super) use menu::validate_arts;
@@ -32,7 +33,7 @@ use mhgu_sdk::{
         input, part_motion, preload,
         registry::{self, ServiceV4},
         remote::Sheathe,
-        rules,
+        rules, skills,
     },
 };
 pub(crate) use world_contact::expand as expand_world_contact;
@@ -49,6 +50,7 @@ pub(crate) struct Entry {
     multiplayer: multiplayer::Bindings,
     native_command_filter: AtomicPtr<()>,
     private_guard_entry: AtomicBool,
+    observe_guards: AtomicBool,
     stance: AtomicPtr<Stance>,
     in_place_guard: AtomicPtr<()>,
     sharpness_policy: AtomicPtr<()>,
@@ -58,6 +60,7 @@ pub(crate) struct Entry {
     pub(super) part_motion: AtomicPtr<part_motion::Motions>,
     pub(super) meter: AtomicPtr<()>,
     rules: AtomicPtr<rules::Rules>,
+    evade_steps: mhgu_sdk::sync::Shared<action::Actions>,
 }
 
 // Published entries live until exit. Omitted and native preferences skip the list.
@@ -130,6 +133,7 @@ pub(super) unsafe fn register_entry(
             multiplayer: multiplayer::Bindings::new(),
             native_command_filter: AtomicPtr::new(ptr::null_mut()),
             private_guard_entry: AtomicBool::new(false),
+            observe_guards: AtomicBool::new(false),
             stance: AtomicPtr::new(ptr::null_mut()),
             in_place_guard: AtomicPtr::new(ptr::null_mut()),
             sharpness_policy: AtomicPtr::new(ptr::null_mut()),
@@ -139,6 +143,7 @@ pub(super) unsafe fn register_entry(
             part_motion: AtomicPtr::new(ptr::null_mut()),
             meter: AtomicPtr::new(ptr::null_mut()),
             rules: AtomicPtr::new(ptr::null_mut()),
+            evade_steps: mhgu_sdk::sync::Shared::new(action::Actions::default()),
         }));
         match HEAD.compare_exchange(head, node, Ordering::AcqRel, Ordering::Acquire) {
             Ok(_) => return 0,
@@ -327,6 +332,10 @@ pub(super) unsafe fn shell_effect_filter(
 }
 
 impl Entry {
+    pub(super) fn extends_step(&self, id: u8) -> bool {
+        self.style.actions.contains(id) && self.evade_steps.with(|steps| steps.contains(id))
+    }
+
     pub(super) fn skill_rule(&self) -> Option<rules::SkillApplicable> {
         self.rules()?.skill_applicable
     }
@@ -375,6 +384,22 @@ unsafe fn filter_pad(actor: u32) -> u32 {
     original!(actor)
 }
 
+extern "C" fn bind_steps(id: u32, steps: &action::Actions) -> bool {
+    let Some(entry) = registered_entry(id) else {
+        return false;
+    };
+    entry.evade_steps.with(|bound| *bound = *steps);
+    true
+}
+
+extern "C" fn observe_guards(id: u32) -> bool {
+    let Some(entry) = registered_entry(id) else {
+        return false;
+    };
+    entry.observe_guards.store(true, Ordering::Release);
+    true
+}
+
 unsafe extern "C" fn bind_rules(id: u32, rules: *const rules::Rules) -> bool {
     let Some(entry) = registered_entry(id) else {
         return false;
@@ -408,7 +433,7 @@ unsafe fn init_hunter(actor: u32) -> u32 {
     let result = original!(actor);
     if actor != 0 && unsafe { local_hunter() == actor && hunter::is_quest(actor) } {
         attack::begin_hunt();
-        unsafe { crate::weapon::projection::modifiers::init_sharpness(actor) };
+        unsafe { crate::weapon::projection::modifiers::init_weapon(actor) };
         // A restored loadout can enter a quest without opening the equipment
         // box first. Apply the same expanded-weapon art compatibility there.
         validate_arts(actor, unsafe { inventory::actor_equipment(actor) });
@@ -817,6 +842,12 @@ pub(super) fn install(base: u32) -> bool {
     }
     static RULES: rules::Service = rules::Service(bind_rules);
     unsafe { rules::publish(&RULES) };
+    static SKILLS: skills::Service = skills::Service {
+        modifiers: super::projection::modifiers::style_modifiers,
+        bind_steps,
+        observe_guards,
+    };
+    unsafe { skills::publish(&SKILLS) };
     forge::install_hook!(base, filter_pad);
     archive::install(base);
     forge::install_hook!(base, encode);

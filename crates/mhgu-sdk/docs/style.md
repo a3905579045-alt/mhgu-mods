@@ -58,6 +58,12 @@ GU 从武器动作组派发已登记的招式编号（0–255）。`Input` 提�
 
 风格招式可用 `movement::set_evade_invulnerability` 重设 GU 的回避无敌计时，或用 `grant_evade_invulnerability` 取当前余量和新时长中的较大值，用 `evade_invulnerability_remaining` 查询剩余时间；同理可用 `set_body_push_ignore`、`grant_body_push_ignore` 与 `body_push_ignore_remaining` 操作 GU 的体格防推挤计时（`actor + 5292`，供 `281920` / `17C9D0` 在有效期内跳过怪物模型推挤）。时长均以 GU 帧为单位，由招式根据当前技能和动作事件计算。
 
+[风格技能接口](../src/weapon/style/skills.rs)按需接入私有动作。风格注册成功后调用 `skills::bind_evade_steps`，传入选取私有动作 ID 的函数。注册时生成位图，只有匹配当前风格和动作的水平根位移会应用配装距离百分比。脚本另加的位移由控制器自行处理。
+
+- 自管无敌计时的回避用 `movement::style_modifiers(actor)` 读取当前配装的追加时间（60 Hz）及距离百分比。由内容方决定适用动作以及与原生技能的取舍。GU 的 `2A6844` 已结算的计时无需再加。查询不会登记回避、消费耐力或推进条件计时。
+- 回避起手用 `has_evade_stamina`，实际消费用 `spend_evade_stamina`。普通固定消费使用 `has_fixed_stamina` 和 `spend_stamina`。传入相同的基础费用，折扣只由扣耐入口结算一次。
+- 自管防御点且不写 GU 举盾位的风格可用 `skills::observe_guards`。启用后，条件技能可在没有来袭攻击时查询该风格的 `guard` 和 `InPlacePolicy`。查询必须只读，不能读取来袭记录、发特效或扣费。成功效果放在 `on_block` 或 `settle` 中。依赖真实命中记录的策略、单纯减伤与强霸体不要启用。
+
 私有空中招式通过 [action::start_airborne_weapon_state](../src/weapon/style/action.rs) 进入 GU 空中移动。用 [movement::motion_frames](../src/weapon/style/movement.rs) 读取包含移动倍率的时间增量，再将每 60 Hz 帧的速度和加速度交给 `advance_airborne`。该入口调用 GU 的位移积分，叠加本次更新的前向和竖直距离，再检查墙体和落地。传 `Some(0.)` 使用脚底落地检查，也可以提供其他接触距离或传 `None` 延迟检查。着地高度由 GU 的地形探测决定。返回更新后的速度、阻挡和着地结果，供风格选择后续动作。
 
 私有招式进入地面动作时，`action::start_weapon_state` 按 GU 地面动作的规则清除空中标志。可在动作更新中通过 [movement](../src/weapon/style/movement.rs) 叠加本帧的有符号世界距离。`displace_forward` 沿猎人当前朝向移动，`displace_vertical` 可在起手尚未切入空中模式时叠加竖直位移。GU 随后继续结算原有动作根轨和地形接触。

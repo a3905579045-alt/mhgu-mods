@@ -256,7 +256,9 @@ def replay(elf, romfs):
     assert g.in_grid(0x144590, 8) and not g.in_grid(0x144C04, 8)
     assert g.in_grid(0x144C04, 7)
     roundtrip()
-    assert values() == FALLBACK and g.half(buf + 512 + 268 + 4) == 17
+    # DADF0 preserves the destination's bit 15. Compare the whole saved
+    # carrier (including its row) with only that non-identity bit masked.
+    assert values() == FALLBACK and (g.get(buf + 512 + 268 + 4) & ~0x8000) == 17 | (1 << 16)
     assert g.cpu.mem_read(buf + 512 + 576, 1)[0] == 10
     press(7)
     assert values()[0] == 17 | (1 << 16)

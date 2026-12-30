@@ -30,6 +30,8 @@ pub mod remote;
 #[cfg(all(target_arch = "arm", target_endian = "little"))]
 pub mod rules;
 #[cfg(all(target_arch = "arm", target_endian = "little"))]
+pub mod skills;
+#[cfg(all(target_arch = "arm", target_endian = "little"))]
 #[deprecated(note = "use mhgu_sdk::sound")]
 pub mod sound;
 #[cfg(all(target_arch = "arm", target_endian = "little"))]

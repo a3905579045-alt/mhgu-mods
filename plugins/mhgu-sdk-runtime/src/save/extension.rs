@@ -14,6 +14,8 @@ use mhgu_sdk::{
 
 struct Owner {
     listener: Listener,
+    preview: Option<api::TitlePreview>,
+    ready: Option<api::LoadReady>,
     prefix: String,
     extension: String,
     slot: Option<u32>,
@@ -25,6 +27,22 @@ static OWNER: Shared<Option<Owner>> = Shared::new(None);
 
 pub(crate) fn registered() -> bool {
     OWNER.with(|o| o.is_some())
+}
+
+pub(super) fn load_ready() -> bool {
+    let check = OWNER.with(|owner| owner.as_ref().and_then(|o| o.ready));
+    check.is_none_or(|ready| ready())
+}
+
+// 67B544 leaves state 15 only after 67EFC8 has finished releasing the
+// opening movie. Start optional work here without delaying that transition.
+#[forge::hook(offset = 0x67efc8)]
+unsafe fn opening_movie(title: u32) -> u32 {
+    let done = original!(title);
+    if done != 0 {
+        load_ready();
+    }
+    done
 }
 
 pub(crate) fn listener() -> Option<Listener> {
@@ -96,12 +114,15 @@ unsafe extern "C" fn register(
     {
         return false;
     }
+    let ready = unsafe { api::OnlineListener::ready(listener) };
     let accepted = OWNER.with(|owner| {
         if owner.is_some() {
             return false;
         }
         *owner = Some(Owner {
             listener: unsafe { *listener },
+            preview: unsafe { api::OnlineListener::preview(listener) },
+            ready,
             prefix: String::from_utf8(name.to_vec()).unwrap(),
             extension: String::from_utf8(ext.to_vec()).unwrap(),
             slot: None,
@@ -113,20 +134,20 @@ unsafe extern "C" fn register(
     });
     if accepted {
         let base = forge::mem::text_addr();
+        if ready.is_some() {
+            forge::install_hook!(base, opening_movie);
+        }
         projection::install(base);
         if let Some(profile) = unsafe { api::OnlineListener::profile(listener) } {
-            profile::public::install(base, profile);
+            let support = unsafe { api::OnlineListener::battle_support(listener) };
+            profile::public::install(base, profile, support);
         }
     }
     accepted
 }
 
-fn path(slot: u32, part: u32) -> fs::Result<CString> {
-    OWNER.with(|owner| {
-        let o = owner
-            .as_ref()
-            .filter(|o| o.slot == Some(slot) && o.id != 0)
-            .ok_or("inactive slot")?;
+impl Owner {
+    fn path(&self, slot: u32, part: u32) -> fs::Result<CString> {
         let tail = match part {
             api::MAIN => "",
             api::TEMP => ".tmp",
@@ -136,11 +157,74 @@ fn path(slot: u32, part: u32) -> fs::Result<CString> {
         CString::new(format!(
             "{}:/{}-{slot}.{}{tail}",
             savedata::mount_point(),
-            o.prefix,
-            o.extension
+            self.prefix,
+            self.extension
         ))
         .map_err(|_| "invalid filename".into())
+    }
+}
+
+fn path(slot: u32, part: u32) -> fs::Result<CString> {
+    OWNER.with(|owner| {
+        owner
+            .as_ref()
+            .filter(|o| o.slot == Some(slot) && o.id != 0)
+            .ok_or("inactive slot")?
+            .path(slot, part)
     })
+}
+
+unsafe extern "C" fn read_range(ctx: *const (), offset: u32, out: *mut u8, len: u32) -> bool {
+    if ctx.is_null() || out.is_null() || len > isize::MAX as u32 {
+        return false;
+    }
+    let reader = unsafe { &*ctx.cast::<fs::Reader<'_>>() };
+    let bytes = unsafe { core::slice::from_raw_parts_mut(out, len as usize) };
+    reader.read(offset as usize, bytes).is_ok()
+}
+
+/// Only after a successful 3E1208. Never adopt the selected hunter or expose
+/// their slot to the ordinary read/stage/finish calls.
+pub(crate) unsafe fn title(manager: u32, slot: u32, dest: u32) -> Option<api::Loadout> {
+    let preview = OWNER.with(|owner| owner.as_ref().filter(|o| o.phase == 0)?.preview)?;
+    if manager == 0 || slot >= 3 || !mhgu_sdk::service::on_game_thread() {
+        return None;
+    }
+    // 3E798C: GU 1.4 v198 system payload, excluding the on-disk wrapper.
+    // 3E75F8 / 1641B0: the card starts at slot+0xC71BD. 163E0C restores
+    // its unaligned +2224 identity at sGuildCard+2256 on actual load.
+    let id = unsafe {
+        let buffer = read::<u32>(manager, 40);
+        let start = 0x18cc78 + slot * 0x11f8c4;
+        if buffer == 0
+            || read::<u32>(buffer, 0) != 198
+            || read::<u32>(buffer, 8) != 28
+            || read::<u32>(buffer, 16 + 4 * slot) != start
+            || read::<u8>(dest, 1236) == 15
+            || read::<u8>(dest, 1240) > 1
+        {
+            return None;
+        }
+        read::<u64>(buffer, start + 0xc71bd + 2224)
+    };
+    if id == 0 {
+        return None;
+    }
+    let _mount = Mount::open().ok()?;
+    let (main, temp) = OWNER.with(|owner| {
+        let owner = owner.as_ref()?;
+        Some((
+            owner.path(slot, api::MAIN).ok()?,
+            owner.path(slot, api::TEMP).ok()?,
+        ))
+    })?;
+    if fs::exists(&temp).ok()? {
+        return None;
+    }
+    let file = fs::Reader::open(&main).ok()??;
+    let mut out = api::Loadout::default();
+    let ctx = core::ptr::from_ref(&file).cast();
+    unsafe { preview(slot, id, file.len as u32, ctx, read_range, &mut out) }.then_some(out)
 }
 
 fn deliver(data: fs::Result<Option<Vec<u8>>>, ctx: *mut (), sink: Sink) -> u32 {

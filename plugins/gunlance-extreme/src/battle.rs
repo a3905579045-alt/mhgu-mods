@@ -269,12 +269,8 @@ impl Battle {
                 .received_state
                 .take()
                 .filter(|&(action, _)| action == state);
-            let fast_ignition = state == program::HEAT_BLADE
-                && if self.controlled {
-                    shell::artillery_expert(a)
-                } else {
-                    received == Some((state, SKILL_MOTION))
-                };
+            // Only the Classic expert marker replaces the ammo snapshot.
+            let expert_packet = received == Some((program::HEAT_BLADE, SKILL_MOTION));
             self.short_recoil = if matches!(state, 48 | 50) {
                 slot != state || self.controlled && shell::reduced_recoil(a, false)
             } else {
@@ -285,11 +281,11 @@ impl Battle {
                         received == Some((state, SKILL_MOTION))
                     }
             };
-            self.synced_ammo = received.is_some() && !fast_ignition;
+            self.synced_ammo = received.is_some() && !expert_packet;
             if let Some((_, value)) = received {
                 if matches!(state, 48 | 50 | 73 | 74) {
                     self.chambered = value + 1;
-                } else if !fast_ignition && !self.short_recoil {
+                } else if !expert_packet && !self.short_recoil {
                     shell::sync_ammo(a, value);
                 }
             }
@@ -300,10 +296,19 @@ impl Battle {
             }
             self.ignition_release = None;
             if state == program::HEAT_BLADE {
+                let bonus = if self.controlled {
+                    shell::ignition_bonus(a)
+                } else if expert_packet {
+                    shell::EXPERT_IGNITION
+                } else {
+                    shell::projected_ignition(a)
+                };
+                let rate = f32::from(100 + bonus) / 100.;
                 self.ignition_blade_started = false;
-                self.ignition_wait = if fast_ignition { 54. } else { 82. };
-                // FZ 81207560 sets the rate for both steps of ignition.
-                action::set_motion_rate(a, if fast_ignition { 1.5 } else { 1. });
+                // 81207560 applies the rate to both clips. The blade cue
+                // waits 41 source ticks at 1x, truncated before converting to GU.
+                self.ignition_wait = 2. * f32::from((41. / rate) as u16);
+                action::set_motion_rate(a, rate);
             }
             if native!(0x2a2444, a) == 0 {
                 native!(0x2a264c, a, 1);
@@ -857,7 +862,9 @@ impl Battle {
                 _ => (0., 0.),
             };
             if side != 0. || forward != 0. {
-                let ticks = unsafe { movement::motion_frames(actor) } * 0.5;
+                // This scripted part of the hop is outside GU's root-motion pass.
+                let scale = 1. + f32::from(movement::style_modifiers(actor).evade_distance) / 100.;
+                let ticks = unsafe { movement::motion_frames(actor) } * 0.5 * scale;
                 unsafe { movement::displace_horizontal(actor, side * ticks, forward * ticks) };
             }
             let travel = match step.clip {
@@ -1431,9 +1438,8 @@ impl Battle {
             if self.controlled {
                 unsafe {
                     heat::unlock(self.actor, true);
-                    if shell::artillery_expert(self.actor) {
-                        self.ignition_cooldown *= 0.5;
-                    }
+                    let cut = shell::ignition_bonus(self.actor);
+                    self.ignition_cooldown *= f32::from(100 - cut) / 100.;
                 }
             }
             self.ignition_cooldown_total = self.ignition_cooldown;
@@ -1691,7 +1697,7 @@ fn commands_pressed(
     completing_guard_pair: bool,
     state: Option<u8>,
 ) -> u32 {
-    let evade = input.command(3) && unsafe { read::<f32>(actor, 5088) >= 150. };
+    let evade = input.command(3) && unsafe { movement::has_evade_stamina(actor, 150.) };
     let pair = unsafe { read::<u32>(actor, 5188) };
     let x = input.weapon_command(0) || input.weapon_command(1);
     let a = input.weapon_command(2);
@@ -1718,8 +1724,9 @@ fn commands_pressed(
     let propulsion = !wyvern_fire
         && !guard_shot
         && r
-        && (evade || unsafe { read::<u16>(actor, 5112) } & PadButton::B as u16 != 0)
-        && unsafe { read::<f32>(actor, 5088) >= 150. };
+        && (evade
+            || (unsafe { read::<u16>(actor, 5112) } & PadButton::B as u16 != 0
+                && unsafe { movement::has_evade_stamina(actor, 150.) }));
     let mut bits = u32::from(evade && !propulsion)
         | (u32::from(propulsion) << 1) | (u32::from(sprint) << 2);
     if wyvern_fire {

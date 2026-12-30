@@ -15,7 +15,8 @@
 - [数值](src/stat.rs)按阶段分组。先加算，合并有理数倍率后向零取整，再加算。显式覆盖和删除互斥，技能和孔位只允许合法操作。具体顺序与改版示例见[流程测试](tests/flow.rs)。
 - [配装](src/loadout.rs)只计算穿戴实例及请求查看的面板。每个会话缓存至多 128 个单件面板，按实例 ID、定义、防具强化等级、实际词条和 `tuning` 区分。所有客制按组名保存有效操作，省略组名时归入 `default`。撤销时仅移除对应键。单件面板缓存结算后的武器，整套配装有技能或效果改动武器特性时才重新解析。镶嵌和幻化独立处理。[战斗](src/battle.rs)预先计算持刀与收刀属性，按事件索引派发。
 - [角色会话](src/session.rs)的预览只保存本次修改。确认时核对会话令牌、场景、进度和库存。由 `World` 负责 GU 模型、狩技、扣料和失败恢复。取消、切换角色或场景变更会使旧令牌失效。
-- [角色档](src/character.rs)按 ID 保存实例、解放的孔位及配装引用。[压缩](src/save.rs)使用一个带校验和的标准 Zstd 帧，限制文件和窗口各 2 MiB，JSON 上限为 8 MiB。格式版本与[按命名空间记录的迁移进度](src/migration.rs)分开保存。
+- [角色档](src/character.rs)按 ID 保存实例、解放的孔位及配装引用。[压缩](src/save.rs)使用一个带校验和的标准 Zstd 数据帧，前面可带一个[选人预览帧](src/save/preview.rs)。整个文件和解码窗口各限 2 MiB，完整 JSON 上限为 8 MiB。格式版本与[按命名空间记录的迁移进度](src/migration.rs)分开保存。
+- 选人只读 Zstd 可跳过帧和末尾四字节，核对摘要、文件长度、正文校验值和猎人身份。用当前定义还原穿戴和外观，独立副本仅返回只读快照。正式读档只信完整 JSON。缺少摘要时在下次正常保存补齐，摘要超过 16 KiB 或整档放不下时省略。[格式与恢复](../../docs/design/equipment-newtype.md#读档与选人预览)
 - [NTC v1](src/pack.rs)的 24 字节文件头依次为 `NTC\x01`、包信息长度、定义偏移、定义长度和 XXH64。三个 32 位整数及校验值使用小端序。校验范围从头部结束到文件结束。两个区段为带字段名的 CBOR，定义区按四字节对齐。单包上限为 4 MiB。编译时省略重复的内建模板，加载时根据特性 ID 和版本绑定。扩展模板留在各自 NTC 中。模板版本不符时拒绝计算相关实例，保留其存档记录。
 
 ## 交易边界
@@ -59,7 +60,7 @@ definitions:
 | `Command::DeletePreset(index)` | 删除指定装备组合 |
 | `Command::ClearSockets(target)` | 卸下单件装备（`Some(id)`）或当前全部已穿戴装备（`None`）上的装饰品并退回库存 |
 | `Command::SellEquipment(id)` | 出售未穿戴的装备实例，自动退还其上镶嵌的装饰品至库存、同步更新或清理引用它的装备组合，并将卖价一次入账 GU 共用钱包 |
-| `Command::Apply(index)` | 按目标实例的当前面板检查孔位。只允许调用空闲库存和这些目标实例上可卸下的珠子。缺珠或孔位失效时保持原状 |
+| `Command::Apply(index)` | 先按目标实例的当前面板跳过不适配的镶嵌，`Preview::skipped_decorations()` 给出数量。只允许调用空闲库存和这些目标实例上可卸下的珠子。仍缺珠时保持原状 |
 
 `Session::preset_snapshot(index)` 可查看缺珠方案，`Session::missing_decorations(index)` 返回各缺货 ID 和数量。两者只读，不产生或替换确认令牌。预览和套用均读取当前角色防具幻化和目标武器自己的最新外观。用 `Snapshot::appearance(slot)` 查询已穿戴部位的外观 ID，返回 `None` 表示显示本体。`Snapshot.definitions` 按部位记录候选装备定义 ID，包括试穿且尚未入库的装备。技能来源记录部位及孔位，界面根据同一份快照查名称和系列成员。实际型号取自 `equipment_models`，显示型号取自 `models`。
 
@@ -86,6 +87,8 @@ definitions:
 `Decoration.color` 是可选的 RGB 三元组，三个分量取 0–255。散珠和镶入孔位后的珠体共用同一配色，未填写时按珠子等级取默认色。
 
 `Save.decorations` 只保存数量为正的空闲珠子。已镶嵌的珠子只存在于 `Instance.sockets`，换下装备不会返还。选珠时对库存调用 `Catalog::fits(item, panel, socket, jewel)`，按孔级和类别过滤。取下使用 `Command::Socket` 的 `jewel: None`。
+
+`Session::open` 在显式迁移后、恢复穿戴前，检查所有已镶珠的实例。按强化和客制后的面板退还不再适配的珠子，退珠只记入下一次正常保存。缺少定义时保留该件装备的全部镶嵌。组合的缺珠检查、预览和套用在实例副本上过滤同样的孔位，跳过的请求不增减库存。见[孔位更新回归](tests/flow/sockets.rs)。
 
 1. 库存页读取 `Decoration.name` 和单价 `sell_price`，单价为零或未配置时不能出售。用 `Command::SellDecoration { jewel, quantity }` 预览，确认框显示 `Preview::proceeds()`。金额为 `u32`，数量必须大于零且不得超过空闲库存，总价乘法溢出时拒绝。
 2. 预览和确认均调用 `World::check_credit(money)`，只检查当前猎人的共用钱包能否足额入账。确认时核心还会复核库存、单价与预览合计。

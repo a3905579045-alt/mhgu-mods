@@ -1,13 +1,15 @@
 //! The host owns mounting and file replacement. Only this plugin understands the payload.
+use alloc::sync::Arc;
 use equipment_newtype_core::{
     Result,
     character::Save,
+    content::Catalog,
     save::{self, FILE_LIMIT},
     session::Session,
 };
 use mhgu_sdk::equipment_session as host;
 
-pub fn read(slot: u32, id: u64) -> Result<Option<Save>> {
+pub fn load(catalog: Arc<Catalog>, slot: u32, id: u64) -> Result<Session> {
     let get = |part| host::read_file(slot, part, FILE_LIMIT as u32);
     let main = get(host::MAIN)?;
     let temp = get(host::TEMP)?;
@@ -16,13 +18,18 @@ pub fn read(slot: u32, id: u64) -> Result<Option<Save>> {
     } else {
         None
     };
-    save::recover(
+    let character = save::recover(
         main.as_deref(),
         temp.as_deref(),
         backup.as_deref(),
         id,
         None,
-    )
+    )?;
+    let mut session = Session::open(catalog, id, character)?;
+    if let Some(file) = main {
+        session.refresh_preview(&file);
+    }
+    Ok(session)
 }
 
 #[derive(Default)]
@@ -57,7 +64,7 @@ impl Storage {
                 }
                 let verify = host::read_file(slot, host::TEMP, FILE_LIMIT as u32)?
                     .ok_or("missing staged file")?;
-                if save::decode(&verify, file.character_id)? != file {
+                if verify != bytes || save::decode(&verify, file.character_id)? != file {
                     return Err("invalid staged equipment file".into());
                 }
                 self.pending = Some(file);

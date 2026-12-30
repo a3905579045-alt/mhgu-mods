@@ -4,7 +4,7 @@ import struct
 from functools import cache
 
 from pack_source import test_equipment
-from verify_newtype import QUEST, ROOT, Replay, arm, damage_target, enter_quest
+from verify_newtype import QUEST, ROOT, Replay, arm, damage_target, enter_quest, find_service
 
 JEWELS = (
     "critical_boost",
@@ -262,7 +262,7 @@ def check_contacts(g):
     )
 
 
-def check_break(g):
+def break_roster(g):
     # A sparse monster roster. Both parts have one ordinary break stage.
     roster, data, row = g.alloc(128), g.alloc(256), g.alloc(8)
     g.put(0x1851FE0, roster)
@@ -275,13 +275,10 @@ def check_break(g):
     tune = g.get(g.target + 30188)
     parts = g.get(tune + 104)
     g.cpu.mem_write(parts + 10, struct.pack("<H", 1000))
-    for stage in (0, 1):
-        g.put(g.status + 880, 1000)
-        g.put(g.status + 956, 1000 << 16 | stage)
-        assert g.strike()[0] == 100
-        g.run(0x97DDC, g.target)
-        assert g.get(g.status + 880) == 900
-        assert g.half(g.status + 958) == 900 - (0 if stage else 10 * g.level)
+    return tune, parts
+
+
+def cut_threshold(g, tune, parts):
     # A second cut threshold. Keep the actual 9D8B4 writes and row lookup.
     g.cpu.hook_del(g.traps.pop(0x710F0))
     channels = g.alloc(4)
@@ -291,6 +288,18 @@ def check_break(g):
     g.put(parts + 4, 0xFF00)
     g.put(g.vt + 564, g.get(g.vt + 708))
     g.put(g.vt + 1036, 0x9D8B4)
+
+
+def check_break(g):
+    tune, parts = break_roster(g)
+    for stage in (0, 1):
+        g.put(g.status + 880, 1000)
+        g.put(g.status + 956, 1000 << 16 | stage)
+        assert g.strike()[0] == 100
+        g.run(0x97DDC, g.target)
+        assert g.get(g.status + 880) == 900
+        assert g.half(g.status + 958) == 900 - (0 if stage else 10 * g.level)
+    cut_threshold(g, tune, parts)
     bonus = 10 * g.level
     for owner, extra in ((g.actor, bonus), (g.other, 0)):
         g.put(g.status + 880, 1000)
@@ -301,6 +310,7 @@ def check_break(g):
         g.run(0x97DDC, g.target)
         assert g.get(g.status + 880) == 900
         assert g.half(g.status + 958) == g.half(g.status + 960) == 900 - extra
+    check_direct(g, bonus)
 
     # Different hunters contribute to stagger and cut independently.
     if g.level in (1, 2):
@@ -314,6 +324,97 @@ def check_break(g):
         g.run(0x97DDC, g.target)
         assert g.get(g.status + 880) == 800
         assert g.half(g.status + 958) == g.half(g.status + 970) == 900 - bonus
+
+
+def direct_queue(g, actor):
+    # Use the actual DirectHit service, with and without GU's hit marker.
+    direct = g.get(find_service(g, b"mhgu::HunterHitV1", b"HIT1") + 20)
+    party = find_service(g, b"mhgu::HunterPartyV1", b"HPT1")
+    g.put(g.table + 20, g.get(0x1749A88 + 20))
+    g.put(g.run(g.get(g.table + 20)) + 16, 0x1886BB8)
+    target, request, key = (g.alloc(n) for n in (16, 28, 12))
+    g.cpu.mem_write(target, struct.pack("<IIHHBBB", g.target, g.status, 57, 0, 1, 0, 0))
+    assert g.run(g.get(party + 4), actor, key)
+    owner_slot = g.cpu.mem_read(key + 8, 1)[0]
+
+    def reset(stage=0):
+        g.run(0x9D67C, g.target)
+        g.put(g.target + 5164, bits(1))
+        g.put(g.target + 5168, 0)
+        g.cpu.mem_write(g.status + 23856, b"\xff\xff")
+        g.put(g.status + 880, 1000)
+        g.put(g.status + 956, 1000 << 16 | stage)
+        g.put(g.status + 960, 1000)
+
+    def burst(issuer=key, mark=False, slot=owner_slot, amount=100, accepted=None):
+        g.cpu.mem_write(request, struct.pack(
+            "<3fHBBHBxII", 1., 2., 3., amount, 0, slot, 9, mark, 0, 0
+        ))
+        assert g.run(direct, target, issuer, request) == (amount if accepted is None else accepted)
+
+    return key, reset, burst
+
+
+def check_direct(g, bonus):
+    key, reset, burst = direct_queue(g, g.actor)
+    stale = g.alloc(12)
+    g.cpu.mem_write(stale, bytes(g.cpu.mem_read(key, 12)))
+    g.put(stale + 4, g.get(key + 4) + 1)
+
+    def settle(hp, part, cut=0):
+        g.run(0x97DDC, g.target)
+        actual = (1000 - g.get(g.status + 880), 1000 - g.half(g.status + 958),
+                  1000 - g.half(g.status + 960))
+        assert actual == (hp, part, cut), (bonus, actual, hp, part, cut)
+
+    for stage in (0, 1):
+        for mark in (False, True):
+            reset(stage)
+            burst(mark=mark)
+            assert not g.get(g.target + 5168)
+            settle(100, 100 if stage else 100 + bonus)
+    for issuer, slot in ((0, 0), (stale, 0), (key, 1)):
+        reset()
+        burst(issuer, slot=slot)
+        settle(100, 100)
+    # Apply the bonus to the amount accepted after quest defense.
+    reset()
+    g.put(g.status + 904, bits(0.5))
+    burst(accepted=50)
+    settle(50, 50 + bonus // 2)
+    g.put(g.status + 904, bits(1))
+    # 9D6F8 writes general damage to 126/127, but 988DC and 98910 only
+    # grant the typed break multiplier to rows whose primary type is 0 or 1.
+    tune = g.get(g.target + 30188)
+    channels, parts = g.get(tune + 108), g.get(tune + 104)
+    for kind in (126, 127):
+        reset()
+        g.put(channels, 0xFFFF00 | kind)
+        g.put(parts + 4, 0xFF00 | kind)
+        burst()
+        settle(100, 100 + bonus, 100)
+    g.put(channels, 0xFFFF00)
+    g.put(parts + 4, 0xFF00)
+    # Keep the ordinary hit's typed channel separate in both submission orders.
+    for first in (True, False):
+        reset()
+        if first:
+            burst()
+        g.strike(owner=g.other, append=True, cut=True, roll=99)
+        if not first:
+            burst()
+        settle(200, 200 + bonus, 100)
+    reset()
+    g.strike(append=True, cut=True)
+    burst(stale)
+    settle(200, 200 + bonus, 100 + bonus)
+    # An abandoned GU batch must not enhance the next one.
+    reset()
+    burst()
+    reset()
+    burst(amount=0)
+    burst(stale)
+    settle(100, 100)
 
 
 def check_mixed_break(g, bonus):
@@ -542,8 +643,10 @@ def check_ordnance(g):
 
 
 def check_native(image):
-    # This outfit is fully expressed by GU skills and needs no impact hooks.
+    # Native skill 177 also needs direct-queue settlement, without installing
+    # the ordinary physical, ailment or projectile modifiers.
     g = Hunt(image, 0, ["plugin", "sdk"], only=NATIVE)
+    assert 0x97DDC in g.hooks and 0x1774F8 not in g.hooks
     assert g.strike(crit=100, element=16, stun=50, exhaust=50) == (176, 50, 60)
     g.put(g.eq + 1060, g.alloc(900))
     for kind in (0, 3, 6):
@@ -551,6 +654,8 @@ def check_native(image):
         g.run(0x46FCDC, obj, g.actor)
         g.run(0x470E70, obj)
         assert g.half(obj + 5088) == (100 if kind == 6 else 110)
+    cut_threshold(g, *break_roster(g))
+    check_direct(g, 30)
 
 
 def verify(image):

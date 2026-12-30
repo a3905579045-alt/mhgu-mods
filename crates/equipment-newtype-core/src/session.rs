@@ -237,6 +237,7 @@ pub struct Preview {
     snapshot: Option<Arc<Snapshot>>,
     candidate: Option<(Id, Arc<Panel>)>,
     returned: Vec<(Id, u16, String)>,
+    skipped_decorations: usize,
     removed_tuning: usize,
     rank: u16,
     cost: Cost,
@@ -256,6 +257,10 @@ impl Preview {
     }
     pub fn returned(&self) -> &[(Id, u16, String)] {
         &self.returned
+    }
+    /// Requests in a saved preset that no longer fit. They do not own jewels.
+    pub fn skipped_decorations(&self) -> usize {
+        self.skipped_decorations
     }
     /// Number of incompatible groups automatically cleared by this derivation.
     pub fn removed_tuning(&self) -> usize {
@@ -325,6 +330,22 @@ fn derive_item(
     Ok(next)
 }
 
+/// Balance updates can change sockets without a versioned ID migration.
+/// Leave unresolved equipment and jewels for normal missing-content handling.
+fn detach_stale_jewels(
+    catalog: &Catalog,
+    panels: &mut Panels,
+    item: &mut Instance,
+) -> Vec<(Id, u16, String)> {
+    if item.sockets.is_empty() {
+        return Vec::new();
+    }
+    panels
+        .get(catalog, item)
+        .and_then(|panel| catalog.detach_unfit(item, &panel))
+        .unwrap_or_default()
+}
+
 impl Session {
     pub fn open(catalog: Arc<Catalog>, character: u64, mut save: Option<Save>) -> Result<Self> {
         if character == 0 {
@@ -339,6 +360,14 @@ impl Session {
             if let Some(migrated) = catalog.migrate(s)? {
                 *s = migrated;
                 dirty = true;
+            }
+            // The last Newtype outfit must also be usable when starting in Classic.
+            // Only real mounts belong to the inventory, even across shared presets.
+            for item in s.instances.values_mut() {
+                for (_, _, jewel) in detach_stale_jewels(&catalog, &mut panels, item) {
+                    grant(&mut s.decorations, &jewel)?;
+                    dirty = true;
+                }
             }
             if s.preferred_system == System::Newtype {
                 match Snapshot::build(
@@ -441,6 +470,7 @@ impl Session {
             snapshot: None,
             candidate: None,
             returned: Vec::new(),
+            skipped_decorations: 0,
             removed_tuning: 0,
             cost: Cost::default(),
             sale: None,
@@ -593,6 +623,16 @@ impl Session {
         self.revision += 1;
         self.dirty = true;
         Ok(())
+    }
+
+    /// Queue a missing or obsolete preview on the ordinary GU save path.
+    /// Only the owner of the fully decoded character calls this on load.
+    pub fn refresh_preview(&mut self, file: &[u8]) {
+        if !self.dirty
+            && let Some(save) = &self.save
+        {
+            self.dirty = crate::save::preview::needs_update(file, save);
+        }
     }
 
     pub fn pending_save(&self) -> Result<Option<Save>> {

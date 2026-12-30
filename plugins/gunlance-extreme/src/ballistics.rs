@@ -7,7 +7,7 @@ use mhgu_sdk::{
         collision::{CachedHitShape, ContactPool, FixedDamage, scene_frames},
         hit::{HitContext, HitPolicy},
     },
-    equipment_session::ordnance_modifiers,
+    equipment_session::{self, ordnance_modifiers},
     hunter, particle,
     sync::Shared,
     weapon::{Element, style::remote::Roster},
@@ -327,7 +327,10 @@ pub(super) unsafe fn fire(
         if local {
             let cost = cost(shot, family) as i32;
             if cost != 0 {
-                native!(0x2ad288, actor, (-cost) as u32, 1);
+                // GU 11B0544/11B086C use ordinary costs so Razor Sharp can
+                // apply. The equipment projection belongs only to the player.
+                let projected = hunter::local() == Some(actor) && equipment_session::projected();
+                native!(0x2ad288, actor, (-cost) as u32, u32::from(!projected));
             }
         }
         let Some(shape) = SHAPE.load() else {

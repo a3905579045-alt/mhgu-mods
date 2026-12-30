@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 from typing import NamedTuple
 
 from gu_replay import MANAGER, SDK_NRO, STACK, StrictGame, arm, build_probe
-from verify_equipment_registry import install_libc_stubs
+from verify_equipment_registry import find_service, install_libc_stubs
 
 RUNTIME = Path(__file__).resolve().parents[1]
 ROOT = RUNTIME.parents[1]
@@ -17,7 +17,27 @@ PROBE = r'''#![no_std]
 mod gu;
 
 #[forge::entry]
-fn start() {}
+fn start() {
+    use mhgu_sdk::weapon::style::{action, skills};
+    extern "C" fn steps(_: u32, _: &action::Actions) -> bool { false }
+    extern "C" fn guards(_: u32) -> bool { false }
+    static SKILLS: skills::Service = skills::Service {
+        modifiers: projection::modifiers::style_modifiers,
+        bind_steps: steps,
+        observe_guards: guards,
+    };
+    unsafe { skills::publish(&SKILLS) };
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn can_spend(actor: u32, evade: bool) -> bool {
+    use mhgu_sdk::weapon::style::movement;
+    if evade {
+        unsafe { movement::has_evade_stamina(actor, 150.) }
+    } else {
+        unsafe { movement::has_fixed_stamina(actor, 150.) }
+    }
+}
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn spend(actor: u32, evade: bool, waiver: u32) {
@@ -45,13 +65,14 @@ mod weapon {
     pub mod style {
         pub struct Style { pub id: u32 }
         pub struct Entry { pub style: Style }
+        impl Entry { pub fn extends_step(&self, _: u8) -> bool { false } }
         pub unsafe fn actor_entry(_: u32) -> Option<Entry> { None }
     }
 }
 
 mod projection {
     fn global(offset: u32) -> u32 { unsafe { crate::gu::read(forge::mem::text_addr(), offset) } }
-    mod modifiers {
+    pub mod modifiers {
         use core::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
         use mhgu_sdk::{equipment::modifiers::Modifiers, sync::Shared};
         use crate::gu::read;
@@ -95,6 +116,7 @@ mod projection {
         }
         #[unsafe(no_mangle)]
         pub extern "C" fn tick(actor: u32) { movement::tick(actor); }
+        pub(crate) use movement::style_modifiers;
         #[unsafe(no_mangle)]
         pub extern "C" fn attempt(actor: u32) -> u32 {
             movement::evade_id(actor).unwrap_or(u32::MAX)
@@ -138,6 +160,7 @@ class Hunt(StrictGame):
         self.api = self.load(probe, 0x6000000)
         for name in ("forge_onLoad", "forge_onInit"):
             self.run(self.api[name], MANAGER)
+        self.style_params = self.get(find_service(self, b"mhgu::StyleSkillsV1", b"SSK1"))
         self.actor, self.other = self.alloc(18000), self.alloc(18000)
         self.eq = self.alloc(1600)
         self.callback = self.alloc(4)
@@ -215,6 +238,7 @@ def verify_order(g):
 def verify_actions(g):
     a = g.actor
     g.run(g.api["bind"], a, 0, 0, 0)
+    assert g.run(g.style_params, a) == 0
     assert not (HOOKS & g.hooks.keys())
     # A defense-only registration needs a fresh ID per action, even when
     # GU repeats the same slot and random seed. No movement callback.
@@ -342,6 +366,22 @@ def verify_costs(g):
     g.engaged = True
     g.reply = bytes([15, 3, 30, 25, 100])
     g.tick()
+    assert g.run(g.style_params, a) == int.from_bytes(bytes([3, 0, 30, 25]), "little")
+    assert g.run(g.style_params, g.other) == 0
+    for skills, bubbles, fixed in ((set(), 0, 105), ({156}, 0, 75),
+                                   ({157, 167}, 0, 105), ({157, 167}, 0x4000, 75)):
+        g.skills = skills
+        g.put(a + 10320, bubbles)
+        for evade, cost in ((0, fixed), (1, fixed * .75)):
+            g.write(a + 5088, "f", cost - .125)
+            assert not g.run(g.api["can_spend"], a, evade)
+            g.write(a + 5088, "f", cost)
+            assert g.run(g.api["can_spend"], a, evade)
+            g.run(g.api["spend"], a, evade, 0)
+            assert g.number(5088) == 0, (skills, bubbles, evade, cost)
+    g.skills.clear()
+    g.put(a + 10320, 0)
+    g.samples.clear()
     g.write(a + 5088, "f", 600)
     g.write(g.eq + 1236, "B", 0)
     g.write(a + 10057, "B", 0)

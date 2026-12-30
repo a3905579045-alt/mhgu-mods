@@ -7,6 +7,7 @@ from pack_source import FIXTURES, read_pack, test_equipment
 from verify_newtype import ROOT, Replay, arm, enter_quest, find_service
 
 HOOKS = {0x2D6634, 0x2AD4F4, 0x278460, 0x11C9FC8, 0x12AD80}
+INIT_HUNTER = 0x29B7D4
 RECOVERY = {0x2B0420, 0x2B0A98, 0x2AFD3C}
 INLINE = {
     0x2D6870,
@@ -47,6 +48,13 @@ def equipment_pack():
     # and five pieces of armour with ordinary level-two sockets.
     src = read_pack(FIXTURES / "weapons.yaml")["definitions"]
     equipment = {k: v for k, v in src["equipment"].items() if k.startswith("iron_")}
+    gl = equipment["iron_gl"]
+    for kind, name in ((1, "wide_gl"), (2, "long_gl")):
+        equipment[name] = {
+            **gl,
+            "name": name,
+            "features": {**gl["features"], "gunlance:shelling": {"type": kind, "level": 2}},
+        }
     groups = {v["group"]: src["groups"][v["group"]] for v in equipment.values()}
     groups["weapon_test"] = {"name": "武器回放", "order": 1}
     for kind, slot in enumerate(SLOTS, 1):
@@ -77,8 +85,8 @@ def weapon_params(g, actor):
 
 
 class Hunt(Replay):
-    grid_hooks = Replay.grid_hooks | HOOKS
-    inline_hooks = Replay.inline_hooks | HOOKS
+    grid_hooks = Replay.grid_hooks | HOOKS | {INIT_HUNTER}
+    inline_hooks = Replay.inline_hooks | HOOKS | {INIT_HUNTER}
 
     def __init__(self, image, weapon, order=("sdk", "plugin"), **skills):
         super().__init__(image, order, fixtures=False, weapons=False, before_select=equipment_pack())
@@ -362,19 +370,35 @@ def charging(image):
     )
 
 
-def capacity(g):
-    a, limit = g.actor, g.native_capacity + 1
+def capacity(g, extra=1):
+    a, limit = g.actor, g.native_capacity + extra
     assert g.half(a + 11140) == limit and g.ammo() == 2
     g.put(a + 11136, 0)
+    # Keep GU's 29B7D4 -> 30225C -> vtable +1544 path. Restore the
+    # uPlayerQuest parent normally linked at boot, isolating model and meal setup.
+    assert g.get(g.table + 1544) == {9: 0x11B1350, 14: 0x11DD69C}[g.kind]
+    g.put(g.run(g.get(g.table + 20)) + 16, 0x1886BB8)
+    for slot in (308, 884, 1260, 1536, 1848):
+        g.put(g.table + slot, g.noop)
+    for pc in (0x281998, 0x2864D4, 0x2864E0, 0x27B918, 0x29CEC4, 0x2A6760):
+        g.stub(pc, lambda *_: 0)
+    g.put(0x18581C8, g.alloc(128))
+    g.run(INIT_HUNTER, a)
     if g.kind == 9:
-        # GU sets the starting rounds from the original cEquip. A full
-        # reload then reads the expanded limit through vtable +464.
-        g.run(0x11B1350, a, 0)
-        assert g.ammo() == g.native_capacity and g.half(a + 11140) == limit
+        assert g.ammo() == g.half(a + 11140) == limit, (g.ammo(), g.half(a + 11140), limit)
+        assert g.cpu.mem_read(a + 11139, 1)[0] == limit
+        g.run(0x2AD4F4, a, -limit)
+        g.run(0x11B1350, a, 2)
+        g.run(0x2AD4F4, a, 0)
+        assert g.ammo() == 0
+        g.run(0x2AD4F4, a, 1)
+        assert g.ammo() == 1
+        # A full reload reads the expanded limit through vtable +464.
         g.cpu.reg_write(arm.UC_ARM_REG_R4, a)
         g.run(0x11ACE0C, until=0x11ACE28)
     else:
         # Keep GU's 3/5 phial loads. A second load can reach six.
+        assert g.ammo() == 0
         for pc in (0x282FD8, 0x2A8D10):
             g.stub(pc, lambda *_: 0)
         for stage, loaded in ((1, 5), (0, 3), (0, 6)):
@@ -393,10 +417,19 @@ def capacity(g):
 
 
 def gauges(image):
-    gl = Hunt(image, "iron_gl", capacity_boost=1)
-    capacity(gl)
-    gl.run(0x27A858, gl.actor)
-    assert gl.half(gl.actor + 11140) == gl.native_capacity
+    for weapon, base, extra in (
+        ("iron_gl", 5, 0),
+        ("iron_gl", 5, 1),
+        ("wide_gl", 2, 1),
+        ("long_gl", 3, 1),
+    ):
+        order = ("plugin", "sdk") if weapon == "wide_gl" else ("sdk", "plugin")
+        gl = Hunt(image, weapon, order, capacity_boost=extra)
+        assert gl.native_capacity == base
+        capacity(gl, extra)
+        gl.run(0x27A858, gl.actor)
+        assert gl.half(gl.actor + 11140) == base
+    print("Gunlance quest start, display, partial/full reloads and teardown passed")
     for name, lv in (
         ("iron_ls", 1),
         ("iron_db", 2),

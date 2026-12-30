@@ -2,12 +2,19 @@
 use crate::{
     character::Character,
     combat::collision::hurt::terrain_between,
+    equipment::modifiers::movement::{StyleModifiers, fixed_cost},
     geometry::Angle,
     hunter,
     memory::{Field, Object, entry, singleton},
     scene::camera,
     weapon::style::action,
 };
+
+/// Query only the live local binding. This does not record an evade or
+/// advance any timer. Use for private evades, never after GU's 2A6844.
+pub fn style_modifiers(actor: u32) -> StyleModifiers {
+    super::skills::movement(actor)
+}
 
 core::arch::global_asm!(
     ".syntax unified",
@@ -308,12 +315,30 @@ unsafe fn shorten_waiver(actor: u32, waiver_frames: f32) {
     }
 }
 
-/// Check the discrete evade cost after GU's Constitution and food modifiers.
+/// Check a discrete evade cost, including reductions specific to evades.
 ///
 /// # Safety
 /// The actor must be a live quest hunter on the game thread.
 pub unsafe fn has_evade_stamina(actor: u32, cost: f32) -> bool {
+    unsafe { can_spend(actor, cost, true) }
+}
+
+/// Check an ordinary discrete cost, such as an attack or a recovery.
+///
+/// # Safety
+/// The actor must be a live quest hunter on the game thread.
+pub unsafe fn has_fixed_stamina(actor: u32, cost: f32) -> bool {
+    unsafe { can_spend(actor, cost, false) }
+}
+
+unsafe fn can_spend(actor: u32, cost: f32, evade: bool) -> bool {
     unsafe {
+        let available = ((actor + 5088) as *const f32).read();
+        // Many controllers check a branch every frame. Even GU's most
+        // expensive negative Constitution tier cannot exceed this cost.
+        if available >= cost * 1.35 {
+            return true;
+        }
         // GU 2A3E50 waives stamina drain while the stamina effect is active.
         if ((actor + 10500) as *const f32).read() > 0. {
             return true;
@@ -330,16 +355,31 @@ pub unsafe fn has_evade_stamina(actor: u32, cost: f32) -> bool {
         } else {
             0
         };
-        let food_skill: unsafe extern "C" fn(u32, u32) -> u32 =
-            core::mem::transmute(entry(0x2864d4));
-        let multiplier = match constitution + i32::from(food_skill(actor, 4) != 0) {
+        // 2A5F8C checks the three bubble states through hunter vtable +436.
+        // Like the meal, the native skill adds one tier only while active.
+        let bubbles = has_skill(167) && {
+            let vtable = (actor as *const *const usize).read();
+            let active: unsafe extern "C" fn(u32, u32) -> u32 =
+                core::mem::transmute(vtable.add(436 / 4).read());
+            [0x4000, 0x8000, 0x10000]
+                .into_iter()
+                .any(|mask| active(actor, mask) != 0)
+        };
+        let tier = constitution + i32::from(bubbles) + i32::from(hunter::has_food_skill(actor, 4));
+        let multiplier = match tier {
             2.. => 0.5,
             1 => 0.75,
             -1 => 1.2,
             -2 => 1.35,
             _ => 1.,
         };
-        ((actor + 5088) as *const f32).read() >= cost * multiplier
+        let native = cost * multiplier;
+        if available >= native {
+            return true;
+        }
+        let p = style_modifiers(actor);
+        let extra = if evade { p.evade_cost_cut } else { 0 };
+        available >= fixed_cost(cost, native, p.fixed_cost_cut, extra)
     }
 }
 

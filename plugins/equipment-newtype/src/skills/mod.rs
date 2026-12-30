@@ -41,12 +41,18 @@ pub(crate) fn project(s: &Snapshot) -> Modifiers {
 }
 
 /// GU replays shared actions on the recipient. Resolve them once at departure.
-pub(crate) fn support(outfit: &EquipmentSnapshot) -> Support {
+pub(crate) fn support(outfit: &EquipmentSnapshot) -> mhgu_sdk::equipment_session::BattleSupport {
     let level = |id: &str| outfit.skills.get(id).copied().unwrap_or(0);
-    Support {
-        items: utility::sharing(level("wide_range"), level("mushroomancer")),
-        weapon: weapon::params(level),
-        ordnance: impact::ordnance(level),
-        ..Support::default()
+    mhgu_sdk::equipment_session::BattleSupport {
+        base: Support {
+            items: utility::sharing(level("wide_range"), level("mushroomancer")),
+            weapon: weapon::params(level),
+            ordnance: impact::ordnance(level),
+            ..Support::default()
+        },
+        jumping: impact::jumping(level("airborne")),
+        stun: impact::stun(level("slugger")),
+        // The recipient's remote cEquip does not carry the native 177 bit.
+        part_break: impact::part_break(level("partbreaker")),
     }
 }

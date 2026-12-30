@@ -2,6 +2,7 @@
 //! only asks virtual +928 for its multiplier while a stage remains available.
 use super::{super::Scope, damage, inline, params, rate, resume};
 use crate::gu::{gu, read};
+use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use mhgu_sdk::{
     combat::damage::HunterDamage, entity::MonsterSpawn, monster::context::MonsterContext,
     scene::MONSTER_CAPACITY, service::on_game_thread, sync::Shared,
@@ -10,15 +11,26 @@ use mhgu_sdk::{
 const RATE: u32 = 0x6c208;
 mod blast;
 
-pub(super) fn install(base: u32) {
+static ENABLED: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn enabled() -> bool {
+    ENABLED.load(Relaxed)
+}
+
+pub(crate) fn install(base: u32) {
+    if ENABLED.swap(true, Relaxed) {
+        return;
+    }
+    damage::enable();
     forge::install_hook!(base, settle);
     inline(base, 0x98070, break_check);
     inline(base, RATE, part_multiplier);
+    inline(base, 0x9d6bc, clear);
 }
 
 pub(super) fn install_hits(base: u32) {
+    install(base);
     blast::install(base);
-    inline(base, 0x9d6bc, clear);
     inline(base, 0x981cc, separate);
     inline(base, 0x98640, stagger);
 }
@@ -162,19 +174,60 @@ impl BreakContact {
             0.
         };
         let eligible = unsafe { read::<u8>(hit, 50) & 1 == 0 };
-        let local_bonus = if actor == player { bonus } else { 0 };
+        let source_bonus = if actor == player {
+            bonus
+        } else {
+            super::super::peer_effects(actor).map_or(0, |p| p.part_break)
+        };
         let native = eligible
-            && local_bonus == 0
+            && source_bonus == 0
             && unsafe { read::<u32>(actor, 5060) != 0 && gu!(0x2864c4, actor, 177) == 1 };
-        let mut extra = if eligible {
-            (f32::from(local_bonus) / 100.).max(rate(dynamic).unwrap_or(1.) - 1.)
+        let extra = if eligible {
+            (f32::from(source_bonus) / 100.).max(rate(dynamic).unwrap_or(1.) - 1.)
         } else {
             0.
         };
+        Self::capture(target, part, player, bonus, extra, stagger, native)
+    }
+
+    /// Direct hits have no HDP or affinity. Keep only the channels 9D6F8
+    /// writes for this part, independent of any surrounding contact's reply.
+    pub(crate) fn direct(actor: u32, target: u32, part: u8) -> Option<Self> {
+        if !enabled() {
+            return None;
+        }
+        let player = unsafe { mhgu_sdk::hunter::local() }?;
+        let source_bonus = super::strike_params(actor)?.part_break;
+        let native =
+            actor == player && source_bonus == 0 && unsafe { gu!(0x2864c4, actor, 177) == 1 };
+        // Use the same batch key as regular hits and blast, even when the
+        // hunter who owns the monster has no projected equipment.
+        let bonus = params(player).map_or(0, |p| p.part_break);
+        Self::capture(
+            target,
+            part,
+            player,
+            bonus,
+            f32::from(source_bonus) / 100.,
+            0.,
+            native,
+        )
+    }
+
+    fn capture(
+        target: u32,
+        part: u8,
+        player: u32,
+        bonus: u8,
+        mut extra: f32,
+        stagger: f32,
+        native: bool,
+    ) -> Option<Self> {
         if !native && extra == 0. && stagger == 0. {
             return None;
         }
         let ctx = unsafe { MonsterContext::from_raw(target) }?;
+        let scope = Scope::current(player);
         let table = unsafe { read::<u32>(target, 0) };
         let standard =
             table != 0 && unsafe { read::<u32>(table, 928) } == forge::mem::text_addr() + RATE;
@@ -191,7 +244,7 @@ impl BreakContact {
             key: Key {
                 target,
                 spawn: ctx.spawn(),
-                scope: Scope::current(player),
+                scope,
                 bonus,
             },
             before: amounts(target, u32::from(part)),
@@ -214,6 +267,9 @@ impl BreakContact {
             let i = usize::from(event.part);
             batch.stagger[i] += self.stagger * event.amount as f32;
             if self.native {
+                // Direct hits skip +5168. Keep the native amount per source
+                // so a second hunter or a retired issuer gets no free bonus.
+                batch.adjust_break |= self.key.scope.is_some();
                 for (n, added) in batch.native[i].iter_mut().zip(delta) {
                     *n = n.saturating_add(added);
                 }

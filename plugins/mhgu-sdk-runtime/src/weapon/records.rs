@@ -240,6 +240,14 @@ pub(super) fn store(record: u32, weapon: Option<Identity>) -> Option<Identity> {
 unsafe fn read_slot(manager: u32, slot: u32, dest: u32) -> u32 {
     let result = original!(manager, slot, dest);
     if dest != 0 {
+        if result != 0
+            && slot < 3
+            && let Some(view) = unsafe { crate::save::extension::title(manager, slot, dest) }
+            && let Ok(weapon) = unsafe { crate::weapon::projection::title(dest, &view) }
+        {
+            store(dest + 24, weapon.map(Identity::Title));
+            return result;
+        }
         let weapon = (result != 0 && slot < 3)
             .then(|| crate::save::preview_weapon(slot as u8))
             .flatten()

@@ -91,6 +91,7 @@ fn register() -> Result<(), RegisterError> {
         || !hit::bind(
             STYLE_ID,
             &hit::HitHooks {
+                strike_skills: Some(battle::strike_skills),
                 expand: Some(media::expand),
                 on_strike: Some(gauge::on_hit),
                 ..Default::default()
@@ -105,5 +106,6 @@ fn register() -> Result<(), RegisterError> {
     {
         return Err(RegisterError::Invalid);
     }
+    mhgu_sdk::weapon::style::skills::bind_evade_steps(STYLE_ID, |id| id == battle::ACT_BACK_AVOID);
     Ok(())
 }

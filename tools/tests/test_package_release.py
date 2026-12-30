@@ -44,12 +44,19 @@ class ReleaseSelection(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, name):
                 release.package(include_newtype=True)
             (content / name).write_bytes(b"NTC\x01")
+        with self.assertRaisesRegex(ValueError, "effect/nt_armor"):
+            release.package(include_newtype=True)
+        effects = native / "effect/nt_armor"
+        (effects / "blast").mkdir(parents=True)
+        (effects / "blast.pel").touch()
+        (effects / "blast/particle.efl").touch()
         output = release.package(include_newtype=True) / release.NEWTYPE / "romfs/nativeNX"
         self.assertEqual(
             {p.relative_to(output).as_posix() for p in output.rglob("*") if p.is_file()},
             {"plugins/equipment_newtype.nro", "equipment-newtype/base.ntc",
              "equipment-newtype/weapons.ntc", "equipment-newtype/skills.ntc",
-             "equipment-newtype/armor.ntc"},
+             "equipment-newtype/armor.ntc", "effect/nt_armor/blast.pel",
+             "effect/nt_armor/blast/particle.efl"},
         )
 
     def test_native_equipment_and_magnet_spike_are_independent(self):

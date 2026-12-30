@@ -197,17 +197,24 @@ impl Panels {
                     &label,
                 );
                 if let Some(p) = d.panel(id) {
-                    let gems = set
-                        .and_then(|preset| preset.sockets.get(&id))
-                        .unwrap_or(&gear.sockets);
+                    let gems = match set {
+                        Some(preset) => preset.sockets.get(&id),
+                        None => Some(&gear.sockets),
+                    };
                     for (j, (hole, cap)) in sockets(p).take(3).enumerate() {
+                        let jewel = gems
+                            .and_then(|row| row.get(&hole))
+                            .and_then(|key| d.jewel(key))
+                            .filter(|jewel| {
+                                piece.is_some_and(|def| def.accepts_jewel(hole, cap, jewel))
+                            });
                         icons::socket(
                             c,
                             x + w - 23 - (n - 1 - j as i32) * 24,
                             ly + 20,
                             26,
                             cap,
-                            gems.get(&hole).and_then(|key| d.jewel(key)),
+                            jewel,
                         );
                     }
                 }

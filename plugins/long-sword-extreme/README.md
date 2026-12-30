@@ -47,6 +47,8 @@
 
 满练气强化基础持续 30 秒，Newtype 强化持续 Lv1／2／3 分别延长至 33／36／42 秒。再次满练气时刷新时长。练气解放圆月斩等狩技的持续时间保持原样。
 
+Newtype 回避性能 Lv.1～5 使回避斩的基础无敌时间从 18 个 GU 场景帧延长至 20／22／24／27／30 帧，满级为 0.50 秒。回避距离提升增加回避斩的水平位移。普通翻滚按 GU 回避结算，化解判定和瞬斩不受回避性能影响。
+
 ## 联机
 
 房主与队员都安装同一版太刀和注册器。接收端从 GU 的 `netPlAction` 读取队员已选定的动作，按各猎人自己的播放帧提交刀身、瞬斩路径、冲击波和解放连击。房主可以使用其他武器或风格。怪物血量由 GU 结算。
@@ -56,6 +58,8 @@
 通过[任务猎人接口](../mhgu-sdk-runtime/docs/hunter-party.md)可为模拟猎人指定本风格。练气、反击、瞬斩、解放判定和刀光按猎人保存，HUD 只显示玩家的计量。[四槽回放](../mhgu-sdk-runtime/tests/verify_hunter_party.py)覆盖同武器交错输入和退场复用。
 
 ## 构建与验证
+
+[六种极型拔刀回放](../../docs/reference/weapon-runtime.md#拔刀挂点)检查普通拔刀和拔刀攻击的挂点。具体片段见[移植记录](docs/implementation.md#行为与回放)。
 
 [本插件的控制器](src/lib.rs)随[边境装备组](../../docs/porting/weapons.md#控制器组接入)登记。暂停时清除反击、蓄力和派生窗口，保留练气资源。变更控制器后请一并重建运行时，并运行[多组回放](../mhgu-sdk-runtime/tests/verify_controllers.py)。
 
@@ -67,4 +71,4 @@ python3 plugins/long-sword-extreme/tests/verify_port.py
 python3 plugins/long-sword-extreme/tests/verify_multiplayer.py
 ```
 
-检查化解转反击、瞬斩、斩槽和解放连击。联机回放还检查[解放连击的标记跟随和实际扣血](docs/implementation.md#太刀解放连击挂在怪物旁边追击没有伤害)。需要对照队员伤害归属时保留双方的动作记录。
+检查普通与冲刺收刀的挂点切换、化解转反击、瞬斩、斩槽和解放连击。联机回放还检查[解放连击的标记跟随和实际扣血](docs/implementation.md#太刀解放连击挂在怪物旁边追击没有伤害)。需要对照队员伤害归属时保留双方的动作记录。

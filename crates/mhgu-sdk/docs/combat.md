@@ -42,6 +42,8 @@ GU 在任务中持续维护怪物管理器的 10 个槽。SDK 直接读取 `5CEB
 
 用 [`combat::hit`](../src/combat/hit.rs) 管理一次攻击的策略和各阶段回调。风格注册成功后调用一次 `hit::bind(style.id, &hooks)`。运行时复制整份 `HitHooks`，重复绑定会替换原配置。每次提交用 `HitPolicy` 指定本击的选部位、斩打权重、眩晕、停顿、反应、碰撞组与标签。`Setting::Inherit` 保留原值，`Set(0)` 明确指定零。
 
+风格可在 `HitHooks::strike_skills` 里根据私有动作编号和提交时的主动画槽返回 `StrikeSkills`。`jumping` 允许该击获得跳跃攻击的物理加成，保留原骑乘数据。`fractional_stun` 为同一猎人和怪物保留击晕加成的小数。两个选项默认关闭，独立世界判定和直接伤害均不继承刀身标记。
+
 ```rust
 use mhgu_sdk::combat::hit::{self, HitHooks, HitPolicy, PartPriority};
 
@@ -111,6 +113,8 @@ GU 驱动各阶段。一个判定可访问多个目标，每次访问都有独�
 `HitHooks::hurt_pass` 通过 [`HurtScene`](../src/combat/collision/hurt.rs) 查询地形、受击形状和交点。跨帧使用 `Target::position_for` 重新核对身份、区域和部位，再按当前姿势解析位置。`attack_pass` 通过 [`AttackScene`](../src/combat/collision/attack.rs) 查询来袭攻击。`visit_body_hits` 用猎人受击胶囊取得碰撞序号及 HDP 威力，`strike_is_live` 查询同一判定是否仍活跃。
 
 `finish_pass` 在 GU `16B15C` 清空上一轮队列并处理接触后运行。已知硬直部位的直接攻击用 `DirectHit::new(slot, part, amount, point).apply(monster, issuer)`。`mark_hit()` 另置原生命中标志，供 `97DDC` 选择部位反应。直接攻击跳过选部位、会心和停顿，`HitContext::is_direct()` 为真，`hit` 和 `serial` 均为零。原出招者已离场时不向替换者派发回调。非控制端可用 `preview` 显式上报展示值，不入伤害队列，不触发 `on_damage`。无猎人命中收益的持续伤害仍可使用 `Monster::queue_part_damage`，切断积蓄用 `queue_cut_buildup`。
+
+`DirectHit::apply` 校验出招者的槽位和代次后，按实际入队伤害计算装备的部位破坏加成。GU 仍按当前破坏阶段决定是否应用。无有效出招者时保留直接伤害，跳过装备加成。
 
 独立碰撞可用 [`HitPolicy::fixed`](../src/combat/hit.rs) 提交已经计算的固定物理、属性类型和属性值，再由风格提供世界形状。GU 仍应用目标防御和猎人归属，固定物理部分跳过斩打肉质。独立判定初始化后可调用 [`Contact::set_art_gain`](../src/combat/collision/mod.rs) 设置基础狩技积累值。未设置时沿用构造器写入的值，固定伤害判定默认为 0。GU 在确认命中后计算倍率并检查猎人归属、狩技状态和槽位上限。
 

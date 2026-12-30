@@ -16,8 +16,9 @@ pub struct Params {
     pub power_duration_pct: u8,
     /// Strokes removed from the sharpening action, retaining at least one.
     pub sharpening_strokes_removed: u8,
-    /// Additional capacity only. Neither field grants a reload.
+    /// Additional gunlance capacity, loaded at quest start.
     pub extra_shells: u8,
+    /// Additional ordinary charge blade capacity, without granting phials.
     pub extra_phials: u8,
     pub melody: Melody,
 }
