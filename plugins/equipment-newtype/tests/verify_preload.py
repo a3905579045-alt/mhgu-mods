@@ -10,6 +10,9 @@ from verify_newtype import FILE, MANAGER, PLUGIN, ROOT, SAVE, SDK_FILE, UID
 from verify_title import CLASSIC, NEWTYPE, TONFA, Title, save_files
 
 
+OPENING = 0x67EFC8
+
+
 class Preload(Title):
     fail_creation = 0
     cancel = False
@@ -113,6 +116,7 @@ CYCLE = ["create", "start", "done", "wait", "destroy"]
 
 
 def passthrough(g):
+    assert OPENING not in g.hooks
     g.cpu.mem_write(MANAGER + 104, b"\1\0")
     for mode, phase in ((1, 10), (4, 10), (5, 10), (0, 1)):
         g.put(MANAGER + 56, mode)
@@ -206,21 +210,16 @@ def invalid_catalog(g):
 
 def ready(g):
     g.setup_title()
-    g.put(0x188C76C, MANAGER)
-    g.put(MANAGER + 56, 12)
-    g.put(MANAGER + 60, 57)
-    g.cpu.mem_write(MANAGER + 104, b"\1")
-    g.run(g.update, 0)
-    g.cpu.mem_write(MANAGER + 104, b"\0")
-    g.run(g.update, 0)
-    # The first table can disappear on the next update after system load.
-    table = g.get(g.tables + 60)
-    g.put(g.tables + 60, 0)
-    g.run(g.update, 0)
-    g.put(g.tables + 60, table)
-    g.run(g.update, 0)
+    # The GU movie still owns the decoder until its final update. Keep its
+    # original return value and only schedule work when the player exits it.
+    done = 0
+    g.stub(OPENING, lambda *_: done)
+    for _ in range(3):
+        assert not g.run(g.hooks[OPENING], g.owner)
+        g.run(g.update, 0)
     assert not g.attempts
-    g.run(g.update, 0, count=60_000_000)
+    done = 1
+    assert g.run(g.hooks[OPENING], g.owner, count=60_000_000) == 1
     while g.current:
         g.complete()
         g.run(g.update, 0, count=60_000_000)

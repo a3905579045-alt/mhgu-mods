@@ -34,6 +34,17 @@ pub(super) fn load_ready() -> bool {
     check.is_none_or(|ready| ready())
 }
 
+// 67B544 leaves state 15 only after 67EFC8 has finished releasing the
+// opening movie. Start optional work here without delaying that transition.
+#[forge::hook(offset = 0x67efc8)]
+unsafe fn opening_movie(title: u32) -> u32 {
+    let done = original!(title);
+    if done != 0 {
+        load_ready();
+    }
+    done
+}
+
 pub(crate) fn listener() -> Option<Listener> {
     OWNER.with(|o| o.as_ref().filter(|o| o.id != 0).map(|o| o.listener))
 }
@@ -103,6 +114,7 @@ unsafe extern "C" fn register(
     {
         return false;
     }
+    let ready = unsafe { api::OnlineListener::ready(listener) };
     let accepted = OWNER.with(|owner| {
         if owner.is_some() {
             return false;
@@ -110,7 +122,7 @@ unsafe extern "C" fn register(
         *owner = Some(Owner {
             listener: unsafe { *listener },
             preview: unsafe { api::OnlineListener::preview(listener) },
-            ready: unsafe { api::OnlineListener::ready(listener) },
+            ready,
             prefix: String::from_utf8(name.to_vec()).unwrap(),
             extension: String::from_utf8(ext.to_vec()).unwrap(),
             slot: None,
@@ -122,6 +134,9 @@ unsafe extern "C" fn register(
     });
     if accepted {
         let base = forge::mem::text_addr();
+        if ready.is_some() {
+            forge::install_hook!(base, opening_movie);
+        }
         projection::install(base);
         if let Some(profile) = unsafe { api::OnlineListener::profile(listener) } {
             profile::public::install(base, profile);

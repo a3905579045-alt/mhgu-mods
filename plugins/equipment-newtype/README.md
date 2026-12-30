@@ -217,7 +217,7 @@ python3 plugins/equipment-newtype/package.py
 
 ## 代码结构
 
-- [启动预加载](src/entry/preload.rs)在游戏线程读取编译包并检查必需的基础包。GU 读完系统设置、装备表就绪后，[后台线程](src/worker.rs)依次解析其余包、合并校验目录。两步之间由游戏线程发布接口并处理武器插件登记。后台任务不访问 GU 对象、存档或当前角色。缺少线程接口时沿用同步加载，旧版 SDK 提前发出 `LOAD` 时可能仍需等待。
+- [启动预加载](src/entry/preload.rs)在游戏线程读取编译包并检查必需的基础包。片头影片播放完毕或跳过、GU 释放播放器后，[后台线程](src/worker.rs)依次解析其余包、合并校验目录。两步之间由游戏线程发布接口并处理武器插件登记。直接进入选人或创建角色时也会启动准备。后台任务不访问 GU 对象、存档或当前角色。缺少线程接口时沿用同步加载，旧版 SDK 提前发出 `LOAD` 时可能仍需等待。
 - [菜单控制器](src/menu/panels.rs)管理一次打开和关闭。手柄和[鼠标](src/menu/panels/pointer.rs)共用[导航](src/menu/panels/navigation.rs)，[确认框](src/menu/panels/transactions.rs)绑定当前会话版本。生产后立即穿戴会创建新的免费换装请求，默认选「否」。
 - [试穿](src/menu/panels/fitting.rs)、[命名](src/menu/panels/naming.rs)和[绘制](src/menu/panels/paint.rs)分开维护。预览变化时计算一次属性差异，绘制和翻页共用结果。渲染线程只消费已生成的画面。
 - [GU 接入](src/game.rs)提交私有配装，[战斗](src/combat.rs)处理技能和表现，[存档](src/storage.rs)验证独立文件。装备定义、库存与配方由[核心库](../../crates/equipment-newtype-core/README.md)处理。
@@ -300,7 +300,7 @@ swift plugins/equipment-newtype/tests/render_panels.swift
 | [`icons`](tests/icon_cases.py) | 对照 GU 图标编号、五个部位和护石、14 类武器、11 档稀有度及三种扩展图标。换用不同稀有度的外观后对比本体颜色。单独运行时导出爆速斧与扩展武器列表两张回放画面的绘制命令 |
 | `showcase` | 导出成品的绘制命令到 `dist/newtype-replay/`，用合成猎人和非零耐性观察排版。不会修改实际装备或存档 |
 | [选人回放](tests/verify_title.py) | 需穿龙棍成品。检查三个角色槽、首次读档前的模型、武器和防具幻化、独立武器、14 类原版武器、G 位防具、性别、猎猫、身份不符、旧档补头、读取范围、异常回退和活动角色隔离 |
-| [预加载回放](tests/verify_preload.py) | 需穿龙棍成品。检查 SDK 单独运行、系统设置读取、装备表重建、提前选人、新建角色、取消、重复载入、插件顺序，以及线程创建和目录校验失败时的回退 |
+| [预加载回放](tests/verify_preload.py) | 需穿龙棍成品。检查 SDK 单独运行、片头播放与退出、提前选人、新建角色、取消、重复载入、插件顺序，以及线程创建和目录校验失败时的回退 |
 | [试穿回放](tests/preview_scene.py) | 运行 GU 试穿控制器，检查 14 类原版武器、五个防具部位、扩展双手模型、快速切换、左摇杆旋转与俯仰、预览背景清屏参数、人物状态与装备详情保留原场景、借用镜头归还及实际装备隔离 |
 | [混队装备资料](tests/inspect_room_profile.py) | 额外需要磁斩锤成品。验证原版、仅 SDK 和两种系统的收发、[原生分段与重组](tests/room_transport.py)、回包、预算回退、只读详情、同槽换人和出发冻结 |
 | [高编号与队友混装](tests/verify_coexistence.py) | 同时加载高编号原生大剑与私有初始配装，核对两种启动顺序、共用查询只安装一次、原装备记录和存档保留。模拟队友从玩家复制 Classic 模板，取消创建后两套装备保持原状 |

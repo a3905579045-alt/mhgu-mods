@@ -53,7 +53,7 @@ impl Inputs {
             // Keep the original registration window on hosts without threads.
             return self.parse().register();
         }
-        PENDING.with(|p| *p = Some(Stage::Queued(self, false)));
+        PENDING.with(|p| *p = Some(Stage::Queued(self)));
         ACTIVE.store(true, Ordering::Release);
         Ok(())
     }
@@ -74,7 +74,7 @@ impl Packs {
 }
 
 enum Stage {
-    Queued(Inputs, bool),
+    Queued(Inputs),
     Parse(Job<Packs>),
     Bind(Job<Result<Catalog>>),
 }
@@ -82,7 +82,7 @@ enum Stage {
 #[derive(Clone, Copy, PartialEq)]
 enum Poll {
     Frame,
-    Selecting,
+    Prepare,
     LegacyLoad,
 }
 
@@ -95,15 +95,7 @@ fn advance(poll: Poll) -> Result<Option<Stage>> {
     };
     let wait = poll == Poll::LegacyLoad;
     let packs = match stage {
-        Stage::Queued(inputs, previous) => {
-            // GU drops the first set of tables one update after reading
-            // system settings. Require consecutive samples before starting.
-            if poll == Poll::Frame {
-                let ready = host::startup_tables_ready();
-                if !ready || !previous {
-                    return Ok(Some(Stage::Queued(inputs, ready)));
-                }
-            }
+        Stage::Queued(inputs) if poll != Poll::Frame => {
             if wait {
                 inputs.parse()
             } else {
@@ -159,15 +151,15 @@ fn update(poll: Poll) {
     ACTIVE.store(false, Ordering::Release);
 }
 
-// The first update follows every plugin's Forge entry. By then all NTE1
-// subscribers, including those loaded after this plugin, can be drained.
+// The host starts preparation after the opening movie. Frame callbacks
+// then publish completed results without touching the live game off-thread.
 #[unsafe(no_mangle)]
 pub extern "C" fn forge_onUpdate(_delta: f32) {
     update(Poll::Frame);
 }
 
 pub(super) extern "C" fn ready() -> bool {
-    update(Poll::Selecting);
+    update(Poll::Prepare);
     !ACTIVE.load(Ordering::Acquire)
 }
 
