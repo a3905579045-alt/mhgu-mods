@@ -57,6 +57,8 @@
 
 ## 构建与验证
 
+[六种极型拔刀回放](../../docs/reference/weapon-runtime.md#拔刀挂点)检查普通拔刀和拔刀攻击的挂点。具体片段见[移植记录](docs/implementation.md#行为与回放)。
+
 [本插件的控制器](src/lib.rs)随[边境装备组](../../docs/porting/weapons.md#控制器组接入)登记。暂停时清除反击、蓄力和派生窗口，保留练气资源。变更控制器后请一并重建运行时，并运行[多组回放](../mhgu-sdk-runtime/tests/verify_controllers.py)。
 
 按[构建说明](../../docs/build.md#本地输入和构建)准备环境并构建运行时。在仓库根目录执行。
@@ -67,4 +69,4 @@ python3 plugins/long-sword-extreme/tests/verify_port.py
 python3 plugins/long-sword-extreme/tests/verify_multiplayer.py
 ```
 
-检查化解转反击、瞬斩、斩槽和解放连击。联机回放还检查[解放连击的标记跟随和实际扣血](docs/implementation.md#太刀解放连击挂在怪物旁边追击没有伤害)。需要对照队员伤害归属时保留双方的动作记录。
+检查普通与冲刺收刀的挂点切换、化解转反击、瞬斩、斩槽和解放连击。联机回放还检查[解放连击的标记跟随和实际扣血](docs/implementation.md#太刀解放连击挂在怪物旁边追击没有伤害)。需要对照队员伤害归属时保留双方的动作记录。

@@ -69,6 +69,8 @@ Newtype 的**集中**提高火焰槽的自然积累和命中收益，满级时�
 
 ## 构建与验证
 
+[六种极型拔刀回放](../../docs/reference/weapon-runtime.md#拔刀挂点)检查普通拔刀和拔刀攻击的挂点。具体片段见[移植记录](docs/implementation.md#行为与回放)。
+
 用[双剑动作回放](../mhgu-sdk-runtime/tests/verify_deflection.py)核对真／极鬼人的步法。事件 9 仅在状态 36–40、73–75、83–88 用 [`spend_evade_stamina`](../../crates/mhgu-sdk/docs/style.md#命令运动与退出) 扣耐，随后照旧登记鬼人步。状态 76–78 的受身和空舞连斩保留普通费用及原有无敌时间，不计回避。
 
 [移动回放](../mhgu-sdk-runtime/tests/verify_movement_events.py)分别检查原生和极之型鬼人步。原生用 `2A6844` 的计时类型 4 登记，极之型用 `2DF834` 的类别 3 登记。`2DF9D0` 的类别 6 处理刃鳞。验收精准回避时，同一步的无敌期内多次接触大型怪物攻击只触发一次。

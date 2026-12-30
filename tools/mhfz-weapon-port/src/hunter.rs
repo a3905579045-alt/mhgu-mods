@@ -477,7 +477,9 @@ fn switch_axe_equipment(w: &mut Writer, slot: usize, clip: usize) -> Result<()> 
     let runs: &[(u32, u32)] = match clip {
         1002 => &[(4, 6), (1, 52), (2, 0)],
         1003 | 1009 | 1499 => &[(2, 34), (1, 58), (4, 0)],
-        1412 => &[(2, 4), (1, 28), (2, 0)],
+        // Draw attack 10 starts sheathed. Sampling 8120F906 with the
+        // drawn flag already set puts the axe in the wrong hand first.
+        1412 => &[(4, 5), (1, 25), (2, 0)], // GU w08 slot 112
         1422 => &[(2, 36), (1, 76), (2, 0)],
         1423 => &[(1, 0)],
         1425 => &[(1, 52), (2, 0)],
@@ -492,12 +494,16 @@ fn switch_axe_equipment(w: &mut Writer, slot: usize, clip: usize) -> Result<()> 
 fn long_sword_equipment(w: &mut Writer, slot: usize, clip: usize) -> Result<()> {
     let runs: &[(u32, u32)] = match clip {
         1002 => &[(4, 16), (1, 40), (2, 0)],
-        1003 => &[(1, 52), (4, 0)],
+        // Match GU w07 slot 3: release joint 12 before its sharp turn
+        // on frames 50–51. The FZ frame-52 switch carries the blade through it.
+        1003 => &[(1, 49), (4, 0)],
         1005 => &[(1, 44), (4, 0)],
         1212 => &[(1, 94), (2, 0)],
         1412 => &[(1, 70), (4, 0)],
-        1415 => &[(4, 8), (1, 20), (2, 0)],
-        1426 => &[(4, 4), (1, 0)],
+        // GU w07 slots 115 and 126. Hand off before the first wrist
+        // turns away, and keep the spirit draw on the back during the reach.
+        1415 => &[(4, 7), (1, 18), (2, 0)],
+        1426 => &[(4, 13), (1, 0)],
         1437 => &[(2, 2), (1, 216), (4, 0)],
         1441 | 1446 => &[(2, 4), (1, 0)],
         1442 => &[(2, 10), (1, 0)],
@@ -517,6 +523,9 @@ fn dual_blades_equipment(w: &mut Writer, slot: usize, motion: usize, frames: u32
         w.equipment_timeline(slot, &[2, 12, 11], &[(1, 5), (5, 2), (7, 0)])
     } else if motion == 1003 && frames > 26 {
         w.equipment_timeline(slot, &[2, 12, 11], &[(7, 17), (5, 8), (1, 0)])
+    } else if motion == 1413 {
+        // FZ 819070E2, w06 state 16: take both blades together after the reach.
+        w.equipment_timeline(slot, &[2, 12, 11], &[(1, 4), (7, 0)])
     } else if motion == 1032 {
         // FZ 819070E2 keeps the two blades in hand until frames 60 and 66.
         w.equipment_timeline(slot, &[2, 12, 11], &[(7, 60), (5, 6), (1, 0)])
@@ -628,10 +637,12 @@ fn blend_wyvern(
 }
 
 fn gunlance_equipment(w: &mut Writer, slot: usize, motion: usize) -> Result<()> {
-    // GU w09.lmt slots 2 and 3 switch between attachment 2 (back) and
-    // attachment 3 (drawn). Attachment 1 belongs to other weapon types.
+    // GU w09 slots 2, 3 and 10. The ordinary draw waits for the wrist
+    // turn at frame 12. The thrust takes the gun as soon as blending ends.
     let keys: &[(u32, u32)] = match motion {
-        1003 => &[(1, 32), (2, 0)],
+        1002 => &[(2, 13), (1, 0)],
+        1003 => &[(1, 62), (2, 0)],
+        1010 => &[(2, 1), (1, 0)],
         1032 => &[(1, 100), (2, 0)],
         _ => &[(1, 0)],
     };
@@ -641,8 +652,11 @@ fn gunlance_equipment(w: &mut Writer, slot: usize, motion: usize) -> Result<()> 
 fn sword_shield_equipment(w: &mut Writer, slot: usize, motion: usize) -> Result<()> {
     // GU w01 attaches the blade to the left wrist and leaves the buckler on the right.
     let runs: &[(u32, u32)] = match motion {
+        1002 => &[(2, 2), (1, 0)], // GU w01 slot 2
         1003 => &[(1, 32), (2, 0)],
         1009 => &[(1, 30), (2, 0)],
+        // FZ 819070E2 keeps the blade stowed during the frame-zero blend.
+        1010 => &[(2, 1), (1, 0)],
         1450 => &[(1, 68), (2, 0)],
         _ => &[(1, 0)],
     };

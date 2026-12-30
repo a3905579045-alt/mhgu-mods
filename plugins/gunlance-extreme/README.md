@@ -53,6 +53,8 @@ Newtype 的**炮术**使普通炮击、蓄炮、全弹和各类龙击炮的物�
 
 ## 构建与验证
 
+[六种极型拔刀回放](../../docs/reference/weapon-runtime.md#拔刀挂点)检查普通拔刀和拔刀攻击的挂点。具体片段见[移植记录](docs/implementation.md#行为与回放)。
+
 [战斗回放](tests/verify_port.py)中，普通跳步 84–86、106 用 [`spend_evade_stamina`](../../crates/mhgu-sdk/docs/style.md#命令运动与退出) 先扣耐，再设置无敌并登记回避。排热跳步 63–66 沿用事件 7 登记、事件 9 扣耐的顺序。对照 68、69，单独的事件 9 应只扣普通费用。
 
 [本插件的控制器](src/lib.rs)随[边境装备组](../../docs/porting/weapons.md#控制器组接入)登记。暂停时停止炮口和火焰效果、归还原斩味，保留装填、点火和冷却状态。恢复同一把铳枪且点火仍有效时重新锁定斩味。变更控制器后请一并重建运行时，并运行[多组回放](../mhgu-sdk-runtime/tests/verify_controllers.py)。
@@ -67,4 +69,4 @@ python3 plugins/mhgu-sdk-runtime/tests/verify_draw_attacks.py
 python3 plugins/mhgu-sdk-runtime/tests/verify_sns_gl_multiplayer.py
 ```
 
-逐行核对时提供解码后的 `MHFZ_DECODED_DAT`。只运行成品回放可省略这个参数。近战回放还需构建双剑、单手剑和斩斧，联机回放还需构建单手剑。
+成品回放会检查[普通与冲刺收刀的挂点](docs/implementation.md#转换产物)，其中普通收刀与 GU 原版逐帧对照。逐行核对时提供解码后的 `MHFZ_DECODED_DAT`。只运行成品回放可省略这个参数。近战回放还需构建双剑、单手剑和斩斧，拔刀回放需要六种极之型成品，联机回放还需构建单手剑。

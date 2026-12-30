@@ -254,8 +254,7 @@ def verify_heat():
     print("Extreme heat isolation, native cooldown and draw route passed")
 
 
-def reload_banks(g):
-    w09 = quest_arc("w09.arc").parents[2] / "weapon/w09"
+def motion_loader(g):
     # Load each LMT with GU's rMotionList loader, including compressed key data.
     heap = g.run(0x7AA47C, 0x2125210)
     alloc = g.alloc(4)
@@ -277,6 +276,48 @@ def reload_banks(g):
         assert g.run(0xB49E78, bank, stream) == 1
         g.put(bank + 80, 1)
         return bank
+
+    return load_bank
+
+
+def verify_sheathe():
+    """Compare the actual GU grip during the spin with retail w09 slot 3."""
+    g, actor, _, _, _ = scene()
+    load_bank = motion_loader(g)
+    retail = load_bank(next(zlib.decompress(raw) for name, _, raw in quest_entries("w09.arc")
+                            if name == rb"player\mot\w09\w09"))
+    converted = load_bank((NX / "player/mot/frontier_gl/0.lmt").read_bytes())
+    g.put(actor + 1188, 1)
+    gun = g.run(0x277830, 0, 9, 0)
+
+    def grips(bank, slot, frames):
+        clip = g.run(0xB49E54, bank, slot)
+        assert clip and g.get(clip + 8) == frames and g.get(clip + 12) == 0xffffffff
+        g.put(actor + 3844 + 12 * 4, bank)
+        g.cpu.mem_write(actor + 1204, struct.pack("<H", 0xc00 | slot))
+        trace = []
+        for frame in range(frames - 1):
+            g.put(actor + 1280, real(frame))
+            g.run(0x280984, actor)
+            grip = g.run(0x308834, 0, actor, gun)
+            if not trace or trace[-1][1] != grip:
+                trace.append((frame, grip))
+        return trace
+
+    ordinary = grips(retail, 3, 89)
+    assert ordinary == [(0, 1), (62, 2)]
+    for slot, frames, expected in ((3, 89, ordinary), (32, 123, [(0, 1), (100, 2)])):
+        for index in (slot, slot + 128):
+            if index != slot and not g.run(0xB49E54, converted, index):
+                continue
+            actual = grips(converted, index, frames)
+            assert actual == expected, (index, actual, expected)
+    print("GL: normal and sprint sheathe switch from wrist to back at frames 62 and 100")
+
+
+def reload_banks(g):
+    w09 = quest_arc("w09.arc").parents[2] / "weapon/w09"
+    load_bank = motion_loader(g)
 
     def stock(group):
         return load_bank(next(zlib.decompress(raw) for name, kind, raw in quest_entries(w09 / f"g{group:02}.arc")
@@ -3749,6 +3790,7 @@ if __name__ == "__main__":
     verify_recoil_display()
     verify_heat()
     verify_ignition_hud()
+    verify_sheathe()
     verify_reload_tracks()
     verify_thrust_recovery()
     verify_wyvern_guard_point()

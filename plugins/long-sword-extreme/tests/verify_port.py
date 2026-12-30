@@ -161,6 +161,18 @@ def source():
                 offsets = tuple(female or male for male, female in zip(offsets, offsets[128:]))
             source_slots = slots - 128 - (group == 4)
             assert sum(bool(x) for x in offsets[:source_slots]) == count
+            if group in (0, 4):
+                # GU w07 slot 3 releases joint 12 before its sharp turn at
+                # frames 50–51. The sprint clip has a separate handoff.
+                slot, switch, frames = (3, 49, 67) if group == 0 else (12, 70, 89)
+                clip = offsets[slot]
+                assert struct.unpack_from("<Ii", data, clip + 8) == (frames, -1)
+                events, = struct.unpack_from("<I", data, clip + 52)
+                # Mask 1 selects the wrist (event 1), mask 4 the back (event 2).
+                assert struct.unpack_from("<3H", data, events) == (1, 3, 2)
+                n, runs = struct.unpack_from("<II", data, events + 64)
+                timeline = list(struct.iter_unpack("<II", data[runs:runs + 8 * n]))
+                assert timeline == [(1, switch), (4, frames - 1 - switch), (0, 1)], (sex, group, timeline)
             if group == 4:
                 assert slots == 128 + 61 and offsets[60]
                 # State 12 uses 1401 with 60 additional forward units. Other
