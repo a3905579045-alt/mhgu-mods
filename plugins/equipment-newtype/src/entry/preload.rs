@@ -53,9 +53,45 @@ impl Inputs {
             // Keep the original registration window on hosts without threads.
             return self.parse().register();
         }
+        // Recomp exports the desktop mouse imports. Retail Forge does not
+        // need guest memory backed on first access.
+        if mhgu_sdk::mouse::available() {
+            prepare_heap(self.optional.iter().map(|(_, bytes)| bytes.len()).sum());
+        }
         PENDING.with(|p| *p = Some(Stage::Queued(self)));
         ACTIVE.store(true, Ordering::Release);
         Ok(())
+    }
+}
+
+// Recomp backs guest memory lazily. First touches on the parser can
+// overlap the game's fault handler on a shared signal stack. Warm the
+// small-allocation heap during initialization, before launching any job.
+// One large allocation goes to a different region. The shipped 5 MiB of
+// inputs touch about 23 MiB during parse and bind. Bound the estimate and
+// release all blocks here, including on allocation failure.
+fn prepare_heap(input_bytes: usize) {
+    const BLOCK: usize = 16 * 1024;
+    const LIMIT_BYTES: usize = 28 * 1024 * 1024;
+    let count = input_bytes
+        .saturating_mul(6)
+        .min(LIMIT_BYTES)
+        .div_ceil(BLOCK);
+    let mut blocks = Vec::new();
+    if blocks.try_reserve_exact(count).is_err() {
+        return;
+    }
+    for _ in 0..count {
+        let mut block = Vec::<u8>::new();
+        if block.try_reserve_exact(BLOCK).is_err() {
+            break;
+        }
+        for page in block.spare_capacity_mut().iter_mut().step_by(4096) {
+            // Each byte belongs to this reservation. Keep the write even
+            // though no Rust code will read it before the block is freed.
+            unsafe { page.as_mut_ptr().write_volatile(0) };
+        }
+        blocks.push(block);
     }
 }
 

@@ -5,6 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from unicorn import arm_const as arm
+from mouse_cases import Mouse
 from pack_source import CONTENT, FIXTURES, compile_pack
 from verify_newtype import FILE, MANAGER, PLUGIN, ROOT, SAVE, SDK_FILE, UID
 from verify_title import CLASSIC, NEWTYPE, TONFA, Title, save_files
@@ -229,6 +230,32 @@ def ready(g):
     assert g.confirmations == 0 and g.events == CYCLE * (g.attempts - bool(g.fail_creation))
 
 
+class Desktop(Preload):
+    """Track the temporary blocks and simulate a partial reservation."""
+
+    def load(self, path, base, host=None):
+        if path != PLUGIN:
+            return super().load(path, base, host)
+        self.blocks = set()
+        self.failed_reservation = False
+
+        def reserve(size, *_):
+            if self.attempts or size != 16 * 1024:
+                return self.alloc(size)
+            if len(self.blocks) == 2:
+                self.failed_reservation = True
+                return 0
+            ptr = self.alloc(size)
+            self.blocks.add(ptr)
+            return ptr
+
+        return super().load(path, base, {
+            **host,
+            "malloc": reserve,
+            "free": lambda ptr, *_: self.blocks.discard(ptr),
+        })
+
+
 def verify(image):
     files = save_files(image)
     options = dict(fixtures=False, weapons=False)
@@ -246,6 +273,14 @@ def verify(image):
         g = Run(image, ["sdk", "plugin", "tonfa"], files, before_select=ready, **options)
         assert g.snapshot()[1] == 1 and g.confirmations == 1
     print("Both plugin orders, preview before LOAD and both thread creation failure paths passed")
+
+    def desktop(g):
+        assert g.failed_reservation and not g.blocks
+        ready(g)
+
+    g = Desktop(image, ["sdk", "plugin", "tonfa"], files, before_select=desktop, mouse=Mouse(), **options)
+    assert g.snapshot()[1] == 1 and g.confirmations == 1
+    print("Desktop scratch allocation failure frees all blocks before starting the worker")
 
     class Invalid(Preload):
         invalid = True
