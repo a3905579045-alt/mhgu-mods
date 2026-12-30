@@ -35,6 +35,7 @@ mod entry {
         content::Catalog,
         pack::{LIMIT, Pack, Registry},
         profile::{self, EquipmentSnapshot},
+        save::preview::Preview,
         session::Session,
     };
     use forge::log::prelude::error;
@@ -113,7 +114,13 @@ mod entry {
             inspect,
             support: Some(support),
         };
-        if !host::register_online(listener, profile, c"equipment-newtype", c"json.zst") {
+        if !host::register_online_with_preview(
+            listener,
+            profile,
+            c"equipment-newtype",
+            c"json.zst",
+            Some(title),
+        ) {
             return Err("equipment provider already registered".into());
         }
         let enabled = host::enable_menus();
@@ -284,7 +291,44 @@ mod entry {
             .unwrap_or(false)
     }
 
+    unsafe extern "C" fn title(
+        _slot: u32,
+        id: u64,
+        len: u32,
+        ctx: *const (),
+        read: host::ReadRange,
+        out: *mut host::Loadout,
+    ) -> bool {
+        let Some(out) = (unsafe { out.as_mut() }) else {
+            return false;
+        };
+        let Some(preview) = Preview::read(len as usize, id, |offset, bytes| unsafe {
+            read(ctx, offset as u32, bytes.as_mut_ptr(), bytes.len() as u32)
+        }) else {
+            return false;
+        };
+        let catalog = STATE.try_with(|s| s.as_mut()?.catalog().ok()).flatten();
+        let Some(view) = catalog
+            .and_then(|c| preview.resolve(c))
+            .and_then(|s| game::title(&s).ok())
+        else {
+            return false;
+        };
+        *out = view;
+        true
+    }
+
     impl Runtime {
+        fn catalog(&mut self) -> Result<Arc<Catalog>> {
+            // Registration closes at the first bind, including when it fails.
+            if let Some(registry) = self.registry.take() {
+                self.definitions = Some(Arc::new(registry.bind()?));
+            }
+            self.definitions
+                .clone()
+                .ok_or_else(|| "invalid equipment catalog".into())
+        }
+
         fn load(&mut self, slot: u32, id: u64) -> Result<()> {
             self.session = None;
             self.panels.reset();
@@ -293,15 +337,7 @@ mod entry {
             if id == 0 {
                 return Err("no guild card identity".into());
             }
-            // Registration closes at the first bind, including when it fails.
-            if let Some(registry) = self.registry.take() {
-                self.definitions = Some(Arc::new(registry.bind()?));
-            }
-            let catalog = self
-                .definitions
-                .as_ref()
-                .ok_or("invalid equipment catalog")?;
-            let mut session = Session::open(Arc::clone(catalog), id, storage::read(slot, id)?)?;
+            let mut session = storage::load(self.catalog()?, slot, id)?;
             if let Some(current) = session.snapshot()
                 && let Err(reason) = game::activate(Some(current))
             {

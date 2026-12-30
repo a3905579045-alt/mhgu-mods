@@ -625,6 +625,16 @@ impl Session {
         Ok(())
     }
 
+    /// Queue a missing or obsolete preview on the ordinary GU save path.
+    /// Only the owner of the fully decoded character calls this on load.
+    pub fn refresh_preview(&mut self, file: &[u8]) {
+        if !self.dirty
+            && let Some(save) = &self.save
+        {
+            self.dirty = crate::save::preview::needs_update(file, save);
+        }
+    }
+
     pub fn pending_save(&self) -> Result<Option<Save>> {
         if !self.dirty {
             return Ok(None);

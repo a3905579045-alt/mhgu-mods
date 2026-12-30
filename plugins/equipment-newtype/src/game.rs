@@ -97,7 +97,7 @@ pub fn registered_style(model: Model, style: u16) -> Result<host::ExtraStyle> {
     Ok(entry)
 }
 
-fn view(snapshot: &Snapshot) -> Result<host::Loadout> {
+fn view(snapshot: &Snapshot, live_hunter: bool) -> Result<host::Loadout> {
     let number = |stat| {
         i16::try_from(snapshot.stats.get(&stat).copied().unwrap_or(0))
             .map_err(|_| "invalid GU stat")
@@ -128,7 +128,10 @@ fn view(snapshot: &Snapshot) -> Result<host::Loadout> {
             return Err("外观与本体不兼容".into());
         }
         let skin = if model.row != look.row { look.row } else { 0 };
-        if slot.is_armor() && (!fits_hunter(model) || (skin != 0 && !fits_hunter(look))) {
+        if live_hunter
+            && slot.is_armor()
+            && (!fits_hunter(model) || (skin != 0 && !fits_hunter(look)))
+        {
             return Err("该防具无法用于当前角色".into());
         }
         if model.registered {
@@ -269,16 +272,27 @@ fn transact(cost: &Cost, apply: bool) -> Result<()> {
         .ok_or_else(|| "金钱或素材不足".into())
 }
 
+fn extra_style(s: &Snapshot, data: &host::Loadout) -> Result<u16> {
+    // A registered weapon already binds its controller through its weapon type.
+    if data.weapon.registered_kind == 0 && s.outfit.style >= 10 {
+        style_limit(data.parts[0].kind, s.outfit.style)?;
+        Ok(s.outfit.style)
+    } else {
+        Ok(0)
+    }
+}
+
+pub fn title(s: &Snapshot) -> Result<host::Loadout> {
+    // Only the SDK has the selected slot's sex. The live hunter may be different.
+    let data = view(s, false)?;
+    extra_style(s, &data)?;
+    Ok(data)
+}
+
 pub fn activate(snapshot: Option<&Snapshot>) -> Result<()> {
     let applied = if let Some(s) = snapshot {
-        let data = view(s)?;
-        // A registered weapon already binds its controller through its weapon type.
-        let extra = if data.weapon.registered_kind == 0 && s.outfit.style >= 10 {
-            style_limit(data.parts[0].kind, s.outfit.style)?;
-            s.outfit.style
-        } else {
-            0
-        };
+        let data = view(s, true)?;
+        let extra = extra_style(s, &data)?;
         host::project_with(&data, extra, &crate::skills::project(s))
     } else {
         host::project(None)
@@ -289,7 +303,7 @@ pub fn activate(snapshot: Option<&Snapshot>) -> Result<()> {
 }
 
 pub fn preview(snapshot: Option<&Snapshot>) {
-    let target = snapshot.and_then(|snapshot| view(snapshot).ok());
+    let target = snapshot.and_then(|snapshot| view(snapshot, true).ok());
     host::preview(target.as_ref());
 }
 

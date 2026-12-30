@@ -265,7 +265,23 @@ pub struct OnlineListener {
     // Support now returns all weapon parameters. A distinct, size-gated
     // callback slot prevents writing a larger result into an older caller.
     support: Option<SupportFn>,
+    preview: Option<TitlePreview>,
 }
+
+/// Read an exact range from the selected character's own extension file.
+/// The context and reader are borrowed only for the duration of TitlePreview.
+pub type ReadRange = unsafe extern "C" fn(*const (), u32, *mut u8, u32) -> bool;
+
+/// Synchronous, read-only title-screen request. Write a complete loadout
+/// and return true to replace just the displayed equipment. Never activate it.
+pub type TitlePreview = unsafe extern "C" fn(
+    slot: u32,
+    character: u64,
+    file_len: u32,
+    context: *const (),
+    read: ReadRange,
+    out: *mut Loadout,
+) -> bool;
 
 impl OnlineListener {
     /// # Safety
@@ -277,12 +293,21 @@ impl OnlineListener {
         }
         let registration = listener.cast::<Self>();
         let mut profile = unsafe { (*registration).profile };
-        profile.support = if size >= size_of::<Self>() {
+        profile.support = if size >= core::mem::offset_of!(Self, preview) {
             unsafe { (*registration).support }
         } else {
             None
         };
         Some(profile)
+    }
+
+    /// # Safety
+    /// The registration must be readable for the byte count in its header.
+    pub unsafe fn preview(listener: *const Listener) -> Option<TitlePreview> {
+        if unsafe { (*listener).size } < size_of::<Self>() as u32 {
+            return None;
+        }
+        unsafe { (*listener.cast::<Self>()).preview }
     }
 }
 
@@ -458,16 +483,29 @@ pub fn register(listener: &Listener, prefix: &CStr, extension: &CStr) -> bool {
 
 /// Opt in to online personal equipment and a single optional roster view.
 pub fn register_online(
+    listener: Listener,
+    profile: Profile,
+    prefix: &CStr,
+    extension: &CStr,
+) -> bool {
+    register_online_with_preview(listener, profile, prefix, extension, None)
+}
+
+/// As register_online, with an optional character selection callback.
+/// Older V3 hosts ignore the size-delimited tail.
+pub fn register_online_with_preview(
     mut listener: Listener,
     mut profile: Profile,
     prefix: &CStr,
     extension: &CStr,
+    preview: Option<TitlePreview>,
 ) -> bool {
     listener.size = size_of::<OnlineListener>() as u32;
     let registration = OnlineListener {
         listener,
         support: profile.support.take(),
         profile,
+        preview,
     };
     host().is_some_and(|s| unsafe {
         (s.register)(

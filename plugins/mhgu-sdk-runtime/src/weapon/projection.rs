@@ -17,6 +17,7 @@ mod box_menu;
 mod element;
 pub(crate) mod modifiers;
 mod preview;
+pub(super) use preview::title;
 mod scene_menu;
 pub(super) mod smithy_menu;
 mod status_menu;

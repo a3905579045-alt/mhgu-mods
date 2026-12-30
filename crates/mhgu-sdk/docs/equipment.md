@@ -174,6 +174,8 @@ SDK 实例的工房列表预留一行同名强化，另有七个派生目标。�
 | 调用或事件 | 约定 |
 | --- | --- |
 | `register_online` | 为同一提供方启用联机私有配装和一份可选详情。传入 `Listener`、`Profile`、前缀和扩展名。按注册结构的 `size` 读取附加描述符，`EquipmentSessionV3` 函数表和普通 `register` 不变 |
+| `register_online_with_preview` | 在 `register_online` 的参数后传入 `Some(TitlePreview)`，可为选人界面提供显示配装。SDK 仅在注册结构足够大时读取此字段。传入 `None`、旧版注册或旧版运行时均保留原预览 |
+| `TitlePreview` | 首次 `LOAD` 前就可能收到。游戏线程传入槽号、公会卡身份、正式文件长度、上下文、`ReadRange` 和输出指针。按偏移读取指定字节数，短读或超界返回 `false`。上下文和指针只在回调内有效。验证该槽后写入 `Loadout` 并返回 `true`，失败返回 `false`。只用显示字段，宿主按预览槽的性别检查模型。不要激活配装或借用当前角色会话 |
 | `armor::fits_hunter(kind, row)` | 在游戏线程查询本地猎人的防具模型是否存在并适合角色性别。只检查防具部位和模型，不检查武器类型。表未就绪时返回 `None` |
 | `Profile::snapshot` | 当 `LOAD` 或菜单回调更新过投影，回调返回后才采集最终生效的公开字节。同步调用一次 `Sink`，没有详情可不调用。四字节 `tag`、编码和版本由提供方决定，宿主管理长度与发送预算 |
 | `Profile::inspect` | 宿主传入 [`PeerEquipment`](../src/equipment_session.rs)、按键和提供方只读字节。前者包含槽位、猎人名、武器类别、风格编号、狩技槽和 SP 位。原生字段与提供方字节可独立变化，指针只在调用期间有效。返回 `true` 显示自绘页，返回 `false` 沿用 GU。关闭时传空指针。查看不要求本机已有投影 |

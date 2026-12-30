@@ -49,29 +49,64 @@ pub(super) fn exists(path: &CStr) -> Result<bool> {
     Ok(File::open(path, 1)?.is_some())
 }
 
+pub(super) struct Reader<'a> {
+    path: &'a CStr,
+    file: File,
+    pub(super) len: usize,
+}
+
+impl<'a> Reader<'a> {
+    pub(super) fn open(path: &'a CStr) -> Result<Option<Self>> {
+        let Some(file) = File::open(path, 1)? else {
+            return Ok(None);
+        };
+        let mut size = 0i64;
+        let code =
+            unsafe { import!(0x13f043c, extern "C" fn(&mut i64, u32) -> u32)(&mut size, file.0) };
+        check(code, "size", path)?;
+        let len =
+            usize::try_from(size).map_err(|_| format!("invalid size {path:?} bytes={size}"))?;
+        Ok(Some(Self { path, file, len }))
+    }
+
+    pub(super) fn read(&self, offset: usize, bytes: &mut [u8]) -> Result<()> {
+        if offset > self.len || bytes.len() > self.len - offset {
+            return Err("invalid file range".into());
+        }
+        let mut count = 0;
+        let code = unsafe {
+            import!(
+                0x13f0448,
+                extern "C" fn(&mut usize, u32, i64, *mut u8, usize) -> u32
+            )(
+                &mut count,
+                self.file.0,
+                offset as i64,
+                bytes.as_mut_ptr(),
+                bytes.len(),
+            )
+        };
+        check(code, "read", self.path)?;
+        if count != bytes.len() {
+            return Err(format!(
+                "read {:?} bytes={count} expected={}",
+                self.path,
+                bytes.len()
+            ));
+        }
+        Ok(())
+    }
+}
+
 pub(crate) fn read(path: &CStr, limit: usize) -> Result<Option<Vec<u8>>> {
-    let Some(file) = File::open(path, 1)? else {
+    let Some(file) = Reader::open(path)? else {
         return Ok(None);
     };
-    let mut size = 0i64;
-    let code =
-        unsafe { import!(0x13f043c, extern "C" fn(&mut i64, u32) -> u32)(&mut size, file.0) };
-    check(code, "size", path)?;
-    if !(0..=limit as i64).contains(&size) {
-        return Err(format!("size {path:?} bytes={size} limit={limit}"));
+    if file.len > limit {
+        return Err(format!("size {path:?} bytes={} limit={limit}", file.len));
     }
-    let mut bytes = vec![0; size as usize];
-    let mut count = 0;
-    let code = unsafe {
-        import!(
-            0x13f0448,
-            extern "C" fn(&mut usize, u32, i64, *mut u8, usize) -> u32
-        )(&mut count, file.0, 0, bytes.as_mut_ptr(), bytes.len())
-    };
-    check(code, "read", path)?;
-    if count != bytes.len() {
-        return Err(format!("read {path:?} bytes={count} expected={size}"));
-    }
+    let mut bytes = vec![0; file.len];
+    file.read(0, &mut bytes)?;
     Ok(Some(bytes))
 }
 

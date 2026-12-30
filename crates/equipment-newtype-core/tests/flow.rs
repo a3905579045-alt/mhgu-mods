@@ -1446,7 +1446,7 @@ fn checked_frame_recovery_preserves_unknown_and_damaged_data() {
             .unwrap()
             .is_none()
     );
-    let mut excess_window = original.clone();
+    let mut excess_window = original[preview_end(&original)..].to_vec();
     excess_window[5] = 0x80;
     assert!(save::decode(&excess_window, 123456).is_err());
     let big = vec![b' '; 8 * 1024 * 1024 + 1];
@@ -1456,6 +1456,124 @@ fn checked_frame_recovery_preserves_unknown_and_damaged_data() {
             .unwrap_err()
             .contains("too large")
     );
+}
+
+fn preview_end(file: &[u8]) -> usize {
+    assert_eq!(&file[..4], &0x184D2A5Eu32.to_le_bytes());
+    8 + u32::from_le_bytes(file[4..8].try_into().unwrap()) as usize
+}
+
+#[test]
+fn title_reads_only_equipped_items_and_never_needs_the_compressed_inventory() {
+    use save::preview::Preview;
+    let (mut session, mut world) = (start(None), Gu::new());
+    run(&mut session, &mut world, Switch(System::Newtype));
+    let mut saved = session.pending_save().unwrap().unwrap();
+    saved.instances.get_mut(&1).unwrap().weapon_appearance = Some("rathalos_great_sword".into());
+    saved
+        .armor_appearances
+        .insert(Slot::Chest, "rathalos_chest_beta".into());
+    saved
+        .plugin_data
+        .insert("private".into(), serde_json::json!({"unrelated": 15}));
+    saved.decorations.insert("attack".into(), 11);
+    let expected = start(Some(saved.clone())).snapshot().unwrap().clone();
+    let small = save::encode(&saved).unwrap();
+    for id in 7..=10_000 {
+        saved
+            .instances
+            .insert(id, Instance::new(id, "starter_blade", Slot::Weapon));
+    }
+    saved.next_id = 10_001;
+    let file = save::encode(&saved).unwrap();
+    let end = preview_end(&file);
+    assert!(end <= preview_end(&small) + 4);
+    assert!(!String::from_utf8_lossy(&file[..end]).contains("unrelated"));
+    assert_eq!(save::decode(&file, 123456).unwrap(), saved);
+    let mut ranges = vec![];
+    let preview = Preview::read(file.len(), 123456, |offset, bytes| {
+        ranges.push((offset, bytes.len()));
+        bytes.copy_from_slice(&file[offset..offset + bytes.len()]);
+        true
+    })
+    .unwrap();
+    assert_eq!(ranges, [(0, 8), (8, end - 8), (file.len() - 4, 4)]);
+    let display = preview.resolve(Arc::new(catalog())).unwrap();
+    assert_eq!(display.models, expected.models);
+    assert_eq!(display.models[&Slot::Chest].row, 151);
+    assert_eq!(display.models[&Slot::Weapon].row, 27);
+    assert_eq!(display.equipment_models, expected.equipment_models);
+    assert_eq!(display.outfit, expected.outfit);
+}
+
+#[test]
+fn title_cache_miss_does_not_replace_the_authoritative_frame() {
+    use save::preview::Preview;
+    let read = |file: &[u8], id| {
+        Preview::read(file.len(), id, |offset, bytes| {
+            bytes.copy_from_slice(&file[offset..offset + bytes.len()]);
+            true
+        })
+    };
+    let (mut session, mut world) = (start(None), Gu::new());
+    run(&mut session, &mut world, Switch(System::Newtype));
+    let mut saved = session.pending_save().unwrap().unwrap();
+    let file = save::encode(&saved).unwrap();
+    let end = preview_end(&file);
+    let plain = &file[end..];
+    assert!(read(&file, 123456).is_some());
+    assert!(read(&file, 123457).is_none());
+    assert!(read(plain, 123456).is_none());
+    assert!(Preview::read(file.len(), 123456, |_, _| false).is_none());
+    for n in [0, 5, 8, end - 1, end, end + 5, file.len() - 1] {
+        assert!(read(&file[..n], 123456).is_none());
+    }
+    let mut invalid_size = file.clone();
+    invalid_size[4..8].copy_from_slice(&u32::MAX.to_le_bytes());
+    let mut invalid_magic = file.clone();
+    invalid_magic[2] ^= 1;
+    let mut destroyed = file.clone();
+    destroyed[..end].fill(0xff);
+    let mut broken_body = destroyed.clone();
+    *broken_body.last_mut().unwrap() ^= 1;
+    assert!(save::decode(&broken_body, 123456).is_err());
+    assert!(save::decode(&destroyed, 123457).is_err());
+    assert!(save::decode(&[broken_body.as_slice(), plain].concat(), 123456).is_err());
+    let too_far = [vec![0xff; 8 + 16 * 1024 + 1], plain.to_vec()].concat();
+    assert!(save::decode(&too_far, 123456).is_err());
+    let mut bad_header = file.clone();
+    bad_header[end - 1] ^= 1;
+    for bytes in [
+        plain,
+        &bad_header,
+        &invalid_size,
+        &invalid_magic,
+        &destroyed,
+        &file[5..],
+    ] {
+        assert!(read(bytes, 123456).is_none());
+        let decoded = save::decode(bytes, 123456).unwrap();
+        assert_eq!(decoded, saved);
+        let mut loaded = start(Some(decoded));
+        loaded.refresh_preview(bytes);
+        let update = loaded.pending_save().unwrap().unwrap();
+        assert_eq!(update.generation, saved.generation + 1);
+        let fresh = save::encode(&update).unwrap();
+        assert!(read(&fresh, 123456).is_some());
+        loaded.saved_successfully(&update).unwrap();
+        loaded.refresh_preview(&fresh);
+        assert!(loaded.pending_save().unwrap().is_none());
+    }
+    saved.preferred_system = System::Classic;
+    let classic = save::encode(&saved).unwrap();
+    assert!(read(&classic, 123456).is_none());
+    let mixed = [&file[..end], &classic[preview_end(&classic)..]].concat();
+    assert!(read(&mixed, 123456).is_none());
+    assert_eq!(save::decode(&mixed, 123456).unwrap(), saved);
+    saved.migrations.insert("x".repeat(16 * 1024), 1);
+    let large = save::encode(&saved).unwrap();
+    assert!(large.starts_with(&[0x28, 0xb5, 0x2f, 0xfd]));
+    assert_eq!(save::decode(&large, 123456).unwrap(), saved);
 }
 
 #[test]

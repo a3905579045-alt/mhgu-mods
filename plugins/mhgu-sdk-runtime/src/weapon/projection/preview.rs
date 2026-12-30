@@ -12,6 +12,7 @@
 //! whole outfits. Mode 3 would rebuild from the shop's single item instead.
 use super::{flags, global, selected};
 use crate::{
+    equipment::inventory::StoredWeapon,
     gu::{gu, read, set},
     weapon::{inventory, local_hunter, quest_equipment, records, resource},
 };
@@ -161,7 +162,7 @@ impl Look {
 
     // 13C208 dereferences the table before checking the row. 26EC84 also
     // validates the armour's actual per-part wrapper and the hunter's sex.
-    unsafe fn check(&self, base: u32) -> Result<Option<records::DisplayEquipment>, State> {
+    unsafe fn validate_parts(&self, base: u32, title: Option<&Loadout>) -> Result<(), State> {
         let tables = global(0x1856b18);
         if tables == 0 {
             return Err(State::Unavailable);
@@ -172,7 +173,15 @@ impl Look {
             if charm == 0 || read::<u32>(charm, 100) == 0 || read::<u32>(charm, 108) == 0 {
                 return Err(State::Unavailable);
             }
-            for &Part { kind, row } in &self.parts {
+            // Fitting already checks the actual wearer. For a title slot
+            // check the base pieces under overrides against that slot too.
+            let hidden = title.into_iter().flat_map(|view| {
+                view.parts[..6]
+                    .iter()
+                    .zip(&view.appearances)
+                    .filter_map(|(part, &skin)| (skin != 0).then_some(part))
+            });
+            for &Part { kind, row } in self.parts.iter().chain(hidden) {
                 let offset = match kind {
                     1..=5 => 60,
                     7..=11 => 80 + 4 * u32::from(kind - 7),
@@ -210,6 +219,11 @@ impl Look {
                 }
             }
         }
+        Ok(())
+    }
+
+    unsafe fn check(&self, base: u32) -> Result<Option<records::DisplayEquipment>, State> {
+        unsafe { self.validate_parts(base, None)? };
         if self.registered == 0 {
             return Ok(None);
         }
@@ -242,6 +256,13 @@ impl Look {
             gu!(0x26fd98, eq);
             set(eq, 1296, 0u32);
             gu!(0xe15f4, eq + 4);
+            self.write_parts(eq);
+            records::remember(eq, display);
+        }
+    }
+
+    unsafe fn write_parts(&self, eq: u32) {
+        unsafe {
             for i in 0..7 {
                 let record = eq + 24 + i * 44;
                 let part = self
@@ -267,9 +288,28 @@ impl Look {
                 }
                 _ => {}
             }
-            records::remember(eq, display);
         }
     }
+}
+
+/// GU has already populated the slot's own face, sex and colours. Validate
+/// before changing any record. The title viewer requests registered meshes
+/// through its existing Title identity, without starting a fitting room.
+pub(crate) unsafe fn title(eq: u32, view: &Loadout) -> Result<Option<StoredWeapon>, State> {
+    let look = Look::from(view).ok_or(State::Invalid)?;
+    unsafe { look.validate_parts(eq, Some(view))? };
+    let weapon = (look.registered != 0).then_some(StoredWeapon {
+        equipment: look.registered,
+        upgrade: if view.weapon.registered_look == 0 {
+            view.weapon.upgrade
+        } else {
+            0
+        },
+        decorations: [0; 3],
+        parameters: None,
+    });
+    unsafe { look.write_parts(eq) };
+    Ok(weapon)
 }
 
 struct Viewer {
