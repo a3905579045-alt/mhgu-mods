@@ -23,7 +23,10 @@ def verify_g_armor(image, replay, player, file, unpack, capture=None):
         dict(id=i + 2, equipment=f"a{row}_{i}", armor_level=levels[i])
         for i, row in enumerate(models)
     ]
-    gear[0]["sockets"] = {"1": "weakness_exploit"}
+    # The release helm has one level-2 socket. The chest has one level-3
+    # socket. Simulate an older extra hole and a formerly level-4 chest.
+    gear[0]["sockets"] = {"1": "weakness_exploit", "2": "attack_boost"}
+    gear[1]["sockets"] = {"1": "attack_boost_2"}
     gear.append(dict(id=7, equipment="bherna_bow"))
     slots = ("head", "chest", "arms", "waist", "legs")
     g.equip_file("bherna_great_sword", armor=zip(slots, range(2, 7)), extra=gear)
@@ -103,7 +106,9 @@ def verify_g_armor(image, replay, player, file, unpack, capture=None):
     g.save()
     save = unpack(g.files[file])
     assert save["version"] == 1 and save["equipped"]["weapon"] == 7
-    assert save["instances"][1] == dict(gear[0], armor_level=6)
+    assert save["instances"][1] == dict(gear[0], armor_level=6, sockets={"1": "weakness_exploit"})
+    assert "sockets" not in save["instances"][2]
+    assert save["decorations"] == {"attack_boost": 1, "attack_boost_2": 1}
     assert save["instances"][7:] == [
         dict(id=8, equipment="a751_0", armor_level=1),
         dict(id=9, equipment="a1092_0", armor_level=2),

@@ -267,7 +267,8 @@ impl<'a> Draft<'a> {
     fn apply_preset(&mut self, index: usize) -> Result<()> {
         let preset = self.save.loadouts.get(index).ok_or("missing preset")?;
         self.outfit = preset.outfit.clone();
-        let (changed, missing) = preset_balances(self.save, preset)?;
+        let (items, skipped) = preset_items(self.save, preset, self.catalog, self.panels)?;
+        let (changed, missing) = preset_balances(self.save, &items)?;
         if let Some((id, count)) = missing.first_key_value() {
             let name = self
                 .catalog
@@ -286,7 +287,8 @@ impl<'a> Draft<'a> {
                 stock.insert(jewel, count);
             }
         }
-        self.request.patch.edited = preset_items(self.save, preset)?;
+        self.request.patch.edited = items;
+        self.request.skipped_decorations = skipped;
         Ok(())
     }
 

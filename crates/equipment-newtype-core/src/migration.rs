@@ -47,18 +47,17 @@ impl Changes {
         });
     }
 
-    fn sockets(&self, old: Sockets, preset: bool) -> Result<(Sockets, Vec<String>)> {
+    fn sockets(&self, old: Sockets) -> Result<(Sockets, Vec<String>)> {
         let mut next = Sockets::new();
         let mut returned = Vec::new();
         for (id, jewel) in old {
-            // A retired slot in a preset stays visible as incompatible. It owns no gem.
             let new = match self.sockets.get(&id) {
                 Some(Some(new)) => *new,
-                Some(None) if !preset => {
+                Some(None) => {
                     returned.push(jewel);
                     continue;
                 }
-                _ => id,
+                None => id,
             };
             if new == 0 || next.insert(new, jewel).is_some() {
                 return Err(format!("ambiguous socket mapping {id} -> {new}"));
@@ -130,15 +129,16 @@ impl Catalog {
                         change.remap(mods);
                         !mods.is_empty()
                     });
-                    let (sockets, refund) =
-                        change.sockets(core::mem::take(&mut item.sockets), false)?;
+                    let (sockets, refund) = change.sockets(core::mem::take(&mut item.sockets))?;
                     item.sockets = sockets;
                     for jewel in refund {
                         grant(&mut save.decorations, &jewel)?;
                     }
                     for preset in &mut save.loadouts {
                         if let Some(row) = preset.sockets.get_mut(&id) {
-                            *row = change.sockets(core::mem::take(row), true)?.0;
+                            // Retire the reference before another slot takes its ID.
+                            // Presets never contribute to free stock.
+                            *row = change.sockets(core::mem::take(row))?.0;
                         }
                     }
                 }

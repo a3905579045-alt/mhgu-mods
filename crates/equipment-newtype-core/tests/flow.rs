@@ -926,7 +926,11 @@ fn two_sockets_and_two_copies_do_not_confuse_a_preset() {
     );
     assert!(save.instances[&a].sockets.is_empty());
     let original = save.clone();
-    assert!(s.preview(Apply(0), &w).is_err());
+    let p = s.preview(Apply(0), &w).unwrap();
+    assert_eq!(p.skipped_decorations(), 1);
+    assert!(p.returned().is_empty());
+    assert_eq!(p.edited(b), original.instances.get(&b));
+    s.confirm(&p, &mut w).unwrap();
     assert_eq!(*s.saved().unwrap(), original);
     run(&mut s, &mut w, smith("socket_up", Some(b)));
     run(&mut s, &mut w, Apply(0));
@@ -1387,7 +1391,9 @@ fn explicit_migration_refunds_only_owned_jewels_once() {
     assert_eq!(p.stats[&Stat::Defense], 68);
     assert!(!p.stats.contains_key(&Stat::Skill("critical_eye".into())));
     assert_eq!(next.saved().unwrap().decorations["tenderizer"], 1);
-    assert!(next.preview(Apply(0), &w).is_err());
+    assert!(!next.saved().unwrap().loadouts[0].sockets[&id].contains_key(&2));
+    run(&mut next, &mut w, Apply(0));
+    assert_eq!(next.saved().unwrap().decorations["tenderizer"], 1);
     let stored = next.pending_save().unwrap().unwrap();
     assert_eq!(stored.migrations["base"], 1);
     let data = save::encode(&stored).unwrap();
@@ -2682,5 +2688,7 @@ mod armor;
 mod charms;
 #[path = "flow/skills.rs"]
 mod skills;
+#[path = "flow/sockets.rs"]
+mod sockets;
 #[path = "flow/starter.rs"]
 mod starter;
