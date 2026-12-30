@@ -15,6 +15,7 @@ use mhgu_sdk::{
 struct Owner {
     listener: Listener,
     preview: Option<api::TitlePreview>,
+    ready: Option<api::LoadReady>,
     prefix: String,
     extension: String,
     slot: Option<u32>,
@@ -26,6 +27,11 @@ static OWNER: Shared<Option<Owner>> = Shared::new(None);
 
 pub(crate) fn registered() -> bool {
     OWNER.with(|o| o.is_some())
+}
+
+pub(super) fn load_ready() -> bool {
+    let check = OWNER.with(|owner| owner.as_ref().and_then(|o| o.ready));
+    check.is_none_or(|ready| ready())
 }
 
 pub(crate) fn listener() -> Option<Listener> {
@@ -104,6 +110,7 @@ unsafe extern "C" fn register(
         *owner = Some(Owner {
             listener: unsafe { *listener },
             preview: unsafe { api::OnlineListener::preview(listener) },
+            ready: unsafe { api::OnlineListener::ready(listener) },
             prefix: String::from_utf8(name.to_vec()).unwrap(),
             extension: String::from_utf8(ext.to_vec()).unwrap(),
             slot: None,

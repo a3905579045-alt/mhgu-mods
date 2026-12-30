@@ -2,7 +2,7 @@
 
 [Newtype 插件](../../plugins/equipment-newtype/README.md) · [接口定义](src/lib.rs) · [预编译内容](../equipment-newtype-core/README.md)
 
-可选内容插件在 Forge 游戏线程通过 `when_ready` 注册初始化函数。服务为 `equipment-newtype::RegistryV1`，标记为 `NTE1`。提前加载的插件进入启动队列。首个角色绑定后不再接受新包或表现模板。
+可选内容插件在 Forge 游戏线程通过 `when_ready` 注册初始化函数。服务为 `equipment-newtype::RegistryV1`，标记为 `NTE1`。预加载时，提供方在基础内容解析完成后发布服务，在游戏线程依次执行启动队列。请在初始化回调内完成内容包、面板和表现模板的登记。开始合并校验后停止接受新登记。
 
 | 接口 | 约定 |
 | --- | --- |

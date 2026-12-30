@@ -1,4 +1,5 @@
 #![cfg_attr(all(target_arch = "arm", target_endian = "little"), no_std)]
+#![cfg_attr(all(target_arch = "arm", target_endian = "little"), feature(linkage))]
 extern crate alloc;
 
 // Extra 60 Hz frames by level, shared by equipment, Resuscitate and Bubbly Dance.
@@ -22,10 +23,13 @@ mod menu;
 mod skills;
 #[cfg(all(target_arch = "arm", target_endian = "little"))]
 mod storage;
+#[cfg(all(target_arch = "arm", target_endian = "little"))]
+mod worker;
 
 #[cfg(all(target_arch = "arm", target_endian = "little"))]
 #[allow(clippy::not_unsafe_ptr_arg_deref)]
 mod entry {
+    mod preload;
     use super::{combat, game, menu, storage};
     use alloc::{string::String, sync::Arc};
     use equipment_newtype_api as api;
@@ -76,23 +80,9 @@ mod entry {
     }
 
     fn initialize() -> Result<()> {
-        let bytes = host::read_resource(c"equipment-newtype/base.ntc", LIMIT as u32)?
-            .ok_or("missing base.ntc")?;
-        let mut registry = Registry::default();
-        registry.register(Pack::read(&bytes)?)?;
-        for path in [
-            c"equipment-newtype/skills.ntc",
-            c"equipment-newtype/weapons.ntc",
-            c"equipment-newtype/armor.ntc",
-        ] {
-            if let Some(bytes) = host::read_resource(path, LIMIT as u32)?
-                && let Err(reason) = Pack::read(&bytes).and_then(|pack| registry.register(pack))
-            {
-                error!("equipment-newtype: {path:?}: {reason}");
-            }
-        }
+        let inputs = preload::Inputs::read()?;
         let runtime = Runtime {
-            registry: Some(registry),
+            registry: None,
             definitions: None,
             session: None,
             storage: storage::Storage::default(),
@@ -114,12 +104,13 @@ mod entry {
             inspect,
             support: Some(support),
         };
-        if !host::register_online_with_preview(
+        if !host::register_online_with_preload(
             listener,
             profile,
             c"equipment-newtype",
             c"json.zst",
             Some(title),
+            Some(preload::ready),
         ) {
             return Err("equipment provider already registered".into());
         }
@@ -129,6 +120,15 @@ mod entry {
                 runtime.menus_enabled = enabled;
             }
         });
+        inputs.start()
+    }
+
+    fn publish(registry: Registry) -> Result<()> {
+        // Publish without holding STATE. Draining the startup queue calls
+        // register, register_panel and presentation on this same thread.
+        STATE
+            .with(|s| s.as_mut().map(|runtime| runtime.registry = Some(registry)))
+            .ok_or("equipment provider unavailable")?;
         static SERVICE: api::Service = api::Service {
             size: size_of::<api::Service>() as u32,
             register,
@@ -352,6 +352,10 @@ mod entry {
     }
 
     extern "C" fn character(event: u32, slot: u32, id: u64) {
+        if event == host::LOAD {
+            // Older V3 hosts do not poll preparation before LOAD.
+            preload::finish();
+        }
         STATE.with(|s| {
             let Some(runtime) = s.as_mut() else {
                 return;

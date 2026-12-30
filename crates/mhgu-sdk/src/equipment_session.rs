@@ -1,6 +1,7 @@
 //! Optional equipment management page, character file and private cEquip projection.
 //! Register on the game thread via scene::when_ready. All borrowed buffers are call-scoped.
 use crate::equipment::modifiers::{Active, Modifiers, Support, impact::Ordnance, weapon};
+use crate::memory::{Field, Object, singleton};
 use crate::service;
 use crate::weapon::{native::NativeWeaponLevel, trade::Recipe};
 use alloc::{string::String, vec::Vec};
@@ -266,6 +267,39 @@ pub struct OnlineListener {
     // callback slot prevents writing a larger result into an older caller.
     support: Option<SupportFn>,
     preview: Option<TitlePreview>,
+    ready: Option<LoadReady>,
+}
+
+/// Poll at the start of GU character selection or creation. Return false while
+/// preparation is in progress. Both success and terminal failure must return
+/// true. Called on the game thread without borrowing a save or a projection.
+pub type LoadReady = extern "C" fn() -> bool;
+
+/// The interval between GU's system settings read and the next save operation.
+/// Some paths skip it entirely. This is a hint for starting background work,
+/// never a prerequisite for loading a character.
+pub fn startup_tables_ready() -> bool {
+    if !service::on_game_thread() {
+        return false;
+    }
+    // 3E4E28 state 57 releases the system buffer and clears busy. GU can
+    // then rebuild sEquip (13C630), including the armor series table.
+    unsafe {
+        let Some(save) = singleton(0x188c76c) else {
+            return false;
+        };
+        if save.get::<u32>(Field::at(56)) != 12
+            || save.get::<u32>(Field::at(60)) != 57
+            || save.get::<u8>(Field::at(104)) != 0
+        {
+            return false;
+        }
+        singleton(0x1856b18)
+            .and_then(|tables| Object::at(tables.get(Field::at(60))))
+            .is_some_and(|table| {
+                table.get::<u32>(Field::at(100)) != 0 && table.get::<u32>(Field::at(108)) != 0
+            })
+    }
 }
 
 /// Read an exact range from the selected character's own extension file.
@@ -304,10 +338,19 @@ impl OnlineListener {
     /// # Safety
     /// The registration must be readable for the byte count in its header.
     pub unsafe fn preview(listener: *const Listener) -> Option<TitlePreview> {
-        if unsafe { (*listener).size } < size_of::<Self>() as u32 {
+        if unsafe { (*listener).size } < core::mem::offset_of!(Self, ready) as u32 {
             return None;
         }
         unsafe { (*listener.cast::<Self>()).preview }
+    }
+
+    /// # Safety
+    /// The registration must be readable for the byte count in its header.
+    pub unsafe fn ready(listener: *const Listener) -> Option<LoadReady> {
+        if unsafe { (*listener).size } < size_of::<Self>() as u32 {
+            return None;
+        }
+        unsafe { (*listener.cast::<Self>()).ready }
     }
 }
 
@@ -494,11 +537,24 @@ pub fn register_online(
 /// As register_online, with an optional character selection callback.
 /// Older V3 hosts ignore the size-delimited tail.
 pub fn register_online_with_preview(
+    listener: Listener,
+    profile: Profile,
+    prefix: &CStr,
+    extension: &CStr,
+    preview: Option<TitlePreview>,
+) -> bool {
+    register_online_with_preload(listener, profile, prefix, extension, preview, None)
+}
+
+/// Opt in to a nonblocking readiness check before LOAD. Older V3 runtimes
+/// ignore the trailing field, so LOAD must still handle unfinished work.
+pub fn register_online_with_preload(
     mut listener: Listener,
     mut profile: Profile,
     prefix: &CStr,
     extension: &CStr,
     preview: Option<TitlePreview>,
+    ready: Option<LoadReady>,
 ) -> bool {
     listener.size = size_of::<OnlineListener>() as u32;
     let registration = OnlineListener {
@@ -506,6 +562,7 @@ pub fn register_online_with_preview(
         support: profile.support.take(),
         profile,
         preview,
+        ready,
     };
     host().is_some_and(|s| unsafe {
         (s.register)(
