@@ -61,7 +61,9 @@ impl Icons {
         };
         let part = host::Part {
             kind,
-            row: model.map_or(0, |m| m.row),
+            row: model
+                .filter(|m| !m.registered || m.resource == 0)
+                .map_or(0, |m| m.row),
         };
         let icon = host::equipment_icon(
             part,

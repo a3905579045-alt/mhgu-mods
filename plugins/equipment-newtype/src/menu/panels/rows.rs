@@ -47,7 +47,7 @@ pub(super) fn available(piece: &Definition) -> bool {
         if piece.slot.is_armor() {
             crate::game::fits_hunter(m)
         } else {
-            !m.registered || crate::game::registered_slots(m).is_some()
+            m.resource != u16::MAX && (!m.registered || crate::game::registered_slots(m).is_some())
         }
     })
 }

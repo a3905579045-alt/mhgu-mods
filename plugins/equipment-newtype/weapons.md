@@ -21,7 +21,7 @@
 
 用缩进组织装备和配方，短映射和数组可写在一行。孔位、技能等级和素材编号用数字键，例如 `sockets: {1: 4, 2: 2}`。`path` 中的每一项都是字符串，例如 `[rows, "0"]`。特性 ID 含冒号时可加引号，例如 `"bowgun:ammo"`。用 `#` 写注释。
 
-每件装备可以在 `definitions.equipment` 的型号定义中设置 `rarity`，取值为 1 到 11 的整数。省略时，原版使用本体模型所在表行的稀有度，扩展武器读取武器插件登记的稀有度，无模型的装备默认使用第 1 档。该字段只影响图标颜色，不写入实例或战斗属性。
+每件装备可以在 `definitions.equipment` 的型号定义中设置 `rarity`，取值为 1 到 11 的整数。省略时，原版使用本体模型所在表行的稀有度，引用 Classic 装备的扩展武器读取登记的稀有度，直接指定资源的扩展武器和无模型装备默认使用第 1 档。该字段只影响图标颜色，不写入实例或战斗属性。
 
 每个型号在 `definitions.equipment` 中有稳定的 ID。武器使用 `slot: weapon`，按[统一属性表](../../docs/design/equipment-newtype.md#统一属性)填写 `stats`。普通孔在 `sockets` 中按编号填写 1–4 级，只有特殊限制或预留孔才需要 [`socket_rules`](../../docs/design/equipment-newtype.md#装饰品孔位)。
 
@@ -43,7 +43,47 @@
 
 `model.registered: true` 表示 SDK 注册的独立武器。此时 `kind` 指类型 ID，`row` 指装备 ID。例如 `{registered: true, kind: 17, row: 4353}` 是穿龙棍。只有注册标志和类别同时相同的武器才能互用外观。实际装备提供攻击、技能、属性、锋利度、弹表、猎虫、改造、专属资源参数和风格。武器外观只选择可见模型、颜色与明确标记为外观来源的视听表现。
 
-注册武器还可用 `model.variant` 指定 SDK 定义中的零基行号，缺省为 0。多个节点共用同一装备 ID 时，联机与任务副本用该行识别武器。Newtype 的基础属性仍取当前节点，实例无需另存索引。
+引用 Classic 装备的注册武器还可用 `model.variant` 指定 SDK 定义中的零基行号，缺省为 0。多个节点共用同一装备 ID 时，联机与任务副本用该行识别武器。Newtype 的基础属性仍取当前节点，实例无需另存索引。
+
+### Classic 特效与战斗词条
+
+引用 Classic 行即可带上该装备已登记的部件特效。例如 `model: {registered: true, kind: 17, row: 4353}` 会使用试作型穿龙棍的主副手模型与显示特效。直接指定 `resources` 时，即便使用相同编号，也不会匹配 Classic 特效。幻化后按当前显示的模型判断，无需额外开关。Newtype 单件装备的 `effects` 列表和动作插件自己的表现仍由各自的规则控制。
+
+Newtype 配装不触发 Classic 的 `traits`。武器类别、编号、防具部位或系列相同也不会继承。用 `features` 声明专属能力，参见[褪色者](../tarnished/docs/implementation.md#newtype-v1)。
+
+### 直接指定模型资源
+
+在单件装备的 `model` 旁边加 `resources`，即可自行选择 ARC 和网格，无需在 Classic 新增装备。省略整个 `resources` 时继续按上面的行号查询。两种来源能在同一份清单中混用，也能按原有类型规则互相套用外观。即使引用同一行，模型也可以不同。
+
+插件可用 [`EquipmentManager::models()`](../../crates/mhgu-sdk/docs/equipment.md#已登记的模型资源) 查询或枚举已登记的私有和 Classic 模型。
+
+以下片段分别放在对应装备定义内。路径为示例，需随内容提供实际资源。
+
+```yaml
+# 片手剑，沿用 GU 第 1 行的动作和挂点
+model: {kind: 8, row: 1}
+resources:
+  archive: 'arc\newtype\demo'
+  model: 'weapon\newtype\blade'
+  offhand_model: 'weapon\newtype\shield'
+```
+
+```yaml
+# 头部，男女模型和物理链共用一个 ARC
+model: {kind: 1, row: 1}
+resources:
+  archive: 'arc\newtype\demo'
+  model: 'player\newtype\helm_m'
+  chain: 'player\newtype\cloth_m'
+  female_model: 'player\newtype\helm_f'
+  female_chain: 'player\newtype\cloth_f'
+```
+
+- **原生武器和防具**仍需一行可用的 GU 装备作为底装。防具的 `kind` 依次为头 1、胸 2、腕 3、腰 4、脚 5，并沿用底装的性别限制。只填 `model` 时男女共用。指定 `female_model` 后女性单独使用 `female_chain`，省略链时不挂链。护石没有模型。
+- **独立近战武器**沿用 `model: {registered: true, kind: 17, row: 4353}` 这样的类型和[全局装备编号](../../docs/content-ids.md)。此例为已发布的试作型穿龙棍。新型号分配自己的编号。指定资源后只需对应武器类型、风格与必要的副手动作模板，无需同编号 Classic 装备或等级行。`variant` 仍标识对外公开的零基阶段。省略资源时仍检查原有 Classic 行和等级。
+- **副手**在片手剑、长枪、太刀、铳枪、弓、双剑和盾斧上可单独填 `offhand_model`，不填保留 GU 副手。操虫棍副手仍由猎虫决定。独立类型未填副手时仅使用主手。
+- **路径**相对 `romfs/nativeNX/`，用反斜杠分隔。每条最多 63 个 ASCII 字节，各段可含字母、数字、下划线及连字符。省略 `.arc`、`.mod` 和 `.chn`。归档路径以 `arc\` 开头。主包自带的 ARC 放在 `plugins/equipment-newtype/arc/newtype/` 下，例如 `demo.arc`。[打包脚本](package.py)和整合包会保留子目录。其他插件提供的归档可以直接引用。
+- **回退**。缺少独立武器类型或必要模板时该型号不可用。加载网格失败时保留 GU 底装，试穿未就绪的独立模型可能暂不显示。模型句柄只在本次启动有效，存档和联机详情仍引用装备定义 ID。
 
 ## 装备分组与派生配方
 
@@ -182,6 +222,8 @@ GU 通过 `0xDC9D4 → 0x11B2A4` 读取弓等级行从偏移 23 开始的瓶位�
 装备在 `features` 里直接填写参数，客制配方修改相应字段。特性可以据此提供动作、视图或属性修改。工房预览和实际穿戴使用相同的单件结算逻辑。
 
 [褪色者](../tarnished/build/newtype.rs)在构建时为武器特性编译各节点的质变效果。战灰参数用于选择动作，质变参数决定攻击、会心、属性、斩味和孔位。实例保留选择，派生后由目标节点重新计算。
+
+枚举的 `values` 使用稳定标识。`labels` 可选，按标识提供界面文字，未提供时显示原值。例如 `{type: enum, values: [standard, heavy], labels: {standard: 标准, heavy: 厚重}}`。修改文字不改变存档、参数下标和队友资料。已发布的选项保持原顺序。
 
 注册武器具有至少两组独立的枚举客制时，菜单按配方的 `group` 分组，用特性字段的标签作为组名，并显示实例当前的枚举值。已安装项的撤销配方不带修改量，菜单从实例的 `tuning` 读取原选择。混合修改、缺少标签或只有一组时沿用原列表。
 

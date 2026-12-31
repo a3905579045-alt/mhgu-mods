@@ -73,7 +73,7 @@ V1 角色存档会在首次成功保存时自动备份并升级。旧存档中�
 
 - [装备与存档](../great-sword-extreme/tests/verify_menu.py)覆盖风格选择、狩技和 SP 记忆、角色隔离、保存失败、装备组合、个人与队友资料。异常见[装备箱排查](docs/equipment-troubleshooting.md)。
 - [集会所原生装备回放](../switch-axe-extreme/tests/verify_lobby.py)检查使用注册风格返回集会所时，斩斧和身体模型超时后补载、途中换装和队友离开时的处理。未启用注册风格时保留 GU 的原生流程。见[装备与模型就绪](docs/network.md#装备与模型就绪)。
-- [装备管理服务](../../crates/mhgu-sdk/docs/equipment.md#装备管理服务)按七个槽位查询武器、防具和护石，管理新增武器及防具的模板绑定。[插件回放](tests/verify_equipment_manager.py)覆盖两种加载顺序、延迟模型、旧接口与回调重入。[原生详情页](tests/verify_weapon_views.py)覆盖 14 类武器的专有控件、工房与装备箱比较。
+- [装备管理服务](../../crates/mhgu-sdk/docs/equipment.md#装备管理服务)按七个槽位查询武器、防具和护石，管理新增武器及防具的模板绑定，并[统一查询和枚举私有与 Classic 模型](docs/equipment.md#模型查询与枚举)。[插件回放](tests/verify_equipment_manager.py)覆盖两种加载顺序、延迟模型、旧接口与回调重入。[原生详情页](tests/verify_weapon_views.py)覆盖 14 类武器的专有控件、工房与装备箱比较。
 - [武器装备 ID 回放](tests/verify_weapon_ids.py)检查原生和独立装备的全局编号、14 类高编号原生武器的图标、原版装备绘制回退、确认期间母级变化、旧版读档与房间同步。
 - [双端资料](tests/verify_weapon_profiles.py)覆盖有名猎人、换装、出发和不兼容回退。[原生模型](tests/verify_weapon_projection.py)检查 GU 动作库及斩斧变形选片。[实例参数](tests/verify_weapon_parameters.py)检查弩改装、养虫、换虫和 V2 到 V3 的存档备份。
 - [商店和工房](../great-sword-extreme/tests/verify_trade.py)使用 GU 金额和材料函数，检查购买、制造、容量、扣除失败、强化等级重载、跨页镶拆和商店出售。[装备箱回放](tests/verify_equipment_box.py)检查同款武器跨页强化、原生武器与溢出防具写回、占位显示和整理顺序。

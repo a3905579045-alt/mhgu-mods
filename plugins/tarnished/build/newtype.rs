@@ -1,24 +1,25 @@
 //! Build the optional Newtype pack from the same base rows, Ashes and infusions as Classic.
 use crate::{
     armament::{
-        ASH_BYTE, ASHES, BLEED_BYTE, INFUSION_BYTE, RIVERS, RUINS, STARSCOURGE, WeaponCategory,
+        ARMAMENTS, ASH_BYTE, ASHES, Armament, BLEED_BYTE, CATEGORY_BYTE, INFUSION_BYTE,
+        MOVESET_BYTE, WeaponCategory,
     },
     infusion,
 };
 use equipment_newtype_core::{
     character::Slot,
-    content::{Catalog, Equipment, EquipmentGroup, Model, Product, Recipe, Target},
+    content::{Catalog, Equipment, EquipmentGroup, Model, ModelResources, Product, Recipe, Target},
     feature::{FeatureDefinition, FeatureTemplate, Field, FieldKind},
     pack::{Pack, read_source},
     stat::{Ailment, Element, FeatureStatKey, Modifier, Operation, OperationKind, Stat},
-    weapon::sharpness,
+    weapon::{sharpness, special},
 };
 use mhgu_sdk::weapon::{
     Element as GuElement,
     customization::{EffectiveWeaponStats, PROJECTION_KEYS},
 };
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::json;
 use std::{collections::BTreeMap, env, fs, path::PathBuf};
 
 const WEAPON: &str = "tarnished:weapon";
@@ -38,6 +39,7 @@ const NODES: [(&str, u8, i32); 8] = [
 #[derive(Deserialize)]
 struct Source {
     weapon: u16,
+    archive: String,
     equipments: Vec<Weapon>,
 }
 
@@ -45,7 +47,8 @@ struct Source {
 struct Weapon {
     id: u16,
     name: String,
-    traits: Vec<Value>,
+    model: String,
+    offhand_model: Option<String>,
     levels: [Row; NODES.len()],
 }
 
@@ -72,12 +75,20 @@ fn set(stat: Stat, value: impl Into<i32>) -> Modifier {
 }
 
 // Ashes select combat actions. Only the infusion parameter changes the panel.
-fn weapon_feature(category: WeaponCategory, base: EffectiveWeaponStats) -> FeatureDefinition {
-    let mut feature = FeatureDefinition::new(json!({}));
+fn weapon_feature(armament: &Armament, base: EffectiveWeaponStats) -> FeatureDefinition {
+    let category = armament.category;
+    let mut feature = FeatureDefinition::new(json!({
+        "moveset": armament.name,
+        "category": category.key(),
+    }));
+    feature.version = 2;
     for inf in infusion::INFUSIONS {
         let mut stats = base;
         infusion::apply(category, inf, &mut stats);
         let mut edits = vec![set(Stat::Attack, stats.attack)];
+        if inf.art_gauge_bonus {
+            edits.push(set(Stat::Feature(selector(special::ID, "named")), 1));
+        }
         if stats.affinity != base.affinity {
             edits.push(set(Stat::Affinity, stats.affinity));
         }
@@ -120,19 +131,40 @@ fn parameter(byte: usize) -> String {
     str::from_utf8(&PROJECTION_KEYS[byte]).unwrap().into()
 }
 
+fn enum_field(
+    label: &str,
+    byte: usize,
+    options: impl IntoIterator<Item = (&'static str, &'static str)>,
+) -> Field {
+    let mut values = Vec::new();
+    let mut labels = BTreeMap::new();
+    for (key, text) in options {
+        values.push(key.into());
+        labels.insert(key.into(), text.into());
+    }
+    Field {
+        label: Some(label.into()),
+        parameter: Some(parameter(byte)),
+        required: true,
+        default: None,
+        kind: FieldKind::Enum { values, labels },
+        operations: vec![],
+    }
+}
+
 fn choices(
     catalog: &mut Catalog,
     key: &str,
     label: &str,
     byte: usize,
-    default: &'static str,
-    options: impl Iterator<Item = (usize, &'static str)>,
+    default: (&'static str, &'static str),
+    options: impl Iterator<Item = (usize, &'static str, &'static str)>,
 ) -> Field {
-    let mut values = Vec::new();
     let group = format!("er_{key}");
-    for (id, name) in std::iter::once((0, default)).chain(options) {
-        assert_eq!(values.len(), id, "{key} enum order must match WCM2");
-        values.push(name.to_owned());
+    let mut choices = Vec::new();
+    for (id, value, name) in std::iter::once((0, default.0, default.1)).chain(options) {
+        assert_eq!(choices.len(), id, "{key} enum order must match WCM2");
+        choices.push((value, name));
         let (title, modifiers) = if id == 0 {
             (label.to_owned(), vec![])
         } else {
@@ -160,31 +192,44 @@ fn choices(
         );
     }
     Field {
-        label: Some(label.into()),
-        parameter: Some(parameter(byte)),
         required: false,
-        default: Some(values[0].clone().into()),
-        kind: FieldKind::Enum { values },
+        default: Some(default.0.into()),
         operations: vec![OperationKind::Override],
+        ..enum_field(label, byte, choices)
     }
 }
 
 fn templates(catalog: &mut Catalog, kind: u16) {
+    let moveset = enum_field(
+        "专属战技",
+        MOVESET_BYTE,
+        std::iter::once(("none", "无")).chain(ARMAMENTS.map(|item| (item.name, item.skill))),
+    );
+    let category = enum_field(
+        "武器类型",
+        CATEGORY_BYTE,
+        WeaponCategory::ALL.iter().enumerate().map(|(id, item)| {
+            assert_eq!(id, *item as usize);
+            (item.key(), item.label())
+        }),
+    );
     let ash = choices(
         catalog,
         "ash",
         "战灰",
         ASH_BYTE,
-        "无",
-        ASHES.iter().map(|a| (a.id.into(), a.name)),
+        ("none", "无"),
+        ASHES.iter().map(|a| (a.id.into(), a.key, a.name)),
     );
     let infusion = choices(
         catalog,
         "infusion",
         "质变",
         INFUSION_BYTE,
-        infusion::STANDARD.name,
-        infusion::INFUSIONS.iter().map(|i| (i.id.into(), i.name)),
+        (infusion::STANDARD.key, infusion::STANDARD.name),
+        infusion::INFUSIONS
+            .iter()
+            .map(|i| (i.id.into(), i.key, i.name)),
     );
     let bleed = Field {
         label: Some("出血".into()),
@@ -194,15 +239,21 @@ fn templates(catalog: &mut Catalog, kind: u16) {
         kind: FieldKind::Bool,
         operations: vec![],
     };
-    for (name, fields) in [
+    for (name, version, fields) in [
         (
             WEAPON,
-            BTreeMap::from([("ash".into(), ash), ("infusion".into(), infusion)]),
+            2,
+            BTreeMap::from([
+                ("moveset".into(), moveset),
+                ("category".into(), category),
+                ("ash".into(), ash),
+                ("infusion".into(), infusion),
+            ]),
         ),
-        (BLEED, BTreeMap::from([("active".into(), bleed)])),
+        (BLEED, 1, BTreeMap::from([("active".into(), bleed)])),
     ] {
         let template = FeatureTemplate {
-            version: 1,
+            version,
             registered_kind: Some(kind),
             fields,
         };
@@ -210,28 +261,27 @@ fn templates(catalog: &mut Catalog, kind: u16) {
     }
 }
 
-fn add_weapon(catalog: &mut Catalog, kind: u16, weapon: Weapon) {
+fn add_weapon(catalog: &mut Catalog, kind: u16, archive: &str, weapon: Weapon) {
     let row = weapon.id;
     let group = format!("er_{row}");
     let name = weapon.name;
-    let params = &weapon
-        .traits
-        .iter()
-        .find(|t| t["template"] == "tarnished:moveset")
-        .expect("missing moveset")["params"];
-    let set = params["set"].as_str().expect("missing moveset name");
-    let armament = [&STARSCOURGE, &RUINS, &RIVERS]
+    let armament = ARMAMENTS
         .into_iter()
-        .find(|a| a.name == set)
-        .expect("unknown moveset");
-    let category = armament
-        .category(
-            params
-                .get("category")
-                .map(|v| v.as_str().unwrap().as_bytes()),
-        )
-        .expect("unknown weapon category");
-    assert!(ASHES.iter().all(|a| a.compatible.contains(&category)));
+        .find(|a| a.equipment == row)
+        .expect("unknown Newtype armament");
+    assert!(
+        ASHES
+            .iter()
+            .all(|a| a.compatible.contains(&armament.category))
+    );
+    let resources = ModelResources {
+        archive: archive.into(),
+        model: weapon.model,
+        offhand_model: weapon.offhand_model,
+        chain: None,
+        female_model: None,
+        female_chain: None,
+    };
     catalog.groups.insert(
         group.clone(),
         EquipmentGroup {
@@ -256,7 +306,8 @@ fn add_weapon(catalog: &mut Catalog, kind: u16, weapon: Weapon) {
             );
         }
         let mut features = BTreeMap::from([
-            (WEAPON.into(), weapon_feature(category, base)),
+            (WEAPON.into(), weapon_feature(armament, base)),
+            (special::ID.into(), FeatureDefinition::new(json!({}))),
             (
                 sharpness::ID.into(),
                 FeatureDefinition::new(
@@ -278,7 +329,9 @@ fn add_weapon(catalog: &mut Catalog, kind: u16, weapon: Weapon) {
                 kind,
                 row,
                 variant: Some(i as u8),
+                resource: 0,
             }),
+            resources: Some(Box::new(resources.clone())),
             stats,
             features,
             armor_growth: Vec::new(),
@@ -301,7 +354,7 @@ pub fn compile() {
     let catalog = &mut pack.definitions;
     templates(catalog, kind);
     for weapon in source.equipments {
-        add_weapon(catalog, kind, weapon);
+        add_weapon(catalog, kind, &source.archive, weapon);
     }
     let data = pack.encode().unwrap();
     Pack::read(&data).expect("invalid Tarnished Newtype pack");

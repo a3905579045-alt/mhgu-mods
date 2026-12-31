@@ -87,7 +87,9 @@ unsafe fn display(manager: u32, actor: u32) -> Option<records::DisplayEquipment>
             // accepted its replacement's profile, before the new hunter binds.
             None
         } else {
-            records::display(equipment).or_else(|| profile::peer_model(actor, equipment))
+            super::projection::models::skin(equipment)
+                .or_else(|| records::display(equipment))
+                .or_else(|| profile::peer_model(actor, equipment))
         }
     }
 }

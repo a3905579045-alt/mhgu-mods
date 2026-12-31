@@ -286,7 +286,7 @@ python3 plugins/tarnished/package.py
 python3 plugins/tarnished/tests/verify_port.py
 ```
 
-褪色者的 Newtype 清单在构建时嵌入 `tarnished.nro`。同时使用两套系统时，配套更新 SDK、Newtype 和褪色者。合包同时传入 `--include-tarnished --include-newtype`。只装 SDK 和褪色者时可照常使用 Classic。
+[Newtype 武器特性](docs/implementation.md#newtype-v1)和模型路径在构建时嵌入 `tarnished.nro`。Newtype 单独使用时无需登记 Classic 装备或词条，仍需褪色者的插件和资源。使用 Newtype 时请配套更新 SDK、Newtype 和褪色者。合包同时传入 `--include-tarnished --include-newtype`。只装 SDK 和褪色者时可照常使用 Classic。
 
 ```sh
 python3 plugins/tarnished/tests/verify_newtype_weapons.py

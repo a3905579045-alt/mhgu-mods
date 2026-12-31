@@ -1,4 +1,4 @@
-//! 褪色者。武器类型提供 GU 控制器，装备词条选择动作集。
+//! 褪色者。武器类型提供 GU 控制器，Classic 词条或 Newtype 特性选择动作集。
 #![no_std]
 
 extern crate alloc;

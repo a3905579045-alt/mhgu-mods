@@ -90,7 +90,7 @@ def workshop(image):
             assert {"装备客制 · 质变", "撤销"} <= set(step(g, A))
             step(g, B, B, B, B)
         assert g.snapshot()[-3] == (115 if i == 1 else attack)
-        assert params(g, g.actor) == (1, 0, 1, 1, 0, 0, 0, 0)
+        assert params(g, g.actor) == (1, 0, 1, 1, 3, 5, 0, 0)
     g.save()
     data = unpack(g.files[FILE])
     assert data["version"] == 1 and data["next_id"] == 3 and data["style"] == 100
@@ -139,7 +139,7 @@ def mixed_party(image):
         rx.receive(tx.send(), transport=True)
         peer.put(actor + 5060, rx.room())
         assert peer.run(0xDB7E0, rx.room() + 24) == attack
-        assert params(peer, actor) == (1, 0, inf, int(row == 40002), 0, 0, 0, 0)
+        assert params(peer, actor) == (1, 0, inf, int(row == 40002), row - 39999, 5 if row == 40002 else 2, 0, 0)
         overview = frame()
         assert overview[0] == "队友装备    霜月" and str(attack) in overview, overview
         assert "褪色者" in overview and "狩技 3" in overview, overview
@@ -184,6 +184,9 @@ def mixed_party(image):
 
 
 class Hunt(Replay):
+    grid_hooks = Replay.grid_hooks | {0x1722C0, 0x2A2720, 0x11E3690}
+    inline_hooks = Replay.inline_hooks | grid_hooks
+
     def load(self, path, *args):
         if path.name == "tarnished.nro":
             register = self.get(api_for(self, b"mhgu::WeaponRegistryV9", b"WPN9"))
@@ -233,28 +236,55 @@ def controls(g):
     print("Three R entries, distinct Lion's Claw slots and unbound ZR passthrough passed")
 
 
+class Independent(Hunt):
+    def mount_equipment(self, native):
+        # No Classic rows, moveset traits, levels or meshes.
+        pass
+
+
 def gauges(g):
-    arts, alchemy = [], []
-    replace(g, 0x2A2720, lambda _, n, *args: arts.append(n) or 0)
-    replace(g, 0x11E3690, lambda _, n, kind, *args: alchemy.append((n, kind)) or 0)
+    # Execute GU's own named-weapon check in both gain paths. A Classic
+    # callback leaking here would multiply the Magic gain a second time.
+    actor = g.actor
+    hit, monster, box, vt = (g.alloc(n) for n in (256, 6000, 16, 512))
+    original_vt = g.get(actor)
+    g.put(actor, g.alloc(2048))
+    g.put(g.get(actor) + 360, g.alloc(4))
+    g.stub(g.get(g.get(actor) + 360), lambda *_: 0)
+    g.put(g.get(actor) + 980, g.get(g.get(actor) + 360))
+    g.put(hit + 156, 100)
+    g.put(monster, vt)
+    g.put(vt + 372, g.alloc(4))
 
-    def earn_art(cpu, *_):
-        cpu.reg_write(arm.UC_ARM_REG_R0, g.get(cpu.reg_read(arm.UC_ARM_REG_SP)))
-        cpu.reg_write(arm.UC_ARM_REG_R1, 100)
-        cpu.reg_write(arm.UC_ARM_REG_PC, g.hooks[0x2A2720])
+    def factor(value):
+        g.cpu.reg_write(arm.UC_ARM_REG_S0, struct.unpack("<I", struct.pack("<f", value))[0])
+        return 0
 
-    g.cpu.hook_add(UC_HOOK_CODE, earn_art, begin=0x1722C0, end=0x1722C0)
+    g.stub(g.get(vt + 372), lambda *_: factor(1.0))
+    g.stub(0x27BCD0, lambda *_: 0)
+    arts = []
+    replace(g, g.trampolines.get(0x2A2720, 0x2A2720), lambda _, n, *args: arts.append(n) or 0)
+    g.put(actor + 3274 * 4, g.alloc(64))
+    g.put(actor + 3279 * 4, 100000)
+    entry = g.alloc(64)
+    g.put(entry + 8, 0x3F800000)
+    g.stub(0x273AC4, lambda *_: entry)
+    g.stub(0x2864E0, lambda *_: 0)
+    g.stub(0x282870, lambda _, key, *args: factor(1.2 if key == 218 else 1.0))
+
     for inf, gain in [(1, 100), (4, 120), (2, 100)]:
-        g.equip_file("er_40000_8", tuning=tuning(inf))
-        g.run(g.hooks[0x1722C0], 0, 0, 0, 0, g.actor)
-        for kind in (1, 6):
-            g.run(g.hooks[0x11E3690], g.actor, 100, kind)
-        assert arts[-1] == gain and alchemy[-2:] == [(gain, 1), (100, 6)]
-    print("Magic scales the eligible art and alchemy gains exactly once")
+        eq = g.equip_file("er_40000_8", tuning=tuning(inf))
+        assert g.run(0xDBB98, eq + 24) == int(inf == 4)
+        g.run(0x1722C0, 0, hit, monster, box, actor)
+        g.put(actor + 2528 * 4, 0)
+        g.run(0x11E3690, actor, 100, 0)
+        assert arts[-1] == gain and g.get(actor + 2528 * 4) == gain * 10, (inf, arts, g.get(actor + 2528 * 4))
+    g.put(actor, original_vt)
+    print("Magic scales native Hunter Art and alchemy gains exactly once")
 
 
 def combat(image):
-    g = Hunt(image, MODULES, fixtures=False, weapons=False)
+    g = Independent(image, MODULES, fixtures=False, weapons=False)
     gauges(g)
     # One living large monster with the hunter in an off-camera area. Capture
     # the pre-defense DirectHit. The Classic replay covers HP commit and FX.
@@ -310,4 +340,5 @@ if __name__ == "__main__":
     workshop(image)
     mixed_party(image)
     combat(image)
-    controls(Hunt(image, MODULES, fixtures=False, weapons=False))
+    controls(Independent(image, MODULES, fixtures=False, weapons=False))
+    gauges(Hunt(image, MODULES, fixtures=False, weapons=False))

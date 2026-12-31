@@ -16,6 +16,7 @@ use mhgu_sdk::{
 struct Owner {
     listener: Listener,
     preview: Option<api::TitlePreview>,
+    title_outfit: Option<api::TitleOutfit>,
     ready: Option<api::LoadReady>,
     reactions: Option<ReactionFn>,
     prefix: String,
@@ -128,6 +129,7 @@ unsafe extern "C" fn register(
         *owner = Some(Owner {
             listener: unsafe { *listener },
             preview: unsafe { api::OnlineListener::preview(listener) },
+            title_outfit: unsafe { api::OnlineListener::title_outfit(listener) },
             ready,
             reactions: unsafe { api::OnlineListener::reactions(listener) },
             prefix: String::from_utf8(name.to_vec()).unwrap(),
@@ -147,7 +149,8 @@ unsafe extern "C" fn register(
         projection::install(base);
         if let Some(profile) = unsafe { api::OnlineListener::profile(listener) } {
             let support = unsafe { api::OnlineListener::battle_support(listener) };
-            profile::public::install(base, profile, support);
+            let peer_models = unsafe { api::OnlineListener::peer_models(listener) };
+            profile::public::install(base, profile, support, peer_models);
         }
     }
     accepted
@@ -192,8 +195,11 @@ unsafe extern "C" fn read_range(ctx: *const (), offset: u32, out: *mut u8, len: 
 
 /// Only after a successful 3E1208. Never adopt the selected hunter or expose
 /// their slot to the ordinary read/stage/finish calls.
-pub(crate) unsafe fn title(manager: u32, slot: u32, dest: u32) -> Option<api::Loadout> {
-    let preview = OWNER.with(|owner| owner.as_ref().filter(|o| o.phase == 0)?.preview)?;
+pub(crate) unsafe fn title(manager: u32, slot: u32, dest: u32) -> Option<api::Outfit> {
+    let (preview, title) = OWNER.with(|owner| {
+        let o = owner.as_ref().filter(|o| o.phase == 0)?;
+        (o.preview.is_some() || o.title_outfit.is_some()).then_some((o.preview, o.title_outfit))
+    })?;
     if manager == 0 || slot >= 3 || !mhgu_sdk::service::on_game_thread() {
         return None;
     }
@@ -229,9 +235,16 @@ pub(crate) unsafe fn title(manager: u32, slot: u32, dest: u32) -> Option<api::Lo
         return None;
     }
     let file = fs::Reader::open(&main).ok()??;
-    let mut out = api::Loadout::default();
+    let mut out = api::Outfit::default();
     let ctx = core::ptr::from_ref(&file).cast();
-    unsafe { preview(slot, id, file.len as u32, ctx, read_range, &mut out) }.then_some(out)
+    let accepted = unsafe {
+        if let Some(title) = title {
+            title(slot, id, file.len as u32, ctx, read_range, &mut out)
+        } else {
+            preview?(slot, id, file.len as u32, ctx, read_range, &mut out.view)
+        }
+    };
+    accepted.then_some(out)
 }
 
 fn deliver(data: fs::Result<Option<Vec<u8>>>, ctx: *mut (), sink: Sink) -> u32 {

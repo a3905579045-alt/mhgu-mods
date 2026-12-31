@@ -131,6 +131,7 @@ fn critical_channels_are_replacements_and_physical_zone_is_scoped() {
                 registered: kind == 0,
                 row: 1,
                 variant: None,
+                resource: 0,
             },
         );
         s.set_levels.insert("s916".into(), 1);

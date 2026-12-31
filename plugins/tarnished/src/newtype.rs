@@ -1,6 +1,6 @@
 //! The preview and roster read only the candidate's resolved feature values.
 use crate::{
-    armament::{ASH_BYTE, BLEED_BYTE, INFUSION_BYTE, ash_for},
+    armament::{ASH_BYTE, BLEED_BYTE, MOVESET_BYTE, ash_for},
     bleed, equipment, infusion,
 };
 use alloc::{format, string::ToString};
@@ -18,18 +18,23 @@ pub fn register() {
 }
 
 extern "C" fn draw(area: &mut Region<'_>) {
-    let Some(binding) = equipment::resolve_id(area.row) else {
+    let params = PROJECTION_KEYS.map(|key| {
+        area.parameter(key)
+            .and_then(|x| u8::try_from(x).ok())
+            .unwrap_or_default()
+    });
+    if params[MOVESET_BYTE] == 0 {
+        return;
+    }
+    let Some(binding) = equipment::Binding::for_panel(area.row, params) else {
         return;
     };
-    let param = |index: usize| area.parameter(PROJECTION_KEYS[index]);
-    let (Some(ash_id), Some(infusion_id)) = (param(ASH_BYTE), param(INFUSION_BYTE)) else {
-        return;
-    };
-    let ash = ash_for(binding.category, ash_id as u16).map_or("无", |a| a.name);
-    let infusion = infusion::by_id(infusion_id as u8);
+    let ash_id = params[ASH_BYTE];
+    let ash = ash_for(binding.category, u16::from(ash_id)).map_or("无", |a| a.name);
+    let infusion = infusion::resolve(params);
     let name = infusion.name;
     let kind = binding.category.label();
-    let bleed = (param(BLEED_BYTE) == Some(1)).then(|| bleed::base(area.weapon_attack));
+    let bleed = (params[BLEED_BYTE] == 1).then(|| bleed::base(area.weapon_attack));
     let width = area.width;
     if area.position != panel::PAGE {
         let mut line = format!("{kind} · {name}");

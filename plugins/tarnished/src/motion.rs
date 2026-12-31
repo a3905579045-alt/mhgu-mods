@@ -91,7 +91,7 @@ extern "C" fn rigid(_: Pose) -> Clip {
 }
 
 fn socket(pose: Pose, hand: usize, frame: f32) -> Socket {
-    let Some(binding) = (unsafe { equipment::displayed(pose.actor) }) else {
+    let Some(set) = (unsafe { equipment::displayed_set(pose.actor) }) else {
         return Socket {
             joint: 2,
             offset: [0., 0., -24.],
@@ -100,7 +100,6 @@ fn socket(pose: Pose, hand: usize, frame: f32) -> Socket {
             blend_motion: false,
         };
     };
-    let set = binding.set;
     let transfer = &set.graph.transfer;
     let back = set.back[hand];
     let mut held = set.hands[hand];

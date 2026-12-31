@@ -15,10 +15,19 @@ static CURRENT: Shared<Option<(u32, u32)>> = Shared::new(None);
 // Separate ownership for two Start entries on the same controller. Providers
 // that ignore the additional flag still receive a read-only STATUS request.
 pub(super) const DETAILS: u32 = api::STATUS | api::EQUIPMENT_DETAILS;
-static CANDIDATE: Shared<Option<api::Loadout>> = Shared::new(None);
+static CANDIDATE: Shared<Option<api::Outfit>> = Shared::new(None);
 static VIEWER: Shared<Option<(Host, Preview)>> = Shared::new(None);
 
 unsafe extern "C" fn preview(candidate: *const api::Loadout) {
+    CANDIDATE.with(|s| {
+        *s = unsafe { candidate.as_ref() }.map(|&view| api::Outfit {
+            view,
+            ..Default::default()
+        })
+    });
+}
+
+unsafe extern "C" fn preview_outfit(candidate: *const api::Outfit) {
     CANDIDATE.with(|s| *s = unsafe { candidate.as_ref() }.copied());
 }
 
@@ -106,6 +115,11 @@ extern "C" fn weapon_name(kind: u16) -> *const core::ffi::c_char {
 pub(crate) fn publish_menus() {
     static ORDNANCE: extern "C" fn(u32) -> mhgu_sdk::equipment::modifiers::impact::Ordnance =
         super::modifiers::ordnance_modifiers;
+    static MODELS: api::ProjectionServiceV2 = api::ProjectionServiceV2 {
+        register: super::models::register,
+        project: super::project_outfit,
+        preview: preview_outfit,
+    };
     static SERVICE: api::MenuService = api::MenuService {
         enable,
         balance: trade::balance,
@@ -122,6 +136,7 @@ pub(crate) fn publish_menus() {
     unsafe {
         api::publish_menus(&SERVICE);
         api::publish_projection(&super::PROJECTION);
+        api::publish_projection_v2(&MODELS);
         api::publish_ordnance(&ORDNANCE);
     }
 }

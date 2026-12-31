@@ -50,13 +50,17 @@ class ReleaseSelection(unittest.TestCase):
         (effects / "blast").mkdir(parents=True)
         (effects / "blast.pel").touch()
         (effects / "blast/particle.efl").touch()
+        models = native / "arc/newtype/armor"
+        models.mkdir(parents=True)
+        (models / "sample.arc").write_bytes(b"test")
+        (models / "scratch.txt").touch()
         output = release.package(include_newtype=True) / release.NEWTYPE / "romfs/nativeNX"
         self.assertEqual(
             {p.relative_to(output).as_posix() for p in output.rglob("*") if p.is_file()},
             {"plugins/equipment_newtype.nro", "equipment-newtype/base.ntc",
              "equipment-newtype/weapons.ntc", "equipment-newtype/skills.ntc",
              "equipment-newtype/armor.ntc", "effect/nt_armor/blast.pel",
-             "effect/nt_armor/blast/particle.efl"},
+             "effect/nt_armor/blast/particle.efl", "arc/newtype/armor/sample.arc"},
         )
 
     def test_native_equipment_and_magnet_spike_are_independent(self):

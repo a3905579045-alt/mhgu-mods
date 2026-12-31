@@ -10,13 +10,13 @@
 //! 786C40 uses 274488 -> 4ABD14 -> 4AFF78 -> 4AD0E8. For a human, mode 2
 //! selects GU's full viewport (162B91C[2] -> 162B8BC[0]) and 4AE714 consumes
 //! whole outfits. Mode 3 would rebuild from the shop's single item instead.
-use super::{flags, global, selected};
+use super::{flags, global, models, selected};
 use crate::{
     equipment::inventory::StoredWeapon,
     gu::{gu, read, set},
     weapon::{inventory, local_hunter, quest_equipment, records, resource},
 };
-use mhgu_sdk::equipment_session::{HUB, Loadout, ONLINE, Part};
+use mhgu_sdk::equipment_session::{HUB, Loadout, ONLINE, Outfit, Part};
 
 fn available() -> bool {
     let scene = flags();
@@ -39,6 +39,7 @@ const CHARCOAL_RGBA: u32 = u32::from_le_bytes([48, 44, 39, 255]);
 // 26E43C clears the aggregate but leaves the seven record payloads in place.
 // DAC14 clears them without releasing or overwriting GU's owned +40 pointers.
 unsafe fn clear_outfit(eq: u32) {
+    models::bind(eq, Default::default());
     unsafe {
         gu!(0x26e43c, eq);
         for i in 0..7 {
@@ -99,12 +100,18 @@ pub(crate) enum State {
 struct Look {
     parts: [Part; 6],
     registered: u16,
+    visible: [models::PartBinding; 6],
     mods: u8,
     insect: u8,
 }
 
 impl Look {
-    fn from(view: &Loadout) -> Option<Self> {
+    fn from(outfit: &Outfit) -> Option<Self> {
+        let view = &outfit.view;
+        let handles = outfit.models;
+        if !models::valid(view, handles) {
+            return None;
+        }
         let w = &view.weapon;
         let mut parts = core::array::from_fn(|i| {
             let mut part = view.parts[i];
@@ -133,12 +140,17 @@ impl Look {
         if w.registered_kind != 0 {
             if kind != 7
                 || view.appearances[0] != 0
-                || super::registered(w.registered_kind, w.registered_id, w.upgrade) > 3
+                || super::slots(
+                    handles.weapon,
+                    w.registered_kind,
+                    w.registered_id,
+                    w.upgrade,
+                ) > 3
             {
                 return None;
             }
             // Same two native transform slots as trade/menu/native::preview_pose.
-            let item = inventory::definition(registered)?;
+            let item = models::display(handles.visible[0], registered, 0)?.definition;
             if item.equipment.weapon.get() != w.registered_kind || item.kind.ranged {
                 return None;
             }
@@ -151,6 +163,7 @@ impl Look {
         Some(Self {
             parts,
             registered,
+            visible: models::bindings(handles),
             mods: if matches!(kind, 11 | 13) {
                 w.modifications
             } else {
@@ -228,7 +241,7 @@ impl Look {
             return Ok(None);
         }
         let item =
-            records::DisplayEquipment::registered(self.registered, 0).ok_or(State::Invalid)?;
+            models::display(self.visible[0].handle, self.registered, 0).ok_or(State::Invalid)?;
         // Display identities follow E175C and 276478. They do not use the title
         // screen's request hook or the shop's global PREVIEW fallback. Have both
         // meshes ready for 307F18 before handing the new outfit to the engine.
@@ -277,6 +290,7 @@ impl Look {
                 set(record, 4, part.kind);
                 set(record, 6, part.row);
             }
+            models::bind(eq, self.visible);
             set(eq, 1236, (self.parts[0].kind - 7) as u8);
             match self.parts[0].kind {
                 11 | 13 => set(eq, 40, self.mods),
@@ -295,8 +309,9 @@ impl Look {
 /// GU has already populated the slot's own face, sex and colours. Validate
 /// before changing any record. The title viewer requests registered meshes
 /// through its existing Title identity, without starting a fitting room.
-pub(crate) unsafe fn title(eq: u32, view: &Loadout) -> Result<Option<StoredWeapon>, State> {
-    let look = Look::from(view).ok_or(State::Invalid)?;
+pub(crate) unsafe fn title(eq: u32, outfit: &Outfit) -> Result<Option<records::Identity>, State> {
+    let view = &outfit.view;
+    let look = Look::from(outfit).ok_or(State::Invalid)?;
     unsafe { look.validate_parts(eq, Some(view))? };
     let weapon = (look.registered != 0).then_some(StoredWeapon {
         equipment: look.registered,
@@ -308,8 +323,15 @@ pub(crate) unsafe fn title(eq: u32, view: &Loadout) -> Result<Option<StoredWeapo
         decorations: [0; 3],
         parameters: None,
     });
+    let identity = match weapon {
+        Some(item) if look.visible[0].handle != 0 => Some(records::Identity::Display(
+            models::display(look.visible[0].handle, item.equipment, item.upgrade)
+                .ok_or(State::Invalid)?,
+        )),
+        _ => weapon.map(records::Identity::Title),
+    };
     unsafe { look.write_parts(eq) };
-    Ok(weapon)
+    Ok(identity)
 }
 
 struct Viewer {
@@ -496,7 +518,7 @@ impl Preview {
     /// # Safety
     /// The menu must own this live GU controller exclusively for the frame.
     /// Facilities must be at their initial root, outside any trade catalogue.
-    pub(crate) unsafe fn frame(&mut self, host: Host, candidate: Option<&Loadout>) -> State {
+    pub(crate) unsafe fn frame(&mut self, host: Host, candidate: Option<&Outfit>) -> State {
         if !mhgu_sdk::service::on_game_thread() {
             return State::Unavailable;
         }
@@ -510,7 +532,7 @@ impl Preview {
         state
     }
 
-    unsafe fn update(&mut self, host: Host, candidate: Option<&Loadout>) -> State {
+    unsafe fn update(&mut self, host: Host, candidate: Option<&Outfit>) -> State {
         if self.0.as_ref().is_some_and(|v| {
             !unsafe { v.owns(host) && live_camera(v.viewer) } || v.tables != global(0x1856b18)
         }) || !available()
@@ -527,7 +549,10 @@ impl Preview {
         }) else {
             return State::Unavailable;
         };
-        let Some(look) = Look::from(candidate.unwrap_or(&committed.view)) else {
+        let Some(look) = Look::from(candidate.unwrap_or(&Outfit {
+            view: committed.view,
+            models: committed.models,
+        })) else {
             return State::Invalid;
         };
         unsafe {

@@ -245,7 +245,7 @@ pub(crate) fn bind_offhand_model(
     OFFHAND_MODELS.with(|m| {
         m.insert(id.get(), (weapon.get(), model));
     });
-    let tpl = OFFHAND_TEMPLATES.with(|t| t.get(&weapon.get()).copied());
+    let tpl = offhand_template(weapon.get());
     if let Some(tpl) = tpl {
         let offhand: &'static Offhand = Box::leak(Box::new(Offhand {
             model,
@@ -255,6 +255,10 @@ pub(crate) fn bind_offhand_model(
         return bind_offhand(id.get(), offhand);
     }
     true
+}
+
+pub(super) fn offhand_template(kind: u16) -> Option<&'static OffhandTemplate> {
+    OFFHAND_TEMPLATES.with(|t| t.get(&kind).copied())
 }
 
 pub(super) extern "C" fn bind_offhand_template(

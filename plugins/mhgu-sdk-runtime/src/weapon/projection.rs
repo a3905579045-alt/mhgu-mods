@@ -15,6 +15,7 @@ pub(crate) use battle::{before_affinity, guarded, in_battle, melee, tick};
 pub(super) use battle::{enter, leave};
 mod box_menu;
 mod element;
+pub(crate) mod models;
 pub(crate) mod modifiers;
 mod preview;
 pub(super) use preview::title;
@@ -31,6 +32,7 @@ pub(crate) use scene_menu::{native_back, publish_menus};
 #[derive(Clone, Copy)]
 pub(crate) struct Projected {
     pub view: Loadout,
+    models: api::Models,
     modifiers: Modifiers,
     extra: Option<&'static style::Entry>,
 }
@@ -38,6 +40,7 @@ pub(crate) struct Projected {
 impl PartialEq for Projected {
     fn eq(&self, other: &Self) -> bool {
         self.view == other.view
+            && self.models == other.models
             && self.modifiers == other.modifiers
             && self.extra.map(|e| e.style.id) == other.extra.map(|e| e.style.id)
     }
@@ -166,7 +169,11 @@ extern "C" fn art_description(id: u16) -> *const core::ffi::c_char {
 // Registered IDs never share the native equipment kind namespace. Passing
 // kind zero to art() above selects the shared (non-exclusive) Hunter Arts.
 pub(crate) extern "C" fn registered(kind: u16, id: u16, upgrade: u16) -> u32 {
-    super::records::DisplayEquipment::registered(id, upgrade)
+    slots(0, kind, id, upgrade)
+}
+
+fn slots(handle: u16, kind: u16, id: u16, upgrade: u16) -> u32 {
+    models::display(handle, id, upgrade)
         .filter(|w| {
             w.definition.equipment.weapon.get() == kind
                 && !w.definition.kind.ranged
@@ -214,11 +221,12 @@ pub(crate) fn negative_affinity(record: u32) -> Option<u8> {
 }
 
 pub(super) fn model(eq: u32) -> Option<super::records::DisplayEquipment> {
-    let id = private_weapon::get(eq, |v| v.view.weapon.registered_look)?;
+    let (id, handle) =
+        private_weapon::get(eq, |v| (v.view.weapon.registered_look, v.models.visible[0]))?;
     if id == 0 {
         return None;
     }
-    super::records::DisplayEquipment::registered(id, 0)
+    models::display(handle, id, 0)
 }
 
 // 13C208 reads the row count before checking the requested row. During
@@ -300,6 +308,7 @@ fn valid(projected: &Projected) -> bool {
     let loadout = &projected.view;
     let tables = global(0x1856b18);
     if tables == 0
+        || !models::valid(loadout, projected.models)
         || loadout.style > 5
         || loadout.skills.iter().any(|&id| id >= 352)
         || loadout.elements.iter().any(|&id| !(0..=9).contains(&id))
@@ -341,17 +350,28 @@ fn valid(projected: &Projected) -> bool {
         return false;
     }
     if w.registered_kind != 0 {
-        let slots = registered(w.registered_kind, w.registered_id, w.upgrade);
-        if slots > 3
+        let count = slots(
+            projected.models.weapon,
+            w.registered_kind,
+            w.registered_id,
+            w.upgrade,
+        );
+        if count > 3
             || custom_params(w).is_none()
             || kind != 7
             || loadout.style != 0
             || loadout.appearances[0] != 0
-            || (w.registered_look != 0 && registered(w.registered_kind, w.registered_look, 0) > 3)
+            || (w.registered_look != 0
+                && slots(
+                    projected.models.visible[0],
+                    w.registered_kind,
+                    w.registered_look,
+                    0,
+                ) > 3)
         {
             return false;
         }
-        limit.slots = slots as u8;
+        limit.slots = count as u8;
         art_kind = 0;
     }
     if !private_weapon::valid(tables, kind, w) {
@@ -377,6 +397,7 @@ fn valid(projected: &Projected) -> bool {
 pub(crate) unsafe extern "C" fn project(data: *const Loadout) -> bool {
     apply(unsafe { data.as_ref() }.map(|&view| Projected {
         view,
+        models: api::Models::default(),
         extra: None,
         modifiers: Modifiers::default(),
     }))
@@ -387,7 +408,23 @@ unsafe extern "C" fn project_with(
     id: u16,
     modifiers: *const Modifiers,
 ) -> bool {
-    let (Some(&view), Some(&modifiers)) = (unsafe { data.as_ref() }, unsafe { modifiers.as_ref() })
+    let Some(&view) = (unsafe { data.as_ref() }) else {
+        return false;
+    };
+    let outfit = api::Outfit {
+        view,
+        ..Default::default()
+    };
+    unsafe { project_outfit(&outfit, id, modifiers) }
+}
+
+unsafe extern "C" fn project_outfit(
+    data: *const api::Outfit,
+    id: u16,
+    modifiers: *const Modifiers,
+) -> bool {
+    let (Some(&api::Outfit { view, models }), Some(&modifiers)) =
+        (unsafe { data.as_ref() }, unsafe { modifiers.as_ref() })
     else {
         return false;
     };
@@ -405,6 +442,7 @@ unsafe extern "C" fn project_with(
     };
     apply(Some(Projected {
         view,
+        models,
         extra,
         modifiers,
     }))
@@ -497,6 +535,7 @@ pub(super) fn bound_style(eq: u32) -> Option<Option<&'static style::Entry>> {
 }
 
 pub(super) fn forget(eq: u32) {
+    models::bind(eq, Default::default());
     private_weapon::remove(eq);
 }
 
@@ -507,7 +546,7 @@ pub(super) unsafe fn fill(dest: u32, projected: &Projected) -> bool {
         None
     } else {
         let (Some(mut weapon), Some(params)) = (
-            super::records::DisplayEquipment::registered(w.registered_id, w.upgrade),
+            models::display(projected.models.weapon, w.registered_id, w.upgrade),
             custom_params(w),
         ) else {
             return false;
@@ -529,6 +568,7 @@ pub(super) unsafe fn fill(dest: u32, projected: &Projected) -> bool {
         modifiers::impact::enable_break(forge::mem::text_addr());
     }
     super::records::remember(dest, display);
+    models::bind(dest, models::bindings(projected.models));
     unsafe {
         for (i, part) in view.parts.iter().enumerate() {
             let record = dest + 24 + i as u32 * 44;

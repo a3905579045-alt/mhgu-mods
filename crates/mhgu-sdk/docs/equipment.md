@@ -58,6 +58,36 @@ fn target_for(id: EquipmentId) -> Option<EquipmentTarget> {
 
 `mhgu::EquipmentManagerV1`（`EQM1`）兼容既有 `NWP1`、`ARM1`、`AML1`、`EEF1`、`ETR1` 和 `WPN9` 插件。旧的 `equipment_effect`、`equipment_trait` 模块、独立的装备初始化与查询入口、分类型武器目标构造函数已标记弃用。迁移时用 `equipment::effects`、`equipment::traits` 和 `equipment::when_ready`，共享参数类型从 `equipment` 导入。旧 `WeaponRegistry::equipment(id)` 只返回独立武器数据，改用 `manager.weapons().definition(id)`。新插件需搭配提供 `EQM1` 的运行时。
 
+### 已登记的模型资源
+
+在游戏线程用 `EquipmentManager::models()` 取得[只读目录](../src/equipment/service.rs)。它统一列出 `EPR2` 私有模型和 Classic 已登记的武器、防具模型。查询不要求当前存在投影或已穿戴该装备。运行时并行发布 `EQM2` 和原布局的 `EQM1`，只有 `EQM1` 的旧运行时返回 `None`。
+
+```rust
+use mhgu_sdk::equipment::{EquipmentManager, ModelInfo, ModelKey};
+
+fn private_model(handle: u16) -> Option<ModelInfo> {
+    EquipmentManager::current()?.models()?.get(ModelKey::Private(handle))
+}
+
+fn count_primary_mesh_overrides() -> usize {
+    let Some(models) = EquipmentManager::current().and_then(EquipmentManager::models) else {
+        return 0;
+    };
+    models.iter().filter(|info| info.model.as_c_str().is_some()).count()
+}
+```
+
+| [查询键](../src/equipment/models.rs) | 对应登记 |
+| --- | --- |
+| `Private(handle)` | `register_model` 返回的进程内句柄，不写入存档或网络包 |
+| `NativeWeapon(kind, id)` | Classic 原生武器，传 `WeaponKind` 和类别内行号或完整的全局装备编号 |
+| `Independent(id)` | Classic 独立武器，传全局 `EquipmentId` |
+| `Armor(part, series)` | Classic 防具，传已启用的 `ArmorPart` 和系列号 |
+
+`keys()` 只复制调用时已登记的键，`iter()` 按这批键逐件读取最新信息。清单扫描或私有模型登记完成后重新枚举即可看到新增项。相同路径的不同绑定可以分别查询，同号的私有和 Classic 武器也各有自己的键。目录不扫描 GU 原版资源文件。
+
+`get(key)` 返回独立的 `ModelInfo` 副本，未知键返回 `None`。路径字段用 `as_c_str()` 读取，未覆盖的字段为空。私有防具共用归档，未指定女性网格时两性共用主网格和物理链。`model_id()` 在 Classic 自动编号分配前返回 `None`，分配后重新查询可得实际编号。私有资源和独立武器不分配 GU 模型号。
+
 ### 独立武器与装备实例
 
 在 `weapon::registry::when_ready` 的初始化回调中调用 `register(&WEAPON, &STYLE, weapon_name, style_name, description)`。风格的 `weapon` 填类型的 `style_key()`。同一类型共用风格，每件装备有自己的名称、模型和等级。购买和生产类别显示 `weapon_name` 与 `Weapon.icon`。[`hunter::uses_primary_model`](../src/hunter.rs) 可按已绑定的主手模型选择反馈，也适用于队友。
@@ -204,7 +234,7 @@ SDK 实例的工房列表预留一行同名强化，另有七个派生目标。�
 
 `Loadout.parts` 保存七个实际部位，`appearances` 只存同类外观 ID，零表示沿用本体。武器的 `WeaponData.level` 是独立的 [NativeWeaponLevel](../src/weapon/native.rs)。传入枪管改造前的武器攻击，配装总攻击已经计入枪管。可选 `sharpness` 填七色累计终点，末项 450，全零使用等级行的 `kire_type`。改造旗标、猎虫、二名与特殊能力也由实际武器提交。
 
-私有独立武器用 `WeaponData.upgrade` 标识注册表的零基源行。提供方使用 [`customization::PROJECTION_KEYS`](../src/weapon/customization.rs) 按 `CustomParams` 下标取键（`WCP0` 至 `WCP7`），在 `parameters` 中填写对应字节的值，范围为 0–255。仅影响该投影、任务副本和现有 WCM2 联机资料。`params_for_instance` 仍读取装备箱实例。其他键继续使用 `parameter` 本机查询。
+私有独立武器用 `WeaponData.upgrade` 标识零基阶段，引用 Classic 时对应注册表的源行。提供方使用 [`customization::PROJECTION_KEYS`](../src/weapon/customization.rs) 按 `CustomParams` 下标取键（`WCP0` 至 `WCP7`），在 `parameters` 中填写对应字节的值，范围为 0–255。仅影响该投影、任务副本和现有 WCM2 联机资料。`params_for_instance` 仍读取装备箱实例。其他键继续使用 `parameter` 本机查询。
 
 [`Hunter::weapon_attack()`](../src/hunter.rs) 从当前 `cEquip + 24` 的武器记录调用 GU `0xDB7E0`，返回武器自身的攻击力。需要计入猎人增益时用 `Hunter::attack_power()`。
 
@@ -217,8 +247,6 @@ SDK 实例的工房列表预留一行同名强化，另有七个派生目标。�
 
 `EquipmentSessionV3` 扩展了 `BattleReply`，提供方和查询私有武器参数的插件须与运行时配套构建。
 
-独立近战类型用 `registered_kind`、`registered_id` 和 `upgrade` 选取实际注册武器，`registered_look` 仅选同类型外观。原生承载部位为类别 7，风格字节为 0。注册风格的动作和模型仍由原提供方负责。临时配装没有 Classic 实例号，`equipped()` 返回实际类型，`equipped_instance()` 返回 `None`。菜单扩展使用独立服务表，保留 `EquipmentSessionV3` 布局。
-
 游戏线程可以使用 [`keyboard::edit`](../src/keyboard.rs) 打开 GU 的全键盘。传入标题、初始值和长度上限，确认时返回新文本，取消返回 `Ok(None)`。调用前释放插件状态锁。
 
 自绘输入框可在游戏线程调用 [`keyboard::Inline::open`](../src/keyboard.rs)，用 `text()` 读取初始值及当前文本，逐帧调用 `poll()` 处理变化、确认和取消。两种键盘都接受 1–26 个 UTF-16 单元的长度上限。内联驱动忙或未初始化时返回 `Error::Unavailable`。结束或强制退出时在游戏线程释放句柄。由调用方选择键盘，SDK 不安装挂钩。
@@ -228,6 +256,18 @@ GU 1.4 的 `0x191F6F8` 指向常驻驱动。空闲时由 `0x863924` 清理上次
 [`item::name`](../src/item.rs) 通过当前语言的 `itemData` 消息表查询素材名称，包含已注册的扩展道具。
 
 具体原生调用和回退见[运行时装备会话](../../../plugins/mhgu-sdk-runtime/docs/equipment.md#私有装备会话)。
+
+### 私有模型资源
+
+[`equipment_session`](../src/equipment_session.rs) 的两张投影表同时使用。`EquipmentProjectionV1`（`EPR1`）继续提供风格、狩技说明、战斗参数查询以及普通 `project_with`，这些入口继续使用，不标记弃用。`EquipmentProjectionV2`（`EPR2`）增加资源登记和带模型的投影、试穿。单独发布新版本保留了原 `Loadout` 的 ABI 和旧插件的调用方式。跨来源查询和枚举使用[装备管理器的模型目录](#已登记的模型资源)。
+
+1. 在游戏线程调用 `register_model`。宿主复制 `ModelDescriptor` 的路径。GU 类别传 `id = 0`，独立类型传全局武器编号。登记结果仅供当前进程使用，缺少 V2 或无效描述返回 `None`。
+2. `Outfit.view` 保存普通 `Loadout`。`models.weapon` 指独立武器本体，`models.visible` 依次为武器、头、胸、腕、腰、脚的显示资源。零句柄沿用原行。用 `project_outfit` 一次提交整套配置，仅当 `Models` 所有字段均为默认值时调用 V1。用 `preview_outfit` 试穿，`project(None)` 撤销投影。
+3. `models.isolate_traits` 阻止私有装备记录参与 Classic 战斗词条匹配，包括穿戴查询、属性计算和回调。它不改变 `equipped` 和显式按目标查询 `resolve_for_target` 的结果。需要按猎人判定词条时用 `resolve_for_actor`。
+4. 部件特效随可见模型。零句柄匹配 Classic 显示装备，`models.weapon_appearance` 可指定同类武器的外观行。非零句柄直接加载私有资源，跳过 Classic 的部件特效。
+5. `OnlineOptions.title_outfit` 和 `peer_models` 通过大小检查按需启用。前者输出含资源的选人外观，后者仅从本地内容解析已收到的附件。不能把网络提供的路径、句柄或指针交给资源管理器。
+
+独立近战类型用 `registered_kind`、`registered_id` 和 `upgrade` 选取实际注册武器或私有显示身份，`registered_look` 仅选同类型外观。原生承载部位为类别 7，风格字节为 0。注册风格的动作和模型仍由原提供方负责。临时配装没有 Classic 实例号，`equipped()` 返回实际类型，`equipped_instance()` 返回 `None`。菜单扩展使用独立服务表，保留 `EquipmentSessionV3` 布局。
 
 ### 私有配装参数
 

@@ -4,11 +4,14 @@ mod native;
 pub(crate) mod public;
 pub(super) use room::{bind_room, forget_hunter};
 use super::{
-    gu, inventory, local_hunter, model,
+    gu, inventory, local_hunter, model, projection::models,
     records::{self, DisplayEquipment},
     style::{Entry, active_equipment, controller, registered_entry},
 };
-use mhgu_sdk::{equipment_session::BattleSupport, sync::Shared};
+use mhgu_sdk::{
+    equipment_session::{BattleSupport, Models},
+    sync::Shared,
+};
 
 const MANAGER: u32 = 0x1885b58;
 const NETWORK: u32 = 0x18843f0;
@@ -50,7 +53,7 @@ impl WeaponIdentity {
             .filter(|entry| entry.kind.is_none() && entry.style.weapon == self.weapon)
     }
 
-    unsafe fn decode(packet: u32, sender: usize) -> Result<Option<Self>, ()> {
+    unsafe fn decode(packet: u32, sender: usize, body: u16) -> Result<Option<Self>, ()> {
         let flags: u32 = unsafe { read(packet + ATTR) };
         let independent = flags & EQUIPMENT_MASK == EQUIPMENT_TAG;
         let style = (flags & TAG_MASK == TAG).then_some((flags >> 4) & 0xffff);
@@ -71,7 +74,8 @@ impl WeaponIdentity {
                 }
             }
             display = DisplayEquipment::registered(id, upgrade)
-                .filter(|w| w.definition.native.is_none());
+                .filter(|w| w.definition.native.is_none())
+                .or_else(|| models::peer_display(body, id, upgrade));
             if let Some(w) = &mut display {
                 w.parameters = custom_params;
                 let jewels = unsafe { read(packet + 42) };
@@ -161,6 +165,7 @@ struct Incoming {
     packet: u32,
     manager: u32,
     identity: Option<WeaponIdentity>,
+    models: Models,
 }
 static RECEIVING: Shared<Option<Incoming>> = Shared::new(None);
 
@@ -442,25 +447,31 @@ unsafe fn receive(process: u32, packet: u32, sender: u32) {
     }
     unsafe {
         let manager: u32 = read(forge::mem::text_addr() + MANAGER);
-        let Ok(identity) = WeaponIdentity::decode(packet, sender as usize) else {
+        let handles = public::peer_models(packet, sender).unwrap_or_default();
+        let Ok(identity) = WeaponIdentity::decode(packet, sender as usize, handles.weapon) else {
             return;
         };
         crate::weapon::party::discard(sender as usize);
         let prior = ROOM
             .with(|room| room[sender as usize].profile.identity(manager))
             .and_then(|p| p.display);
+        let room_eq = manager + 7004 + 1376 * sender;
+        let previous_models = models::visible(room_eq);
         let previous = RECEIVING.with(|pending| {
             pending.replace(Incoming {
                 sender,
                 packet,
                 manager,
                 identity,
+                models: handles,
             })
         });
         original!(process, packet, sender);
         RECEIVING.with(|pending| *pending = previous);
         let shown = DisplayEquipment::key;
-        if manager != 0 && prior.map(shown) != identity.and_then(|p| p.display).map(shown) {
+        let current = models::visible(room_eq);
+        let weapon_changed = prior.map(shown) != identity.and_then(|p| p.display).map(shown);
+        if manager != 0 && (weapon_changed || previous_models != current) {
             let actor: u32 = read(manager + 28 + sender * 4);
             let equipment = inventory::actor_equipment(actor);
             if equipment != 0
@@ -469,7 +480,14 @@ unsafe fn receive(process: u32, packet: u32, sender: u32) {
                 && read::<u32>(equipment + 1292) == actor
                 && (7..=21).contains(&(read::<u16>(equipment + 28) & 31))
             {
-                model::refresh_weapon(actor, equipment + 24);
+                if weapon_changed || current[0] != previous_models[0] {
+                    model::refresh_weapon(actor, equipment + 24);
+                }
+                for i in 1..6 {
+                    if current[i] != previous_models[i] {
+                        gu!(0x2861c4, actor, equipment + 24 + 44 * i as u32);
+                    }
+                }
             }
         }
     }
@@ -486,6 +504,7 @@ unsafe fn replace_equipment(manager: u32, slot: u32, equipment: u32) -> u32 {
     let accepted = RECEIVING.with(|pending| {
         pending.take_if(|p| p.sender == slot && p.packet + 8 == equipment && p.manager == manager)
     });
+    let handles = accepted.as_ref().map(|p| p.models).unwrap_or_default();
     let next = accepted.map_or_else(EquipmentProfile::default, |packet| EquipmentProfile {
         manager,
         identity: packet.identity,
@@ -498,6 +517,10 @@ unsafe fn replace_equipment(manager: u32, slot: u32, equipment: u32) -> u32 {
         || previous.identity(manager).and_then(|p| p.display).is_some();
     let out = original!(manager, slot, equipment);
     records::remember(room, None);
+    let visible = unsafe {
+        models::peer_visible(room, handles, next.identity.and_then(|i| i.display))
+    };
+    models::bind(room, visible);
     ROOM.with(|room| room[slot as usize].profile = next);
     // 274400 copies the decoded cEquip, including its empty +1292.
     // Restore the owner before 202894 recalculates stats and 26E964 needs
@@ -519,6 +542,8 @@ fn clear_slot(manager: u32, slot: usize) {
     if slot >= PLAYERS {
         return;
     }
+    models::bind(manager + 7004 + slot as u32 * 1376, Default::default());
+    models::bind(manager + 1500 + slot as u32 * 1376, Default::default());
     super::projection::close_roster(Some(slot as u32));
     let old = ROOM.with(|room| core::mem::take(&mut room[slot]));
     if let Some(frozen) = old.departure {

@@ -1,6 +1,7 @@
 //! One game-thread service for equipment and its two template namespaces.
 use super::{
-    EquipmentSlot, EquipmentTarget, EquipmentView, InstanceHandle, RegisterError, TemplateId,
+    EquipmentSlot, EquipmentTarget, EquipmentView, InstanceHandle, ModelInfo, ModelKey,
+    RegisterError, TemplateId,
 };
 use crate::{
     amulet, armor,
@@ -11,6 +12,7 @@ use crate::{
     service,
     weapon::catalogue,
 };
+use alloc::vec::Vec;
 use core::{
     ffi::{CStr, c_char},
     marker::PhantomData,
@@ -45,6 +47,59 @@ pub struct ServiceV1 {
     pub bind_state_provider: unsafe extern "C" fn(u16, StateProviderFn) -> i32,
 }
 
+/// The V1 table is shared, so old and new consumers see the same manager.
+#[doc(hidden)]
+#[repr(C)]
+pub struct ServiceV2 {
+    pub base: &'static ServiceV1,
+    pub model_keys:
+        unsafe extern "C" fn(*mut (), unsafe extern "C" fn(*mut (), *const ModelKey, usize)),
+    pub model: unsafe extern "C" fn(*const ModelKey, *mut ModelInfo) -> bool,
+}
+
+const SERVICE_V2: service::Endpoint<ServiceV2> =
+    service::Endpoint::new(c"mhgu::EquipmentManagerV2", *b"EQM2");
+
+/// # Safety
+/// Publish once on the game thread. Both tables must remain live.
+#[doc(hidden)]
+pub unsafe fn publish_v2(
+    api: &'static ServiceV2,
+    weapon_effect: unsafe extern "C" fn(u32, u32) -> InstanceHandle,
+) -> bool {
+    if !unsafe { SERVICE.publish(api.base) } {
+        return false;
+    }
+    unsafe { super::legacy::publish(api.base, weapon_effect) };
+    unsafe { SERVICE_V2.publish(api) }
+}
+
+/// Game-thread query interface shared by private and Classic registrations.
+#[derive(Clone, Copy)]
+pub struct ModelCatalog(&'static ServiceV2, PhantomData<*const ()>);
+
+impl ModelCatalog {
+    pub fn get(self, key: ModelKey) -> Option<ModelInfo> {
+        let mut out = MaybeUninit::uninit();
+        unsafe { (self.0.model)(&key, out.as_mut_ptr()).then(|| out.assume_init()) }
+    }
+
+    /// Snapshot only the keys. No runtime lock is held while the caller iterates.
+    pub fn keys(self) -> Vec<ModelKey> {
+        unsafe extern "C" fn copy(ctx: *mut (), data: *const ModelKey, len: usize) {
+            let keys = unsafe { &mut *ctx.cast::<Vec<ModelKey>>() };
+            keys.extend_from_slice(unsafe { core::slice::from_raw_parts(data, len) });
+        }
+        let mut result = Vec::new();
+        unsafe { (self.0.model_keys)(core::ptr::from_mut(&mut result).cast(), copy) };
+        result
+    }
+
+    pub fn iter(self) -> impl Iterator<Item = ModelInfo> {
+        self.keys().into_iter().filter_map(move |key| self.get(key))
+    }
+}
+
 /// # Safety
 /// Publish once on the game thread. Older NROs access the same functions through
 /// EEF1 (extra state-provider slot) and ETR1 (identical template table).
@@ -53,7 +108,7 @@ pub unsafe fn publish(api: &'static ServiceV1) -> bool {
     if !unsafe { SERVICE.publish(api) } {
         return false;
     }
-    unsafe { super::legacy::publish(api) };
+    unsafe { super::legacy::publish(api, super::legacy::weapon_effect) };
     true
 }
 
@@ -87,6 +142,12 @@ pub struct EquipmentManager(&'static ServiceV1, PhantomData<*const ()>);
 impl EquipmentManager {
     pub fn current() -> Option<Self> {
         unsafe { SERVICE.find_on_game_thread() }.map(|api| Self(api, PhantomData))
+    }
+
+    /// Older V1 hosts have no unified model catalogue.
+    pub fn models(self) -> Option<ModelCatalog> {
+        let api = unsafe { SERVICE_V2.find_on_game_thread() }?;
+        core::ptr::eq(api.base, self.0).then_some(ModelCatalog(api, PhantomData))
     }
 
     pub fn weapons(self) -> catalogue::Weapons {

@@ -219,6 +219,9 @@ pub enum FieldKind {
     },
     Enum {
         values: Vec<String>,
+        /// Optional UI text. Definitions and network snapshots use the stable keys.
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        labels: BTreeMap<String, String>,
     },
     Object {
         fields: BTreeMap<String, Field>,
@@ -248,14 +251,26 @@ fn is_false(value: &bool) -> bool {
 }
 
 impl Field {
+    pub fn display_value<'a>(&'a self, key: &'a str) -> &'a str {
+        match &self.kind {
+            FieldKind::Enum { labels, .. } => labels.get(key).map_or(key, String::as_str),
+            _ => key,
+        }
+    }
+
     // Enum names have to round-trip through their numeric option IDs, even
     // when the parameter is inside an object, an array or a map.
     fn unambiguous_choices(&self) -> bool {
         match &self.kind {
-            FieldKind::Enum { values } => values
-                .iter()
-                .enumerate()
-                .all(|(i, v)| !values[..i].contains(v)),
+            FieldKind::Enum { values, labels } => {
+                values
+                    .iter()
+                    .enumerate()
+                    .all(|(i, v)| !values[..i].contains(v))
+                    && labels
+                        .iter()
+                        .all(|(key, text)| values.contains(key) && !text.is_empty())
+            }
             FieldKind::Object { fields } => fields.values().all(Self::unambiguous_choices),
             FieldKind::Array { items, .. } => items.unambiguous_choices(),
             FieldKind::Map { value, .. } => value.unambiguous_choices(),
@@ -268,7 +283,7 @@ impl Field {
     pub(crate) fn integer(&self, value: &Value) -> Option<i32> {
         match &self.kind {
             FieldKind::Bool => value.as_bool().map(i32::from),
-            FieldKind::Enum { values } => {
+            FieldKind::Enum { values, .. } => {
                 let name = value.as_str()?;
                 values.iter().position(|v| v == name)?.try_into().ok()
             }
@@ -277,7 +292,7 @@ impl Field {
     }
 
     pub(crate) fn number(&self, n: i32, path: &[String]) -> Result<Value> {
-        if let FieldKind::Enum { values } = &self.kind {
+        if let FieldKind::Enum { values, .. } = &self.kind {
             return values
                 .get(n as usize)
                 .cloned()
@@ -328,7 +343,9 @@ impl FeatureTemplate {
                 return Err(format!("{name}.{key}: invalid registered weapon parameter"));
             }
             if !field.unambiguous_choices() {
-                return Err(format!("{name}.{key}: duplicate enum value"));
+                return Err(format!(
+                    "{name}.{key}: duplicate enum value or invalid label"
+                ));
             }
         }
         Ok(())
@@ -514,7 +531,7 @@ fn validate_field(
             }
             Ok(())
         }
-        FieldKind::Enum { values } => {
+        FieldKind::Enum { values, .. } => {
             let s = value.as_str().ok_or_else(|| expected("enum string"))?;
             if values.iter().any(|allowed| allowed == s) {
                 Ok(())
@@ -563,6 +580,28 @@ mod tests {
 
     fn path(segments: &[&str]) -> Vec<String> {
         segments.iter().map(|s| String::from(*s)).collect()
+    }
+
+    #[test]
+    fn enum_labels_never_replace_identifiers_or_change_indices() {
+        let template: FeatureTemplate = serde_json::from_value(json!({
+            "fields":{"finish":{"type":"enum","values":["standard","heavy"],
+                "labels":{"heavy":"厚重"},"default":"standard"}}
+        }))
+        .unwrap();
+        template.check("demo:weapon").unwrap();
+        let field = &template.fields["finish"];
+        assert_eq!(field.display_value("heavy"), "厚重");
+        assert_eq!(field.display_value("standard"), "standard");
+        assert_eq!(field.integer(&json!("heavy")), Some(1));
+        assert_eq!(field.integer(&json!("厚重")), None);
+        let mut invalid = template;
+        let FieldKind::Enum { labels, .. } = &mut invalid.fields.get_mut("finish").unwrap().kind
+        else {
+            unreachable!()
+        };
+        labels.insert("unknown".into(), "无".into());
+        assert!(invalid.check("demo:weapon").is_err());
     }
 
     fn bowgun_template() -> FeatureTemplate {

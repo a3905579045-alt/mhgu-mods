@@ -164,6 +164,8 @@
 
 ## 武器特性与客制
 
+[模型引用](weapons.md#classic-特效与战斗词条)只决定外观和选用的部件特效。实际配装、试穿和选人预览均隔离 Classic 战斗词条。专属战技和武器能力由装备本体的特性决定。
+
 武器详情、人物状态和武器树显示铳枪炮击类型与等级、斩斧与盾斧的瓶种、笛的三种音色、猎虫名与等级、弩的枪口与瞄准镜、弓的曲射类型。按 X 查看当前候选的能力值，左右翻阅该武器支持的内容。
 
 - 狩猎笛的旋律表按吹奏顺序列出彩色音符和旋律效果。操虫棍的猎虫页显示当前猎虫、初始种、等级、力量、耐力、速度和五项属性等级。
@@ -204,7 +206,7 @@ python3 plugins/mhgu-sdk-runtime/package.py
 python3 plugins/equipment-newtype/package.py
 ```
 
-将下列两个成品目录分别放入 MHGURecomp 的 `mods/`。角色会话使用 `EquipmentSessionV3`，配装、风格和技能参数使用 `EquipmentProjectionV1`，图标和扩展武器类型名查询使用 `EquipmentMenuV3`。请配套更新 SDK 和 Newtype，保留一份 `mhgu-sdk.nro`。不需要额外的 UI 插件。安装后下次启动游戏生效。
+将下列两个成品目录分别放入 MHGURecomp 的 `mods/`。角色会话使用 `EquipmentSessionV3`，风格和参数查询继续使用 `EquipmentProjectionV1`，提交和试穿使用 `EquipmentProjectionV2`。只引用 Classic 行的配装也需要 V2 来隔离战斗词条。图标和扩展武器类型名查询使用 `EquipmentMenuV3`。请配套更新 SDK 和 Newtype，保留一份 `mhgu-sdk.nro`。不需要额外的 UI 插件。安装后下次启动游戏生效。
 
 - `plugins/mhgu-sdk-runtime/dist/mhgu-sdk/` 提供 [GU 装备会话](../../crates/mhgu-sdk/docs/equipment.md#可选装备会话)。
 - `plugins/equipment-newtype/dist/equipment-newtype/` 包含 `romfs/nativeNX/plugins/equipment_newtype.nro`、`romfs/nativeNX/equipment-newtype/{base,skills,weapons,armor}.ntc` 和 `romfs/nativeNX/effect/nt_armor/` 下的游戏特效。四份清单均为 v1。打包脚本在临时目录中合并 [base.yaml](content/base.yaml)、[skills.yaml](content/skills.yaml)、[weapons.yaml](content/weapons.yaml)、[armor.yaml](content/armor.yaml) 各自同名目录中的定义。[武器导入器](gu_weapons.py)按武器类型生成清单，[防具导入器](gu_armor.py)从本地原表生成防御、耐性、模型、生产和强化配方，按装备 ID 合并手写技能与孔级。缺少原版生产行的 36 件使用普通 YAML 配方。
@@ -214,6 +216,8 @@ python3 plugins/equipment-newtype/package.py
 如果已安装极之型双剑、片手剑、铳枪、穿龙棍或磁斩锤，请同步更新对应武器插件，让白疾风「疾风Ⅱ」的耗耐减免也能用于这些武器的风格回避。
 
 装备与装饰品共用[结构化基础属性](../../docs/design/equipment-newtype.md#统一属性)。例如 `stats: {skills: {guard: 1}, sockets: {1: 2}}` 表示装备提供 1 级防御性能和一个 2 级孔。普通孔默认 1–4 级。强化和客制用 `stat: {socket: 1}` 指向 1 号孔，用 `stat: {skill: guard}` 指向防御性能。
+
+武器和防具可[直接指定模型资源](weapons.md#直接指定模型资源)，也可以继续引用 Classic 装备。自带归档放在 `plugins/equipment-newtype/arc/newtype/`，只打包其中的 `*.arc`。没有自带模型时无需创建目录。
 
 [YAML 清单](weapons.md#yaml-清单)只在宿主编译。修改随包定义后重建 Newtype 即可。穿龙棍、磁斩锤和褪色者的清单分别编入对应武器插件，修改后重建相应插件。
 
@@ -251,6 +255,8 @@ python3 plugins/equipment-newtype/package.py
 
 先在仓库根目录运行 `uv sync --frozen` 并激活 `.venv`。成品回放需要本地 `research/mhgu/main.elf`、本地 GU 资源 `$MHGU_ROMFS`（默认 `game_resources/mhgu`，使用 `nativeNX/table`、`nativeNX/eng/GUI/04_lobby/common/menu_left.gui`、`nativeNX/eng/GUI/99_texture/HD_cmn_icon_GSM_NOMIP.tex` 和 `nativeNX/chS/table/` 下的 `Lb_ItemBoxMsg_chS.gmd`、`itemData_chS.gmd`、`weapon00MsgData_chS.gmd`、`weapon00MsgData.w00m`）、Unicorn、`zstd` 命令和上述两个成品。风格回放还会读取 `table/hunterArtsData.hta` 和 `chS/table/hunterArtsData_chS.gmd`，需要六个极之型插件的成品。[个人状态](tests/status_scene.py)和[队友装备](tests/inspect_room_profile.py)回放也用到这两张狩技表。队友装备另需极之型大剑和磁斩锤的成品。完整回放还需要三种扩展武器的成品。使用合成猎人和内存文件系统，不读取本机玩家存档。
 
+[模型资源回放](tests/verify_model_resources.py)使用穿龙棍成品和模拟的资源加载器，覆盖无 Classic 装备清单、同编号特效跟随和战斗词条隔离、两种来源互套外观、同一底装换网格、男女防具与链、选人、试穿、任务副本和双端本地解析。实际模型、贴图与挂点仍需进游戏核对。
+
 [选人回放](tests/verify_title.py)的正式装备部分、[混装回放](tests/verify_coexistence.py)、[技能回放](tests/verify_world.py)的 `production`、`branch` 和[交互回放](tests/verify_newtype.py)的 `g-armor` 使用正式四包。`verify_world.py charms` 只加载正式基础包和技能包，不依赖 G 位武器或防具。其余场景按需用[小型测试清单](tests/fixtures/)和正式改装配方复测树、镶嵌与自定义效果。测试清单不进入发布包。可指定 `verify_world.py production branch` 核对赠装、阁螳螂大剑同线派生、碎龙大剑分支与制珠，或用 `verify_world.py party sharing weapon` 核对出发配装、广域化和旋律。
 
 ```sh
@@ -266,6 +272,7 @@ cargo test --manifest-path crates/equipment-newtype-core/Cargo.toml --test flow 
 cargo test --manifest-path crates/mhgu-ui/Cargo.toml
 python3 plugins/equipment-newtype/tests/verify_newtype.py
 python3 plugins/equipment-newtype/tests/preview_scene.py
+python3 plugins/equipment-newtype/tests/verify_model_resources.py
 python3 plugins/equipment-newtype/tests/verify_title.py
 python3 plugins/equipment-newtype/tests/verify_preload.py
 python3 plugins/equipment-newtype/tests/verify_coexistence.py

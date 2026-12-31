@@ -286,6 +286,8 @@ pub struct OnlineListener {
     ready: Option<LoadReady>,
     battle_support: Option<BattleSupportFn>,
     reactions: Option<ReactionFn>,
+    title_outfit: Option<TitleOutfit>,
+    peer_models: Option<PeerModels>,
 }
 
 /// Start preparation when the title movie ends. Poll before selection or
@@ -300,13 +302,18 @@ pub type ReadRange = unsafe extern "C" fn(*const (), u32, *mut u8, u32) -> bool;
 
 /// Synchronous, read-only title-screen request. Write a complete loadout
 /// and return true to replace just the displayed equipment. Never activate it.
-pub type TitlePreview = unsafe extern "C" fn(
+pub type TitlePreview = TitleReader<Loadout>;
+pub type TitleOutfit = TitleReader<Outfit>;
+/// Translate an already framed attachment to local handles. Never accept
+/// resource paths or process-local handles from the sender.
+pub type PeerModels = unsafe extern "C" fn(*const u8, u32) -> Models;
+pub type TitleReader<T> = unsafe extern "C" fn(
     slot: u32,
     character: u64,
     file_len: u32,
     context: *const (),
     read: ReadRange,
-    out: *mut Loadout,
+    out: *mut T,
 ) -> bool;
 
 impl OnlineListener {
@@ -357,10 +364,28 @@ impl OnlineListener {
     /// # Safety
     /// The registration must be readable for the byte count in its header.
     pub unsafe fn reactions(listener: *const Listener) -> Option<ReactionFn> {
-        if unsafe { (*listener).size } < size_of::<Self>() as u32 {
+        if unsafe { (*listener).size } < core::mem::offset_of!(Self, title_outfit) as u32 {
             return None;
         }
         unsafe { (*listener.cast::<Self>()).reactions }
+    }
+
+    /// # Safety
+    /// The registration must be readable for the byte count in its header.
+    pub unsafe fn title_outfit(listener: *const Listener) -> Option<TitleOutfit> {
+        if unsafe { (*listener).size } < core::mem::offset_of!(Self, peer_models) as u32 {
+            return None;
+        }
+        unsafe { (*listener.cast::<Self>()).title_outfit }
+    }
+
+    /// # Safety
+    /// The registration must be readable for the byte count in its header.
+    pub unsafe fn peer_models(listener: *const Listener) -> Option<PeerModels> {
+        if unsafe { (*listener).size } < size_of::<Self>() as u32 {
+            return None;
+        }
+        unsafe { (*listener.cast::<Self>()).peer_models }
     }
 }
 
@@ -590,6 +615,8 @@ pub fn register_online_with_support(
             ready,
             battle_support,
             reactions: None,
+            title_outfit: None,
+            peer_models: None,
         },
     )
 }
@@ -602,6 +629,9 @@ pub struct OnlineOptions {
     pub battle_support: Option<BattleSupportFn>,
     /// Called only for local outfits requesting condition::REACTIONS.
     pub reactions: Option<ReactionFn>,
+    /// Optional title preview including private model bindings.
+    pub title_outfit: Option<TitleOutfit>,
+    pub peer_models: Option<PeerModels>,
 }
 
 pub fn register_online_with_options(
@@ -620,6 +650,8 @@ pub fn register_online_with_options(
         ready: options.ready,
         battle_support: options.battle_support,
         reactions: options.reactions,
+        title_outfit: options.title_outfit,
+        peer_models: options.peer_models,
     };
     host().is_some_and(|s| unsafe {
         (s.register)(
@@ -702,6 +734,93 @@ const PROJECTION: service::Endpoint<ProjectionService> =
 #[doc(hidden)]
 pub unsafe fn publish_projection(api: &'static ProjectionService) -> bool {
     unsafe { PROJECTION.publish(api) }
+}
+
+/// Immutable, provider-local resource paths. The host copies all strings during
+/// registration. For a dedicated weapon, id is its public equipment identity.
+/// GU categories use id zero and keep the native row for motion and alignment.
+#[repr(C)]
+pub struct ModelDescriptor {
+    pub kind: u16,
+    pub id: u16,
+    pub archive: *const c_char,
+    pub model: *const c_char,
+    pub offhand_model: *const c_char,
+    pub chain: *const c_char,
+    pub female_model: *const c_char,
+    pub female_chain: *const c_char,
+}
+
+/// Opaque, process-local handles. Zero selects the original table lookup.
+/// The dedicated weapon under a skin retains its own controller and identity.
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+#[repr(C)]
+pub struct Models {
+    pub weapon: u16,
+    pub visible: [u16; 6],
+    /// Keep the model's registered identity out of actual-equipment trait lookups.
+    pub isolate_traits: bool,
+    /// Same-class weapon appearance for a Classic skin. Private meshes have
+    /// their own resources and never select Classic part effects.
+    pub weapon_appearance: u16,
+}
+
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+#[repr(C)]
+pub struct Outfit {
+    pub view: Loadout,
+    pub models: Models,
+}
+
+/// Resource-aware projection and fitting. V1 still owns the shared style,
+/// art and battle queries and the ordinary Loadout submission path.
+#[doc(hidden)]
+#[repr(C)]
+pub struct ProjectionServiceV2 {
+    pub register: unsafe extern "C" fn(*const ModelDescriptor) -> u16,
+    pub project: unsafe extern "C" fn(*const Outfit, u16, *const Modifiers) -> bool,
+    pub preview: unsafe extern "C" fn(*const Outfit),
+}
+
+const PROJECTION_V2: service::Endpoint<ProjectionServiceV2> =
+    service::Endpoint::new(c"mhgu::EquipmentProjectionV2", *b"EPR2");
+
+/// # Safety
+/// Publish once with a process-lifetime table.
+#[doc(hidden)]
+pub unsafe fn publish_projection_v2(api: &'static ProjectionServiceV2) -> bool {
+    unsafe { PROJECTION_V2.publish(api) }
+}
+
+/// # Safety
+/// Each non-null path must be a NUL-terminated string valid during this call.
+pub unsafe fn register_model(model: &ModelDescriptor) -> Option<u16> {
+    let api = unsafe { PROJECTION_V2.find_on_game_thread() }?;
+    let handle = unsafe { (api.register)(model) };
+    (handle != 0).then_some(handle)
+}
+
+pub fn project_outfit(outfit: &Outfit, style: u16, modifiers: &Modifiers) -> bool {
+    if outfit.models == Models::default() {
+        return project_with(&outfit.view, style, modifiers);
+    }
+    unsafe {
+        PROJECTION_V2
+            .find_on_game_thread()
+            .is_some_and(|s| (s.project)(outfit, style, modifiers))
+    }
+}
+
+pub fn preview_outfit(outfit: Option<&Outfit>) {
+    if let Some(api) = unsafe { PROJECTION_V2.find_on_game_thread() } {
+        unsafe { (api.preview)(outfit.map_or(core::ptr::null(), core::ptr::from_ref)) };
+    } else {
+        preview(
+            outfit
+                .filter(|v| v.models == Models::default())
+                .map(|v| &v.view),
+        );
+    }
 }
 
 pub struct ExtraStyle {

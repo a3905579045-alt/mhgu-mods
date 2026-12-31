@@ -1,4 +1,4 @@
-"""Build a Rust EQM1 client and exercise the same bindings through old EEF1 / ETR1 NROs."""
+"""Build a Rust EQM1/EQM2 client and exercise the same bindings through old EEF1 / ETR1 NROs."""
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -20,7 +20,9 @@ use core::sync::atomic::{AtomicU32, Ordering};
 use mhgu_sdk::{
     amulet::AmuletTierRegistration, armor::{ArmorPart, ArmorSeriesRegistration},
     equipment::{self, EquipmentManager, EquipmentSlot, EquipmentTarget, EquipmentView, ParamView, TemplateId},
-    weapon::EquipmentId,
+    weapon::{EquipmentId, WeaponKind},
+    equipment::ModelKey,
+    equipment_session::{ModelDescriptor, register_model},
     equipment::effects::EffectTemplate,
     equipment::traits::TraitTemplate,
 };
@@ -75,11 +77,55 @@ pub extern "C" fn register_set() -> bool {
             index, model_id, max_lv: 8, ..Default::default()
         };
         for part in &mut armor.parts { part.enabled = true; }
+        let helm = mhgu_sdk::armor::ArmorPartModelOverride {
+            archive: cr"arc\test\armor".as_ptr(), model: cr"test\helm".as_ptr(),
+            chain: cr"test\cloth".as_ptr(), ..Default::default()
+        };
+        armor.model_overrides = &helm;
+        armor.model_override_count = 1;
         if manager.armor().register(&armor) != Ok(index) { return false; }
     }
     manager.amulets().register_tier(&AmuletTierRegistration {
         index: 140, ..Default::default()
     }) == Ok(140)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn catalog(loaded: bool) -> u32 {
+    let manager = EquipmentManager::current().unwrap();
+    let Some(catalog) = manager.models() else { return 1 };
+    let desc = ModelDescriptor {
+        kind: 16, id: 4098, archive: cr"arc\test\private".as_ptr(),
+        model: cr"test\private".as_ptr(), offhand_model: core::ptr::null(),
+        chain: core::ptr::null(), female_model: core::ptr::null(), female_chain: core::ptr::null(),
+    };
+    let Some(handle) = (unsafe { register_model(&desc) }) else { return 2 };
+    if unsafe { register_model(&desc) } != Some(handle) { return 3; }
+    let keys = catalog.keys();
+    if keys.len() != 15 { return 100 + keys.len() as u32; }
+    let mut count = 0;
+    for item in catalog.iter() {
+        count += 1;
+        if !keys.contains(&item.key) || catalog.get(item.key).as_ref() != Some(&item) { return 4; }
+    }
+    if count != keys.len() || catalog.get(ModelKey::Private(0)).is_some() { return 5; }
+    let private = catalog.get(ModelKey::Private(handle)).unwrap();
+    let classic = catalog.get(ModelKey::Independent(EquipmentId::new(4098).unwrap())).unwrap();
+    if private.kind != 16 || private.registered_id != classic.registered_id
+        || private.model.as_c_str() != Some(cr"test\private")
+        || classic.model.as_c_str() != Some(cr"test\classic")
+        || classic.model_id().is_some() { return 6; }
+    let gs = WeaponKind::from_gu(0).unwrap();
+    let db = WeaponKind::from_gu(11).unwrap();
+    if catalog.get(ModelKey::NativeWeapon(gs, 140)).unwrap().model_id() != Some(211)
+        || catalog.get(ModelKey::NativeWeapon(db, 140)).unwrap().model_id() != Some(239)
+        || catalog.get(ModelKey::NativeWeapon(db, 10140)).is_some() { return 7; }
+    let high = catalog.get(ModelKey::NativeWeapon(gs, 10140)).unwrap();
+    if high.model_id() != loaded.then_some(212) || high.archive.as_c_str() != Some(cr"arc\test\high") { return 8; }
+    let helm = catalog.get(ModelKey::Armor(ArmorPart::Head, 1287)).unwrap();
+    if helm.model_id() != Some(850) || helm.female_model.as_c_str() != Some(cr"test\helm")
+        || helm.chain.as_c_str() != Some(cr"test\cloth") { return 9; }
+    0
 }
 
 #[unsafe(no_mangle)]
@@ -191,12 +237,16 @@ def verify(probe, client_first):
     low = dict(entry(140), model_id=211)
     high = entry(10140)
     high.pop("model_id")
-    high.update(pwl=dict(gmk_mot_no=0, disp_type=0, carry_type=0, sub_param=[0] * 4),
+    high.update(archive=r"arc\test\high", model=r"test\high", pwl=dict(gmk_mot_no=0, disp_type=0, carry_type=0, sub_param=[0] * 4),
                 traits=[{"template": "mhgu:chaotic_affinity", "params": {"negative_affinity": 35}}])
     g.romfs["app:/nativeNX/table/equipment/weapon/w00.json"] = json.dumps(
         dict(weapon=0, equipments=[low, high])).encode()
     g.romfs["app:/nativeNX/table/equipment/weapon/w11.json"] = json.dumps(
         dict(weapon=11, equipments=[dict(entry(140, kind=11), model_id=239)])).encode()
+    g.romfs["app:/nativeNX/table/equipment/weapon/independent.json"] = json.dumps(
+        dict(weapon=16, equipments=[dict(id=4098, name="Test", details="Classic",
+             archive=r"arc\test\classic", model=r"test\classic",
+             levels=[dict(attack=101, sharpness_type=12, sharpness_level=0)])])).encode()
     modules = [(PROVIDER, 0x9000000), (probe, 0x9200000)]
     for path, address in modules[::-1] if client_first else modules:
         exports = g.load(path, address)
@@ -209,6 +259,7 @@ def verify(probe, client_first):
     select_character(g, 0)
     register_weapon(g)
     assert g.run(plugin["register_set"]), g.logs[-4:]
+    assert (rc := g.run(plugin["catalog"], 0)) == 0, (rc, g.logs[-5:])
     env = make_quest_actor_and_tables(g)
     tables, actor = env["s_equip"], env["actor"]
     local = env["manager"] + 124
@@ -235,6 +286,7 @@ def verify(probe, client_first):
     init_tables(g, env)
     g.put(tables + 4 * 97, make_table_obj(g, PWL_FNS, 200))
     g.run(0x13C630, tables)
+    assert (rc := g.run(plugin["catalog"], 1)) == 0, (rc, g.logs[-5:])
     assert g.run(plugin["empty"], actor)
     g.put(local + 28, 7 | (3 << 16))
     assert not g.run(put, 0, local + 24)  # built-in equipment remains read-only
@@ -275,7 +327,7 @@ def verify(probe, client_first):
         assert g.run(plugin["grant_and_upgrade"], wid)
     g.put(actor + 5068, 8)
     assert not g.run(get, actor, 16, 4, local + 24)
-    print(f"EQM1 client_first={client_first}: all seven slots, transmog, local/global IDs, levels, re-entry, EEF1/ETR1 passed")
+    print(f"EQM1/EQM2 private and Classic model catalog, client_first={client_first}: all seven slots, transmog, local/global IDs, levels, re-entry, EEF1/ETR1 passed")
 
 
 if __name__ == "__main__":

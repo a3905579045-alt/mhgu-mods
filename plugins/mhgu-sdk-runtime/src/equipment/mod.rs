@@ -48,6 +48,7 @@ pub(crate) mod text;
 
 #[cfg(all(target_arch = "arm", target_endian = "little"))]
 mod runtime {
+    mod catalog;
     use super::{
         manifest::{
             LocalizedText, ParsedAmuletTier, ParsedArmorSeries, ParsedNativeDerivation,
@@ -1799,7 +1800,12 @@ mod runtime {
         static SERVICE: mhgu_sdk::equipment::ServiceV1 = super::manager::service(
             &NATIVE_WEAPON_API, &ARMOR_API, &AMULET_API,
         );
-        super::manager::install(&SERVICE);
+        static MANAGER: mhgu_sdk::equipment::ServiceV2 = mhgu_sdk::equipment::ServiceV2 {
+            base: &SERVICE,
+            model_keys: catalog::keys,
+            model: catalog::get,
+        };
+        super::manager::install(&MANAGER);
         forge::install_hook!(base, s_equip_data_init);
     }
 

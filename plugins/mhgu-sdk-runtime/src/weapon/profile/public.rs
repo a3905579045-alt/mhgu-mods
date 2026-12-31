@@ -8,7 +8,9 @@ use crate::{
 use alloc::sync::Arc;
 use mhgu_sdk::{
     equipment::modifiers::Support,
-    equipment_session::{BattleSupport, BattleSupportFn, PeerEquipment, Profile},
+    equipment_session::{
+        BattleSupport, BattleSupportFn, Models, PeerEquipment, PeerModels, Profile,
+    },
     hunter::party::{Member, Role},
     sync::Shared,
 };
@@ -16,6 +18,7 @@ use mhgu_sdk::{
 type Details = Option<Arc<[u8]>>;
 type Published = (Projected, Details);
 static PROVIDER: Shared<Option<Profile>> = Shared::new(None);
+static PEER_MODELS: Shared<Option<PeerModels>> = Shared::new(None);
 static BATTLE_SUPPORT: Shared<Option<BattleSupportFn>> = Shared::new(None);
 static PUBLISHED: Shared<Option<Published>> = Shared::new(None);
 
@@ -177,6 +180,17 @@ unsafe fn decode(packet: u32, stream: u32) -> u32 {
 // 202894 has already populated the two bounded name buffers by this point.
 pub(super) type Received = (PeerEquipment, Arc<[u8]>);
 
+pub(super) fn peer_models(packet: u32, sender: u32) -> Option<Models> {
+    let resolve = PEER_MODELS.with(|f| *f)?;
+    let bytes = DISPATCH.with(|p| {
+        p.as_ref()
+            .filter(|d| d.packet == packet && d.sender == sender)?
+            .details
+            .clone()
+    })?;
+    Some(unsafe { resolve(bytes.as_ptr(), bytes.len() as u32) })
+}
+
 pub(super) fn incoming(update: &Incoming) -> Option<Received> {
     let bytes = DISPATCH.with(|p| {
         p.as_mut()
@@ -301,7 +315,13 @@ pub(in crate::weapon) fn close() {
     }
 }
 
-pub(crate) fn install(base: u32, provider: Profile, support: Option<BattleSupportFn>) {
+pub(crate) fn install(
+    base: u32,
+    provider: Profile,
+    support: Option<BattleSupportFn>,
+    models: Option<PeerModels>,
+) {
+    PEER_MODELS.with(|p| *p = models);
     PROVIDER.with(|p| *p = Some(provider));
     BATTLE_SUPPORT.with(|p| *p = support);
     forge::install_hook!(base, encode);

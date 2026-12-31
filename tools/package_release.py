@@ -207,6 +207,9 @@ def package(
         if not any(source.glob("*.pel")):
             raise ValueError(f"Build {NEWTYPE} before assembling the release (missing {fx})")
         equipment_files.extend((p, fx / p.relative_to(source)) for p in sorted(source.rglob("*")) if p.is_file())
+        models = native / "arc/newtype"
+        source = PLUGINS / NEWTYPE / "dist" / models
+        equipment_files.extend((p, models / p.relative_to(source)) for p in sorted(source.rglob("*.arc")) if p.is_file())
     manifests_by_path = {}
     for name, enabled, folder, namespace in (
         (FRONTIER_EQUIPMENT, include_frontier_equipment, WEAPONS_FOLDER, "frontier"),

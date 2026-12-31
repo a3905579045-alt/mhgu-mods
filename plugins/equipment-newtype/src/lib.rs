@@ -110,7 +110,9 @@ mod entry {
             c"equipment-newtype",
             c"json.zst",
             host::OnlineOptions {
-                preview: Some(title),
+                preview: None,
+                title_outfit: Some(title),
+                peer_models: Some(peer_models),
                 ready: Some(preload::ready),
                 battle_support: Some(battle_support),
                 reactions: Some(crate::skills::condition::reactions),
@@ -254,6 +256,46 @@ mod entry {
         }
     }
 
+    unsafe extern "C" fn peer_models(data: *const u8, len: u32) -> host::Models {
+        let mut result = host::Models::default();
+        let Some(catalog) = STATE
+            .try_with(|s| s.as_ref()?.definitions.clone())
+            .flatten()
+        else {
+            return result;
+        };
+        let Some(outfit) =
+            EquipmentSnapshot::decode(unsafe { core::slice::from_raw_parts(data, len as usize) })
+        else {
+            return result;
+        };
+        result.isolate_traits = true;
+        for (slot, item) in outfit.equipment {
+            let Some(base) = catalog
+                .equipment
+                .get(&item.equipment)
+                .filter(|d| d.slot == slot)
+            else {
+                continue;
+            };
+            if slot == equipment_newtype_core::character::Slot::Weapon
+                && let Some(m) = base.model.filter(|m| m.registered)
+            {
+                result.weapon = m.resource;
+            }
+            let shown = item
+                .appearance
+                .as_ref()
+                .and_then(|key| catalog.equipment.get(key))
+                .filter(|skin| base.can_wear_appearance(skin))
+                .unwrap_or(base);
+            if let Some(model) = shown.model {
+                crate::game::visible_model(&mut result, slot as usize, model);
+            }
+        }
+        result
+    }
+
     unsafe extern "C" fn support(
         data: *const u8,
         len: u32,
@@ -309,7 +351,7 @@ mod entry {
         len: u32,
         ctx: *const (),
         read: host::ReadRange,
-        out: *mut host::Loadout,
+        out: *mut host::Outfit,
     ) -> bool {
         let Some(out) = (unsafe { out.as_mut() }) else {
             return false;
@@ -334,7 +376,7 @@ mod entry {
         fn catalog(&mut self) -> Result<Arc<Catalog>> {
             // Registration closes at the first bind, including when it fails.
             if let Some(registry) = self.registry.take() {
-                self.definitions = Some(Arc::new(registry.bind()?));
+                self.definitions = Some(game::bind_models(registry.bind()?));
             }
             self.definitions
                 .clone()

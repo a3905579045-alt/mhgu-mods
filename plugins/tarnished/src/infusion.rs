@@ -24,6 +24,8 @@ pub const BLAST_ID: u8 = 13;
 #[derive(Clone, Copy)]
 pub struct Infusion {
     pub id: u8,
+    #[cfg_attr(target_arch = "arm", allow(dead_code))]
+    pub key: &'static str,
     pub name: &'static str,
     pub option_label: &'static CStr,
     /// Attack multiplier in percent (100 = unchanged). Rounded to nearest 5.
@@ -42,6 +44,7 @@ pub struct Infusion {
 
 pub static STANDARD: Infusion = Infusion {
     id: STANDARD_ID,
+    key: "standard",
     name: "标准",
     option_label: c"解除质变（标准）",
     attack_pct: 100,
@@ -57,6 +60,7 @@ pub static STANDARD: Infusion = Infusion {
 pub static INFUSIONS: &[Infusion] = &[
     Infusion {
         id: HEAVY_ID,
+        key: "heavy",
         name: "厚重",
         option_label: c"质变：厚重",
         attack_pct: 115,
@@ -70,6 +74,7 @@ pub static INFUSIONS: &[Infusion] = &[
     },
     Infusion {
         id: KEEN_ID,
+        key: "keen",
         name: "锋利",
         option_label: c"质变：锋利",
         attack_pct: 88,
@@ -83,6 +88,7 @@ pub static INFUSIONS: &[Infusion] = &[
     },
     Infusion {
         id: QUALITY_ID,
+        key: "quality",
         name: "优质",
         option_label: c"质变：优质",
         attack_pct: 93,
@@ -96,6 +102,7 @@ pub static INFUSIONS: &[Infusion] = &[
     },
     Infusion {
         id: MAGIC_ID,
+        key: "magic",
         name: "魔力",
         option_label: c"质变：魔力",
         attack_pct: 97,
@@ -109,6 +116,7 @@ pub static INFUSIONS: &[Infusion] = &[
     },
     Infusion {
         id: FIRE_ID,
+        key: "fire",
         name: "火",
         option_label: c"质变：火",
         attack_pct: 90,
@@ -122,6 +130,7 @@ pub static INFUSIONS: &[Infusion] = &[
     },
     Infusion {
         id: WATER_ID,
+        key: "water",
         name: "水",
         option_label: c"质变：水",
         attack_pct: 90,
@@ -135,6 +144,7 @@ pub static INFUSIONS: &[Infusion] = &[
     },
     Infusion {
         id: THUNDER_ID,
+        key: "thunder",
         name: "雷",
         option_label: c"质变：雷",
         attack_pct: 90,
@@ -148,6 +158,7 @@ pub static INFUSIONS: &[Infusion] = &[
     },
     Infusion {
         id: ICE_ID,
+        key: "ice",
         name: "冰",
         option_label: c"质变：冰",
         attack_pct: 90,
@@ -161,6 +172,7 @@ pub static INFUSIONS: &[Infusion] = &[
     },
     Infusion {
         id: DRAGON_ID,
+        key: "dragon",
         name: "龙",
         option_label: c"质变：龙",
         attack_pct: 90,
@@ -174,6 +186,7 @@ pub static INFUSIONS: &[Infusion] = &[
     },
     Infusion {
         id: POISON_ID,
+        key: "poison",
         name: "毒",
         option_label: c"质变：毒",
         attack_pct: 90,
@@ -187,6 +200,7 @@ pub static INFUSIONS: &[Infusion] = &[
     },
     Infusion {
         id: PARALYSIS_ID,
+        key: "paralysis",
         name: "麻痹",
         option_label: c"质变：麻痹",
         attack_pct: 85,
@@ -200,6 +214,7 @@ pub static INFUSIONS: &[Infusion] = &[
     },
     Infusion {
         id: SLEEP_ID,
+        key: "sleep",
         name: "睡眠",
         option_label: c"质变：睡眠",
         attack_pct: 85,
@@ -213,6 +228,7 @@ pub static INFUSIONS: &[Infusion] = &[
     },
     Infusion {
         id: BLAST_ID,
+        key: "blast",
         name: "爆破",
         option_label: c"质变：爆破",
         attack_pct: 90,

@@ -645,12 +645,13 @@ pub(super) fn augment_groups(
             return None;
         };
         let field = catalog.templates.get(&path.feature)?.fields.get(key)?;
-        let FieldKind::Enum { values } = &field.kind else {
+        let FieldKind::Enum { values, .. } = &field.kind else {
             return None;
         };
-        let name = values.get(*index as usize)?;
+        let name = field.display_value(values.get(*index as usize)?);
         let label = field.label.as_deref()?;
-        let value = panel.features.get(&path.feature)?.data.get(key)?.as_str()?;
+        let value =
+            field.display_value(panel.features.get(&path.feature)?.data.get(key)?.as_str()?);
         let (source, section) = groups.entry(group).or_insert_with(|| {
             (
                 path,

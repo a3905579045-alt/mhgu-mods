@@ -1,6 +1,6 @@
 use crate::{
     TYPE,
-    armament::{Armament, WeaponCategory},
+    armament::{ARMAMENTS, Armament, CATEGORY_BYTE, MOVESET_BYTE, WeaponCategory},
     infusion,
     media::Media,
     moveset::Graph,
@@ -17,7 +17,8 @@ use mhgu_sdk::{
         traits::{ArtGaugeSource, TraitArtGaugeContext, TraitTemplate},
     },
     weapon::{
-        EquipmentId, customization,
+        EquipmentId,
+        customization::{self, CustomParams},
         style::{
             RegisterError,
             action::{Actions, MotionBanks},
@@ -93,14 +94,14 @@ unsafe extern "C" fn instantiate(
     let Some(name) = view.get_cstr(c"set") else {
         return 0;
     };
-    let Some(index) = SETS
+    let Some(index) = ARMAMENTS
         .iter()
-        .position(|s| s.armament.name.as_bytes() == name.to_bytes())
+        .position(|s| s.name.as_bytes() == name.to_bytes())
     else {
         return 0;
     };
     let key = view.get_cstr(c"category").map(CStr::to_bytes);
-    let Some(category) = SETS[index].armament.category(key) else {
+    let Some(category) = ARMAMENTS[index].category(key) else {
         return 0;
     };
     ((category as usize) << 8) | (index + 1)
@@ -121,57 +122,72 @@ pub struct Binding {
     pub weapon: u16,
     pub set: &'static Set,
     pub category: WeaponCategory,
+    pub params: CustomParams,
 }
 
-fn decode_handle(weapon: u16, handle: InstanceHandle) -> Option<Binding> {
-    let index = (handle & 0xff).checked_sub(1)?;
-    let set = *SETS.get(index)?;
-    let category = WeaponCategory::from_raw((handle >> 8) as u8)?;
-    Some(Binding {
-        weapon,
-        set,
-        category,
-    })
+impl Binding {
+    /// Both formats use the same ordered armament table. Only Classic needs
+    /// to resolve a trait. Never fall back when a feature index is invalid.
+    fn from_params(
+        weapon: u16,
+        params: CustomParams,
+        classic: impl FnOnce(TemplateId) -> Option<InstanceHandle>,
+    ) -> Option<Self> {
+        let (moveset, category) = if params[MOVESET_BYTE] != 0 {
+            (params[MOVESET_BYTE], params[CATEGORY_BYTE])
+        } else {
+            let handle = classic(TemplateId::new(TEMPLATE_ID.load(Ordering::Acquire))?)?;
+            (handle as u8, (handle >> 8) as u8)
+        };
+        let armament = ARMAMENTS.get(usize::from(moveset.checked_sub(1)?))?;
+        let set = *SETS.iter().find(|s| core::ptr::eq(s.armament, *armament))?;
+        Some(Self {
+            weapon,
+            set,
+            category: WeaponCategory::from_raw(category)?,
+            params,
+        })
+    }
+
+    pub fn for_panel(weapon: u16, params: CustomParams) -> Option<Self> {
+        Self::from_params(weapon, params, |template| {
+            let manager = EquipmentManager::current()?;
+            let target = manager.weapons().target(EquipmentId::new(weapon)?)?;
+            manager.traits().resolve_for_target(target, template)
+        })
+    }
 }
 
-pub fn binding(manager: EquipmentManager, view: EquipmentView) -> Option<Binding> {
-    let EquipmentView::Weapon { class, id, .. } = view else {
+pub unsafe fn resolve(actor: u32) -> Option<Binding> {
+    let manager = EquipmentManager::current()?;
+    let EquipmentView::Weapon { class, id, .. } =
+        (unsafe { manager.equipped(actor, EquipmentSlot::Weapon) })?
+    else {
         return None;
     };
     if class != TYPE.get() {
         return None;
     }
-    let template = TemplateId::new(TEMPLATE_ID.load(Ordering::Acquire))?;
-    let handle = manager
-        .traits()
-        .resolve_for_target(view.target()?, template)?;
-    decode_handle(id, handle)
+    let params = unsafe { customization::params_for_actor(actor) }?;
+    Binding::from_params(id, params, |template| unsafe {
+        manager.traits().resolve_for_actor(actor, template)
+    })
 }
 
-pub fn resolve_id(equipment_id: u16) -> Option<Binding> {
+/// Mounts follow the displayed mesh even when an entirely different weapon
+/// supplies the combat moveset. A fitting-room actor has no combat parameters.
+pub unsafe fn displayed_set(actor: u32) -> Option<&'static Set> {
     let manager = EquipmentManager::current()?;
-    let id = EquipmentId::new(equipment_id)?;
-    let def = manager.weapons().definition(id)?;
-    if def.weapon.get() != TYPE.get() {
+    let EquipmentView::Weapon { class, id, .. } =
+        (unsafe { manager.displayed(actor, EquipmentSlot::Weapon) })?
+    else {
+        return None;
+    };
+    if class != TYPE.get() {
         return None;
     }
-    let target = manager.weapons().target(id)?;
-    let template = TemplateId::new(TEMPLATE_ID.load(Ordering::Acquire))?;
-    let handle = manager.traits().resolve_for_target(target, template)?;
-    decode_handle(equipment_id, handle)
-}
-
-/// Only the equipped weapon can provide combat rules. Avoid scanning the armor slots on every tick.
-pub unsafe fn resolve(actor: u32) -> Option<Binding> {
-    let manager = EquipmentManager::current()?;
-    binding(manager, unsafe {
-        manager.equipped(actor, EquipmentSlot::Weapon)?
-    })
-}
-
-pub unsafe fn displayed(actor: u32) -> Option<Binding> {
-    let manager = EquipmentManager::current()?;
-    binding(manager, unsafe {
-        manager.displayed(actor, EquipmentSlot::Weapon)?
-    })
+    SETS.iter()
+        .copied()
+        .find(|s| s.armament.equipment == id)
+        .or_else(|| unsafe { resolve(actor) }.map(|binding| binding.set))
 }

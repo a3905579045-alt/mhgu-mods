@@ -242,7 +242,7 @@ rathalos_chest:
 | 铳枪、斩斧、盾斧 | `gunlance:shelling`、`switch_axe:phial`、`charge_blade:phial` | 各自的炮击类型、等级或瓶种 |
 | 狩猎笛、操虫棍 | `hunting_horn:melody`、`insect_glaive:kinsect` | 音色与旋律组合、猎虫配置 |
 | 扩展武器测试数据 | `tonfa:ex`、`magnet_spike:magnetism`、`accel_axe:booster` | 测试特性模板、类型限制和实例参数的隔离 |
-| [褪色者](../../plugins/tarnished/docs/implementation.md#newtype-v1) | `tarnished:weapon`、`tarnished:bleed` | 由插件提供战灰和质变。出血只绑定尸山血海 |
+| [褪色者](../../plugins/tarnished/docs/implementation.md#newtype-v1) | `tarnished:weapon`、`tarnished:bleed` | 由插件提供招式组、武器分类、战灰和质变。出血只绑定尸山血海 |
 
 [内建特性](../../plugins/equipment-newtype/weapons.md#内建特性模块)按功能组织。[核心](../../crates/equipment-newtype-core/src/weapon/mod.rs)将本体和当前客制结算为 `Weapon`，其中 `WeaponKind` 区分各类专属数据。以瓶种为例，同样的 `type` 值 0 在斩斧上是强击瓶，在盾斧上是榴弹瓶。[插件](../../plugins/equipment-newtype/src/features/phial.rs)直接用结算后的瓶种绘制和比较，写入 GU 时才转换为原生字段。结算结果只用于运行时，角色档仍保存实例和修改记录。
 
@@ -319,7 +319,9 @@ operations: [{op: Add, value: 2}]
 | `Skill` | 汇总后的有效技能及等级 | [拔刀术【属性】](#火龙大剑拔刀示例)按最终等级绑定一次，多个来源合并等级 |
 | `SetBonus` | 当前达到的最高系列奖励门槛 | [铠裂三件效果](#火龙与铠裂混装)在拔刀命中大型怪物后，于纳刀时回复武器资源 |
 
-配装快照分开记录本体与外观。防具 `record + 6` 为实际行，`+8` 为外观行。武器保留实际行，私有基表只从外观复制模型与颜色。注册武器按本体选择控制器，按外观选择主副手。更换外观不能改变派生节点、防具强化等级、技能、客制、弹表、瓶和资源参数。
+配装快照分开记录本体与外观。每件武器和防具均可沿用 Classic 行或[自行指定模型](../../plugins/equipment-newtype/weapons.md#直接指定模型资源)。私有模型跟随显示部位，保留 GU 底装的动作和部位检查。防具 `record + 6` 为实际行，`+8` 为外观行。武器保留实际行，私有基表只从外观复制模型与颜色。注册武器按本体选择控制器，按外观选择主副手。更换外观不能改变派生节点、防具强化等级、技能、客制、弹表、瓶和资源参数。
+
+Newtype 通过 `EPR2` 对每个部位启用 `isolate_traits`，避免同编号装备触发 Classic 战斗词条。[部件特效](../../plugins/equipment-newtype/weapons.md#classic-特效与战斗词条)随可见模型。引用 Classic 行时带上该行的特效，直接指定资源时跳过 Classic 特效。
 
 只选用火龙大剑的武器外观时，猎人可以获得该外观的光纹，不能获得拔刀加成。实际穿戴火龙大剑并改用其他外观时，加成依然有效。配套特效挂到当前模型的兼容部位，缺少挂点时仅跳过该项表现。
 

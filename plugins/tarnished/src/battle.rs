@@ -1,5 +1,4 @@
 use crate::{
-    ash,
     controls::{self, Aim, Pad},
     equipment::{self, Binding},
     media,
@@ -130,7 +129,7 @@ pub unsafe extern "C" fn filter(actor: u32, buttons: &mut Buttons) {
             return;
         }
         state.select(actor, binding);
-        let has_ash = unsafe { ash::bound_slot_for_actor(actor, binding) }.is_some();
+        let has_ash = binding.ash_slot().is_some();
         if !unsafe { state.pad.capture(actor, buttons, drawn, active, has_ash) }
             && let Some(play) = &mut state.playing
         {
@@ -229,7 +228,7 @@ unsafe fn neutral(
     }
     let graph = &binding.set.graph;
     let slot = if key == Key::Ash {
-        unsafe { ash::bound_slot_for_actor(actor, binding) }
+        binding.ash_slot()
     } else {
         moveset::next(if drawn { graph.drawn } else { graph.draw }, key)
     };
@@ -376,7 +375,7 @@ unsafe fn advance(
     if now >= f32::from(m.timeline.chain) && unsafe { action::activate_hunter_art(actor) } {
         return false;
     }
-    let ash_slot = unsafe { ash::bound_slot_for_actor(actor, binding) };
+    let ash_slot = binding.ash_slot();
     if let Some(branch) = m.branch(now, key, ash_slot, &mut play.queued) {
         let accepted = match branch {
             Branch::Roll(world_yaw) => unsafe {

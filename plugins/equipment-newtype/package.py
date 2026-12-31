@@ -67,6 +67,16 @@ def compile_armor_fx(nx: Path, romfs: Path):
         unpack_arc(archive, nx, "effect/nt_armor/", EFFECT)
 
 
+def stage_models(source: Path, nx: Path):
+    # Only the provider's own namespace. Other plugins can supply their own
+    # archives without copying them into this overlay.
+    for archive in sorted((source / "arc/newtype").rglob("*.arc")):
+        if archive.is_file():
+            target = nx / archive.relative_to(source)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(archive, target)
+
+
 def package():
     romfs = resource_root(None, "MHGU_ROMFS")
     build_forge(ROOT)
@@ -79,6 +89,7 @@ def package():
         output.mkdir()
         compile_content(output, romfs)
         compile_armor_fx(nx, romfs)
+        stage_models(ROOT, nx)
 
     return stage_overlay(ROOT / "dist/equipment-newtype", populate)
 

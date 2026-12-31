@@ -82,6 +82,23 @@ fn table(kind: u8, record: u32) -> Option<EquipmentView> {
     if id == 0 && unsafe { read::<u8>(record, 4) } & 31 == 0 {
         return None;
     }
+    native_view(kind, id, super::record_level(record))
+}
+
+pub(super) fn appearance(class: u16, id: u16, level: u16) -> Option<EquipmentView> {
+    if EquipmentId::is_custom(id) {
+        let w = inventory::definition(id)?;
+        return (w.equipment.weapon.get() == class).then(|| EquipmentView::Weapon {
+            class,
+            id,
+            level,
+            model_id: registered(w).model_id,
+        });
+    }
+    native_view(WeaponKind::from_gu(class.try_into().ok()?)?, id, level)
+}
+
+fn native_view(kind: WeaponKind, id: u16, level: u16) -> Option<EquipmentView> {
     let model_id = if id < native_weapon_count(kind) {
         let desc = data::tables::weapon_table(kind)?;
         let base = table_row(20 + desc.s_equip_slot as u32, desc.base_fns.stride, id)?;
@@ -93,7 +110,7 @@ fn table(kind: u8, record: u32) -> Option<EquipmentView> {
         class: u16::from(kind.gu_id()),
         id,
         model_id,
-        level: super::record_level(record),
+        level,
     })
 }
 

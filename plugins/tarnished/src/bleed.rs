@@ -8,7 +8,11 @@
 //! - 4.5s grace window then 10/s decay; 0.5s post-proc lockout prevents double-proc.
 //! - Burst damage: `floor(attack_power * 0.55) + min(floor(max_hp * 0.025), 350)` via
 //!   `DirectHit::mark_hit().apply()` on the monster simulation owner only.
-use crate::{STYLE_ID, armament::BLEED_BYTE, equipment, infusion, rivers};
+use crate::{
+    STYLE_ID,
+    armament::{BLEED_BYTE, MOVESET_BYTE},
+    equipment, infusion, rivers,
+};
 use mhgu_sdk::{
     combat::{
         collision::hurt::{HurtScene, Monster, MonsterSpawn},
@@ -203,20 +207,22 @@ fn emit_proc_media(scene: &HurtScene<'_>, monster: &Monster<'_>, position: [f32;
 
 fn buildup(hunter: Hunter<'_>, contact: &PartContact) -> Option<u32> {
     let actor = hunter.actor_address();
-    let manager = EquipmentManager::current()?;
-    let view = unsafe { manager.equipped(actor, EquipmentSlot::Weapon)? };
-    let EquipmentView::Weapon { id, level, .. } = view else {
-        return None;
-    };
-    if !equipment::binding(manager, view)?.set.armament.bleed {
-        return None;
-    }
-    // The Newtype feature travels with the actor via WCM2. Only weapon
-    // attack and this move's bleed coefficient contribute to its charge.
-    if unsafe { customization::params_for_actor(actor) }?[BLEED_BYTE] == 1 {
+    let binding = unsafe { equipment::resolve(actor) }?;
+    if binding.params[MOVESET_BYTE] != 0 {
+        if binding.params[BLEED_BYTE] != 1 {
+            return None;
+        }
         return Some(u32::from(base(hunter.weapon_attack()?)) * u32::from(contact.tag) / 100);
     }
-
+    if !binding.set.armament.bleed {
+        return None;
+    }
+    let manager = EquipmentManager::current()?;
+    let EquipmentView::Weapon { id, level, .. } =
+        (unsafe { manager.equipped(actor, EquipmentSlot::Weapon) })?
+    else {
+        return None;
+    };
     let attack = manager
         .weapons()
         .level(EquipmentId::new(id)?, level.saturating_sub(1))?

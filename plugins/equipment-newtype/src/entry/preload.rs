@@ -2,7 +2,7 @@
 //! publication, character sessions and GU objects stay on the game thread.
 use super::{Catalog, LIMIT, Pack, Registry, Result, STATE, host, publish};
 use crate::worker::{self, Job};
-use alloc::{format, string::String, sync::Arc, vec::Vec};
+use alloc::{format, string::String, vec::Vec};
 use core::{
     ffi::CStr,
     sync::atomic::{AtomicBool, Ordering},
@@ -159,7 +159,7 @@ fn advance(poll: Poll) -> Result<Option<Stage>> {
 }
 
 fn install(catalog: Result<Catalog>) -> Result<Option<Stage>> {
-    let catalog = Arc::new(catalog?);
+    let catalog = crate::game::bind_models(catalog?);
     STATE
         .with(|s| {
             s.as_mut()

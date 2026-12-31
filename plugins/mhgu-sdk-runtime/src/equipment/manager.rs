@@ -3,7 +3,7 @@ mod bindings;
 mod weapons;
 
 use super::{effects, schema::Binding, traits};
-use crate::gu::read;
+use crate::{gu::read, weapon::projection::models};
 use alloc::vec::Vec;
 pub(in crate::equipment) use bindings::{EFFECTS, Instance, TRAITS};
 use mhgu_sdk::{
@@ -178,12 +178,40 @@ unsafe fn actor_slot(actor: u32, slot: EquipmentSlot, mode: Loadout) -> Option<E
     }
 }
 
+// Raw equipment queries still expose the carrier. Only template dispatch
+// applies the policy of the actual record or its chosen appearance.
+unsafe fn template_slot(actor: u32, slot: EquipmentSlot, mode: Loadout) -> Option<EquipmentView> {
+    if actor == 0 {
+        return None;
+    }
+    let eq = unsafe { read::<u32>(actor, 5060) };
+    let binding = models::part(eq + 24 + 44 * slot.index() as u32);
+    match mode {
+        Loadout::Actual if binding.isolate_traits => return None,
+        Loadout::Displayed if binding.handle != 0 => return None,
+        _ => {}
+    }
+    let view = unsafe { actor_slot(actor, slot, mode) }?;
+    if let (
+        Loadout::Displayed,
+        EquipmentView::Weapon {
+            class, id, level, ..
+        },
+    ) = (mode, view)
+        && binding.weapon_appearance != 0
+        && binding.weapon_appearance != id
+    {
+        return weapons::appearance(class, binding.weapon_appearance, level);
+    }
+    Some(view)
+}
+
 pub(super) unsafe fn displayed_armor(actor: u32, part: ArmorPart) -> Option<EquipmentTarget> {
-    unsafe { actor_slot(actor, EquipmentSlot::Armor(part), Loadout::Displayed) }?.target()
+    unsafe { template_slot(actor, EquipmentSlot::Armor(part), Loadout::Displayed) }?.target()
 }
 
 pub(super) unsafe fn displayed_weapon(actor: u32) -> Option<(EquipmentTarget, u16)> {
-    let view = unsafe { actor_slot(actor, EquipmentSlot::Weapon, Loadout::Displayed) }?;
+    let view = unsafe { template_slot(actor, EquipmentSlot::Weapon, Loadout::Displayed) }?;
     let EquipmentView::Weapon { class, .. } = view else {
         return None;
     };
@@ -191,7 +219,7 @@ pub(super) unsafe fn displayed_weapon(actor: u32) -> Option<(EquipmentTarget, u1
 }
 
 pub(super) unsafe fn weapon_level(actor: u32, target: EquipmentTarget) -> Option<u16> {
-    let view = unsafe { actor_slot(actor, EquipmentSlot::Weapon, Loadout::Displayed) }?;
+    let view = unsafe { template_slot(actor, EquipmentSlot::Weapon, Loadout::Displayed) }?;
     let EquipmentView::Weapon { level, .. } = view else {
         return None;
     };
@@ -214,7 +242,7 @@ fn loadout(mut resolve: impl FnMut(EquipmentSlot) -> Option<EquipmentView>) -> V
 }
 
 pub(super) unsafe fn actor_keys(actor: u32, mode: Loadout) -> Vec<Key> {
-    loadout(|slot| unsafe { actor_slot(actor, slot, mode) })
+    loadout(|slot| unsafe { template_slot(actor, slot, mode) })
 }
 
 pub(super) unsafe fn calc_keys(calc: u32) -> Vec<Key> {
@@ -223,6 +251,9 @@ pub(super) unsafe fn calc_keys(calc: u32) -> Vec<Key> {
     }
     loadout(|slot| {
         let record = calc + 20 + 44 * slot.index() as u32;
+        if models::part(record).isolate_traits {
+            return None;
+        }
         match slot {
             EquipmentSlot::Armor(part) => armor_view(record, part, Loadout::Actual),
             EquipmentSlot::Weapon => unsafe { record_view(record) },
@@ -232,7 +263,9 @@ pub(super) unsafe fn calc_keys(calc: u32) -> Vec<Key> {
 }
 
 pub(super) unsafe fn record_keys(record: u32) -> impl Iterator<Item = Key> {
-    unsafe { record_view(record) }
+    (!models::part(record).isolate_traits)
+        .then(|| unsafe { record_view(record) })
+        .flatten()
         .and_then(EquipmentView::target)
         .into_iter()
         .flat_map(keys)
@@ -284,8 +317,8 @@ pub(super) const fn service(
     }
 }
 
-pub(super) fn install(service: &'static equipment::ServiceV1) {
+pub(super) fn install(service: &'static equipment::ServiceV2) {
     effects::builtin::register_all();
     traits::builtin::register_all();
-    unsafe { equipment::publish(service) };
+    unsafe { equipment::publish_v2(service, bindings::weapon_effect) };
 }

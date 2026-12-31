@@ -3,6 +3,8 @@
 pub mod effects;
 pub(crate) mod legacy;
 pub mod modifiers;
+mod models;
+pub use models::{ModelInfo, ModelKey, ModelPath};
 mod params;
 pub mod traits;
 

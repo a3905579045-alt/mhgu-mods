@@ -387,6 +387,17 @@ unsafe extern "C" fn register<T: Template>(raw: *const T, out_id: *mut u32) -> i
     0
 }
 
+// EEF1 only searches the visible weapon, with the same policy as part callbacks.
+pub(super) unsafe extern "C" fn weapon_effect(actor: u32, id: u32) -> InstanceHandle {
+    if !on_game_thread() || id == 0 || !EFFECTS.active() {
+        return 0;
+    }
+    let Some((target, _)) = (unsafe { super::displayed_weapon(actor) }) else {
+        return 0;
+    };
+    EFFECTS.lookup(keys(target), id)
+}
+
 unsafe extern "C" fn resolve_for_actor<T: Template>(actor: u32, id: u32) -> InstanceHandle {
     let table = T::bindings();
     if !on_game_thread() || actor == 0 || id == 0 || !table.active() {

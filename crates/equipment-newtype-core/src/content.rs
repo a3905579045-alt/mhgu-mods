@@ -26,9 +26,12 @@ pub struct Model {
     /// SDK weapon type and equipment ID, in a namespace separate from GU categories.
     #[serde(default)]
     pub registered: bool,
-    /// Source row within a registered SDK weapon, independent of the instance.
+    /// Zero-based public variant of a dedicated weapon.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub variant: Option<u8>,
+    /// Process-local visual binding, assigned after linking. Never a save or wire ID.
+    #[serde(skip)]
+    pub resource: u16,
 }
 
 impl Model {
@@ -49,6 +52,63 @@ fn is_zero(v: &u32) -> bool {
     *v == 0
 }
 
+/// Paths relative to nativeNX, in GU's extensionless resource namespace.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModelResources {
+    pub archive: String,
+    pub model: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offhand_model: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chain: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub female_model: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub female_chain: Option<String>,
+}
+
+impl ModelResources {
+    fn valid(&self, slot: Slot, model: Model) -> bool {
+        let path = |s: &str| {
+            s.len() < 64
+                && s.split('\\').all(|p| {
+                    !p.is_empty()
+                        && p.bytes()
+                            .all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
+                })
+        };
+        if !self.archive.starts_with("arc\\")
+            || !path(&self.archive)
+            || !path(&self.model)
+            || [
+                &self.offhand_model,
+                &self.chain,
+                &self.female_model,
+                &self.female_chain,
+            ]
+            .into_iter()
+            .flatten()
+            .any(|s| !path(s))
+        {
+            return false;
+        }
+        if slot.is_armor() {
+            return model.kind == slot as u16
+                && model.row != 0
+                && self.offhand_model.is_none()
+                && (self.female_chain.is_none() || self.female_model.is_some());
+        }
+        slot == Slot::Weapon
+            && self.chain.is_none()
+            && self.female_model.is_none()
+            && self.female_chain.is_none()
+            && (self.offhand_model.is_none()
+                || model.registered
+                || matches!(model.kind, 8 | 10 | 14 | 16 | 17 | 18 | 21))
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Equipment {
@@ -63,6 +123,8 @@ pub struct Equipment {
     pub rarity: Option<u8>,
     #[serde(default)]
     pub model: Option<Model>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resources: Option<alloc::boxed::Box<ModelResources>>,
     #[serde(default, with = "base_stats")]
     pub stats: Stats,
     /// Cumulative changes from Lv.2 onwards, for armor only.
@@ -647,6 +709,13 @@ impl Catalog {
             }
             if def.rarity.is_some_and(|n| !(1..=11).contains(&n)) {
                 return Err(format!("{id}: equipment rarity must be 1..=11"));
+            }
+            if let Some(resources) = &def.resources
+                && !def
+                    .model
+                    .is_some_and(|model| resources.valid(def.slot, model))
+            {
+                return Err(format!("{id}: invalid model resources"));
             }
             if let Some(model) = def.model {
                 if model.registered && def.slot != Slot::Weapon {

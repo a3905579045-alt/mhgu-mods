@@ -120,12 +120,15 @@ pub mod equipment_trait {
 
 #[cfg(all(target_arch = "arm", target_endian = "little"))]
 #[allow(deprecated)]
-pub(super) unsafe fn publish(api: &'static super::ServiceV1) {
+pub(super) unsafe fn publish(
+    api: &'static super::ServiceV1,
+    resolve_for_actor: unsafe extern "C" fn(u32, u32) -> super::InstanceHandle,
+) {
     use crate::{amulet, armor};
     let effects = alloc::boxed::Box::leak(alloc::boxed::Box::new(equipment_effect::ServiceV1 {
         register_template: api.effects.register_template,
         bind_state_provider: api.bind_state_provider,
-        resolve_for_actor: weapon_effect,
+        resolve_for_actor,
         resolve_for_target: api.effects.resolve_for_target,
         attach_json: api.effects.attach_json,
         register_preset_json: api.effects.register_preset_json,
@@ -156,7 +159,7 @@ pub(super) unsafe fn finish_startup() {
 
 // EEF1 promised a weapon-only lookup. EQM1 also searches visible armor.
 #[cfg(all(target_arch = "arm", target_endian = "little"))]
-unsafe extern "C" fn weapon_effect(actor: u32, id: u32) -> super::InstanceHandle {
+pub(super) unsafe extern "C" fn weapon_effect(actor: u32, id: u32) -> super::InstanceHandle {
     use super::{EquipmentManager, EquipmentSlot, TemplateId};
     let Some(manager) = EquipmentManager::current() else {
         return 0;

@@ -387,6 +387,7 @@ def verify_payloads(
         fx = source / "effect/nt_armor"
         assert len(list(fx.rglob("*.pel"))) == 26
         files.update(p.relative_to(source).as_posix() for p in fx.rglob("*") if p.is_file())
+        files.update(p.relative_to(source).as_posix() for p in (source / "arc/newtype").rglob("*.arc") if p.is_file())
         for relative in files:
             data = (target / relative).read_bytes()
             assert data and data == (source / relative).read_bytes(), relative

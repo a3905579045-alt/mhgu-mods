@@ -232,7 +232,13 @@ pub(crate) fn rows(catalog: &Catalog, panel: &Panel, before: Option<&Panel>) -> 
                     }
                     format!("{id} {}", path.join("."))
                 },
-                |_, raw| raw,
+                |path, raw| match path {
+                    [key] => match catalog.templates.get(id).and_then(|t| t.fields.get(*key)) {
+                        Some(field) => field.display_value(&raw).into(),
+                        None => raw,
+                    },
+                    _ => raw,
+                },
             )),
         }
     }

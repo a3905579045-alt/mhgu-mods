@@ -1,5 +1,5 @@
 //! Identity of registered weapons in native equipment aggregates and temporary records.
-use super::{gu, inventory, profile, read, set};
+use super::{gu, inventory, profile, projection::models, read, set};
 use crate::equipment::inventory::{StoredWeapon, WeaponParameters};
 use mhgu_sdk::sync::Shared;
 
@@ -245,9 +245,10 @@ unsafe fn read_slot(manager: u32, slot: u32, dest: u32) -> u32 {
             && let Some(view) = unsafe { crate::save::extension::title(manager, slot, dest) }
             && let Ok(weapon) = unsafe { crate::weapon::projection::title(dest, &view) }
         {
-            store(dest + 24, weapon.map(Identity::Title));
+            store(dest + 24, weapon);
             return result;
         }
+        models::bind(dest, Default::default());
         let weapon = (result != 0 && slot < 3)
             .then(|| crate::save::preview_weapon(slot as u8))
             .flatten()
@@ -273,17 +274,23 @@ unsafe fn copy_stats(dest: u32, src: u32) -> u32 {
         })
     };
     let manager: u32 = unsafe { read(forge::mem::text_addr(), 0x1885b58) };
-    let refresh = manager != 0
-        && target == manager + 12508
-        && copied(target).and_then(Identity::resolve).map(DisplayEquipment::key)
-            != weapon.and_then(Identity::resolve).map(DisplayEquipment::key);
+    let visible = models::visible(src - 4);
+    let scratch = manager != 0 && target == manager + 12508;
+    let previous = if scratch { models::visible(target) } else { Default::default() };
+    let weapon_changed = scratch && copied(target).and_then(Identity::resolve).map(DisplayEquipment::key)
+        != weapon.and_then(Identity::resolve).map(DisplayEquipment::key);
     let result = original!(dest, src);
     store(target + 24, weapon);
-    if refresh {
+    models::bind(target, visible);
+    if scratch && (weapon_changed || previous != visible) {
         unsafe {
             let actor: u32 = read(manager, 44);
             if actor != 0 && inventory::actor_equipment(actor) == target {
-                gu!(0x2861c4, actor, target + 24);
+                for i in 0..6 {
+                    if (i == 0 && weapon_changed) || previous[i] != visible[i] {
+                        gu!(0x2861c4, actor, target + 24 + 44 * i as u32);
+                    }
+                }
             }
         }
     }
@@ -297,7 +304,8 @@ unsafe fn is_save_box(record: u32) -> bool {
 
 #[forge::hook(offset = 0xdadf0)]
 unsafe fn replace_part(dest: u32, src: u32) -> u32 {
-    let weapon = if dest == src || unsafe { is_save_box(dest) } {
+    let in_save = unsafe { is_save_box(dest) };
+    let weapon = if dest == src || in_save {
         None
     } else if let Some(w) = unsafe { crate::equipment::grid::projected(src) } {
         Some(Identity::Working(w))
@@ -308,6 +316,7 @@ unsafe fn replace_part(dest: u32, src: u32) -> u32 {
     };
     let out = original!(dest, src);
     if dest != src {
+        models::replace_part(dest, (!in_save).then_some(src));
         store(dest, weapon);
     }
     out
@@ -327,18 +336,21 @@ unsafe fn copy_detail_part(cache: u32, src: u32) -> u32 {
 
 #[forge::hook(offset = 0xdad24)]
 unsafe fn destroy_part(record: u32) -> u32 {
+    models::replace_part(record, None);
     assign(record, None);
     original!(record)
 }
 
 #[forge::hook(offset = 0xe15f4)]
 unsafe fn clear_stats(stats: u32) -> u32 {
+    models::bind(stats - 4, Default::default());
     remember(stats - 4, None);
     original!(stats)
 }
 
 #[forge::hook(offset = 0xe14c8)]
 unsafe fn destroy_stats(stats: u32) -> u32 {
+    models::bind(stats - 4, Default::default());
     remember(stats - 4, None);
     original!(stats)
 }
@@ -361,7 +373,10 @@ pub(super) unsafe fn with_display_record<T>(
     let ptr = copy.as_mut_ptr() as u32;
     let header = weapon.native_header().unwrap_or_else(|| weapon.carrier());
     unsafe { weapon.write_payload(ptr, header) };
-    crate::equipment::wide::view::with_view(weapon, || with_record(ptr, weapon, || f(ptr)))
+    models::replace_part(ptr, Some(record));
+    let result = crate::equipment::wide::view::with_view(weapon, || with_record(ptr, weapon, || f(ptr)));
+    models::replace_part(ptr, None);
+    result
 }
 
 pub(super) unsafe fn with_display_pair<T>(

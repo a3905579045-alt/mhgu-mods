@@ -1,7 +1,7 @@
 //! Supply registered meshes at GU's weapon-part preparation stage.
 use super::inventory::RegisteredEquipment;
 use super::{active_display, gu, projection, read, records, request_mesh, resource, set};
-use crate::weapon::profile;
+use crate::weapon::{profile, projection::models};
 use alloc::collections::{BTreeMap, BTreeSet};
 use mhgu_sdk::sync::Shared;
 use resource::Load;
@@ -34,12 +34,13 @@ unsafe fn selection(actor: u32) -> Option<RegisteredEquipment> {
         return None;
     }
     // Independent models override the preview request only on the title screen.
-    let records::Identity::Title(item) =
-        applying(actor).or_else(|| records::copied(manager + 12508))?
-    else {
+    let identity = applying(actor).or_else(|| records::copied(manager + 12508))?;
+    if !matches!(identity, records::Identity::Title(_))
+        && !models::dedicated(models::part(manager + 12508 + 24).handle)
+    {
         return None;
-    };
-    Some(records::DisplayEquipment::stored(item)?.definition)
+    }
+    Some(identity.resolve()?.definition)
 }
 
 unsafe fn supply(actor: u32, part: u32, hand: usize, mesh: u32, weapon: RegisteredEquipment) {
@@ -264,12 +265,13 @@ unsafe fn retry_missing_model(actor: u32, slot: u32, part: u32) {
 #[forge::hook(offset = 0x288d10)]
 unsafe fn prepare(actor: u32, slot: u32, part: u32) -> u32 {
     let native = || unsafe {
-        let result =
+        let result = models::prepare(actor, slot, part, || {
             crate::equipment::prepare_native_part(actor, slot, part).unwrap_or_else(|| {
                 let result = original!(actor, slot, part);
                 retry_missing_model(actor, slot, part);
                 result
-            });
+            })
+        });
         if read(part + 4984) > 3 {
             RETRIES.with(|jobs| jobs.remove(&(actor, slot)));
         }

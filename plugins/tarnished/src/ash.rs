@@ -8,7 +8,7 @@ use mhgu_sdk::{
     sync::Shared,
     weapon::{
         customization::{
-            self, CustomParams, CustomizationOption, CustomizationProvider, EffectiveWeaponStats,
+            CustomParams, CustomizationOption, CustomizationProvider, EffectiveWeaponStats,
             PanelInfo,
         },
         trade::Material,
@@ -27,10 +27,11 @@ fn with_ash(mut params: CustomParams, id: u16) -> CustomParams {
     params
 }
 
-pub unsafe fn bound_slot_for_actor(actor: u32, binding: equipment::Binding) -> Option<u8> {
-    let params = unsafe { customization::params_for_actor(actor) }?;
-    let ash = bound_ash(binding.category, params)?;
-    binding.set.graph.ash_slot(ash.id)
+impl equipment::Binding {
+    pub fn ash_slot(self) -> Option<u8> {
+        let ash = bound_ash(self.category, self.params)?;
+        self.set.graph.ash_slot(ash.id)
+    }
 }
 
 // Ring buffers keep consecutive panel() queries (main + comparison candidate) from aliasing.
@@ -130,10 +131,10 @@ unsafe extern "C" fn panel(
     if params.is_null() || out.is_null() {
         return false;
     }
-    let Some(binding) = equipment::resolve_id(equipment_id) else {
+    let params = unsafe { *params };
+    let Some(binding) = equipment::Binding::for_panel(equipment_id, params) else {
         return false;
     };
-    let params = unsafe { *params };
     let ash = bound_ash(binding.category, params);
     let inf = infusion::resolve(params);
     let secondary = ash.map_or(c"战灰：无", |a| a.label);
@@ -163,10 +164,10 @@ unsafe extern "C" fn list_options(
     if params.is_null() || out.is_null() || capacity == 0 {
         return 0;
     }
-    let Some(binding) = equipment::resolve_id(equipment_id) else {
+    let params = unsafe { *params };
+    let Some(binding) = equipment::Binding::for_panel(equipment_id, params) else {
         return 0;
     };
-    let params = unsafe { *params };
     let current_ash = bound_ash(binding.category, params).map_or(0, |a| a.id);
     let current_inf = infusion::resolve(params).id;
     unsafe { out.write(CustomizationOption::section(c"战灰")) };
@@ -249,10 +250,11 @@ unsafe extern "C" fn resolve_stats(
     if params.is_null() || stats.is_null() {
         return;
     }
-    let Some(binding) = equipment::resolve_id(equipment_id) else {
+    let params = unsafe { *params };
+    let Some(binding) = equipment::Binding::for_panel(equipment_id, params) else {
         return;
     };
-    let inf = infusion::resolve(unsafe { *params });
+    let inf = infusion::resolve(params);
     infusion::apply(binding.category, inf, unsafe { &mut *stats });
 }
 

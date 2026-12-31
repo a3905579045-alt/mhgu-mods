@@ -2,7 +2,7 @@
 use equipment_newtype_core::{
     Result,
     character::Slot,
-    content::{Cost, Model, Recipe},
+    content::{Catalog, Cost, Model, Recipe},
     loadout::Snapshot,
     session::{Session, World},
     stat::{Ailment, Element, Stat, Stats},
@@ -75,11 +75,73 @@ pub fn status_stats(values: host::StatusValues) -> Stats {
     stats
 }
 
+// Bind once on the game thread, after all content and weapon types are ready.
+// An unavailable weapon type disables only the affected entries.
+pub fn bind_models(mut catalog: Catalog) -> alloc::sync::Arc<Catalog> {
+    use alloc::ffi::CString;
+    for (id, def) in &mut catalog.equipment {
+        let (Some(model), Some(paths)) = (&mut def.model, &def.resources) else {
+            continue;
+        };
+        let owned = [
+            Some(&paths.archive),
+            Some(&paths.model),
+            paths.offhand_model.as_ref(),
+            paths.chain.as_ref(),
+            paths.female_model.as_ref(),
+            paths.female_chain.as_ref(),
+        ]
+        .map(|p| p.and_then(|s| CString::new(s.as_bytes()).ok()));
+        let [
+            archive,
+            mesh,
+            offhand_model,
+            chain,
+            female_model,
+            female_chain,
+        ] = owned
+            .each_ref()
+            .map(|s| s.as_ref().map_or(core::ptr::null(), |s| s.as_ptr()));
+        let descriptor = host::ModelDescriptor {
+            kind: model.kind,
+            id: if model.registered { model.row } else { 0 },
+            archive,
+            model: mesh,
+            offhand_model,
+            chain,
+            female_model,
+            female_chain,
+        };
+        model.resource = unsafe { host::register_model(&descriptor) }.unwrap_or_else(|| {
+            forge::log::prelude::error!("equipment-newtype: model unavailable for {id}");
+            u16::MAX
+        });
+    }
+    alloc::sync::Arc::new(catalog)
+}
+
+pub fn visible_model(models: &mut host::Models, slot: usize, model: Model) {
+    let Some(handle) = models.visible.get_mut(slot) else {
+        return;
+    };
+    *handle = model.resource;
+    if slot == 0 && model.resource == 0 {
+        models.weapon_appearance = model.row;
+    }
+}
+
 pub fn fits_hunter(model: Model) -> bool {
-    mhgu_sdk::armor::fits_hunter(model.kind, model.row).unwrap_or(true)
+    model.resource != u16::MAX
+        && mhgu_sdk::armor::fits_hunter(model.kind, model.row).unwrap_or(true)
 }
 
 pub fn registered_slots(model: Model) -> Option<u8> {
+    if model.resource == u16::MAX {
+        return None;
+    }
+    if model.resource != 0 {
+        return Some(host::registered_style(model.kind)?.limit.slots);
+    }
     host::registered(
         model.kind,
         model.row,
@@ -97,10 +159,14 @@ pub fn registered_style(model: Model, style: u16) -> Result<host::ExtraStyle> {
     Ok(entry)
 }
 
-fn view(snapshot: &Snapshot, live_hunter: bool) -> Result<host::Loadout> {
+fn view(snapshot: &Snapshot, live_hunter: bool) -> Result<host::Outfit> {
     let number = |stat| {
         i16::try_from(snapshot.stats.get(&stat).copied().unwrap_or(0))
             .map_err(|_| "invalid GU stat")
+    };
+    let mut models = host::Models {
+        isolate_traits: true,
+        ..Default::default()
     };
     let mut loadout = host::Loadout {
         attack: number(Stat::Attack)?,
@@ -127,7 +193,16 @@ fn view(snapshot: &Snapshot, live_hunter: bool) -> Result<host::Loadout> {
         if look.registered != model.registered || look.kind != model.kind {
             return Err("外观与本体不兼容".into());
         }
-        let skin = if model.row != look.row { look.row } else { 0 };
+        if model.resource == u16::MAX || look.resource == u16::MAX {
+            return Err("模型资源不可用，请检查运行时和武器插件".into());
+        }
+        visible_model(&mut models, i, look);
+        let skin = if model.row != look.row || (model.registered && model.resource != look.resource)
+        {
+            look.row
+        } else {
+            0
+        };
         if live_hunter
             && slot.is_armor()
             && (!fits_hunter(model) || (skin != 0 && !fits_hunter(look)))
@@ -138,8 +213,7 @@ fn view(snapshot: &Snapshot, live_hunter: bool) -> Result<host::Loadout> {
             if i != 0 {
                 return Err("扩展武器部位不匹配".into());
             }
-            // The SDK supplies the model and controller. Stats come from the
-            // node's own resolved data, never from Classic progression.
+            models.weapon = model.resource;
             registered_style(model, snapshot.outfit.style)?;
             if skin != 0 && registered_slots(look).is_none() {
                 return Err("请启用对应扩展武器插件".into());
@@ -235,7 +309,10 @@ fn view(snapshot: &Snapshot, live_hunter: bool) -> Result<host::Loadout> {
             None => 0,
         };
     }
-    Ok(loadout)
+    Ok(host::Outfit {
+        view: loadout,
+        models,
+    })
 }
 
 pub fn public_snapshot(session: &Session) -> equipment_newtype_api::Snapshot {
@@ -282,18 +359,18 @@ fn extra_style(s: &Snapshot, data: &host::Loadout) -> Result<u16> {
     }
 }
 
-pub fn title(s: &Snapshot) -> Result<host::Loadout> {
+pub fn title(s: &Snapshot) -> Result<host::Outfit> {
     // Only the SDK has the selected slot's sex. The live hunter may be different.
     let data = view(s, false)?;
-    extra_style(s, &data)?;
+    extra_style(s, &data.view)?;
     Ok(data)
 }
 
 pub fn activate(snapshot: Option<&Snapshot>) -> Result<()> {
     let applied = if let Some(s) = snapshot {
         let data = view(s, true)?;
-        let extra = extra_style(s, &data)?;
-        host::project_with(&data, extra, &crate::skills::project(s))
+        let extra = extra_style(s, &data.view)?;
+        host::project_outfit(&data, extra, &crate::skills::project(s))
     } else {
         host::project(None)
     };
@@ -304,7 +381,7 @@ pub fn activate(snapshot: Option<&Snapshot>) -> Result<()> {
 
 pub fn preview(snapshot: Option<&Snapshot>) {
     let target = snapshot.and_then(|snapshot| view(snapshot, true).ok());
-    host::preview(target.as_ref());
+    host::preview_outfit(target.as_ref());
 }
 
 fn style_limit(kind: u16, style: u16) -> Result<host::ArtLimit> {
