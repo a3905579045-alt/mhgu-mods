@@ -337,8 +337,7 @@ pub(super) unsafe fn fire(
             return;
         };
         let pose = crate::fx::shell_pose(actor);
-        let level = native!(0x27c708, actor, 28).clamp(1, 9) as usize;
-        let index = (level - 1) * 3 + family;
+        let index = usize::from(shell::shell_level_index(actor)) * 3 + family;
         // GU DEE34 caches DB7E0's weapon-level attack before applying hunter skills.
         let equipment: u32 = read(actor, 5060);
         let attack = (native!(0xe0b54, equipment + 4, 0) as i32).max(0) as f32;

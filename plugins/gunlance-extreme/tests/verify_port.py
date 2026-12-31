@@ -1497,7 +1497,7 @@ def verify_actions():
     g.stub(0x11B0E94, lambda actor, *_: aa_lift_flashes.append(actor) or 1)
     for addr in (0x2A063C, 0x11B0C38, 0x282850, 0x282870):
         g.stub(addr, lambda *_: 0)
-    g.cpu.mem_write(equipment + 800 + 2 * 28, struct.pack("<h", 3))
+    g.cpu.mem_write(equipment + 800 + 2 * 28, struct.pack("<h", 2))  # GU Lv.3
 
     shell_costs = []
     g.stub(g.originals[0x2AD288], lambda _, amount, fixed, *__:

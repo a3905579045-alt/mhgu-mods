@@ -241,7 +241,7 @@ def verify_shell_gauge(g, target, actor, desc, contacts, clear, matrix):
     equipment = g.get(actor + 5060)
     g.cpu.mem_write(equipment + 1236, b"\x09")
     half(g, equipment + 336, 100)
-    half(g, equipment + 800 + 2 * 28, 1)
+    half(g, equipment + 800 + 2 * 28, 0)
     g.put(actor + 1172, matrix)
     g.put(actor + 1176, matrix)
     g.put(actor + 5068, 1)
@@ -297,7 +297,7 @@ def gunlance():
     g.cpu.hook_del(g.traps.pop(0x2864C4))
     g.stub(0x2864C4, lambda _, skill, *__: int(skilled and skill == 175))
     for actor in (sender, peer, other):
-        half(g, g.get(actor + 5060) + 800 + 2 * 28, 1)
+        half(g, g.get(actor + 5060) + 800 + 2 * 28, 0)
         g.cpu.mem_write(actor + 11140, b"\x06")
         g.put(actor + 12, 1)
         g.put(actor + 1172, matrix)
@@ -418,21 +418,27 @@ def gunlance():
     half(g, equipment + 800, 360)
     g.cpu.hook_del(g.traps.pop(0x173944))
     zone = g.run(0xBAB60, target[0])
-    for level, profiles in ((1, ((27, 5), (40, 15), (34, 11))),
-                            (5, ((51, 14), (77, 34), (63, 24)))):
-        half(g, equipment + 800 + 2 * 28, level)
+    # GU field 28 stores Lv.1–5 as 0–4. Check normal, wide and long at base attack 100.
+    for index, profiles in enumerate((
+        ((27, 5), (40, 15), (34, 11)),
+        ((34, 8), (53, 20), (43, 16)),
+        ((41, 10), (66, 24), (52, 20)),
+        ((46, 12), (72, 29), (58, 22)),
+        ((51, 14), (77, 34), (63, 24)),
+    )):
+        half(g, equipment + 800 + 2 * 28, index)
         for fire_zone in (0, 20):
             g.cpu.mem_write(zone + 3, bytes([fire_zone]))
             for family, (physical, fire) in enumerate(profiles):
                 half(g, equipment + 800 + 2 * 27, family)
                 send(peer, 1, 1)
                 shell, = contacts()
-                assert damage(shell) == (physical, fire)
+                assert damage(shell) == (physical, fire), (index + 1, family, damage(shell))
                 assert g.half(shell + 156) == (20, 40, 30)[family]
                 assert settle(g, target, shell, 1) == physical + fire * fire_zone // 100
                 clear()
     g.cpu.mem_write(zone + 3, bytes(1))
-    half(g, equipment + 800 + 2 * 28, 1)
+    half(g, equipment + 800 + 2 * 28, 0)
     half(g, equipment + 800 + 2 * 27, 0)
 
     # Charged shots share the explosion contact, then use either the native
@@ -494,7 +500,7 @@ def gunlance():
     g.cpu.mem_write(threshold, struct.pack("<6h", 20, 20, 5, 200, 10, 200))
     g.put(tune + 64, threshold)
     half(g, target[1] + 23928, 20)
-    half(g, equipment + 800 + 2 * 28, 5)
+    half(g, equipment + 800 + 2 * 28, 4)
     for hitzone, buildup in ((0, 0), (100, 7), (100, 14), (100, 20)):
         g.cpu.mem_write(zone + 8, bytes([hitzone]))
         send(peer, 33, 1)
@@ -505,7 +511,7 @@ def gunlance():
         assert g.half(target[1] + 23926) == buildup
         clear()
     g.put(tune + 64, 0)
-    half(g, equipment + 800 + 2 * 28, 1)
+    half(g, equipment + 800 + 2 * 28, 0)
     for slot in (63, 64, 65, 66):
         send(peer, slot, 1)
         replay_frame(g, peer, 8)

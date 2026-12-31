@@ -1663,10 +1663,9 @@ unsafe fn ignition_strike(actor: u32, id: u16, frame: f32, late: f32) {
                 write(contact, 144, 100i16);
             }
             if attribute != 0 {
-                let level = native!(0x27c708, actor, 28).clamp(1, 9) as u16;
                 // Fill the GU element fields after 2B72D4 initializes the blade.
                 write(contact, 72, read::<u32>(contact, 72) | attribute);
-                write(contact, 80, element_base + 2 * (level - 1));
+                write(contact, 80, element_base + 2 * shell::shell_level_index(actor));
             }
         }
     }

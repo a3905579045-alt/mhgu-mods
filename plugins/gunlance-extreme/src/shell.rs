@@ -212,6 +212,11 @@ pub unsafe fn shell_type(actor: u32) -> u32 {
     unsafe { native!(0x27c708, actor, 27) % 3 }
 }
 
+pub(super) unsafe fn shell_level_index(actor: u32) -> u16 {
+    // GU field 28 is already zero-based (Lv.1–5 = 0–4), as is Frontier's nine-tier table.
+    unsafe { native!(0x27c708, actor, 28).min(8) as u16 }
+}
+
 pub unsafe fn consume(actor: u32, limit: u8) -> u8 {
     unsafe {
         let count = ammo(actor).min(limit);

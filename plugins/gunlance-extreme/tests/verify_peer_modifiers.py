@@ -17,7 +17,7 @@ def replay():
     for actor in (sender, peer):
         equipment = g.get(actor + 5060)
         half(g, equipment + 336, 100)
-        half(g, equipment + 856, 1)
+        half(g, equipment + 856, 0)  # GU Lv.1
         half(g, equipment + 858, 5)
         g.put(actor + 12, 1)
         g.put(actor + 1172, matrix)
