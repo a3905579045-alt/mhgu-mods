@@ -1,8 +1,8 @@
 //! Confirm the displayed preview once. Equipping a purchase requires its own ticket.
 use super::*;
 
-impl Panels {
-    pub(super) fn commit(&mut self, session: &mut Session, catalog: &Catalog) -> Result<u32> {
+impl Model {
+    pub(super) fn commit(&mut self, session: &mut Session, catalog: &Catalog) -> Result<Effect> {
         let question = self.question.take();
         if question
             .as_ref()
@@ -43,10 +43,7 @@ impl Panels {
                 .saved()
                 .and_then(|s| s.instances.get(&id))
                 .ok_or("找不到这件装备")?;
-            let item = format!(
-                "{} #{id:02}",
-                rows::equipment_name(catalog, &gear.equipment)
-            );
+            let item = format!("{} #{id:02}", catalog.name(gear));
             match session.preview(Command::Equip(id), &self.game) {
                 Ok(wear) => {
                     self.question = Some(
@@ -67,15 +64,15 @@ impl Panels {
                     return Err(format!("已入库，无法穿戴，{reason}"));
                 }
             }
-            return Ok(host::OVERLAY);
+            return Ok(Effect::Redraw);
         }
         if switching {
             if session.active() == Ruleset::Classic {
-                return Ok(host::DISMISS);
+                return Ok(Effect::Dismiss);
             }
             self.origin = host::ROOT;
             self.root(Equipment, 0, session, catalog)?;
-            return Ok(host::OVERLAY);
+            return Ok(Effect::Redraw);
         }
         match self.view() {
             Replace => {
@@ -137,22 +134,22 @@ impl Panels {
             }
             _ => self.populate(session, catalog, false)?,
         }
-        Ok(host::OVERLAY)
+        Ok(Effect::Redraw)
     }
 
-    pub(super) fn confirm(&mut self, session: &mut Session, catalog: &Catalog) -> Result<u32> {
+    pub(super) fn confirm(&mut self, session: &mut Session, catalog: &Catalog) -> Result<Effect> {
         let Some(row) = self.selected() else {
             if self.view() == Sets {
                 self.push(Record, session, catalog)?;
             }
-            return Ok(host::OVERLAY);
+            return Ok(Effect::Redraw);
         };
         if row.disabled {
-            return Ok(host::OVERLAY);
+            return Ok(Effect::Redraw);
         }
         if row.current && matches!(self.view(), PickStyle | Arts(_)) {
             self.back(session, catalog)?;
-            return Ok(host::OVERLAY);
+            return Ok(Effect::Redraw);
         }
         let label = if matches!(self.view(), Modify(_, Operation::Augment)) {
             let group = self.augment_title.as_deref().unwrap_or("客制");
@@ -187,7 +184,7 @@ impl Panels {
             }
             Intent::NameArmor => {
                 let presets = &session.saved().ok_or("装备不可用")?.armor_presets;
-                self.name = if let ArmorMenu(i) = self.view() {
+                let name = if let ArmorMenu(i) = self.view() {
                     presets.get(i).ok_or("找不到幻化组合")?.name.clone()
                 } else {
                     let mut n = presets.len() + 1;
@@ -199,13 +196,25 @@ impl Panels {
                         n += 1;
                     }
                 };
-                self.rename = true;
+                return Ok(Effect::preset_name(name));
+            }
+            Intent::Extension(action) => {
+                if self.saved_revision != session.revision() || !session.place().may_edit() {
+                    return Err("预览已过期".into());
+                }
+                let item = session
+                    .saved()
+                    .and_then(|s| s.instances.get(&action.item))
+                    .ok_or("找不到这件装备")?;
+                let page = self.game.extensions.open(catalog, item, action)?;
+                return Ok(Effect::Dialog(page));
             }
             Intent::NamePreset => {
                 let index = self.parent(Sets);
                 let presets = &session.saved().ok_or("装备不可用")?.loadouts;
-                self.name = presets.get(index).ok_or("找不到装备组合")?.name.clone();
-                self.rename = true;
+                return Ok(Effect::preset_name(
+                    presets.get(index).ok_or("找不到装备组合")?.name.clone(),
+                ));
             }
             Intent::Sell => {
                 self.sale_jewel = jewel.unwrap_or_default();
@@ -226,10 +235,10 @@ impl Panels {
             Intent::Commit(cmd) => {
                 if matches!(cmd,Command::Switch(s) if s==session.active()) {
                     if self.origin == host::OPEN {
-                        return Ok(host::DISMISS);
+                        return Ok(Effect::Dismiss);
                     }
                     self.root(Equipment, 0, session, catalog)?;
-                    return Ok(host::OVERLAY);
+                    return Ok(Effect::Redraw);
                 }
                 // GU stock can change while the cursor stays on this offer.
                 // A retry must build a fresh preview before asking for payment.
@@ -270,7 +279,7 @@ impl Panels {
                         let name = session
                             .saved()
                             .and_then(|s| s.instances.get(&id))
-                            .map_or("装备", |it| rows::equipment_name(catalog, &it.equipment));
+                            .map_or("装备", |it| catalog.name(it));
                         format!("出售  {name} #{id:02}")
                     } else if let Command::ClearSockets(Some(_)) = cmd {
                         "卸下此装备上的全部装饰品？".into()
@@ -292,7 +301,7 @@ impl Panels {
                             format!("用当前搭配覆盖「{name}」？")
                         }
                     } else if matches!(self.view(), Tree(_)) {
-                        self.tree_question(catalog)
+                        self.tree_question(session, catalog)
                     } else if let Command::Forge {
                         target: Some(id), ..
                     } = cmd
@@ -306,7 +315,7 @@ impl Panels {
                             .saved()
                             .and_then(|s| s.instances.get(&id))
                             .ok_or("找不到这件装备")?;
-                        let name = rows::equipment_name(catalog, &item.equipment);
+                        let name = catalog.name(item);
                         let level = item.armor_level.ok_or("只有防具可以强化")?;
                         format!("强化  {name} #{id:02}  Lv.{level} → {}", level + 1)
                     } else if let Command::Switch(s) = cmd {
@@ -324,6 +333,6 @@ impl Panels {
                 }
             }
         }
-        Ok(host::OVERLAY)
+        Ok(Effect::Redraw)
     }
 }

@@ -3,6 +3,7 @@
 
 extern crate alloc;
 
+pub mod feature;
 pub mod panel;
 
 /// Opt in to the Newtype 1–500% convention. A weapon declares the tag
@@ -87,6 +88,16 @@ pub struct Service {
     pub presentation: unsafe extern "C" fn(*const Presentation) -> bool,
 }
 
+/// The v1 prefix remains readable on hosts predating feature callbacks.
+#[repr(C)]
+#[doc(hidden)]
+pub struct ExtendedService {
+    pub base: Service,
+    pub hooks: unsafe extern "C" fn(*const core::ffi::c_char, *const feature::Hook, u32) -> bool,
+    /// A shorter v1 table predates customization hooks. Never pass it a new variant.
+    pub hook_size: u32,
+}
+
 pub const VFX: u32 = 1;
 pub const SFX: u32 = 2;
 pub const MATERIAL: u32 = 3;
@@ -138,6 +149,19 @@ mod runtime {
         unsafe { service::find_on_game_thread::<Service>(API, MAGIC) }
             .filter(|s| s.size >= size_of::<Service>() as u32)
     }
+
+    pub(crate) fn register_hooks(id: &core::ffi::CStr, hooks: &[super::feature::Hook]) -> bool {
+        let Some(base) = host().filter(|s| s.size >= size_of::<super::ExtendedService>() as u32)
+        else {
+            return false;
+        };
+        // The host publishes a repr(C) service whose first field is the v1 service.
+        let extended = unsafe { &*core::ptr::from_ref(base).cast::<super::ExtendedService>() };
+        if extended.hook_size != size_of::<super::feature::Hook>() as u32 {
+            return false;
+        }
+        unsafe { (extended.hooks)(id.as_ptr(), hooks.as_ptr(), hooks.len() as u32) }
+    }
     pub fn when_ready(init: Init) {
         if !service::on_game_thread() {
             return;
@@ -181,7 +205,7 @@ mod runtime {
     /// # Safety
     /// Only the resident equipment plugin may publish during game-thread startup.
     #[doc(hidden)]
-    pub unsafe fn publish(api: &'static Service) -> bool {
+    pub unsafe fn publish(api: &'static super::ExtendedService) -> bool {
         unsafe {
             if !service::publish(API, MAGIC, api) {
                 return false;

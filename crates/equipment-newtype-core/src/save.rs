@@ -2,6 +2,9 @@
 use crate::{Result, character::Save, frame};
 use alloc::{string::ToString, vec::Vec};
 pub mod preview;
+mod upgrade;
+
+pub const VERSION: u32 = 2;
 
 pub const FILE_LIMIT: usize = 2 * 1024 * 1024;
 const JSON_LIMIT: usize = 8 * 1024 * 1024;
@@ -26,9 +29,7 @@ pub fn decode(bytes: &[u8], character_id: u64) -> Result<Save> {
     }
     // The ordinary JSON frame is authoritative, including on a cache miss.
     let json = frame::decompress(preview::body(bytes)?, WINDOW_LIMIT, JSON_LIMIT)?;
-    let save: Save = serde_json::from_slice(&json).map_err(|e| e.to_string())?;
-    save.validate(character_id)?;
-    Ok(save)
+    upgrade::read(&json, character_id)
 }
 
 /// Never turn unreadable data or an interrupted transaction into an empty hunter.

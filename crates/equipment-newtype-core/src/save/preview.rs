@@ -139,8 +139,7 @@ impl Preview {
         {
             return None;
         }
-        let save: Save = serde_json::from_slice(&data[12..len - 8]).ok()?;
-        save.validate(character).ok()?;
+        let save = super::upgrade::read(&data[12..len - 8], character).ok()?;
         (save.preferred_system == System::Newtype
             && save.outfit.equipped.len() == save.instances.len()
             && save.decorations.is_empty()

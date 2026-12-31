@@ -64,7 +64,7 @@ pub(super) fn summary(
     }
 }
 
-impl Panels {
+impl Model {
     pub(super) fn hunting(&self, c: &mut Canvas, d: &Data) {
         let overview = self.setup.overview();
         let left = self.view() == Style;
@@ -81,7 +81,9 @@ impl Panels {
             22,
             WHITE,
             Left,
-            weapon.map_or("", |w| &w.name),
+            d.snapshot
+                .and_then(|s| s.name(d.catalog, Slot::Weapon))
+                .unwrap_or_default(),
         );
         let candidate = (self.view() == PickStyle).then_some(self.current.index);
         let (name, description, next) = self.setup.info(candidate);

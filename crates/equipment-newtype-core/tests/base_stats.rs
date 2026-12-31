@@ -90,9 +90,10 @@ fn modifier_targets_roundtrip_in_content_and_saved_instances() {
         };
         let bytes = serde_cbor::to_vec(&modifier).unwrap();
         let mut item = Instance::new(1, "blade", Slot::Weapon);
-        item.modifiers.push(serde_cbor::from_slice(&bytes).unwrap());
+        item.modifiers
+            .insert("test".into(), vec![serde_cbor::from_slice(&bytes).unwrap()]);
         let saved = serde_json::to_value(&item).unwrap();
-        assert_eq!(saved["modifiers"][0], data);
+        assert_eq!(saved["modifiers"]["test"][0], data);
         assert_eq!(serde_json::from_value::<Instance>(saved).unwrap(), item);
     }
 }
@@ -102,6 +103,8 @@ fn invalid_base_attributes_fail_at_compile_time() {
     for stats in [
         "[30]",
         "{attack: null}",
+        "{name: 1}",
+        "{model: 1}",
         "{damage: 30}",
         "{element: {ice: 20, fire: 15}}",
         "{element: {ice: 20}, ailment: {sleep: 10}}",
@@ -150,11 +153,14 @@ definitions:
         stat: Stat::SocketLevel(id),
         operations: vec![op],
     };
-    item.modifiers = vec![
-        change(1, Operation::Remove),
-        change(3, Operation::Override(4)),
-        change(4, Operation::Override(2)),
-    ];
+    item.modifiers.insert(
+        "test".into(),
+        vec![
+            change(1, Operation::Remove),
+            change(3, Operation::Override(4)),
+            change(4, Operation::Override(2)),
+        ],
+    );
     let panel = catalog.panel(&item).unwrap();
     assert_eq!(
         [1, 2, 3, 4].map(|id| panel.socket(id)),
@@ -169,7 +175,8 @@ definitions:
         (4, Operation::Override(3)),
         (5, Operation::Override(1)),
     ] {
-        item.tuning.insert("upgrade".into(), vec![change(id, op)]);
+        item.modifiers
+            .insert("upgrade".into(), vec![change(id, op.clone())]);
         assert!(catalog.panel(&item).is_err(), "{id}: {op:?}");
     }
     let overflow = source.replace("2: 3", "2: 4");

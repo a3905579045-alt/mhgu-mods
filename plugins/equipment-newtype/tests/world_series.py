@@ -3,7 +3,7 @@
 import struct
 from functools import cache
 
-from pack_source import CONTENT, read_pack, test_equipment
+from pack_source import affixes, CONTENT, read_pack, test_equipment
 from panel_cases import start_ui
 from verify_newtype import ROOT, NX, Replay, arm, enter_quest
 import world_condition as conditions
@@ -44,10 +44,10 @@ def wear(g, rows, weapon="bherna_great_sword", skills=None):
         for n, row in enumerate(rows)
     ]
     if skills:
-        pieces[0]["modifiers"] = [
+        pieces[0]["modifiers"] = affixes([
             {"stat": {"skill": name}, "operations": [{"op": "Add", "value": n}]}
             for name, n in skills.items()
-        ]
+        ])
     g.equip_file(weapon, extra=pieces, armor=zip(SLOTS, range(2, 2 + len(pieces))))
 
 

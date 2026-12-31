@@ -281,7 +281,7 @@ def captures(image):
         ("insect", "iron_ig", ("kinsect_2",)),
     ):
         eq = g.equip_file(
-            key, look="steel_hbg" if name == "heavy" else None, tuning=tuning(*mods)
+            key, look="steel_hbg" if name == "heavy" else None, modifiers=tuning(*mods)
         )
         expected = fields(g, eq)
         data = tx.send()
@@ -554,7 +554,7 @@ def verify_roster(rx, results, classic, request):
     )
 
     # A request is answered once with our committed outfit, not the Classic carrier.
-    g.equip_file("iron_hbg", tuning=tuning("heavy_barrel_1", "scope_1", "internal_6"))
+    g.equip_file("iron_hbg", modifiers=tuning("heavy_barrel_1", "scope_1", "internal_6"))
     local = g.snapshot(), g.files.copy()
     rx.receive(classic)
     assert not rx.sent and not frame()

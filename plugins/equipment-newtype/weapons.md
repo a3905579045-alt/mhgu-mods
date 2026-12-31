@@ -1,6 +1,6 @@
 # Newtype 武器配置
 
-[操作与构建](README.md) · [内建特性模块](#内建特性模块) · [字段结算](../../crates/equipment-newtype-core/src/weapon/mod.rs) · [双剑测试样例](tests/fixtures/weapons/dual_blades.yaml) · [扩展插件接入](../../crates/equipment-newtype-api/README.md)
+[操作与构建](README.md) · [实例名称与基础模型](#实例名称与基础模型) · [内建特性模块](#内建特性模块) · [字段结算](../../crates/equipment-newtype-core/src/weapon/mod.rs) · [双剑测试样例](tests/fixtures/weapons/dual_blades.yaml) · [扩展插件接入](../../crates/equipment-newtype-api/README.md)
 
 ## YAML 清单
 
@@ -45,11 +45,13 @@
 
 引用 Classic 装备的注册武器还可用 `model.variant` 指定 SDK 定义中的零基行号，缺省为 0。多个节点共用同一装备 ID 时，联机与任务副本用该行识别武器。Newtype 的基础属性仍取当前节点，实例无需另存索引。
 
+武器按 **手动幻化 → 实例基础模型 → 装备定义模型** 的顺序选择显示模型。`weapon_appearance` 只保存手动覆盖。选择「显示本体」会清除这项覆盖，保留[实例名称与基础模型](#实例名称与基础模型)。生产回调可从当前目录取得兼容模型对应的装备定义 ID，共用同一模型的多个节点只列一次。
+
 ### Classic 特效与战斗词条
 
 引用 Classic 行即可带上该装备已登记的部件特效。例如 `model: {registered: true, kind: 17, row: 4353}` 会使用试作型穿龙棍的主副手模型与显示特效。直接指定 `resources` 时，即便使用相同编号，也不会匹配 Classic 特效。幻化后按当前显示的模型判断，无需额外开关。Newtype 单件装备的 `effects` 列表和动作插件自己的表现仍由各自的规则控制。
 
-Newtype 配装不触发 Classic 的 `traits`。武器类别、编号、防具部位或系列相同也不会继承。用 `features` 声明专属能力，参见[褪色者](../tarnished/docs/implementation.md#newtype-v1)。
+Newtype 配装不触发 Classic 的 `traits`。武器类别、编号、防具部位或系列相同也不会继承。用 `features` 声明专属能力，参见[褪色者](../tarnished/docs/implementation.md#newtype-内容与存档)。
 
 ### 直接指定模型资源
 
@@ -124,7 +126,7 @@ recipes:
 
 [铁制太刀与钢制太刀](tests/fixtures/weapons/long_sword.yaml)使用同样的结构。两把武器都能直接生产，另有 `{kind: derive, from: iron_ls, into: steel_ls}`。价格、解锁条件和路线只读 Newtype 配方。
 
-派生时用目标节点重新结算整件装备。能一起生效的客制全部保留。若有不兼容的客制，按组 ID 顺序逐组尝试，无法生效的组自动撤销。每组的修改一起保留或一起撤销。随后按最终孔位检查镶嵌，只退回装不下的珠子。
+派生时用目标节点和实例的全部 `modifiers` 重新结算整件装备。能一起生效的组全部保留。若有冲突，先带着 `equipment:affixes` 固有词缀校验目标，校验失败时拒绝派生。其余组按组 ID 顺序逐组尝试，无法生效的组自动撤销。每组的修改一起保留或一起撤销。随后按最终孔位检查镶嵌，只退回装不下的珠子。
 
 例如铁制轻弩派生火龙轻弩时，速射和瞄准镜会保留。火龙轻弩没有散弹 1 的弹槽，解锁散弹 1 的客制会自动撤销。若原来的孔位还镶有珠子，右栏与确认框显示「自动撤销 1 组客制　退还 1 颗装饰品」。确认只消耗派生配方要求的费用和素材。自动撤销无需另配撤销配方，也不返还之前的客制花费。
 
@@ -221,11 +223,13 @@ GU 通过 `0xDC9D4 → 0x11B2A4` 读取弓等级行从偏移 23 开始的瓶位�
 
 装备在 `features` 里直接填写参数，客制配方修改相应字段。特性可以据此提供动作、视图或属性修改。工房预览和实际穿戴使用相同的单件结算逻辑。
 
-[褪色者](../tarnished/build/newtype.rs)在构建时为武器特性编译各节点的质变效果。战灰参数用于选择动作，质变参数决定攻击、会心、属性、斩味和孔位。实例保留选择，派生后由目标节点重新计算。
+[褪色者](../tarnished/build/newtype.rs)在构建时为武器特性编译各节点的质变效果。战灰参数用于选择动作，质变参数决定攻击、会心、属性、斩味和孔位。实例保留选择，派生后由目标节点重新计算。[仿身泪滴](../tarnished/build/mimic.rs)复用[质变计算](../tarnished/build/infusions.rs)，在 16 类武器上使用独立的特性和客制组，弓的异常质变启用对应强化瓶，弩的属性和异常质变改变可用弹种。
 
 枚举的 `values` 使用稳定标识。`labels` 可选，按标识提供界面文字，未提供时显示原值。例如 `{type: enum, values: [standard, heavy], labels: {standard: 标准, heavy: 厚重}}`。修改文字不改变存档、参数下标和队友资料。已发布的选项保持原顺序。
 
-注册武器具有至少两组独立的枚举客制时，菜单按配方的 `group` 分组，用特性字段的标签作为组名，并显示实例当前的枚举值。已安装项的撤销配方不带修改量，菜单从实例的 `tuning` 读取原选择。混合修改、缺少标签或只有一组时沿用原列表。
+注册武器具有至少两组独立的枚举客制，且各组都用 `Override` 修改一个带标签的顶层枚举字段时，[菜单](src/menu/panels/workshop.rs)按配方的 `group` 分组，用特性字段的标签作为组名，并显示实例当前的枚举值。已安装项的撤销配方不带修改量，菜单从实例的 `modifiers[group]` 读取原选择。混合修改、缺少标签或只有一组时沿用原列表。
+
+如果插件还登记了 [`ui::augment`](../../crates/equipment-newtype-api/README.md#特性事件与装备操作)，每个动作占一行，随后列出配方分组。此时单组枚举也会显示分组名，混合配方归入「客制方案」。只有插件动作的装备也可以进入客制。
 
 有属性变化时，插件在构建脚本中调用 [`FeatureDefinition::bind`](../../crates/equipment-newtype-core/src/feature.rs)，传入本特性内的字段路径、整数值或枚举下标和一组 `Modifier`。字段须允许 `Override`。各特性先读取客制后的参数，核心再统一应用修改。特性效果和配装技能可以改变斩味等其他字段，不能改写已用于选择单件效果的参数。
 
@@ -243,7 +247,7 @@ product:
       operations: [{op: Override, value: 2}]
 ```
 
-同组替换，不同组并存。省略 `group` 时使用 `default` 组。实例只在 `tuning` 中保存各组当前生效的操作，重新结算时沿用装备定义的基础值。已应用的方案或不改变结果的操作不会再次扣款。
+同组替换，不同组并存。省略 `group` 时使用 `default` 组，组名不能留空或占用保留组 `equipment:affixes`。配方的 `modifiers` 是一组 `Modifier`。确认后，核心将整份列表写入实例的 `modifiers[group]`，按当前定义的基础值重新结算所有组。已应用的方案或不改变结果的操作不会再次扣款。[角色存档 v2](../../docs/design/equipment-newtype.md#既有装备的版本迁移)采用这种分组结构，配方与 NTC 仍用 v1。
 
 撤销配方使用相同的组和空 `modifiers`。免费配方省略 `cost`，收费时照常填写金额和素材。例如下面的配方只撤销速射客制。
 
@@ -257,3 +261,44 @@ product:
 ```
 
 工房将同一实例、同一组中与已保存 `modifiers` 一致的方案标为「已客制」。选中它时用该组的撤销配方计算预览和费用，确认后执行撤销。未提供撤销配方时该项置暗。内容更新后若原方案已移除，仍可使用保留的对应撤销配方。客制选项按组 ID 和配方 ID 排列。方案名称原样显示，操作名由当前状态决定。
+
+## 实例名称与基础模型
+
+名称和基础模型是通用实例属性。装备定义仍在顶层填写 `name` 和 `model`，实例通过分组的 `modifiers` 修改它们。下例是两条独立的修改量。
+
+```yaml
+- stat: name
+  operations: [{op: SetString, value: "月隐"}]
+- stat: model
+  operations: [{op: SetString, value: "tonfa_trial_1"}]
+```
+
+- `Stat::Name` 的值是显示名称，最多 12 个 UTF-16 单元，不能全是空白或包含控制字符。清除赋值后沿用型号名。工房分组、装备 ID 和实例编号不变。
+- `Stat::Model` 的值是可用模型所属的**装备定义 ID**。武器要求 `registered` 和 `kind` 都相同，防具要求部位相同，护石没有模型。只取显示模型和对应的外观表现，战斗参数、技能和动作仍取自本件装备的定义与客制。
+
+例如[仿身泪滴·穿龙棍](../tarnished/README.md#仿身泪滴)生产时抽到试作型穿龙棍Ⅰ，后来赐名「月隐」。该件尚未手动幻化时，v2 存档中的实例可写成以下形式。
+
+```json
+{
+  "id": 2,
+  "equipment": "mimic_tonfa",
+  "modifiers": {
+    "tarnished:mimic.name": [
+      {"stat": "name", "operations": [{"op": "SetString", "value": "月隐"}]}
+    ],
+    "tarnished:mimic.model": [
+      {"stat": "model", "operations": [{"op": "SetString", "value": "tonfa_trial_1"}]}
+    ]
+  }
+}
+```
+
+手动幻化时，实例多出 `weapon_appearance`，上面两组都保留。选「显示本体」后，显示模型回到 `tonfa_trial_1`。清除赐名仅移除 `tarnished:mimic.name` 组，基础模型和质变保留。队友的[公开配装](../../docs/design/equipment-newtype-network.md#公开配装协议-v1)以可选 `name` 显示名称，以 `appearance` 表示最终外观，`equipment` 始终是 `mimic_tonfa`。
+
+### 字符串赋值与装备操作
+
+`SetString` 必须是该条 `Modifier` 的唯一操作。同一阶段不得重复写入同一目标，也不能与数值操作混用。插件自有的[特性字段](../../docs/design/equipment-newtype.md#特性字段与修改权限)须显式允许 `operations: [SetString]`。枚举接受 `values` 中的标识，显示用的 `labels` 不参与匹配。普通字符串字段不能导出为四字节数值参数。
+
+[装备操作页](../../docs/design/mhgu-ui.md#装备操作页)通过 `model.get("name")` 读取当前名称，通过 `model.get("base.name")` 读取型号名。插件的 `update` 返回 `Effect::SetString("name", Some(name))` 请求改名，传 `None` 只清除本特性的赋值。见[仿身泪滴的注册与实现](../tarnished/docs/implementation.md#仿身泪滴)。
+
+[宿主](src/extensions.rs)按 `<特性 ID>.<属性键>` 分组，属性键为 `name`、`model` 或 `feature.<字段路径>`。`base.` 前缀只读。直接编辑不能覆盖其他来源的同一目标或整组客制。

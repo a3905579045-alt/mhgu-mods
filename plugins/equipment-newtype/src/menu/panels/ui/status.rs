@@ -18,11 +18,11 @@ pub(super) fn overview_compare(
     // Allow eight bowgun rows and one registered feature above the arts.
     let top = attack_compare(c, stats, before, offhand, Rect(x, y + 37, col, 32));
     weapon(c, Rect(x, top, col, 32));
-    Panels::defense_compare(c, stats, before, x + w - col, y, col);
+    Model::defense_compare(c, stats, before, x + w - col, y, col);
     body
 }
 
-impl Panels {
+impl Model {
     pub(super) fn status(&self, c: &mut Canvas, d: &Data, area: Rect, counter: &str) {
         let Some(stats) = d.live.as_ref().or_else(|| d.snapshot.map(|s| &s.stats)) else {
             return;
@@ -60,7 +60,7 @@ impl Panels {
                     } else {
                         equipment_newtype_api::panel::STATUS
                     };
-                    self.weapon_summary(c, s, position, Rect(x, top, w, h));
+                    self.weapon_summary(c, d, s, position, Rect(x, top, w, h));
                 }
             },
         );
@@ -78,9 +78,8 @@ impl Panels {
         // The left equipment list already identifies its weapon. Previews
         // from other lists still need the name of the candidate here.
         if !matches!(self.view(), Status | Equipment | Slots)
-            && let Some(key) = s.definitions.get(&Slot::Weapon)
+            && let Some(name) = s.name(d.catalog, Slot::Weapon)
         {
-            let name = equipment_name(d.catalog, key);
             let title = match self.view() {
                 Tree(Category::Weapon { .. }) => name.to_string(),
                 _ => format!("{name} #{:02}", s.outfit.equipped[&Slot::Weapon]),

@@ -4,7 +4,7 @@ import struct
 from functools import cache
 from math import isclose
 
-from pack_source import test_equipment
+from pack_source import affixes, test_equipment
 from verify_newtype import QUEST, ROOT, Replay, arm, enter_quest, find_service
 
 # Copy both displaced words when emulating Forge's function-entry hooks.
@@ -96,7 +96,7 @@ def armor(level, *, native_only=False):
         "id": 2,
         "equipment": "defense_head",
         "armor_level": 1,
-        "modifiers": modifiers,
+        "modifiers": affixes(modifiers),
         "sockets": sockets,
     }
 
@@ -500,12 +500,12 @@ def recovery_chain(g):
 def recovery_handoffs(image):
     # A great sword with just Hasten Recovery heals 20 on its fourth hit.
     head = armor(0)
-    head["modifiers"] = [
+    head["modifiers"] = affixes([
         {
             "stat": {"skill": "hasten_recovery"},
             "operations": [{"op": "Add", "value": 1}],
         }
-    ]
+    ])
     g = Hunt(image, 1, ["sdk", "plugin"], head=head)
     hit = damage_reporter(g)
     a = g.actor

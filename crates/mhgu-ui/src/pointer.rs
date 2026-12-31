@@ -141,6 +141,11 @@ impl Mouse {
         })
     }
 
+    /// Last game-thread sample in design coordinates. This never polls the host.
+    pub fn last(&self) -> Option<(Point, u32)> {
+        self.pointer.last
+    }
+
     pub fn poll(&mut self, hits: &HitMap, viewport: Viewport, pad: bool) -> Option<Event> {
         let sample = self
             .host

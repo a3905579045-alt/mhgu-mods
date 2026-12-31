@@ -136,7 +136,7 @@ def verify_tuning(g):
     eq = g.equip_file(
         "iron_gl",
         look="steel_gl",
-        tuning=tuning(
+        modifiers=tuning(
             "shell_level_5",
             "shell_type_2",
             "edge_fixed",
@@ -174,7 +174,7 @@ def verify_tuning(g):
     eq = g.equip_file(
         "iron_bow",
         look="steel_bow",
-        tuning=tuning(
+        modifiers=tuning(
             "bow_arc_2", "bow_level_4", "bow_shot_14", "poison_2", "power_1", "close_2"
         ),
     )
@@ -199,7 +199,7 @@ def verify_tuning(g):
         ("iron_hh", ["notes_5"], [1, 5, 3]),
         ("iron_ig", ["kinsect_2", "speed_12"], [2]),
     ]:
-        eq = g.equip_file(key, look=key.replace("iron", "steel"), tuning=tuning(*mods))
+        eq = g.equip_file(key, look=key.replace("iron", "steel"), modifiers=tuning(*mods))
         assert [g.half(eq + 362 + i * 2) for i in range(len(expected))] == expected, key
         if key == "iron_ig":
             assert (
@@ -207,7 +207,7 @@ def verify_tuning(g):
                 == g.half(eq + 370)
                 == g.cpu.mem_read(g.run(0x13F528, g.tables, 11) + 10, 1)[0]
             )
-    eq = g.equip_file("iron_ls", look="steel_ls", tuning=tuning("special_3"))
+    eq = g.equip_file("iron_ls", look="steel_ls", modifiers=tuning("special_3"))
     assert g.run(0xDE1C0, eq + 24) and g.run(0xDE21C, eq + 24) == 20
     assert g.run(0xDE21C, g.classic + 24) == 45
     print(
@@ -234,7 +234,7 @@ def verify_tuning(g):
         eq = g.equip_file(
             key,
             look="rathalos_lbg" if key == "iron_lbg" else "steel_hbg",
-            tuning=tuning(*mods),
+            modifiers=tuning(*mods),
         )
         assert g.get(eq + 40) == bits
         for addr, mask in [(0x2864F0, 8), (0x286514, 2), (0x286538, 16), (0x28655C, 4)]:
@@ -322,7 +322,7 @@ def verify_extended(g):
             )
         )
         eq = g.equip_file(
-            key, look=look, tuning=tuning(*keys, "sharp_10", "edge_fixed")
+            key, look=look, modifiers=tuning(*keys, "sharp_10", "edge_fixed")
         )
         check_model(equipment[look]["model"]["row"])
         actual = g.run(g.get(registry + 4)), g.run(g.get(styles + 4), 0x10000 | kind)
@@ -458,8 +458,8 @@ def verify_registration(image, game, player, file, sdk_file, unpack):
     data = unpack(g.files[file])
     assert data["style"] == 17
     first, second = data["instances"][-2:]
-    assert first["equipment"] == "tonfa_4353_ii" and list(first["tuning"]) == ["tonfa_ex"]
-    assert second["equipment"] == "tonfa_4353" and "tuning" not in second
+    assert first["equipment"] == "tonfa_4353_ii" and list(first["modifiers"]) == ["tonfa_ex"]
+    assert second["equipment"] == "tonfa_4353" and "modifiers" not in second
     assert all("level" not in item and "armor_level" not in item for item in (first, second))
     if sdk_file in g.files:
         assert (

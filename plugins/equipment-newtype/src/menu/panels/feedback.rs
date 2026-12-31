@@ -17,13 +17,13 @@ pub(super) struct State {
     question: bool,
     cancel: bool,
     notice: bool,
-    rename: bool,
+    editing: bool,
     has_look: bool,
     box_filter: u8,
     armor_set_tryon: bool,
 }
 
-impl Panels {
+impl Model {
     pub(super) fn feedback_state(&self) -> State {
         State {
             cursor: self.current,
@@ -37,7 +37,7 @@ impl Panels {
             question: self.question.is_some(),
             cancel: self.cancel_selected(),
             notice: self.notice.is_some(),
-            rename: self.rename,
+            editing: self.keyboard.is_some(),
             has_look: !self.draft.is_empty(),
             box_filter: self.box_filter,
             armor_set_tryon: self.armor_set_tryon,
@@ -49,12 +49,12 @@ impl Panels {
         before: State,
         key: u32,
         pointer: Option<Event>,
-        result: &Result<u32>,
+        result: &Result<Effect>,
     ) -> Option<MenuSound> {
         use MenuSound::{Back, Confirm, Page, Reject};
         match result {
             // GU plays the exit cue when its dispatcher receives B.
-            Ok(host::PASS | host::BACK) => return None,
+            Ok(Effect::Back) => return None,
             Err(_) => return Some(Reject),
             _ => {}
         }
@@ -65,7 +65,7 @@ impl Panels {
             Some(_) => 0,
             None => key,
         };
-        if matches!(result, Ok(host::DISMISS)) {
+        if matches!(result, Ok(Effect::Dismiss)) {
             return Some(if key == B { Back } else { Confirm });
         }
         let after = self.feedback_state();

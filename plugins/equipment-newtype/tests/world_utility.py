@@ -4,7 +4,7 @@ import struct
 from functools import cache
 from math import isclose
 
-from pack_source import test_equipment
+from pack_source import affixes, test_equipment
 from verify_newtype import ROOT, Replay, arm, enter_quest
 
 JEWELS = (
@@ -124,10 +124,10 @@ def armor(level, native_only):
         "id": 2,
         "equipment": "utility",
         "armor_level": 1,
-        "modifiers": [
+        "modifiers": affixes([
             {"stat": {"skill": name}, "operations": [{"op": "Add", "value": n}]}
             for name, n in stats.items()
-        ],
+        ]),
         "sockets": {str(i + 1): name for i, name in enumerate(JEWELS) if level},
     }
 

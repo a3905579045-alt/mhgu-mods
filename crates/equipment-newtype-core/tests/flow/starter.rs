@@ -58,7 +58,7 @@ fn bherna_starter_is_granted_once_and_keeps_the_box_separate() {
     let saved = s.saved().unwrap();
     assert_eq!(
         (saved.version, saved.next_id, saved.instances.len()),
-        (1, 20, 19)
+        (2, 20, 19)
     );
     assert!(saved.decorations.is_empty());
     assert_eq!(s.computed_panels(), 6);

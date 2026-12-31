@@ -61,6 +61,15 @@ pub extern "C" fn init(
     }
 }
 
+/// Give content windows the same CJK face as the underlying equipment menu.
+pub fn with_font<R>(size: f32, render: impl FnOnce() -> R) -> R {
+    // Called inside a live Forge frame after ready() has been checked.
+    unsafe { forge::sys::imgui::igPushFont(FONT.load(Ordering::Acquire), size) };
+    let result = render();
+    forge::imgui::pop_font();
+    result
+}
+
 /// One UTF-8 run at its top-left pixel position, in ImGui's packed colour.
 pub fn draw(list: &DrawList, pos: ImVec2, size: f32, color: u32, text: &str) {
     if text.is_empty() || color >> 24 == 0 || size <= 0.0 {

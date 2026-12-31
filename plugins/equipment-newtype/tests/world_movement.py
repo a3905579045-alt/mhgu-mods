@@ -5,7 +5,7 @@ from functools import cache
 from math import isclose
 
 from gu_replay import STACK
-from pack_source import test_equipment
+from pack_source import affixes, test_equipment
 from verify_newtype import QUEST, ROOT, Replay, arm, enter_quest, find_service
 
 HOOKS = {
@@ -480,10 +480,10 @@ def verify_missing_trampolines(image):
         "id": 2,
         "equipment": "bherna_head",
         "armor_level": 1,
-        "modifiers": [
+        "modifiers": affixes([
             {"stat": {"skill": name}, "operations": [{"op": "Add", "value": 1}]}
             for name in ("constitution", "item_prolonger")
-        ],
+        ]),
     }
     g.equip_file("bherna_great_sword", armor={"head": 2}, extra=[head])
     enter_quest(g)

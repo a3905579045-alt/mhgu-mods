@@ -9,6 +9,7 @@ crate-type = ["cdylib"]
 doctest = false
 
 [dependencies]
+serde_json = { version = "1", default-features = false, features = ["alloc"] }
 equipment-newtype-api = { path = "../../crates/equipment-newtype-api" }
 equipment-newtype-core = { path = "../../crates/equipment-newtype-core", default-features = false }
 mhgu-ui = { path = "../../crates/mhgu-ui" }

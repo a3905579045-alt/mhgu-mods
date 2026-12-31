@@ -1,6 +1,6 @@
 //! Optional Newtype weapon panels. Coordinates are local to the assigned region.
 //! The host copies commands synchronously and retains no client buffers.
-use crate::Percent;
+use crate::{Percent, feature::Text};
 use alloc::format;
 #[cfg(all(target_arch = "arm", target_endian = "little"))]
 use core::ffi::CStr;
@@ -24,6 +24,8 @@ pub type Draw = extern "C" fn(&mut Region<'_>);
 #[doc(hidden)]
 pub type Emit = unsafe extern "C" fn(*mut c_void, i32, i32, i32, i32, u32, u32, *const u8, u32);
 #[doc(hidden)]
+pub type Get<'a> = unsafe extern "C" fn(*const c_void, Text<'_>) -> Text<'a>;
+#[doc(hidden)]
 pub type Read = unsafe extern "C" fn(*mut c_void, u32, *mut i32) -> bool;
 
 #[repr(C)]
@@ -39,6 +41,7 @@ pub struct Region<'a> {
     context: *mut c_void,
     emit: Emit,
     read: Read,
+    get: Get<'a>,
     lifetime: PhantomData<&'a mut ()>,
 }
 
@@ -47,7 +50,8 @@ pub struct Region<'a> {
 const _: () = {
     assert!(core::mem::offset_of!(Region<'static>, context) == 20);
     assert!(core::mem::offset_of!(Region<'static>, read) == 28);
-    assert!(size_of::<Region<'static>>() == 32);
+    assert!(core::mem::offset_of!(Region<'static>, get) == 32);
+    assert!(size_of::<Region<'static>>() == 36);
 };
 
 impl<'a> Region<'a> {
@@ -59,6 +63,7 @@ impl<'a> Region<'a> {
         context: &'a mut T,
         emit: Emit,
         read: Read,
+        get: Get<'a>,
         position: u32,
         size: [i32; 2],
         (kind, row, registered): (u16, u16, bool),
@@ -68,6 +73,7 @@ impl<'a> Region<'a> {
             context: core::ptr::from_mut(context).cast(),
             emit,
             read,
+            get,
             position,
             width: size[0],
             height: size[1],
@@ -78,6 +84,11 @@ impl<'a> Region<'a> {
             lifetime: PhantomData,
         }
     }
+    /// Read name, base.name or a string from the current feature.
+    pub fn get(&self, key: &str) -> Option<&'a str> {
+        unsafe { (self.get)(self.context, Text::new(Some(key))) }.get()
+    }
+
     /// The resolved item's parameter, including pending customization.
     pub fn parameter(&self, key: [u8; 4]) -> Option<i32> {
         let mut out = 0;
@@ -127,6 +138,13 @@ pub struct Service {
     pub size: u32,
     pub register: unsafe extern "C" fn(*const c_char, u32, *const c_char, Draw) -> bool,
 }
+/// The original V1 prefix remains usable by numeric-only clients.
+#[repr(C)]
+#[doc(hidden)]
+pub struct ExtendedService {
+    pub base: Service,
+    pub region_size: u32,
+}
 #[cfg(all(target_arch = "arm", target_endian = "little"))]
 const API: &CStr = c"equipment-newtype::PanelsV1";
 #[cfg(all(target_arch = "arm", target_endian = "little"))]
@@ -136,16 +154,20 @@ const MAGIC: u32 = u32::from_le_bytes(*b"NUI1");
 /// and optionally PAGE with a title. The callback must remain resident.
 #[cfg(all(target_arch = "arm", target_endian = "little"))]
 pub fn register(feature: &CStr, positions: u32, title: &CStr, draw: Draw) -> bool {
-    unsafe { mhgu_sdk::service::find_on_game_thread::<Service>(API, MAGIC) }.is_some_and(|s| {
-        s.size >= size_of::<Service>() as u32
-            && unsafe { (s.register)(feature.as_ptr(), positions, title.as_ptr(), draw) }
-    })
+    let Some(base) = (unsafe { mhgu_sdk::service::find_on_game_thread::<Service>(API, MAGIC) })
+        .filter(|s| s.size >= size_of::<ExtendedService>() as u32)
+    else {
+        return false;
+    };
+    let service = unsafe { &*core::ptr::from_ref(base).cast::<ExtendedService>() };
+    service.region_size >= size_of::<Region<'_>>() as u32
+        && unsafe { (base.register)(feature.as_ptr(), positions, title.as_ptr(), draw) }
 }
 
 /// # Safety
 /// Only the resident provider may publish this during startup.
 #[cfg(all(target_arch = "arm", target_endian = "little"))]
 #[doc(hidden)]
-pub unsafe fn publish(api: &'static Service) -> bool {
-    unsafe { mhgu_sdk::service::publish(API, MAGIC, api) }
+pub unsafe fn publish(api: &'static ExtendedService) -> bool {
+    unsafe { mhgu_sdk::service::publish(API, MAGIC, &api.base) }
 }

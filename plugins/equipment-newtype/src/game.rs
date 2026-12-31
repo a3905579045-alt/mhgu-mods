@@ -396,9 +396,17 @@ fn style_limit(kind: u16, style: u16) -> Result<host::ArtLimit> {
 
 #[derive(Default)]
 pub struct Game {
+    pub extensions: crate::extensions::Extensions,
     pub free_crafting: bool,
 }
 impl World for Game {
+    fn on_craft(
+        &mut self,
+        catalog: &Catalog,
+        item: &mut equipment_newtype_core::character::Instance,
+    ) {
+        self.extensions.on_craft(catalog, item)
+    }
     fn allows_art(&self, kind: u16, id: u16) -> bool {
         host::allows_art(kind, id)
     }

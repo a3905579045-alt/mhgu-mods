@@ -1,7 +1,7 @@
 use super::*;
 use equipment_newtype_core::{content::Product, view::Row};
 
-impl Panels {
+impl Model {
     fn forge_home(&self, c: &mut Canvas, d: &Data, r: Rect, title: &str) {
         let Rect(x, y, w, h) = r;
         panel(c, r);
@@ -32,14 +32,14 @@ impl Panels {
                     self.icons
                         .category(c, Category::Part(Slot::Head), icon_r, selected)
                 }
-                Intent::Go(Tree(Category::Part(Slot::Charm)) | Craft(Category::Part(Slot::Charm))) => {
-                    self.icons
-                        .category(c, Category::Part(Slot::Charm), icon_r, selected)
-                }
-                Intent::Go(Categories(Section::Owned(Operation::UpgradeArmor))) => {
-                    self.icons
-                        .category(c, Category::Part(Slot::Chest), icon_r, selected)
-                }
+                Intent::Go(
+                    Tree(Category::Part(Slot::Charm)) | Craft(Category::Part(Slot::Charm)),
+                ) => self
+                    .icons
+                    .category(c, Category::Part(Slot::Charm), icon_r, selected),
+                Intent::Go(Categories(Section::Owned(Operation::UpgradeArmor))) => self
+                    .icons
+                    .category(c, Category::Part(Slot::Chest), icon_r, selected),
                 Intent::Go(Categories(Section::Owned(Operation::Augment))) => {
                     well(c, icon_r);
                     if selected {
@@ -87,9 +87,9 @@ impl Panels {
                 Some(Intent::Go(ForgeArmor)) => {
                     "按系列分组浏览 G 位防具，左右选部位，按 Y 切换整套试穿。"
                 }
-                Some(Intent::Go(Tree(Category::Part(Slot::Charm)) | Craft(Category::Part(Slot::Charm)))) => {
-                    "生产单技能与双技能护石，支持沿护石树派生升级。"
-                }
+                Some(Intent::Go(
+                    Tree(Category::Part(Slot::Charm)) | Craft(Category::Part(Slot::Charm)),
+                )) => "生产单技能与双技能护石，支持沿护石树派生升级。",
                 Some(Intent::Go(Categories(Section::Owned(Operation::UpgradeArmor)))) => {
                     "强化已持有防具提升防御力，保留孔位、装饰品与穿戴状态。"
                 }
@@ -249,21 +249,15 @@ impl Panels {
         let Some(offer) = d.catalog.recipes.get(recipe) else {
             return;
         };
-        let cost = self.game.forge_cost(offer);
+        let Some(cost) = d.cost else { return };
         let name = match &offer.product {
-            Product::Craft { equipment } => equipment_name(d.catalog, equipment).to_string(),
+            Product::Craft { equipment } => d.catalog.equipment_name(equipment).to_string(),
             Product::Decorate { jewel } => jewel_name(d.catalog, jewel).to_string(),
             _ => target
                 .and_then(|id| d.save()?.instances.get(&id))
                 .map_or_else(
                     || selected.label.clone(),
-                    |gear| {
-                        format!(
-                            "{} #{:02}",
-                            equipment_name(d.catalog, &gear.equipment),
-                            gear.id
-                        )
-                    },
+                    |gear| format!("{} #{:02}", d.catalog.name(gear), gear.id),
                 ),
         };
         panel(c, right);
@@ -280,7 +274,7 @@ impl Panels {
             let before = d.session.snapshot().map(|snap| &snap.weapon_stats);
             let bottom =
                 self.forge_weapon_detail(c, d, &d.catalog.equipment[equipment], s, before, right);
-            self.price(c, x, bottom + 12, w, cost);
+            self.price(c, x, bottom + 12, w, d);
             return;
         }
         if let Product::Decorate { jewel } = &offer.product
@@ -331,7 +325,7 @@ impl Panels {
                     }
                 }
             }
-            self.price(c, x, price_top, w, cost);
+            self.price(c, x, price_top, w, d);
             return;
         } else {
             header(c, right, &name, "");
@@ -373,6 +367,6 @@ impl Panels {
                 rule(c, x, y, w);
             }
         }
-        self.price(c, x, y + 7, w, cost);
+        self.price(c, x, y + 7, w, d);
     }
 }

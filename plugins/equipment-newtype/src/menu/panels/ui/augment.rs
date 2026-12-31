@@ -2,7 +2,7 @@
 use super::*;
 use equipment_newtype_core::view::Row;
 
-impl Panels {
+impl Model {
     pub(super) fn augment(&self, c: &mut Canvas, d: &Data, id: Id) {
         let rows = self.rows.len().clamp(1, PAGE) as i32;
         let title = self
@@ -28,9 +28,6 @@ impl Panels {
         };
         let Some(piece) = d.equipment(id) else { return };
         let Some(row) = self.selected() else { return };
-        let cost = row
-            .recipe()
-            .map(|k| self.game.forge_cost(&d.catalog.recipes[k]));
         let changes = &self.changes;
         let pages = changes.len().div_ceil(6);
         let lines = changes.iter().skip(self.detail_page * 6).take(6);
@@ -40,7 +37,7 @@ impl Panels {
                 .preview
                 .as_ref()
                 .is_some_and(|p| !p.returned().is_empty());
-        let materials = cost.map_or(0, |cost| cost.materials.len()) as i32;
+        let materials = d.cost.map_or(0, |cost| cost.materials.len()) as i32;
         let cost_h =
             48 + if materials == 0 {
                 0
@@ -68,7 +65,7 @@ impl Panels {
             21,
             GOLD,
             Left,
-            &format!("{} #{id:02}", piece.name),
+            &format!("{} #{id:02}", d.catalog.name(item)),
         );
         c.label(
             Rect(x + w - 62, 83, 62, 37),
@@ -115,8 +112,8 @@ impl Panels {
         if let Some(change) = bars {
             y = change.draw(c, x, y, w, row.current);
         }
-        if let Some(cost) = cost {
-            self.price(c, x, y + 3, w, cost);
+        if d.cost.is_some() {
+            self.price(c, x, y + 3, w, d);
         } else {
             c.label(Rect(x, y, w, 39), 18, PALE, Left, "没有对应的撤销配方");
         }

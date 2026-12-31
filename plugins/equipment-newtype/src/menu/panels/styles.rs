@@ -1,7 +1,7 @@
 //! The left pane edits the equipped style and its slots. Only the focused
 //! picker creates a transaction. Hovering the overview never equips anything.
 use super::*;
-use equipment_newtype_core::content::Model;
+use equipment_newtype_core::content::Model as EquipmentModel;
 
 struct StyleInfo {
     id: u16,
@@ -58,7 +58,7 @@ pub(super) fn equipped_name(loadout: &Snapshot) -> Option<String> {
     Some(label)
 }
 
-pub(super) fn name(model: Model, id: u16) -> Option<String> {
+pub(super) fn name(model: EquipmentModel, id: u16) -> Option<String> {
     if model.registered {
         let style = host::registered_style(model.kind)?;
         return Some(style.name.to_string_lossy().into_owned());
@@ -215,7 +215,7 @@ impl Setup {
     }
 }
 
-impl Panels {
+impl Model {
     pub(super) fn art_slot(&self) -> Option<usize> {
         if self.view() == Style
             && let Intent::Go(Arts(i)) = self.selected()?.intent
@@ -232,9 +232,9 @@ impl Panels {
         key: u32,
         session: &mut Session,
         catalog: &Catalog,
-    ) -> Result<u32> {
+    ) -> Result<Effect> {
         let Some(i) = self.art_slot() else {
-            return Ok(host::OVERLAY);
+            return Ok(Effect::Redraw);
         };
         self.current.candidate = None;
         let setup = &self.setup;
@@ -245,7 +245,7 @@ impl Panels {
                 arts[i] = 0;
                 setup.sp & !(1 << i)
             }
-            _ => return Ok(host::OVERLAY),
+            _ => return Ok(Effect::Redraw),
         };
         self.preview = Some(session.preview(setup.command(setup.equipped, arts, sp), &self.game)?);
         self.commit(session, catalog)

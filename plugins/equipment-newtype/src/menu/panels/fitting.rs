@@ -2,7 +2,7 @@
 use super::*;
 use equipment_newtype_core::view::Row;
 
-impl Panels {
+impl Model {
     pub(super) fn matching_preset(&self, save: &Save, parts: &ArmorAppearances) -> Option<usize> {
         self.draft_preset
             .filter(|&i| save.armor_presets.get(i).is_some_and(|p| &p.parts == parts))

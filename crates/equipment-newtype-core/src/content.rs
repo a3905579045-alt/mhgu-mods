@@ -4,12 +4,12 @@ use crate::{
     battle::{Effect, Source},
     character::{CAPACITY, Id, Instance, Slot},
     feature::{Feature, FeatureDefinition, FeatureTemplate},
-    stat::{Modifier, Operation, Stat, Stats, settle},
+    stat::{Modifier, Operation, OperationKind, Stat, Stats, settle},
 };
 use alloc::{
     collections::{BTreeMap, BTreeSet},
     format,
-    string::{String, ToString},
+    string::String,
     vec::Vec,
 };
 use serde::{Deserialize, Serialize};
@@ -280,7 +280,7 @@ pub struct Cost {
     pub materials: BTreeMap<u16, u32>,
 }
 
-/// A tuning recipe can be shared by every item declaring the given feature.
+/// An augment recipe can be shared by every item declaring the given feature.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(untagged, deny_unknown_fields)]
 pub enum Target {
@@ -302,7 +302,8 @@ impl Target {
                         Stat::Feature(path) => def
                             .features
                             .get(&path.feature)
-                            .is_some_and(|f| f.has(&path.path)),
+                            .and_then(|f| f.get(&path.path))
+                            .is_some(),
                         _ => true,
                     })
                     && kind.is_none_or(|k| def.model.is_some_and(|model| model.kind == k))
@@ -331,12 +332,12 @@ pub enum Product {
     Augment {
         equipment: Target,
         modifiers: Vec<Modifier>,
-        #[serde(default = "default_tuning_group")]
+        #[serde(default = "default_modifier_group")]
         group: String,
     },
 }
 
-fn default_tuning_group() -> String {
+fn default_modifier_group() -> String {
     "default".into()
 }
 
@@ -409,6 +410,9 @@ pub struct Catalog {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Panel {
+    /// Instance display overrides. Combat identity always comes from the definition.
+    pub name: Option<String>,
+    pub model: Option<String>,
     /// Resolved once per item revision, shared by fitting and the weapon pages.
     pub weapon: Option<crate::weapon::Weapon>,
     /// Already included in the displayed attack. GU applies it to raw attack itself.
@@ -454,24 +458,41 @@ impl Catalog {
                     }
                     return Err(format!("missing field {:?}", key.path));
                 };
+                // Numeric operations stack. A literal string owns the entire field.
+                let text = m.text();
+                if let Some((_, _, previous)) = edits.insert(&m.stat, (key, field, text))
+                    && (text.is_some() || previous.is_some())
+                {
+                    return Err("conflicting feature assignments".into());
+                }
+                if text.is_some() {
+                    continue;
+                }
                 let n = field
                     .integer(value)
                     .ok_or("expected integer or enum field")?;
                 stats.insert(m.stat.clone(), n);
-                edits.insert(&m.stat, (key, field));
             }
             applied.push(m);
         }
-        if applied.is_empty() {
-            return Ok(false);
+        if !applied.is_empty() {
+            *stats = settle(stats, applied)?;
         }
-        *stats = settle(stats, applied)?;
         let changed = !edits.is_empty();
-        for (stat, (key, field)) in edits {
-            if let Some(value) = stats.remove(stat) {
-                let feature = features.get_mut(&key.feature).ok_or("missing feature")?;
-                feature.set(&key.path, field, value)?;
-            }
+        for (stat, (key, field, text)) in edits {
+            let value = match text {
+                Some(s) => field.text(s, &key.path)?,
+                None => {
+                    let Some(n) = stats.remove(stat) else {
+                        continue;
+                    };
+                    field.number(n, &key.path)?
+                }
+            };
+            features
+                .get_mut(&key.feature)
+                .ok_or("missing feature")?
+                .set(&key.path, value)?;
         }
         Ok(changed)
     }
@@ -480,6 +501,15 @@ impl Catalog {
         self.equipment
             .get(&item.equipment)
             .ok_or_else(|| format!("缺少装备定义 {}", item.equipment))
+    }
+
+    pub fn name<'a>(&'a self, item: &'a Instance) -> &'a str {
+        item.text(&Stat::Name)
+            .unwrap_or_else(|| self.equipment_name(&item.equipment))
+    }
+
+    pub fn equipment_name<'a>(&'a self, key: &'a str) -> &'a str {
+        self.equipment.get(key).map_or(key, |def| &def.name)
     }
 
     /// Sell price in GU zenny for an equipment definition. Uses explicit `sell_price`
@@ -512,11 +542,32 @@ impl Catalog {
             .ok_or_else(|| format!("缺少特性模板 {id}"))
     }
 
+    pub(crate) fn check_text_target(&self, item: &Instance, stat: &Stat) -> Result<()> {
+        let definition = self.definition(item)?;
+        let allowed = match stat {
+            Stat::Name => true,
+            Stat::Model => definition.slot != Slot::Charm && definition.model.is_some(),
+            Stat::Feature(key) => {
+                let template = self.template(&key.feature)?;
+                template.field(&key.path)?.allows(OperationKind::SetString)
+                    && definition.features.get(&key.feature).is_some_and(|f| {
+                        f.version == template.version && f.get(&key.path).is_some()
+                    })
+            }
+            _ => false,
+        };
+        if !allowed {
+            return Err(format!("不可写入字符串字段 {stat:?}"));
+        }
+        Ok(())
+    }
+
     fn validate_stats(&self, def: &Equipment, stats: &Stats, linked: bool) -> Result<()> {
         let ordinary = SocketRule::default();
         let mut has_attribute = false;
         for (stat, &n) in stats {
             match stat {
+                Stat::Name | Stat::Model => return Err("display target in numeric stats".into()),
                 Stat::SocketLevel(id) => {
                     let rule = def.socket_rules.get(id).unwrap_or(&ordinary);
                     if *id == 0 || !(i32::from(rule.min)..=i32::from(rule.max)).contains(&n) {
@@ -551,6 +602,8 @@ impl Catalog {
             features.insert(name.clone(), feature.params());
         }
         let mut panel = Panel {
+            name: None,
+            model: None,
             weapon: None,
             attack_bonus: 0,
             stats: definition.stats.clone(),
@@ -565,13 +618,32 @@ impl Catalog {
         }
         let all = item.all_modifiers();
         for m in all.clone() {
-            if let Stat::SocketLevel(id) = m.stat
-                && !definition.declares_socket(id)
-            {
-                return Err(format!("unknown socket {id}"));
+            let slot = match m.stat {
+                Stat::Name => &mut panel.name,
+                Stat::Model => &mut panel.model,
+                Stat::SocketLevel(id) if !definition.declares_socket(id) => {
+                    return Err(format!("unknown socket {id}"));
+                }
+                _ => continue,
+            };
+            m.validate()?;
+            let value = m.text().ok_or("expected SetString")?;
+            if slot.is_some() {
+                return Err(format!("duplicate assignment to {:?}", m.stat));
             }
+            if m.stat == Stat::Model {
+                self.check_text_target(item, &m.stat)?;
+                if !self.equipment.get(value).is_some_and(|look| {
+                    definition.can_wear_appearance(look)
+                        && look.model.is_some_and(|model| model.resource != u16::MAX)
+                }) {
+                    return Err("实例模型缺失或类型不符".into());
+                }
+            }
+            *slot = Some(value.into());
         }
-        self.apply(&mut panel.stats, &mut panel.features, all, false)?;
+        let operations = all.filter(|m| !matches!(m.stat, Stat::Name | Stat::Model));
+        self.apply(&mut panel.stats, &mut panel.features, operations, false)?;
         // Evaluate every feature before applying any of their outputs.
         let mut selected = Vec::new();
         for (name, feature) in &definition.features {
@@ -655,9 +727,15 @@ impl Catalog {
                 let field = self
                     .template(&key.feature)?
                     .writable_field(&key.path, &m.operations)?;
-                for &op in &m.operations {
-                    if let Operation::Override(n) = op {
-                        field.number(n, &key.path)?;
+                for op in &m.operations {
+                    match op {
+                        Operation::Override(n) => {
+                            field.number(*n, &key.path)?;
+                        }
+                        Operation::SetString(s) => {
+                            field.text(s, &key.path)?;
+                        }
+                        _ => {}
                     }
                 }
             }
@@ -784,8 +862,9 @@ impl Catalog {
             }
             for (name, feature) in &def.features {
                 feature
-                    .check_variants(name, &def.features, |choice| {
-                        item.modifiers = alloc::vec![choice];
+                    .check_variants(name, self.template(name)?, &def.features, |choice| {
+                        item.modifiers
+                            .insert("validation".into(), alloc::vec![choice]);
                         self.resolve_panel(&item, linked).map(|_| ())
                     })
                     .map_err(|e| format!("{id}.{name}: {e}"))?;
@@ -794,7 +873,7 @@ impl Catalog {
         for (id, j) in &self.decorations {
             if j.level == 0
                 || j.stats.iter().any(|(key, n)| match key {
-                    Stat::SocketLevel(_) | Stat::Feature(_) => true,
+                    Stat::SocketLevel(_) | Stat::Feature(_) | Stat::Name | Stat::Model => true,
                     Stat::Skill(skill) => {
                         skill.is_empty() || (linked && !self.skills.contains_key(skill)) || *n <= 0
                     }
@@ -865,7 +944,7 @@ impl Catalog {
                     modifiers,
                     group,
                 } => {
-                    if group.trim().is_empty() {
+                    if group.trim().is_empty() || group == crate::character::AFFIXES {
                         return Err(invalid());
                     }
                     let mut matched = false;
@@ -876,7 +955,7 @@ impl Catalog {
                         matched = true;
                         if !modifiers.is_empty() && def.bound(&self.templates) {
                             let mut item = Instance::new(1, name, def.slot);
-                            item.tuning.insert(group.clone(), modifiers.clone());
+                            item.modifiers.insert(group.clone(), modifiers.clone());
                             self.resolve_panel(&item, linked)
                                 .map_err(|e| format!("{id}.{name}: {e}"))?;
                         }
@@ -900,8 +979,11 @@ impl Reward {
         }
         for m in &self.modifiers {
             m.validate()?;
-            if matches!(m.stat, Stat::SocketLevel(_) | Stat::Skill(_)) {
-                return Err("reward changes skill or socket".to_string());
+            if matches!(
+                m.stat,
+                Stat::SocketLevel(_) | Stat::Skill(_) | Stat::Name | Stat::Model
+            ) {
+                return Err("invalid reward target".into());
             }
         }
         for effect in &self.effects {

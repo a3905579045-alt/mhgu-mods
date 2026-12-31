@@ -65,6 +65,12 @@ pub enum Command {
         preset: ArmorPreset,
     },
     DeleteArmorPreset(usize),
+    SetString {
+        item: Id,
+        group: String,
+        stat: crate::stat::Stat,
+        value: Option<String>,
+    },
     WeaponAppearance {
         item: Id,
         definition: Option<String>,
@@ -90,6 +96,9 @@ pub enum Command {
 /// The owner of GU resources must check current totals and debit or credit atomically.
 /// A failed activation may already have detached the old bindings, so rollback is explicit.
 pub trait World {
+    /// Initialize a directly crafted item once payment succeeds. This cannot fail.
+    /// Keep its identity and sockets intact. Previews, starter grants and upgrades skip this hook.
+    fn on_craft(&mut self, _catalog: &Catalog, _item: &mut Instance) {}
     fn rank(&self) -> u16;
     fn allows_art(&self, kind: u16, art: u16) -> bool;
     /// Resolve the weapon's default (0) or a selected style to its ID and Hunter Art capacity.
@@ -167,10 +176,15 @@ impl Patch {
         self.edited.insert(item.id, edited);
         Ok(())
     }
-    fn publish(&self, save: &mut Save) {
+    fn publish(&self, save: &mut Save, catalog: &Catalog, world: &mut impl World) {
         for (&id, item) in &self.edited {
-            save.next_id = save.next_id.max(id + 1);
-            save.instances.insert(id, item.clone());
+            let mut item = item.clone();
+            // All existing IDs are strictly below next_id. Only Craft allocates it.
+            if id == save.next_id {
+                world.on_craft(catalog, &mut item);
+                save.next_id += 1;
+            }
+            save.instances.insert(id, item);
         }
         if let Some(looks) = &self.armor_appearances {
             save.armor_appearances.clone_from(looks);
@@ -255,7 +269,7 @@ pub struct Preview {
     candidate: Option<(Id, Arc<Panel>)>,
     returned: Vec<(Id, u16, String)>,
     skipped_decorations: usize,
-    removed_tuning: usize,
+    removed_groups: usize,
     rank: u16,
     cost: Cost,
     sale: Option<Sale>,
@@ -280,8 +294,8 @@ impl Preview {
         self.skipped_decorations
     }
     /// Number of incompatible groups automatically cleared by this derivation.
-    pub fn removed_tuning(&self) -> usize {
-        self.removed_tuning
+    pub fn removed_groups(&self) -> usize {
+        self.removed_groups
     }
     pub fn cost(&self) -> &Cost {
         &self.cost
@@ -330,18 +344,21 @@ fn derive_item(
 ) -> Result<Instance> {
     let mut next = source.clone();
     next.equipment = target.into();
-    if next.tuning.is_empty() || panels.get(catalog, &next).is_ok() {
+    if next.modifiers.is_empty() || panels.get(catalog, &next).is_ok() {
         return Ok(next);
     }
 
     // Keep a valid combination intact on the fast path. On failure, check
     // the base first, then restore whole groups in stable order.
-    let groups = core::mem::take(&mut next.tuning);
-    catalog.panel(&next)?;
+    let mut groups = core::mem::take(&mut next.modifiers);
+    if let Some((key, affixes)) = groups.remove_entry(crate::character::AFFIXES) {
+        next.modifiers.insert(key, affixes);
+    }
+    panels.get(catalog, &next)?;
     for (key, modifiers) in groups {
-        next.tuning.insert(key.clone(), modifiers);
+        next.modifiers.insert(key.clone(), modifiers);
         if panels.get(catalog, &next).is_err() {
-            next.tuning.remove(&key);
+            next.modifiers.remove(&key);
         }
     }
     Ok(next)
@@ -447,6 +464,9 @@ impl Session {
             self.snapshot.as_deref()
         }
     }
+    pub fn catalog(&self) -> &Catalog {
+        &self.catalog
+    }
     pub fn saved(&self) -> Option<&Save> {
         self.save.as_ref()
     }
@@ -488,7 +508,7 @@ impl Session {
             candidate: None,
             returned: Vec::new(),
             skipped_decorations: 0,
-            removed_tuning: 0,
+            removed_groups: 0,
             cost: Cost::default(),
             sale: None,
             rank: 0,
@@ -631,7 +651,7 @@ impl Session {
             self.save = Some(initial.clone());
         }
         let save = self.save.as_mut().expect("validated inventory");
-        request.patch.publish(save);
+        request.patch.publish(save, &self.catalog, world);
         save.preferred_system = request.system;
         if let Some(active) = request.snapshot() {
             save.outfit = active.outfit.clone();

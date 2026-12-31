@@ -23,6 +23,9 @@ struct BaseStats {
 pub(crate) fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Stats, D::Error> {
     let base = BaseStats::deserialize(d)?;
     let mut stats = base.scalars;
+    if stats.contains_key(&Stat::Name) || stats.contains_key(&Stat::Model) {
+        return Err(serde::de::Error::custom("display target in base stats"));
+    }
     stats.extend(base.element.into_iter().map(|(e, n)| (Stat::Element(e), n)));
     stats.extend(base.ailment.into_iter().map(|(a, n)| (Stat::Ailment(a), n)));
     stats.extend(
@@ -49,8 +52,10 @@ pub(crate) fn serialize<S: Serializer>(stats: &Stats, s: S) -> Result<S::Ok, S::
             Stat::Resistance(e) => base.resistances.insert(*e, n),
             Stat::Skill(id) => base.skills.insert(id.clone(), n),
             Stat::SocketLevel(id) => base.sockets.insert(*id, n),
-            Stat::Feature(_) => {
-                return Err(serde::ser::Error::custom("feature target in base stats"));
+            Stat::Feature(_) | Stat::Name | Stat::Model => {
+                return Err(serde::ser::Error::custom(
+                    "non-numeric target in base stats",
+                ));
             }
         };
     }

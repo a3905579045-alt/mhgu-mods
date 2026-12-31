@@ -99,7 +99,7 @@ def production(image):
     check_offer(g, "攻击珠", right=False, dark=True, jewel_level=1)
     g.save()
     save = unpack(g.files[FILE])
-    assert save["version"] == 1 and save["decorations"] == {"attack_boost": 1}
+    assert save["version"] == 2 and save["decorations"] == {"attack_boost": 1}
     gifts = save["instances"]
     names = (
         "great_sword", "head", "chest", "arms", "waist", "legs",
@@ -334,7 +334,7 @@ def charms(image):
     assert not g.get(PLAYER + 36) and not any(g.run(0x54FE8C, k) for k in cost)
     g.save()
     saved = unpack(g.files[FILE])
-    assert saved["version"] == 1 and saved["equipped"]["charm"] == 2
+    assert saved["version"] == 2 and saved["equipped"]["charm"] == 2
     assert saved["instances"][1:] == [
         {"id": i, "equipment": "charm_non_elemental_boost"} for i in (2, 3)
     ]

@@ -1,9 +1,14 @@
 //! Persistent state. All equipment and socket references survive box sorting.
-use crate::{Result, content::Catalog, stat::Modifier};
+use crate::{
+    Result,
+    content::{Catalog, Table},
+    stat::{Modifier, Operation, Stat},
+};
 use alloc::{
     collections::{BTreeMap, BTreeSet},
     format,
     string::String,
+    vec,
     vec::Vec,
 };
 use serde::{Deserialize, Serialize};
@@ -14,6 +19,16 @@ pub type Counts = BTreeMap<String, u32>;
 pub type Equipped = BTreeMap<Slot, Id>;
 /// Only explicit armor overrides. A missing part follows the currently equipped item.
 pub type ArmorAppearances = BTreeMap<Slot, String>;
+/// Earned modifiers are carried across derivations and cannot be replaced by recipes.
+pub const AFFIXES: &str = "equipment:affixes";
+pub const NAME_LIMIT: u16 = 12;
+
+pub fn valid_name(name: &str) -> bool {
+    !name.trim().is_empty()
+        && !name.chars().any(char::is_control)
+        && name.encode_utf16().count() <= usize::from(NAME_LIMIT)
+}
+
 pub const CAPACITY: usize = 10_000;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -54,17 +69,52 @@ pub struct Instance {
     pub weapon_appearance: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub armor_level: Option<u16>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub modifiers: Vec<Modifier>,
-    /// Each customization group holds its effective modifiers, separate from earned affixes.
+    /// Replacing or removing a source is atomic, even if it modifies several fields.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub tuning: BTreeMap<String, Vec<Modifier>>,
+    pub modifiers: Table<Vec<Modifier>>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub sockets: Sockets,
 }
 impl Instance {
+    /// Read an instance assignment without constructing a full equipment panel.
+    pub fn text(&self, stat: &Stat) -> Option<&str> {
+        self.all_modifiers()
+            .find(|m| &m.stat == stat)
+            .and_then(Modifier::text)
+    }
+
+    /// Invalid values and group conflicts leave the instance untouched.
+    /// The catalog checks model compatibility and feature permissions.
+    pub fn set_text(&mut self, group: &str, stat: Stat, value: Option<String>) -> bool {
+        if group.trim().is_empty() || group == AFFIXES || !stat.accepts_text(value.as_deref()) {
+            return false;
+        }
+        // A direct field edit cannot replace a recipe group or take another source's target.
+        for (source, mods) in &self.modifiers {
+            if source == group {
+                if !matches!(mods.as_slice(), [m] if m.stat == stat && m.text().is_some()) {
+                    return false;
+                }
+            } else if mods.iter().any(|m| m.stat == stat) {
+                return false;
+            }
+        }
+        if let Some(value) = value {
+            self.modifiers.insert(
+                group.into(),
+                vec![Modifier {
+                    stat,
+                    operations: vec![Operation::SetString(value)],
+                }],
+            );
+        } else {
+            self.modifiers.remove(group);
+        }
+        true
+    }
+
     pub(crate) fn all_modifiers(&self) -> impl Iterator<Item = &Modifier> + Clone {
-        self.modifiers.iter().chain(self.tuning.values().flatten())
+        self.modifiers.values().flatten()
     }
 
     pub fn new(id: Id, equipment: &str, slot: Slot) -> Self {
@@ -73,8 +123,7 @@ impl Instance {
             equipment: equipment.into(),
             weapon_appearance: None,
             armor_level: slot.is_armor().then_some(1),
-            modifiers: Vec::new(),
-            tuning: BTreeMap::new(),
+            modifiers: Table::new(),
             sockets: Sockets::new(),
         }
     }
@@ -121,10 +170,7 @@ pub struct ArmorPreset {
 
 impl ArmorPreset {
     pub(crate) fn validate(&self) -> Result<()> {
-        if self.name.trim().is_empty()
-            || self.name.encode_utf16().count() > 12
-            || self.name.chars().any(char::is_control)
-        {
+        if !valid_name(&self.name) {
             return Err("组合名称无效".into());
         }
         if self.parts.is_empty()
@@ -212,7 +258,7 @@ impl Save {
     pub(crate) fn initial(character_id: u64, catalog: &Catalog) -> Result<Self> {
         let starter = catalog.starter.as_ref().ok_or("missing starter")?;
         let mut save = Self {
-            version: 1,
+            version: crate::save::VERSION,
             character_id,
             generation: 0,
             preferred_system: System::Newtype,
@@ -245,7 +291,7 @@ impl Save {
 
     /// Structural checks only. A missing content pack must not erase an instance or preset.
     pub fn validate(&self, character: u64) -> Result<()> {
-        if self.version != 1 {
+        if self.version != crate::save::VERSION {
             return Err(format!("unsupported save version {}", self.version));
         }
         if self.character_id == 0 || self.character_id != character {
@@ -279,11 +325,11 @@ impl Save {
                 return Err(format!("invalid instance {id}"));
             }
             if item
-                .tuning
+                .modifiers
                 .iter()
                 .any(|(key, mods)| key.trim().is_empty() || mods.is_empty())
             {
-                return Err("invalid tuning group".into());
+                return Err("invalid modifier group".into());
             }
             for m in item.all_modifiers() {
                 m.validate()?;

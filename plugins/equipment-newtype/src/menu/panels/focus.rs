@@ -51,7 +51,7 @@ pub(super) fn list_step(index: usize, key: u32, step: isize, len: usize) -> usiz
     }
 }
 
-impl Panels {
+impl Model {
     pub(super) fn switch_tab(
         &mut self,
         next: usize,

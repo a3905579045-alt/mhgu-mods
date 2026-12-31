@@ -65,6 +65,10 @@ def definitions(name):
     return pack
 
 
+def affixes(modifiers):
+    return {"equipment:affixes": modifiers} if modifiers else {}
+
+
 def tuning(*keys):
     source = {**definitions("weapons")["recipes"], **definitions("extended")["recipes"]}
     products = [source[k]["product"] for k in keys]

@@ -122,7 +122,7 @@
 
 武器用各自 GU 第 1 行的第一档。近战攻击 60，弓 70，两种弩 80，14 把均无孔。两把弩保留 20 发内藏碎石弹，轻弩三连发，重弩可蹲射 12 发。贝鲁纳防具用 GU 防具系列第 3 行，每件防御 2、水耐性 +1，男女与近远程通用。19 件均无孔、无技能。
 
-[赠装清单](../../plugins/equipment-newtype/content/base.yaml)在 `starter.equipped` 和 `starter.box` 分别列出穿戴和入箱的装备 ID，部位从装备定义读取。[首次启用](../../crates/equipment-newtype-core/src/session.rs)确认后写入现有实例表和穿戴栏。角色存档和联机快照沿用 v1。
+[赠装清单](../../plugins/equipment-newtype/content/base.yaml)在 `starter.equipped` 和 `starter.box` 分别列出穿戴和入箱的装备 ID，部位从装备定义读取。[首次启用](../../crates/equipment-newtype-core/src/session.rs)确认后写入现有实例表和穿戴栏。[角色存档](equipment-newtype.md#既有装备的版本迁移)写入 v2，联机快照沿用 v1。
 
 ## 数据依据与边界
 

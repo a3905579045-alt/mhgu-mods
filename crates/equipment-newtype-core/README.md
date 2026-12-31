@@ -13,17 +13,34 @@
 - `Weapon` 分开保存固有效果、锋利度、副手属性和扩展参数。`WeaponKind` 表示当前武器的专属数据，炮击、斧瓶、旋律、猎虫、弓和弩炮各有自己的字段。主手属性仍来自 `Stats`。例如[弩炮](src/weapon/bowgun.rs)用空槽、已配置但未解锁、可用三种状态保留弹仓信息。显示与 GU 写入见[插件的同名模块](../../plugins/equipment-newtype/src/features/bowgun.rs)，字段与客制示例见[武器配置](../../plugins/equipment-newtype/weapons.md)。
 - [单件结算](src/content.rs)先应用实例操作和客制。各[特性](src/feature.rs)读取自己的当前参数，需要改动面板时返回 `Modifier`，由核心合并结算。编译结果留在装备目录，单件面板与联机快照只携带当前参数和结算值。枚举的 `Override` 使用零基下标，快照保留 `values` 中的稳定标识，`labels` 只在界面显示。独立类型的 `model.variant` 标记公开阶段，引用 Classic 时也指定 SDK 源行。可选的 [`resources`](../../plugins/equipment-newtype/weapons.md#直接指定模型资源) 跟随装备定义编入 NTC，运行时解析出的句柄不参与序列化。
 - [数值](src/stat.rs)按阶段分组。先加算，合并有理数倍率后向零取整，再加算。显式覆盖和删除互斥，技能和孔位只允许合法操作。具体顺序与改版示例见[流程测试](tests/flow.rs)。
-- [配装](src/loadout.rs)只计算穿戴实例及请求查看的面板。每个会话缓存至多 128 个单件面板，按实例 ID、定义、防具强化等级、实际词条和 `tuning` 区分。所有客制按组名保存有效操作，省略组名时归入 `default`。撤销时仅移除对应键。单件面板缓存结算后的武器，整套配装有技能或效果改动武器特性时才重新解析。镶嵌和幻化独立处理。[战斗](src/battle.rs)预先计算持刀与收刀属性，按事件索引派发。
+- [配装](src/loadout.rs)只计算穿戴实例及请求查看的面板。每个会话缓存至多 128 个单件面板，按实例 ID、定义、防具强化等级和分组 `modifiers` 区分。单件面板缓存结算后的武器，整套配装有技能或效果改动武器特性时才重新解析。镶嵌和手动幻化独立处理。[战斗](src/battle.rs)预先计算持刀与收刀属性，按事件索引派发。
 - [角色会话](src/session.rs)的预览只保存本次修改。确认时核对会话令牌、场景、进度和库存。由 `World` 负责 GU 模型、狩技、扣料和失败恢复。取消、切换角色或场景变更会使旧令牌失效。
-- [角色档](src/character.rs)按 ID 保存实例、解放的孔位及配装引用。[压缩](src/save.rs)使用一个带校验和的标准 Zstd 数据帧，前面可带一个[选人预览帧](src/save/preview.rs)。整个文件和解码窗口各限 2 MiB，完整 JSON 上限为 8 MiB。格式版本与[按命名空间记录的迁移进度](src/migration.rs)分开保存。
+- [角色档 v2](src/character.rs)按 ID 保存实例、解放的孔位及配装引用。[压缩](src/save.rs)使用一个带校验和的标准 Zstd 数据帧，前面可带一个[选人预览帧](src/save/preview.rs)。整个文件和解码窗口各限 2 MiB，完整 JSON 上限为 8 MiB。格式版本与[按命名空间记录的迁移进度](src/migration.rs)分开保存。
+- 正文与选人摘要共用[格式升级入口](src/save/upgrade.rs)。读取 v1 时，旧词缀数组移入 `modifiers["equipment:affixes"]`，原有客制组保留组名和操作。保留组冲突、格式混用或未知版本会使读取失败。选人只转换摘要副本，正式保存写入 v2。插件私有数据原样保留。
 - 选人只读 Zstd 可跳过帧和末尾四字节，核对摘要、文件长度、正文校验值和猎人身份。用当前定义还原穿戴和外观，独立副本仅返回只读快照。正式读档只信完整 JSON。缺少摘要时在下次正常保存补齐，摘要超过 16 KiB 或整档放不下时省略。[格式与恢复](../../docs/design/equipment-newtype.md#读档与选人预览)
 - [NTC v1](src/pack.rs)的 24 字节文件头依次为 `NTC\x01`、包信息长度、定义偏移、定义长度和 XXH64。三个 32 位整数及校验值使用小端序。校验范围从头部结束到文件结束。两个区段为带字段名的 CBOR，定义区按四字节对齐。单包上限为 4 MiB。编译时省略重复的内建模板，加载时根据特性 ID 和版本绑定。扩展模板留在各自 NTC 中。模板版本不符时拒绝计算相关实例，保留其存档记录。
 
 ## 交易边界
 
-[命令预览](src/session/plan.rs)读取当前库存，仅生成修改清单。工房在[配方处理](src/session/plan/smithy.rs)中校验派生来源、防具等级、素材与客制组，并将不适配的珠子计入同一次返还。[试穿](src/session/fitting.rs)和[配装组合查询](src/session/presets.rs)不提交修改。只有 `Session::confirm` 持有可修改的 `World`，负责重新核对、应用和失败回滚。存档和内容包均为 v1。
+[命令预览](src/session/plan.rs)读取当前库存，仅生成修改清单。工房在[配方处理](src/session/plan/smithy.rs)中校验派生来源、防具等级、素材与客制组，并将不适配的珠子计入同一次返还。[试穿](src/session/fitting.rs)和[配装组合查询](src/session/presets.rs)不提交修改。只有 `Session::confirm` 持有可修改的 `World`，负责重新核对、应用和失败回滚。
 
 `World::forge_cost` 默认返回原配方费用。工房显示和预览共用这一报价，确认时按 `Preview::cost()` 复核并扣款。报价变化时由调用方取消旧预览。零费用、零素材的配方跳过扣费，照常检查前置、等级和容量。出售仍以原始清单为准。
+
+直接生产装备确认成功后，入库前调用一次 `World::on_craft(catalog, item)`。默认实现不改动实例。回调发生在扣费后，宿主应在副本上完成初始化并用 `catalog.panel` 校验，失败时保留原件。预览、取消、扣费失败、赠装、制珠、派生、强化和读档都不会调用它。
+
+## 实例词条与字符串
+
+`Instance.modifiers` 按来源保存非空操作组。工房配方省略组名时使用 `default`，替换或撤销时整组处理。`equipment:affixes` 保留给固有词缀。各组在同一阶段结算。
+
+用 `Command::SetString { item, group, stat, value }` 预览并确认单项赋值。`Some` 写入，`None` 清除对应组。写入和清除都要校验目标，备用装备也要重新结算并退还不适配的珠子。初始化时可直接用 `item.set_text(group, stat, value)`。空白组名、保留组、非法值或归属冲突返回 `false`，原数据不变。只有独占该目标的一条 `SetString` 可以由同组改写或清除。模板权限和模型可用性由目录校验。见[分组与生产回归](tests/flow/modifiers.rs)。
+
+| 目标 | 取值与读取 |
+| --- | --- |
+| `Stat::Name` | `character::valid_name` 要求非空白、无控制字符、最多 12 个 UTF-16 码元。`Catalog::name(item)` 优先取实例名，`Catalog::equipment_name(key)` 取定义名，缺失时返回 ID。两者都返回借用的字符串 |
+| `Stat::Model` | 同部位且有可用模型的装备定义 ID。武器还须匹配注册类别和武器类型，护石不支持。显示顺序为手动幻化、实例模型、装备定义。战斗身份与面板属性始终取自本体 |
+| `Stat::Feature(key)` | 目标路径必须存在且明确授权 `SetString`。字符串按模板校验，枚举使用稳定标识。同一阶段内不能重复赋值或混用数值操作 |
+
+`item.text(&stat)` 只读取实例上的字符串赋值。`Panel.name` 和 `Panel.model` 仅保存实例覆盖值，未设置时为 `None`，两者均不进入数值结算。
 
 ## 首次启用与赠装
 
@@ -38,7 +55,7 @@ definitions:
 
 只有一个包可以声明 [`Starter`](src/content.rs)。两个列表都引用同包的装备定义，ID 不得重复，合计最多 10,000 件。部位取自 `equipment` 的 `slot`。`equipped` 必须穿戴一把武器，每个部位最多一件。`box` 可放多件同部位装备，没有备用装备时可以省略 `box`。
 
-首次切换到 Newtype 时，[预览](src/session.rs)按 `equipped`、`box` 的顺序从 1 分配实例号，只穿戴第一份列表。确认成功后才保留实例和穿戴栏。取消、激活失败、重复提交、切回 Classic 再进入或重新读档都不会多发。贝鲁纳大剑和五件防具默认穿戴，另 13 把武器入箱。赠装不参与 G 位生产和派生，不扣钱或素材。沿用[角色档 v1](src/character.rs)。
+首次切换到 Newtype 时，[预览](src/session.rs)按 `equipped`、`box` 的顺序从 1 分配实例号，只穿戴第一份列表。确认成功后才保留实例和穿戴栏。取消、激活失败、重复提交、切回 Classic 再进入或重新读档都不会多发。贝鲁纳大剑和五件防具默认穿戴，另 13 把武器入箱。赠装不参与 G 位生产和派生，不扣钱或素材。
 
 ## 角色外观与组合
 
@@ -51,8 +68,8 @@ definitions:
 | 操作 | 保存与读取 |
 | --- | --- |
 | `Command::Unequip(id)` | 只移除当前穿戴中与实例 ID 匹配的防具或护石。保留实例、镶嵌、部位幻化与已登记组合。武器和未穿戴的实例不能卸下 |
-| `Command::ArmorAppearances(looks)` | 一次替换 `Save.armor_appearances`。键限头、身、腕、腰、脚，值为同部位装备定义 ID。省略部位显示本体，空表全部还原。换装、强化或暂时空出部位时保留选择 |
-| `Command::WeaponAppearance { item, definition }` | 按实例 ID 写入 `Instance.weapon_appearance`。仅接受同类外观，`None` 还原本体。可单独设置备用武器 |
+| `Command::ArmorAppearances(looks)` | 一次替换 `Save.armor_appearances`。键限头、身、腕、腰、脚，值为同部位装备定义 ID。省略部位清除手动幻化，空表全部清除。换装、强化或暂时空出部位时保留选择 |
+| `Command::WeaponAppearance { item, definition }` | 按实例 ID 写入 `Instance.weapon_appearance`。仅接受同类外观，`None` 只清除手动幻化。可单独设置备用武器 |
 | `Command::Appearance { slot, definition }` | 单部位入口。防具修改角色对应部位，武器修改当前穿戴的实例。护石不接受外观 |
 | `Command::Style { style, arts, sp }` | `Outfit.style` 保存 16 位风格编号。`World::weapon_style` 按武器本体校验并返回风格编号和狩技槽数。换同类武器保留风格，跨类型时只保留可共用的 GU 风格。默认值 0 在原版武器上表示公会，在扩展武器上解析为该类型登记的风格 |
 | `Command::Remember(name)` | 追加当前实际穿戴、风格、狩技、SP 和镶嵌方案。同名组合可并存，按列表索引区分。组合只引用实例，既不保存外观也不占有珠子 |
@@ -79,7 +96,7 @@ definitions:
 
 `Instance::new(id, equipment, slot)` 仅为防具初始化 `armor_level = Some(1)`。`Product::UpgradeArmor` 校验来源防具和当前等级，保留装备 ID。武器和护石只保存当前节点的装备 ID。计算单件面板时才应用该件防具的强化值。
 
-`Session::inspect_node(equipment, source, world)` 为缺料或缺前置的节点提供只读试穿。选择来源时按实例 ID 绑定。实际生产、派生和防具强化统一走 `Command::Forge`。试穿和交易共用目标节点的结算规则，保留实例 ID、外观和独立词条。优先保留全部客制，若整件装备无法结算，先验证不带客制的目标，再按组 ID 顺序恢复可用组。基础定义或独立词条出错仍会中止。最终孔位决定哪些珠子需要退还。`Preview::removed_tuning()` 返回自动撤销的组数，`Preview::returned()` 列出退回的珠子。确认派生时只收派生费用，取消或失败不改动原件。参见[分组与派生配方](../../plugins/equipment-newtype/weapons.md#装备分组与派生配方)与[装备树测试](tests/equipment_tree.rs)。
+`Session::inspect_node(equipment, source, world)` 为缺料或缺前置的节点提供只读试穿。选择来源时按实例 ID 绑定。实际生产、派生和防具强化统一走 `Command::Forge`。试穿和交易共用目标节点的结算规则，保留实例 ID 和手动幻化。优先保留全部词条组，若整件装备无法结算，先验证目标定义和固有词缀，失败则中止。其余组按组 ID 顺序逐组恢复。最终孔位决定哪些珠子需要退还。`Preview::removed_groups()` 返回自动撤销的组数，`Preview::returned()` 列出退回的珠子。确认派生时只收派生费用，取消或失败不改动原件。参见[分组与派生配方](../../plugins/equipment-newtype/weapons.md#装备分组与派生配方)与[装备树测试](tests/equipment_tree.rs)。
 
 [`view::Row`](src/view.rs) 在比较特性时分别保存标签、原值和新值。`view::rows` 将原始字段路径交给标签和值的格式化函数，工房可直接分列绘制。单行展示由 `Display` 格式化。
 
@@ -113,7 +130,7 @@ definitions:
 
 [EquipmentSnapshot](src/profile.rs) 从一次已提交的 `Session` 取当前穿戴、外观、单件与整套属性、镶嵌、已结算特性、技能等级和系列件数。实例号只用于本机查找，预览、仓库、钱和角色标识不进入快照。解码与查看均不创建角色会话或执行技能。
 
-[公开配装 v1](../../docs/design/equipment-newtype-network.md#公开配装协议-v1) 使用带字段名的 CBOR 和单个校验和 Zstd 帧。与 [JSON 存档](src/save.rs)共用[压缩代码](src/frame.rs)，两者的窗口与输出限制独立。清单和存档仍为 v1。
+[公开配装 v1](../../docs/design/equipment-newtype-network.md#公开配装协议-v1) 使用带字段名的 CBOR 和单个校验和 Zstd 帧。与 [JSON 存档](src/save.rs)共用[压缩代码](src/frame.rs)，两者的窗口与输出限制独立。
 
 ## 离线验收
 

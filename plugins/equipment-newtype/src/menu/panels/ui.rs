@@ -1,12 +1,7 @@
 //! 1280 × 720 design space. All panes for one candidate read the same snapshot.
 use super::{rows::*, *};
 use crate::{features::sharpness, game::RESISTS, menu::widgets::*};
-use alloc::{collections::BTreeMap, sync::Arc};
-use equipment_newtype_core::weapon::offhand::Attribute;
-use equipment_newtype_core::{
-    content::{Cost, Equipment as Definition, Panel, Recipe},
-    stat::Stats,
-};
+use equipment_newtype_core::content::{Equipment as Definition, Recipe};
 use mhgu_ui::canvas::{
     Align::{Center, Left, Right},
     Color, Rect,
@@ -15,10 +10,10 @@ use mhgu_ui::pointer::Target;
 mod appearances;
 mod armor;
 mod augment;
-pub(super) mod box_page;
+mod box_page;
 mod branches;
 mod controls;
-pub(super) mod decorations;
+mod decorations;
 mod details;
 mod hunting;
 mod list;
@@ -41,14 +36,6 @@ enum List<'a> {
     Context(&'a [Entry], usize),
 }
 
-struct Data<'a> {
-    session: &'a Session,
-    catalog: &'a Catalog,
-    panels: BTreeMap<Id, Arc<Panel>>,
-    snapshot: Option<&'a Snapshot>,
-    live: Option<Stats>,
-    offhand: Option<Attribute>,
-}
 impl Data<'_> {
     fn save(&self) -> Option<&Save> {
         self.session.saved()
@@ -202,11 +189,7 @@ fn panel(c: &mut Canvas, r: Rect) {
     ] {
         let (fx, fy) = (cx as f32, cy as f32);
         c.path(
-            &[
-                [fx + sx * len, fy],
-                [fx, fy],
-                [fx, fy + sy * len],
-            ],
+            &[[fx + sx * len, fy], [fx, fy], [fx, fy + sy * len]],
             0xffc8ae70,
             1.4,
             false,
@@ -295,7 +278,11 @@ fn draw_key(c: &mut Canvas, x: i32, y: i32, key: u32, focused: bool) {
         c.label(r, 16, tint, Center, label);
     } else {
         let (x0, y0, x1, y1) = (x as f32, y as f32, (x + 32) as f32, (y + 27) as f32);
-        let chamfer = if matches!(key, L | R | ZL | ZR) { 5.0 } else { 3.0 };
+        let chamfer = if matches!(key, L | R | ZL | ZR) {
+            5.0
+        } else {
+            3.0
+        };
         let cap = [
             [x0 + chamfer, y0],
             [x1 - chamfer, y0],
@@ -306,9 +293,20 @@ fn draw_key(c: &mut Canvas, x: i32, y: i32, key: u32, focused: bool) {
             [x0, y1 - 2.],
             [x0, y0 + chamfer],
         ];
-        c.path(&cap, if focused { 0xf446451e } else { 0xf416140f }, 0., true);
+        c.path(
+            &cap,
+            if focused { 0xf446451e } else { 0xf416140f },
+            0.,
+            true,
+        );
         c.path(&cap, tint, if focused { 1.5 } else { 1.15 }, true);
-        c.label(r, if matches!(key, PAGE_KEYS) { 15 } else { 16 }, tint, Center, label);
+        c.label(
+            r,
+            if matches!(key, PAGE_KEYS) { 15 } else { 16 },
+            tint,
+            Center,
+            label,
+        );
     }
 }
 fn page(i: usize, len: usize) -> String {
@@ -332,13 +330,13 @@ fn divider(c: &mut Canvas, dim: bool) {
 pub(in crate::menu) fn warning_frame(title: &str, message: &str) -> Canvas {
     let mut c = Canvas::default();
     divider(&mut c, true);
-    Panels::dialog(&mut c, title, message, None);
+    Model::dialog(&mut c, title, message, None);
     keycap(&mut c, 26, 677, B);
     c.label(Rect(66, 673, 76, 34), 18, WHITE, Left, "返回");
     c
 }
 
-impl Panels {
+impl Model {
     fn native_weapon(&self) -> &str {
         self.native
             .as_ref()
@@ -351,19 +349,15 @@ impl Panels {
             .filter(|name| !name.is_empty())
             .unwrap_or("Classic")
     }
-    fn bar(&self, c: &mut Canvas, session: &Session) {
-        let classic = session.active() == Ruleset::Classic;
+    fn bar(&self, c: &mut Canvas, data: &Data) {
+        let classic = data.session.active() == Ruleset::Classic;
         let badge_r = Rect(24, 12, 128, 34);
         c.gradient(
             badge_r,
             if classic { 0x80382e18 } else { 0x801a322c },
             0x4014120e,
         );
-        c.border(
-            badge_r,
-            if classic { 0x90d9b870 } else { 0x906ed6bc },
-            1.,
-        );
+        c.border(badge_r, if classic { 0x90d9b870 } else { 0x906ed6bc }, 1.);
         marker(c, 40, 29, if classic { GOLD } else { MINT });
         c.label(
             Rect(50, 11, 98, 36),
@@ -430,25 +424,26 @@ impl Panels {
         if self.can_tab() {
             keycap(c, x + 8, 16, R);
         }
-        let cash = format!("{} z", host::balance());
+        let cash = format!("{} z", data.balance);
         let cash_w = (cash.chars().count() as i32 * 11).clamp(64, 136);
         zenny_coin(c, 1256 - cash_w - 14, 29, 9);
         c.label(Rect(1256 - cash_w, 7, cash_w, 43), 19, GOLD, Right, &cash);
     }
-    fn price(&self, c: &mut Canvas, x: i32, top: i32, w: i32, cost: &Cost) {
+    fn price(&self, c: &mut Canvas, x: i32, top: i32, w: i32, data: &Data) {
+        let Some(cost) = data.cost else { return };
         let mut y = top;
         if !cost.materials.is_empty() {
             heading(c, x, y, w, "所需素材");
             y += 33;
         }
         for (&id, &n) in &cost.materials {
-            let have = host::stock(id);
+            let (label, have) = &data.materials[&id];
             field(
                 c,
                 Rect(x, y, w, 29),
-                &material(id),
+                label,
                 &format!("{have} / {n}"),
-                if have < n { RED } else { WHITE },
+                if *have < n { RED } else { WHITE },
             );
             y += 30;
         }
@@ -457,11 +452,7 @@ impl Panels {
             Rect(x, y, w, 33),
             "费用",
             &format!("{} z", cost.money),
-            if cost.money > host::balance() {
-                RED
-            } else {
-                GOLD
-            },
+            if cost.money > data.balance { RED } else { GOLD },
         );
         if let Some(err) = &self.problem {
             c.label(Rect(x, y + 36, w, 34), 17, RED, Left, err);
@@ -485,160 +476,21 @@ impl Panels {
         }
     }
 
-    pub(in crate::menu::panels) fn paint(
-        &self,
-        session: &mut Session,
-        catalog: &Catalog,
-    ) -> Canvas {
-        let mut panels = BTreeMap::new();
-        let mut ids = Vec::new();
-        if let Some(save) = session.saved() {
-            ids.extend(save.outfit.equipped.values().copied());
-            if matches!(self.view(), Box | BoxMenu) {
-                ids.extend(save.instances.keys().copied());
-            }
-        }
-        if let Some(s) = self.snapshot(session) {
-            ids.extend(s.outfit.equipped.values().copied());
-        }
-        ids.extend(
-            self.rows
-                .iter()
-                .skip(self.current.index / PAGE * PAGE)
-                .take(PAGE)
-                .filter_map(|r| r.gear),
-        );
-        if let Some(id) = self.selected().and_then(|r| r.gear) {
-            ids.push(id);
-        }
-        if let Some(id) = self.box_item {
-            ids.push(id);
-        }
-        if let Modify(id, _) | AugmentGroups(id) | Traits(id) = self.view() {
-            ids.push(id);
-        }
-        for id in ids {
-            if let alloc::collections::btree_map::Entry::Vacant(e) = panels.entry(id)
-                && let Ok(p) = session.panel(id)
-            {
-                e.insert(p);
-            }
-        }
-        let snapshot = self.snapshot(session);
-        let data = Data {
-            session,
-            catalog,
-            panels,
-            snapshot,
-            live: self.live.map(crate::game::status_stats),
-            offhand: match &self.live {
-                Some(values) => crate::game::status_element(values, 1),
-                None => snapshot.and_then(|s| s.weapon.offhand.clone()),
-            },
-        };
-        let mut c = Canvas::default();
-        divider(&mut c, self.origin != host::STATUS);
-        self.bar(&mut c, session);
-        if self.limited && self.origin != host::STATUS {
-            panel(&mut c, Rect(409, 282, 462, 141));
-            c.label(Rect(423, 296, 434, 44), 24, GOLD, Center, "暂时无法切换");
-            c.label(
-                Rect(423, 353, 434, 38),
-                20,
-                WHITE,
-                Center,
-                "请先取消出发准备",
-            );
-        } else if self.stats {
-            self.abilities(&mut c, &data);
-        } else {
-            match self.view() {
-                Equipment | Actions | Slots | Jewels | Replace | Status => {
-                    self.equipment(&mut c, &data);
-                    self.skills(&mut c, &data);
-                }
-                Box | BoxMenu => self.equipment_box(&mut c, &data),
-                Sets | SetMenu | Record => {
-                    self.presets(&mut c, &data);
-                    self.skills(&mut c, &data);
-                }
-                Armor | Fitting | ArmorSets | ArmorPresets | ArmorMenu(_) | WeaponLook => {
-                    self.appearances(&mut c, &data)
-                }
-                Stock | Sale => self.bag(&mut c, &data),
-                System => self.systems(&mut c, &data),
-                Help => pages::help(&mut c),
-                Style | PickStyle | Arts(_) => self.hunting(&mut c, &data),
-                ForgeArmor => self.armor_smithy(&mut c, &data),
-                Tree(category) => self.branches(&mut c, &data, category),
-                _ => self.workshop(&mut c, &data),
-            }
-        }
-        if !self.stats && self.limited && self.origin != host::STATUS {
-            c.hits.modal();
-        }
-        if let Some(editor) = &self.editor {
-            Self::name_dialog(&mut c, editor.text());
-            return c;
-        }
-        if let Some(s) = &self.notice {
-            Self::dialog(&mut c, "操作未完成", s, None);
-        } else if let Some(Question::Wear { item, removes_arts }) =
-            self.question.as_ref().map(|q| &q.command)
-        {
-            let message = if *removes_arts {
-                "是否立即穿戴？将卸下不兼容的狩技"
-            } else {
-                "是否立即穿戴？"
-            };
-            Self::dialog(
-                &mut c,
-                item,
-                message,
-                Some((self.cancel_selected(), ["是", "否"])),
-            );
-        } else if let Some(Question::Confirm(s)) = self.question.as_ref().map(|q| &q.command) {
-            if let Some(p) = self
-                .preview
-                .as_ref()
-                .filter(|p| p.cost().money > 0 || !p.cost().materials.is_empty())
-            {
-                Self::trade_dialog(&mut c, s, p, self.cancel_selected());
-            } else {
-                let (title, note) = s.split_once('\n').unwrap_or((s.as_str(), ""));
-                let details = self
-                    .preview
-                    .as_ref()
-                    .map_or_else(String::new, confirmation_text);
-                let text = match (note.is_empty(), details.is_empty()) {
-                    (true, _) => details,
-                    (false, true) => note.into(),
-                    (false, false) => format!("{note}\n{details}"),
-                };
-                Self::dialog(
-                    &mut c,
-                    title,
-                    &text,
-                    Some((self.cancel_selected(), ["确认", "取消"])),
-                );
-            }
-        }
-        self.footer(&mut c, session);
-        c
-    }
-
-    fn name_dialog(c: &mut Canvas, text: &str) {
+    fn input_dialog(c: &mut Canvas, title: &str, text: &str, limit: u16) {
         c.hits.modal();
         c.fill(Rect(0, 0, 1280, 720), 0xa6070604);
-        let modal = Rect(354, 236, 572, 244);
-        panel(c, modal);
-        c.gradient(Rect(360, 242, 560, 44), 0x5c46361b, 0x1814110b);
-        c.label(Rect(386, 246, 508, 38), 23, GOLD, Center, "组合名称");
-        rule(c, 382, 290, 516);
-        well(c, Rect(384, 306, 512, 64));
-        c.border(Rect(384, 306, 512, 64), 0x90c8ae70, 1.2);
+        // Reserve one full-width cell per UTF-16 unit plus the caret.
+        let extra = i32::from(limit.saturating_sub(15)) * 12;
+        let wide = |x, y, w, h| Rect(x - extra, y, w + 2 * extra, h);
+        panel(c, wide(354, 236, 572, 244));
+        c.gradient(wide(360, 242, 560, 44), 0x5c46361b, 0x1814110b);
+        c.label(wide(386, 246, 508, 38), 23, GOLD, Center, title);
+        rule(c, 382 - extra, 290, 516 + 2 * extra);
+        let field = wide(384, 306, 512, 64);
+        well(c, field);
+        c.border(field, 0x90c8ae70, 1.2);
         c.label(
-            Rect(402, 306, 384, 64),
+            wide(402, 306, 384, 64),
             24,
             WHITE,
             Left,
@@ -646,15 +498,11 @@ impl Panels {
         );
         let used = text.encode_utf16().count();
         c.label(
-            Rect(790, 306, 88, 64),
+            Rect(790 + extra, 306, 88, 64),
             18,
-            if used > usize::from(NAME_LIMIT) {
-                RED
-            } else {
-                MINT
-            },
+            if used > usize::from(limit) { RED } else { MINT },
             Right,
-            &format!("{used} / {NAME_LIMIT}"),
+            &format!("{used} / {limit}"),
         );
         for (x, key, label) in [(384, A, "确认"), (652, B, "取消")] {
             let r = Rect(x, 396, 244, 50);
@@ -675,7 +523,7 @@ impl Panels {
         }
     }
 
-    fn trade_dialog(c: &mut Canvas, title: &str, request: &Preview, cancel: bool) {
+    fn trade_dialog(c: &mut Canvas, data: &Data, title: &str, request: &Preview, cancel: bool) {
         c.hits.modal();
         c.fill(Rect(0, 60, 1280, 602), 0xa4070604);
         let cost = request.cost();
@@ -697,18 +545,18 @@ impl Panels {
         well(c, well_r);
         let mut ly = y + 76;
         for (&id, &n) in cost.materials.iter().take(5) {
-            let have = host::stock(id);
+            let (label, have) = &data.materials[&id];
             field(
                 c,
                 Rect(392, ly, 504, 29),
-                &material(id),
+                label,
                 &format!("{have} / {n}"),
-                if have < n { RED } else { WHITE },
+                if *have < n { RED } else { WHITE },
             );
             ly += 30;
         }
         if has_money {
-            let bal = host::balance();
+            let bal = data.balance;
             field(
                 c,
                 Rect(392, ly, 504, 32),
@@ -794,7 +642,7 @@ fn adjustment_text(request: &Preview) -> String {
     if skipped > 0 {
         return format!("孔位不符，将跳过 {skipped} 颗装饰品");
     }
-    match (request.removed_tuning(), request.returned().len()) {
+    match (request.removed_groups(), request.returned().len()) {
         (0, 0) => String::new(),
         (0, jewels) => format!("退还 {jewels} 颗装饰品"),
         (groups, 0) => format!("自动撤销 {groups} 组客制"),
@@ -802,22 +650,16 @@ fn adjustment_text(request: &Preview) -> String {
     }
 }
 
-fn confirmation_text(request: &Preview) -> String {
-    let cost = request.cost();
+fn confirmation_text(request: &Preview, balance: u32) -> String {
     let mut text = if request.proceeds() > 0 {
         format!(
             "收入 +{} z    售后余额 {} z",
             request.proceeds(),
-            host::balance().saturating_add(request.proceeds())
+            balance.saturating_add(request.proceeds())
         )
-    } else if cost.money > 0 {
-        format!("{} z", cost.money)
     } else {
         String::new()
     };
-    for (&id, n) in &cost.materials {
-        text.push_str(&format!("  {} ×{n}", material(id)));
-    }
     let mut notes = Vec::new();
     let adj = adjustment_text(request);
     if !adj.is_empty() {
@@ -834,4 +676,98 @@ fn confirmation_text(request: &Preview) -> String {
         text.push_str(&notes.join("  "));
     }
     text
+}
+
+pub(super) fn view(model: &Model, data: &Data<'_>) -> Canvas {
+    let session = data.session;
+    let mut c = Canvas::default();
+    divider(&mut c, model.origin != host::STATUS);
+    model.bar(&mut c, data);
+    if model.limited && model.origin != host::STATUS {
+        panel(&mut c, Rect(409, 282, 462, 141));
+        c.label(Rect(423, 296, 434, 44), 24, GOLD, Center, "暂时无法切换");
+        c.label(
+            Rect(423, 353, 434, 38),
+            20,
+            WHITE,
+            Center,
+            "请先取消出发准备",
+        );
+    } else if model.stats {
+        model.abilities(&mut c, data);
+    } else {
+        match model.view() {
+            Equipment | Actions | Slots | Jewels | Replace | Status => {
+                model.equipment(&mut c, data);
+                model.skills(&mut c, data);
+            }
+            Box | BoxMenu => model.equipment_box(&mut c, data),
+            Sets | SetMenu | Record => {
+                model.presets(&mut c, data);
+                model.skills(&mut c, data);
+            }
+            Armor | Fitting | ArmorSets | ArmorPresets | ArmorMenu(_) | WeaponLook => {
+                model.appearances(&mut c, data)
+            }
+            Stock | Sale => model.bag(&mut c, data),
+            System => model.systems(&mut c, data),
+            Help => pages::help(&mut c),
+            Style | PickStyle | Arts(_) => model.hunting(&mut c, data),
+            ForgeArmor => model.armor_smithy(&mut c, data),
+            Tree(category) => model.branches(&mut c, &data, category),
+            _ => model.workshop(&mut c, data),
+        }
+    }
+    if !model.stats && model.limited && model.origin != host::STATUS {
+        c.hits.modal();
+    }
+    if let Some((title, text, limit)) = model.keyboard.as_ref().and_then(naming::TextInput::inline)
+    {
+        Model::input_dialog(&mut c, title, text, limit);
+        return c;
+    }
+    if let Some(s) = &model.notice {
+        Model::dialog(&mut c, "操作未完成", s, None);
+    } else if let Some(Question::Wear { item, removes_arts }) =
+        model.question.as_ref().map(|q| &q.command)
+    {
+        let message = if *removes_arts {
+            "是否立即穿戴？将卸下不兼容的狩技"
+        } else {
+            "是否立即穿戴？"
+        };
+        Model::dialog(
+            &mut c,
+            item,
+            message,
+            Some((model.cancel_selected(), ["是", "否"])),
+        );
+    } else if let Some(Question::Confirm(s)) = model.question.as_ref().map(|q| &q.command) {
+        if let Some(p) = model
+            .preview
+            .as_ref()
+            .filter(|p| p.cost().money > 0 || !p.cost().materials.is_empty())
+        {
+            Model::trade_dialog(&mut c, data, s, p, model.cancel_selected());
+        } else {
+            let (title, note) = s.split_once('\n').unwrap_or((s.as_str(), ""));
+            let details = model
+                .preview
+                .as_ref()
+                .map_or_else(String::new, |p| confirmation_text(p, data.balance));
+            let text = match (note.is_empty(), details.is_empty()) {
+                (true, _) => details,
+                (false, true) => note.into(),
+                (false, false) => format!("{note}\n{details}"),
+            };
+            Model::dialog(
+                &mut c,
+                title,
+                &text,
+                Some((model.cancel_selected(), ["确认", "取消"])),
+            );
+        }
+    }
+    model.footer(&mut c, session);
+    c
 }

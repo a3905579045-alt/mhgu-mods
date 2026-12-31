@@ -81,14 +81,19 @@ pub(super) fn sockets(panel: &Panel) -> impl Iterator<Item = (u16, u16)> + '_ {
         _ => None,
     })
 }
-pub(super) fn equipment_name<'a>(catalog: &'a Catalog, key: &'a str) -> &'a str {
-    catalog.equipment.get(key).map_or(key, |item| &item.name)
-}
-pub(super) fn appearance_name<'a>(catalog: &'a Catalog, key: Option<&'a String>) -> &'a str {
-    key.map_or("显示本体", |s| equipment_name(catalog, s))
-}
 
-impl Panels {
+impl Model {
+    fn extension_rows<'a>(
+        &'a self,
+        piece: &'a Definition,
+        id: Id,
+    ) -> impl Iterator<Item = Entry> + 'a {
+        self.game
+            .extensions
+            .actions(piece, id)
+            .map(|(label, action)| Entry::new(label, Intent::Extension(action)))
+    }
+
     pub(super) fn box_rows_with<'a>(
         &self,
         save: &Save,
@@ -131,7 +136,7 @@ impl Panels {
                     current: equipped,
                     badge,
                     disabled: !available(piece),
-                    ..Entry::new(&piece.name, Intent::None)
+                    ..Entry::new(catalog.name(item), Intent::None)
                 };
                 (slot_order, equipped, metric, id, entry)
             })
@@ -382,7 +387,7 @@ impl Panels {
                     current: save.outfit.equipped.get(&piece.slot) == Some(&id),
                     badge,
                     disabled: !available(piece),
-                    ..Entry::plan(&piece.name, Command::Equip(id))
+                    ..Entry::plan(catalog.name(item), Command::Equip(id))
                 };
                 (primary, secondary, id, entry)
             })
@@ -545,21 +550,15 @@ impl Panels {
             Box => rows = self.box_rows(session, catalog)?,
             BoxMenu => {
                 let id = self.box_item.ok_or("找不到这件装备")?;
-                let (is_equipped, has_mounted, slot, sell_price, can_use) = {
-                    let save = save.ok_or("装备不可用")?;
-                    let item = save.instances.get(&id).ok_or("找不到这件装备")?;
-                    let piece = catalog.definition(item)?;
-                    (
-                        save.outfit.equipped.get(&piece.slot) == Some(&id),
-                        !item.sockets.is_empty(),
-                        piece.slot,
-                        catalog.equipment_sell_price(&item.equipment),
-                        available(piece),
-                    )
-                };
                 let has_holes = session
                     .panel(id)
                     .is_ok_and(|p| sockets(p.as_ref()).next().is_some());
+                let save = session.saved().ok_or("装备不可用")?;
+                let item = save.instances.get(&id).ok_or("找不到这件装备")?;
+                let piece = catalog.definition(item)?;
+                let slot = piece.slot;
+                let is_equipped = save.outfit.equipped.get(&slot) == Some(&id);
+                let can_use = available(piece);
                 if !is_equipped {
                     rows.push(Entry {
                         disabled: !can_use,
@@ -579,20 +578,25 @@ impl Panels {
                         ..Entry::go("武器外观", WeaponLook)
                     });
                 }
-                if has_mounted {
+                rows.extend(self.extension_rows(piece, id));
+                if !item.sockets.is_empty() {
                     rows.push(Entry::plan("卸下装饰品", Command::ClearSockets(Some(id))));
                 }
-                if slot.is_armor()
-                    && workshop::offers(session, catalog, id, Operation::UpgradeArmor)
-                        .is_ok_and(|list| !list.is_empty())
-                {
-                    rows.push(Entry::go("防具强化", Modify(id, Operation::UpgradeArmor)));
+                if can_use {
+                    let has_recipe = |op: Operation| {
+                        catalog
+                            .recipes
+                            .values()
+                            .any(|r| op.accepts(&r.product, item, piece))
+                    };
+                    if slot.is_armor() && has_recipe(Operation::UpgradeArmor) {
+                        rows.push(Entry::go("防具强化", Modify(id, Operation::UpgradeArmor)));
+                    }
+                    if self.game.extensions.has_augments(piece) || has_recipe(Operation::Augment) {
+                        rows.push(Entry::go("装备客制", Modify(id, Operation::Augment)));
+                    }
                 }
-                if workshop::offers(session, catalog, id, Operation::Augment)
-                    .is_ok_and(|list| !list.is_empty())
-                {
-                    rows.push(Entry::go("装备客制", Modify(id, Operation::Augment)));
-                }
+                let sell_price = catalog.equipment_sell_price(&item.equipment);
                 rows.push(Entry {
                     disabled: is_equipped || sell_price == 0,
                     badge: if is_equipped {
@@ -621,15 +625,17 @@ impl Panels {
                     rows.push(Entry::go("武器外观", WeaponLook));
                 }
                 rows.push(Entry::go(label, Replace));
-                if self.slot() != Slot::Weapon
-                    && let Some(id) = worn
-                {
-                    rows.push(unequip(self.slot(), id));
-                }
-                if let Some(id) = worn
-                    && sockets(session.panel(id)?.as_ref()).next().is_some()
-                {
-                    rows.push(Entry::go("编辑装饰品", Slots));
+                if let Some(id) = worn {
+                    let item = save
+                        .and_then(|s| s.instances.get(&id))
+                        .ok_or("找不到这件装备")?;
+                    if self.slot() != Slot::Weapon {
+                        rows.push(unequip(self.slot(), id));
+                    }
+                    rows.extend(self.extension_rows(catalog.definition(item)?, id));
+                    if sockets(session.panel(id)?.as_ref()).next().is_some() {
+                        rows.push(Entry::go("编辑装饰品", Slots));
+                    }
                 }
                 if self.has_equipped_jewels(session) {
                     rows.push(Entry::plan("全部卸下装饰品", Command::ClearSockets(None)));
@@ -644,9 +650,14 @@ impl Panels {
                 rows = core::mem::take(&mut self.categories[parent.index]);
             }
             Workshop(category, operation) => {
-                rows = workshop::modifications(save.ok_or("装备不可用")?, catalog, operation)
-                    .filter_map(|(kind, row)| (kind == category).then_some(row))
-                    .collect();
+                rows = workshop::modifications(
+                    save.ok_or("装备不可用")?,
+                    catalog,
+                    &self.game.extensions,
+                    operation,
+                )
+                .filter_map(|(kind, row)| (kind == category).then_some(row))
+                .collect();
             }
             Slots | Jewels => rows = self.jewel_rows(session, catalog)?,
             WeaponLook => {
@@ -796,8 +807,13 @@ impl Panels {
                 }
             }
             Categories(section) => {
-                (rows, self.categories) =
-                    workshop::categories(session, catalog, section, self.origin == host::SHOP)?;
+                (rows, self.categories) = workshop::categories(
+                    session,
+                    catalog,
+                    &self.game.extensions,
+                    section,
+                    self.origin == host::SHOP,
+                )?;
             }
             Tree(category) => {
                 rows = self.tree_rows(save.ok_or("装备不可用")?, catalog, category, first)?;
@@ -815,29 +831,26 @@ impl Panels {
             MakeJewels(index) => rows = workshop::jewels(catalog, index),
             Modify(id, Operation::Augment) | AugmentGroups(id) => {
                 rows = workshop::offers(session, catalog, id, Operation::Augment)?;
-                let parent = self.parents.last().filter(|p| p.view == AugmentGroups(id));
-                if let Some(groups) = workshop::augment_groups(session, catalog, id, &rows) {
-                    if let Some(parent) = parent {
-                        let group = groups
-                            .into_iter()
-                            .nth(parent.index)
-                            .ok_or("客制分组已失效")?;
-                        self.augment_title = Some(group.label);
-                        rows = group.options;
-                    } else {
-                        self.current.view = AugmentGroups(id);
-                        rows = groups
-                            .into_iter()
-                            .map(|group| Entry {
-                                badge: group.value,
-                                ..Entry::go(group.label, Modify(id, Operation::Augment))
-                            })
-                            .collect();
-                    }
-                } else if parent.is_some() {
-                    return Err("客制分组已失效".into());
-                } else {
+                let groups = workshop::augment_groups(
+                    session,
+                    catalog,
+                    &self.game.extensions,
+                    id,
+                    &mut rows,
+                )?;
+                if let Some(parent) = self.parents.last().filter(|p| p.view == AugmentGroups(id)) {
+                    let group = groups
+                        .into_iter()
+                        .nth(parent.index)
+                        .filter(|group| !group.options.is_empty())
+                        .ok_or("客制分组已失效")?;
+                    self.augment_title = Some(group.entry.label);
+                    rows = group.options;
+                } else if groups.is_empty() {
                     self.current.view = Modify(id, Operation::Augment);
+                } else {
+                    self.current.view = AugmentGroups(id);
+                    rows = groups.into_iter().map(|group| group.entry).collect();
                 }
             }
             Modify(id, operation) => rows = workshop::offers(session, catalog, id, operation)?,

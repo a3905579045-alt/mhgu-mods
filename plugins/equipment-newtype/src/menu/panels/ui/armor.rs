@@ -5,7 +5,7 @@ const LINE: i32 = 66;
 const STEP: i32 = 61;
 const FIRST: i32 = 212;
 
-impl Panels {
+impl Model {
     pub(super) fn armor_smithy(&self, c: &mut Canvas, d: &Data) {
         let r = Rect(24, 74, 480, 570);
         panel(c, r);
@@ -24,7 +24,14 @@ impl Panels {
         };
         c.label(Rect(52, 126, 62, 40), 18, GOLD, Left, "分组");
         if self.armor_set_tryon {
-            pill(c, Rect(104, 133, 72, 24), "整套试穿", MINT, 0xd0182b24, MINT);
+            pill(
+                c,
+                Rect(104, 133, 72, 24),
+                "整套试穿",
+                MINT,
+                0xd0182b24,
+                MINT,
+            );
         }
         // Match list_step's page boundaries so a full pass shows every group,
         // including the last few rows of a partial page.
@@ -120,8 +127,7 @@ impl Panels {
     }
 
     pub(super) fn armor_detail(&self, c: &mut Canvas, d: &Data, r: Rect) {
-        let Some((recipe, key, piece)) = self.selected().and_then(|row| craft(row, d.catalog))
-        else {
+        let Some((_, key, piece)) = self.selected().and_then(|row| craft(row, d.catalog)) else {
             return;
         };
         panel(c, r);
@@ -197,7 +203,7 @@ impl Panels {
         }
         // Price heading, fee and margin, plus an optional 34 px warning.
         let space = if self.problem.is_some() { 114 } else { 80 };
-        let cost = self.game.forge_cost(recipe);
+        let Some(cost) = d.cost else { return };
         let price_top = (r.1 + r.3 - space - 30 * cost.materials.len() as i32).min(476);
         let reserved = d
             .catalog
@@ -210,6 +216,6 @@ impl Panels {
         if reserved > 0 {
             Self::series_detail(c, d, key, Rect(x, end, w, price_top - end));
         }
-        self.price(c, x, price_top, w, cost);
+        self.price(c, x, price_top, w, d);
     }
 }

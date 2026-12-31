@@ -1,6 +1,6 @@
 use super::*;
 
-impl Panels {
+impl Model {
     pub(super) fn appearances(&self, c: &mut Canvas, d: &Data) {
         let Some(save) = d.save() else { return };
         if self.view() != WeaponLook {
@@ -28,17 +28,15 @@ impl Panels {
                 22,
                 GOLD,
                 Left,
-                &format!(
-                    "{} #{:02}",
-                    equipment_name(d.catalog, &gear.equipment),
-                    gear.id
-                ),
+                &format!("{} #{:02}", d.catalog.name(gear), gear.id),
             );
             field(
                 c,
                 Rect(49, 237, 327, 49),
                 "当前",
-                appearance_name(d.catalog, gear.weapon_appearance.as_ref()),
+                gear.weapon_appearance
+                    .as_deref()
+                    .map_or("显示本体", |key| d.catalog.equipment_name(key)),
                 MINT,
             );
             let info = Rect(48, 316, 328, 134);
@@ -110,9 +108,12 @@ impl Panels {
                 c.fill(Rect(36, y, 328, part_h - 1), ROW_ALT);
             }
             let look = parts.get(&slot);
-            let piece = look
-                .and_then(|key| d.catalog.equipment.get(key))
-                .or_else(|| d.worn(slot));
+            // Only an explicit override gets the layered armor badge.
+            let model = look.map(String::as_str).or_else(|| {
+                let item = save.instances.get(save.outfit.equipped.get(&slot)?)?;
+                Some(item.text(&Stat::Model).unwrap_or(&item.equipment))
+            });
+            let piece = model.and_then(|key| d.catalog.equipment.get(key));
             self.icons
                 .draw(c, slot, piece, Rect(50, y + 14, 42, 42), chosen);
             let tint = if chosen {

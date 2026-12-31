@@ -1,5 +1,6 @@
 """Replay the two release jewels against GU's rage, stat and reaction functions."""
 
+from pack_source import affixes
 from panel_cases import (
     A, B, DOWN, L, RIGHT, X, ZR, choose, focus, install_localized_tables, start_ui, step,
 )
@@ -20,10 +21,10 @@ class Hunt(defense.Hunt):
         head = defense.armor(0)
         gems = ["defiance_3"] * (level // 3) + ["defiance"] * (level % 3)
         head["sockets"] = dict(enumerate(gems, 1))
-        head["modifiers"] = [
+        head["modifiers"] = affixes([
             {"stat": {"skill": name}, "operations": [{"op": "Add", "value": n}]}
             for name, n in skills.items()
-        ]
+        ])
         order = ["plugin", "sdk"] if level % 2 else ["sdk", "plugin"]
         super().__init__(image, 0, order, head=head)
         if level:

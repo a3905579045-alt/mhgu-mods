@@ -53,7 +53,7 @@ pub(super) fn warning(
         };
     }
     if ready {
-        panels::overlay::show(panels::warning_frame(title, message));
+        panels::overlay::show(panels::warning_frame(title, message), None);
         return host::OVERLAY;
     }
     page.push(title);
@@ -155,6 +155,8 @@ pub(crate) fn stat_name(stat: &Stat) -> String {
         }
         .into(),
         Stat::SocketLevel(id) => format!("孔{id} 等级"),
+        Stat::Name => "名称".into(),
+        Stat::Model => "模型".into(),
         Stat::Feature(key) => key.feature.clone(),
     }
 }

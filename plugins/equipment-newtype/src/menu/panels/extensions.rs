@@ -1,8 +1,8 @@
 //! Resident providers create commands in bounded areas on the GU thread.
 use super::*;
-use alloc::collections::BTreeMap;
+use crate::extensions::{Drawing, Extensions};
 use core::ffi::c_void;
-use equipment_newtype_api::panel::{self, Draw, Region};
+use equipment_newtype_api::{feature::Text, panel::Region};
 use equipment_newtype_core::{
     content::{Model, Table},
     feature::Feature,
@@ -11,57 +11,34 @@ use equipment_newtype_core::{
 };
 use mhgu_ui::canvas::{Align, Rect};
 
-pub(super) type Registry = BTreeMap<String, Extension>;
-pub(super) struct Extension {
-    positions: u32,
-    pub title: String,
-    draw: Draw,
-}
-
-impl Panels {
-    pub(crate) fn register_panel(
-        &mut self,
-        key: &str,
-        positions: u32,
-        title: &str,
-        draw: Draw,
-    ) -> bool {
-        if !key
-            .split_once(':')
-            .is_some_and(|(ns, name)| !ns.is_empty() && !name.is_empty())
-            || positions == 0
-            || positions & !(panel::SUMMARY | panel::PAGE) != 0
-            || positions & panel::PAGE != 0 && title.trim().is_empty()
-            || self.extensions.contains_key(key)
-        {
-            return false;
-        }
-        self.extensions.insert(
-            key.into(),
-            Extension {
-                positions,
-                title: title.into(),
-                draw,
-            },
-        );
-        true
-    }
-}
-
 // The same region reads a local fitting or the received weapon. A teammate
 // never falls back to our active hunter's weapon, parameters or stats.
 #[derive(Clone, Copy)]
 pub(super) struct WeaponView<'a> {
     pub model: Model,
+    pub original: &'a str,
+    pub name: &'a str,
     pub weapon: &'a Weapon,
     pub stats: &'a Stats,
     pub features: &'a Table<Feature>,
-    pub providers: &'a Registry,
+    pub providers: &'a Extensions,
 }
 
 impl<'a> WeaponView<'a> {
-    pub fn local(s: &'a Snapshot, providers: &'a Registry) -> Option<Self> {
+    pub(super) fn pages(self) -> (crate::features::Pages<'a>, usize) {
+        let pages = crate::features::Pages::new(self.weapon);
+        let count = pages.len() + self.panels(equipment_newtype_api::panel::PAGE).count();
+        (pages, count)
+    }
+
+    pub fn local(s: &'a Snapshot, catalog: &'a Catalog, providers: &'a Extensions) -> Option<Self> {
+        let original = &catalog
+            .equipment
+            .get(s.definitions.get(&Slot::Weapon)?)?
+            .name;
         Some(Self {
+            original,
+            name: s.names.get(&Slot::Weapon).unwrap_or(original),
             model: *s.equipment_models.get(&Slot::Weapon)?,
             weapon: &s.weapon,
             stats: &s.weapon_stats,
@@ -70,17 +47,29 @@ impl<'a> WeaponView<'a> {
         })
     }
 
-    pub fn panels(self, position: u32) -> impl Iterator<Item = &'a Extension> {
-        self.providers.iter().filter_map(move |(key, p)| {
-            (p.positions & position != 0 && self.features.contains_key(key)).then_some(p)
-        })
+    pub fn panels(self, position: u32) -> impl Iterator<Item = (&'a Drawing, &'a Feature)> {
+        self.providers.panels(self.features, position)
     }
 }
 
 struct Context<'a> {
     canvas: &'a mut Canvas,
     bounds: Rect,
-    weapon: &'a Weapon,
+    view: WeaponView<'a>,
+    feature: &'a Feature,
+}
+
+unsafe extern "C" fn get<'a>(ctx: *const c_void, key: Text<'_>) -> Text<'a> {
+    let c = unsafe { &*ctx.cast::<Context<'a>>() };
+    let value = match key.get() {
+        Some("base.name") => Some(c.view.original),
+        Some("name") => Some(c.view.name),
+        Some(key) => key
+            .strip_prefix("feature.")
+            .and_then(|field| c.feature.data.get(field)?.as_str()),
+        None => None,
+    };
+    Text::new(value)
 }
 
 unsafe extern "C" fn read(ctx: *mut c_void, key: u32, out: *mut i32) -> bool {
@@ -89,7 +78,7 @@ unsafe extern "C" fn read(ctx: *mut c_void, key: u32, out: *mut i32) -> bool {
     let Ok(tag) = core::str::from_utf8(&bytes) else {
         return false;
     };
-    let Some(value) = c.weapon.parameters.get(tag) else {
+    let Some(value) = c.view.weapon.parameters.get(tag) else {
         return false;
     };
     unsafe { out.write(*value) };
@@ -123,11 +112,12 @@ unsafe extern "C" fn emit(
     }
 }
 
-impl Extension {
+impl Drawing {
     pub(super) fn draw(
         &self,
         canvas: &mut Canvas,
         view: WeaponView<'_>,
+        feature: &Feature,
         position: u32,
         bounds: Rect,
     ) {
@@ -138,7 +128,8 @@ impl Extension {
         let mut context = Context {
             canvas,
             bounds,
-            weapon: view.weapon,
+            view,
+            feature,
         };
         // The borrowed context and both function pointers live through this
         // synchronous call only. Canvas owns the resulting strings.
@@ -147,6 +138,7 @@ impl Extension {
                 &mut context,
                 emit,
                 read,
+                get,
                 position,
                 [bounds.2, bounds.3],
                 (model.kind, model.row, model.registered),

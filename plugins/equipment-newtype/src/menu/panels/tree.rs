@@ -114,7 +114,7 @@ fn window(first: usize, selected: usize, visible: usize) -> usize {
         .max((selected + 1).saturating_sub(visible))
 }
 
-impl Panels {
+impl Model {
     pub(super) fn tree_rows(
         &mut self,
         save: &Save,
@@ -153,9 +153,7 @@ impl Panels {
             graph
                 .nodes
                 .iter()
-                .map(|node| {
-                    Entry::new(rows::equipment_name(catalog, &node.equipment), Intent::None)
-                })
+                .map(|node| Entry::new(catalog.equipment_name(&node.equipment), Intent::None))
                 .collect()
         } else {
             core::mem::take(&mut self.rows)
@@ -266,13 +264,25 @@ impl Panels {
         false
     }
 
-    pub(super) fn tree_question(&self, catalog: &Catalog) -> String {
+    pub(super) fn tree_source<'a>(
+        &'a self,
+        session: &'a Session,
+        catalog: &'a Catalog,
+        node: &Node,
+    ) -> Option<(&'a str, Option<Id>)> {
+        let (route, id) = self.tree.selected(node)?;
+        let parent = &self.tree.graph.nodes[route.from?];
+        let name = match id.and_then(|id| session.saved()?.instances.get(&id)) {
+            Some(item) => catalog.name(item),
+            None => catalog.equipment_name(&parent.equipment),
+        };
+        Some((name, id))
+    }
+
+    pub(super) fn tree_question(&self, session: &Session, catalog: &Catalog) -> String {
         let node = &self.tree.graph.nodes[self.current.index];
-        let name = rows::equipment_name(catalog, &node.equipment);
-        if let Some((route, Some(id))) = self.tree.selected(node)
-            && let Some(parent) = route.from.map(|i| &self.tree.graph.nodes[i])
-        {
-            let before = rows::equipment_name(catalog, &parent.equipment);
+        let name = catalog.equipment_name(&node.equipment);
+        if let Some((before, Some(id))) = self.tree_source(session, catalog, node) {
             return format!("派生 #{id:02}  {before} → {name}");
         }
         format!("生产  {name}")

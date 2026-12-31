@@ -140,7 +140,7 @@ impl Effect {
             m.validate()?;
             if matches!(
                 m.stat,
-                Stat::SocketLevel(_) | Stat::Skill(_) | Stat::Feature(_)
+                Stat::SocketLevel(_) | Stat::Skill(_) | Stat::Feature(_) | Stat::Name | Stat::Model
             ) {
                 return Err("invalid battle target".into());
             }

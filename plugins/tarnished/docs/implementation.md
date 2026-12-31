@@ -20,9 +20,13 @@
 
 [战灰、质变与面板提供者](../src/ash.rs)及[质变表](../src/infusion.rs)通过 `mhgu_sdk::weapon::customization::bind` 注册到 `mhgu::WeaponCustomizationV2`（`WCM2`）。Classic 逐实例 8 字节 `WeaponParameters::Custom` 按 `[ash_lo, ash_hi, infusion_id, 0, 0, 0, 0, 0]` 编码战灰编号（小端 `u16`）与质变编号（`u8`，`0` 为标准、`1..=13` 依次为厚重/锋利/优质/魔力/火/水/雷/冰/龙/毒/麻痹/睡眠/爆破），两者正交存储并随角色存档 V3 及联机房间包 `WCM2` 载荷同步。`resolve_stats` 按武器类别和当前质变覆写攻击（5 的倍数取整）、会心、斩味等级、孔数与 GU 原生主属性/异常；武器详情页第 1 页（组 2 控件 39/40 与 50/51）使用四槽环形缓冲输出 `武器类型`（质变后合并为 `<类型>｜质变：<名>`）与 `战灰`，确保主/对比双栏查询互不覆盖并正确高亮，第 5 页说明列出武器类型、质变（魔力附注狩技积攒 ×1.2）、尸山血海固有出血基础值（取原始标准等级攻击 `/ 10`）与战灰。工房「装备强化」通过 `CustomizationOption::section` 声明「战灰」和「质变」两组，与「强化武器」并列。战灰组只列出兼容选项，已绑定时可卸下。质变组单独分页展示 13 项非标准质变，已质变时追加「解除质变（标准）」。降孔导致已镶嵌珠子超槽时由运行时自动校验道具箱空位并在确认后退珠。Classic 的魔力质变（ID `4`）通过 `tarnished:moveset` 词条的 `on_art_gauge` 回调在 `params_for_actor` 命中魔力质变时将命中与炼金狩技槽倍率乘以 `1.2`。
 
-### Newtype v1
+<a id="newtype-v1"></a>
 
-[构建脚本](../build/newtype.rs)从[共用装备表](../equipment.json)取名称、装备编号、类型、模型路径、八行标准攻击、斩味和孔数，从 [YAML](../newtype.yaml) 取生产与派生配方。Newtype 从[动作集资料](../src/armament.rs)生成静态特性，直接登记模型资源，不读取 Classic 的 `traits`。运行时仍需褪色者插件和 ARC，无需 Classic 装备登记。三个分组各有八个节点。节点 ID 仍为 `er_<装备编号>_<序号>`，`model.variant` 是零基阶段。嵌入的 NTC 和角色存档仍用 v1。
+### Newtype 内容与存档
+
+[构建脚本](../build/newtype.rs)从[共用装备表](../equipment.json)取名称、装备编号、类型、模型路径、八行标准攻击、斩味和孔数，从 [YAML](../newtype.yaml) 取生产与派生配方。三把褪色者武器从[动作集资料](../src/armament.rs)生成静态特性，直接登记模型资源，不读取 Classic 的 `traits`。运行时仍需褪色者插件和 ARC，无需 Classic 装备登记。三个分组各有八个节点。节点 ID 仍为 `er_<装备编号>_<序号>`，`model.variant` 是零基阶段。
+
+嵌入的内容包保持 **NTC v1**。Newtype [角色存档](../../../crates/equipment-newtype-core/src/save.rs)使用 **v2**，按实例将修改分组写入 `modifiers`，只保存选择和赋值。读取 v1 时[迁移旧存档](../../../crates/equipment-newtype-core/src/save/upgrade.rs)，保留原 `tuning` 的组名。Classic 的 V2 / V3 客制参数独立保存。
 
 碎星大剑的特性片段如下。模板 `tarnished:weapon` 升至 v2，招式组和类别只读。遗迹大剑用 `ruins` 和 `colossal_sword`，尸山血海用 `rivers` 和 `katana`。战灰与质变由工房按实例选择，装备定义无需填写。模板默认标识为 `none` 和 `standard`，界面通过枚举的 `labels` 显示「无」与「标准」。
 
@@ -34,7 +38,7 @@ features:
     category: colossal_sword
 ```
 
-- 两个工房共用[战灰](../src/armament.rs)和[质变](../src/infusion.rs)规则。构建时，`weapon_feature` 逐节点调用 `infusion::apply`，把属性、孔位和斩味变更绑定到 `tarnished:weapon` 自己的 `infusion` 参数。战灰参数只选择动作。实例在 `er_ash` 和 `er_infusion` 中分别保存选择，派生后采用目标节点的效果。缩孔退珠由 Newtype 的交易预览和确认处理。
+- 两个工房共用[战灰](../src/armament.rs)和[质变](../src/infusion.rs)规则。构建时，`Weapon::node` 通过 [infusions::bind](../build/infusions.rs) 逐项调用 `infusion::apply_weight`，把属性、孔位和斩味变更绑定到 `tarnished:weapon` 自己的 `infusion` 参数。战灰参数只选择动作。实例在 `er_ash` 和 `er_infusion` 中分别保存选择，派生后采用目标节点的效果。缩孔退珠由 Newtype 的交易预览和确认处理。
 - [WCM2 参数](../src/armament.rs)保留战灰 `WCP0/1`、质变 `WCP2` 和出血 `WCP3`。仅尸山血海的八个节点启用 `tarnished:bleed`。`WCP4` 为招式组，1–3 依次是碎星大剑、遗迹大剑、尸山血海，0 留给 Classic。`WCP5` 为 `WeaponCategory` 编号。房间与任务使用同一份参数，Classic 箱内实例不变。
 - 魔力质变把 `native:special.named` 设为 1。GU 1.4 的 `0x1722C0` 和 `0x11E3690` 通过 `0xDBB98` 查询本体的私有表行，按原生规则给命中狩技槽及符合条件的炼金槽乘以 1.2。Newtype 跳过 Classic 词条，避免重复加成。
 - [专属页](../src/newtype.rs)用当前候选或队友的单件属性及参数显示战技、战灰、质变和出血。只在 Newtype 提供者就绪时注册，缺少该插件时 Classic 仍可单独使用。
@@ -42,6 +46,47 @@ features:
 [战斗输入](../src/controls.rs)只在当前武器绑定有效战灰时接管 ZR（`PadButton::Zr`，`0x800`）。收刀、持刀及连段派生均读取新按下的 ZR，保留 ZL 与道具栏优先级。特殊攻击键的两种布局均交给 GU。远端队友按收到的动作编号回放。
 
 新增武器可复用已有 `set`。需要独立连段时，新增 [Set](../src/equipment.rs) 和对应的 [Graph](../src/moveset.rs)，在 `SETS` 登记并让装备清单引用其名称。每套独立指定待机、步行、拔刀起手、持刀起手、各招的派生和媒体资源。所有动作槽的并集供 GU 登记，执行时只接受当前装备动作集内的槽位。运行时不按装备号写招式分支。
+
+### 仿身泪滴
+
+[构建清单](../build/mimic.rs)为 GU 14 类武器、磁斩锤和穿龙棍各生成一个 `mimic_<类型>` 同名分组和节点，直接生产配方为 `make_mimic_<类型>`。GU 使用原生类型的第 1 行。独立武器引用[磁斩锤](../../magnet-spike/equipment.json)的 `16/4098` 和[穿龙棍](../../tonfa/equipment.json)的 `17/4354`。匹配类型时同时检查 `registered` 和 `kind`，区分同编号的原生铳枪、弓和这两类独立武器。
+
+各款按[武器与配方对照](../README.md#仿身泪滴)使用碎星大剑、尸山血海或遗迹大剑的第八行，取对应 `derive_er_<装备编号>_8` 的整份费用和素材，改为直接生产。标准值为 75,000 z、稀有度 10、攻击 340、会心 0%、孔位 ④①。近战用斩味曲线 129、等级 9。只有仿身泪滴带有 `tarnished:mimic` v1，保留所属类型的内建特性，无 `tarnished:weapon`、`tarnished:bleed` 或 `WCP` 投影。
+
+`tarnished:mimic` 仅声明 `infusion` 参数。赐名和基础模型使用 Newtype 的[通用属性](../../../crates/equipment-newtype-core/src/stat.rs)。[插件](../src/newtype.rs)在启动时登记[随机外观与赐名](../src/newtype/mimic.rs)的生产回调和客制动作。
+
+```rust
+feature::register(
+    c"tarnished:mimic",
+    &[
+        feature::Hook::Crafted(mimic::craft),
+        ui::augment::<mimic::Rename>(1, c"赐名"),
+    ],
+);
+```
+
+| 写入目标 | 实例的 `modifiers` 组 | 用途 |
+| --- | --- | --- |
+| `Stat::Name` | `tarnished:mimic.name` | `SetString` 写入赐名。恢复原名时移除该组 |
+| `Stat::Model` | `tarnished:mimic.model` | `SetString` 写入生产时选中的同类装备定义键，作为该件的基础模型 |
+| `infusion` | `mimic_infusion` | 枚举，默认 `standard`。配方 `mimic_infusion_01` 至 `_13` 覆盖同一组，`_00` 清除该组 |
+
+[Newtype](../../equipment-newtype/src/extensions.rs)在生产扣款成功后调用 `craft(model: &Model<'_>, out: &mut Dispatch<'_>)`。`model.options("model")` 提供按模型行和资源去重的同类模型。有候选时，`craft` 从 GU 场景随机源抽取一次。入口 `0x27C8F8` 在 `0x3F8350` 用 `UXTH` 保留低 16 位，按 `(随机值 × 候选数) >> 16` 选取模型，再用 `out.set_string("model", Some(key))` 提交装备定义键。预览、取消、付款失败、客制和读档都不重抽。
+
+从「装备箱」或「更换装备」进入「武器外观」可手动幻化。显示顺序为 **手动幻化 → 实例模型 → 装备定义**。`weapon_appearance` 只存手动幻化。「显示本体」将它清为 `None`，保留实例的 `Stat::Model`。战斗属性始终取装备本体。
+
+从工房或装备箱进入「装备客制」，[客制分组](../../equipment-newtype/src/menu/panels/workshop.rs)并列显示「赐名」与「质变」。前者是插件动作，以 `name` 为当前值。后者使用质变配方，显示当前质变。褪色者三把武器仍按战灰和质变分组。
+
+[武器面板](../src/newtype.rs)给 `tarnished:mimic` 和 `tarnished:weapon` 分别注册摘要和专页，共用同一套排版。仿身泪滴通过 [`Region::get`](../../../crates/equipment-newtype-api/README.md#武器专用面板) 读取 `name`、`base.name` 和 `feature.infusion`。原名取自装备定义，手动幻化与随机外观都不影响它。质变按英文标识查表，不占用战斗参数。
+
+[`Rename::view`](../src/newtype/mimic.rs) 用 [`ui.text_input`](../../../crates/equipment-newtype-api/README.md#特性事件与装备操作) 请求装备组合改名使用的输入框，预填当前名称，限制为 12 个 UTF-16 码元。确认后 `update` 去掉首尾空白，输入等于 `base.name` 时清除名称覆盖。取消直接返回分组。两种操作都保留该件的质变和外观。
+
+[Newtype 游戏线程](../../../docs/design/equipment-newtype.md#特性事件与装备操作)校验并提交修改。[本机快照](../../../crates/equipment-newtype-core/src/loadout.rs)的 `Snapshot.names` 只记录已改名的槽位，[队友快照](../../../crates/equipment-newtype-core/src/profile.rs)用 `EquippedItem.name` 传递可选名称。
+
+[共用质变](../build/infusions.rs)按[质变一览](../README.md#质变一览)编译攻击、会心、孔位、魔力的 `native:special.named` 标记和近战斩味。每项都从标准面板计算，切换时整组替换。五属性、毒或爆破、麻痹或睡眠的近战数值按碎星大剑组为 75 / 44 / 34，按尸山血海组为 54 / 34 / 27。远程省略斩味。
+
+- 弓的五属性值为 54。毒、麻痹、睡眠、爆破分别把 `bow:coating.bottles` 的零基槽 5、6、7、9 设为 2（强化），不附加面板异常。
+- 轻重弩保留基础弹表、速射或蹲射。质变只改弹种，不写面板属性或异常。[普通弹表](../../../crates/equipment-newtype-core/src/weapon/bowgun.rs)的 15–25 槽默认关闭。火、水、雷、冰、龙各启用一槽，装填 6 / 6 / 6 / 6 / 3 发。毒、麻痹、睡眠各启用两级，装填 4 / 2 发。爆破在第一个内藏弹槽写入弹种 37（爆破弹 Lv.2，道具 169）、携带 30、装填 3，第二槽的弹种 35 保持携带 20、装填 4。
 
 ## 资源输入
 
@@ -285,13 +330,21 @@ GU `9DB54` 按选中部位的眩晕系数处理 5 或 25 点基础积蓄。头�
 
 ## 验收
 
+[构建入口](../build.rs)在宿主和 Switch 目标都生成 `OUT_DIR/newtype.ntc`，只有 Switch 目标使用专用链接脚本。以下命令从仓库根目录运行。[内容测试](../tests/mimic.rs)将生成的包与 Newtype 基础内容、磁斩锤和穿龙棍清单合并，检查 16 款直接生产配方、全部 14 种质变的互斥和还原、弹瓶、同款两件的独立修改、v2 存档和队友快照。[赐名逻辑测试](../tests/mimic_naming.rs)无需 Forge，检查按件预填、输入上限、提交与恢复原名。实际随机选择和键盘交互由 ARM 回放验证。
+
+```sh
+cargo test --locked --manifest-path plugins/tarnished/Cargo.toml --test mimic --test mimic_naming
+```
+
 核对发行版 `Data3` 与 `Data0` 归档读取时，先在终端设置 `ELDENRING_DAT`，从仓库根目录运行以下检查。它会查询 12 个动作包及玩家模型包，用内存目录验证展开文件优先级，并在存在发行版 `.bdt` 时直接解密解包核对 `skeleton.hkx`、TAE、所需招式 HKX、三把武器部件和刀鞘及 `sfxbnd_commoneffects.ffxbnd.dcx`。
 
 ```sh
 ELDENRING_DAT="$(realpath "$ELDENRING_DAT")" cargo test --release --locked --manifest-path plugins/tarnished/assets/Cargo.toml retail_data3_player_paths -- --ignored
 ```
 
-按[构建说明](../README.md#构建与验收)生成成品。装有 Newtype 时运行 [Newtype 回放](../tests/verify_newtype_weapons.py)，核对连续派生、客制和退珠、v1 读档、混队专页、出发后参数、魔力积累及出血。回放在不加载 Classic 装备清单时核对出血、三个动作集的 R 战技、ZR 战灰和卸下战灰后的原生按键。两种环境都验证魔力倍率只应用一次。总攻 500、目标最大体力 8,000 时，尸山血海Ⅷ 标准、厚重、锋利在 100% 倍率下分别第 9、8、10 击触发，防御结算前伤害均为 475。
+按[构建说明](../README.md#构建与验收)生成成品。装有 Newtype 时运行 [Newtype 回放](../tests/verify_newtype_weapons.py)，核对连续派生、客制和退珠、v2 读档、混队专页、出发后参数、魔力积累及出血。回放在不加载 Classic 装备清单时核对出血、三个动作集的 R 战技、ZR 战灰和卸下战灰后的原生按键。两种环境都验证魔力倍率只应用一次。总攻 500、目标最大体力 8,000 时，尸山血海Ⅷ 标准、厚重、锋利在 100% 倍率下分别第 9、8、10 击触发，防御结算前伤害均为 475。
+
+另备[穿龙棍成品](../../tonfa/README.md#构建与验证)后，运行 `python3 plugins/tarnished/tests/verify_mimic.py`，检查两次生产的扣款与随机时机、质变和读档。[赐名回放](../tests/verify_mimic.py)核对工房与装备箱的分组、键盘预填、确认、取消、原名恢复和质变保留。全部武器成品齐备时，运行 `python3 plugins/equipment-newtype/tests/verify_coexistence.py --tarnished --all-weapons` 核对加载顺序以及铳枪、弓、磁斩锤和穿龙棍各自的生产列表。
 
 原有 ARM 回放（`.venv/bin/python3 plugins/tarnished/tests/verify_port.py`）使用 `research/mhgu/main.elf`、SDK 和插件成品，核对：
 

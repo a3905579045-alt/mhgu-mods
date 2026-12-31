@@ -12,3 +12,4 @@ equipment-newtype-core = { path = "../equipment-newtype-core", optional = true }
 
 [target.'cfg(all(target_arch = "arm", target_endian = "little"))'.dependencies]
 mhgu-sdk = { path = "../mhgu-sdk" }
+mhgu-forge = { version = "1.5.0", default-features = false, features = ["imgui"] }

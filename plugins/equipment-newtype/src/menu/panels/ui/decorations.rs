@@ -1,7 +1,6 @@
 use super::*;
 
-pub(in crate::menu::panels) const STOCK_COLS: usize = 6;
-pub(in crate::menu::panels) const STOCK_ROWS: usize = 6;
+const STOCK_ROWS: usize = 6;
 
 pub(super) fn effects(
     c: &mut Canvas,
@@ -36,7 +35,7 @@ pub(super) fn effects(
     }
 }
 
-impl Panels {
+impl Model {
     pub(super) fn bag(&self, c: &mut Canvas, d: &Data) {
         let selling = self.view() == Sale;
         let sort = self.active_sort(Stock);
@@ -274,7 +273,7 @@ impl Panels {
             );
             if let Some(p) = &self.preview {
                 let proceeds = format!("+{} z", p.proceeds());
-                let after = format!("{} z", host::balance().saturating_add(p.proceeds()));
+                let after = format!("{} z", d.balance.saturating_add(p.proceeds()));
                 let pw = (proceeds.chars().count() as i32 * 11).clamp(52, 118);
                 field(c, Rect(524, 392, 302, 42), "合计收入", &proceeds, GOLD);
                 zenny_coin(c, 826 - pw - 14, 413, 8);

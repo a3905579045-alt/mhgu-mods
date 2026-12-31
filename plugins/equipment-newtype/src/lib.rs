@@ -11,6 +11,8 @@ mod series;
 
 #[cfg(all(target_arch = "arm", target_endian = "little"))]
 mod combat;
+#[cfg(any(test, all(target_arch = "arm", target_endian = "little")))]
+mod extensions;
 #[cfg(all(target_arch = "arm", target_endian = "little"))]
 mod features;
 #[cfg(all(target_arch = "arm", target_endian = "little"))]
@@ -43,7 +45,7 @@ mod entry {
         session::Session,
     };
     use forge::log::prelude::error;
-    use menu::panels::{Panels, overlay};
+    use menu::panels::{Model, Msg, overlay};
     use mhgu_sdk::{equipment_session as host, sync::Shared};
 
     struct Runtime {
@@ -51,7 +53,7 @@ mod entry {
         definitions: Option<Arc<Catalog>>,
         session: Option<Session>,
         storage: storage::Storage,
-        panels: Panels,
+        panels: Model,
         menus_enabled: bool,
         blocked: Option<String>,
         combat: combat::Combat,
@@ -86,7 +88,7 @@ mod entry {
             definitions: None,
             session: None,
             storage: storage::Storage::default(),
-            panels: Panels::default(),
+            panels: Model::default(),
             menus_enabled: false,
             blocked: None,
             combat: combat::Combat::default(),
@@ -135,16 +137,23 @@ mod entry {
         STATE
             .with(|s| s.as_mut().map(|runtime| runtime.registry = Some(registry)))
             .ok_or("equipment provider unavailable")?;
-        static SERVICE: api::Service = api::Service {
-            size: size_of::<api::Service>() as u32,
-            register,
-            snapshot,
-            presentation,
+        static SERVICE: api::ExtendedService = api::ExtendedService {
+            base: api::Service {
+                size: size_of::<api::ExtendedService>() as u32,
+                register,
+                snapshot,
+                presentation,
+            },
+            hooks: register_hooks,
+            hook_size: size_of::<api::feature::Hook>() as u32,
         };
         // Publish drawing before RegistryV1 drains clients loaded before us.
-        static PANELS: api::panel::Service = api::panel::Service {
-            size: size_of::<api::panel::Service>() as u32,
-            register: register_panel,
+        static PANELS: api::panel::ExtendedService = api::panel::ExtendedService {
+            base: api::panel::Service {
+                size: size_of::<api::panel::ExtendedService>() as u32,
+                register: register_panel,
+            },
+            region_size: size_of::<api::panel::Region<'static>>() as u32,
         };
         if !unsafe { api::panel::publish(&PANELS) } {
             error!("Newtype weapon panel service unavailable");
@@ -155,28 +164,57 @@ mod entry {
         Ok(())
     }
 
+    unsafe fn extend(
+        id: *const core::ffi::c_char,
+        add: impl FnOnce(&mut super::extensions::Extensions, &str) -> bool,
+    ) -> bool {
+        if id.is_null() {
+            return false;
+        }
+        let Ok(key) = unsafe { core::ffi::CStr::from_ptr(id) }.to_str() else {
+            return false;
+        };
+        STATE
+            .try_with(|s| {
+                s.as_mut().is_some_and(|r| {
+                    r.registry.is_some() && add(&mut r.panels.game.extensions, key)
+                })
+            })
+            .unwrap_or(false)
+    }
+
+    unsafe extern "C" fn register_hooks(
+        id: *const core::ffi::c_char,
+        hooks: *const api::feature::Hook,
+        count: u32,
+    ) -> bool {
+        if hooks.is_null()
+            || count == 0
+            || count as usize > isize::MAX as usize / size_of::<api::feature::Hook>()
+        {
+            return false;
+        }
+        let hooks = unsafe { core::slice::from_raw_parts(hooks, count as usize) };
+        unsafe { extend(id, |ext, key| ext.register(key, hooks)) }
+    }
+
     unsafe extern "C" fn register_panel(
         id: *const core::ffi::c_char,
         positions: u32,
         title: *const core::ffi::c_char,
         draw: api::panel::Draw,
     ) -> bool {
-        if id.is_null() || title.is_null() {
+        if title.is_null() {
             return false;
         }
-        let Ok(key) = unsafe { core::ffi::CStr::from_ptr(id) }.to_str() else {
-            return false;
-        };
         let Ok(title) = unsafe { core::ffi::CStr::from_ptr(title) }.to_str() else {
             return false;
         };
-        STATE
-            .try_with(|s| {
-                s.as_mut().is_some_and(|r| {
-                    r.registry.is_some() && r.panels.register_panel(key, positions, title, draw)
-                })
+        unsafe {
+            extend(id, |ext, key| {
+                ext.register_panel(key, positions, title, draw)
             })
-            .unwrap_or(false)
+        }
     }
 
     unsafe extern "C" fn presentation(desc: *const api::Presentation) -> bool {
@@ -513,16 +551,17 @@ mod entry {
             rename = panels.take_rename();
             reply
         });
-        if let Some((initial, revision)) = rename {
+        if let Some((title, limit, initial, revision)) = rename {
             // The system keyboard owns the display and input while open. Never
             // block a game or rendering callback behind the runtime lock.
             overlay::hide();
-            let value = mhgu_sdk::keyboard::edit(c"组合名称", &initial, menu::panels::NAME_LIMIT);
+            let value = mhgu_sdk::keyboard::edit(&title, &initial, limit);
             STATE.with(|s| {
                 if let Some(r) = s.as_mut()
                     && let (Some(session), Some(catalog)) = (&mut r.session, &r.definitions)
                 {
-                    r.panels.renamed(revision, value, session, catalog);
+                    r.panels
+                        .dispatch(Msg::Text(revision, value), session, catalog);
                 }
             });
         }

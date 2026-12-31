@@ -1,6 +1,6 @@
 //! The displayed source names and the links between the two panes come
 //! from the same immutable equipment snapshot.
-use super::{rows::equipment_name, *};
+use super::*;
 use equipment_newtype_core::{content::Table, loadout::Contributor};
 
 #[derive(Default)]
@@ -109,7 +109,7 @@ fn series_row(catalog: &Catalog, id: &str, count: u16, prev: u16) -> Option<Skil
 
 fn skill_rows(catalog: &Catalog, before: Option<&Snapshot>, s: &Snapshot) -> Vec<SkillRow> {
     let mut out = Vec::new();
-    let name = |slot: &Slot| equipment_name(catalog, &s.definitions[slot]);
+    let name = |slot: &Slot| s.name(catalog, *slot).unwrap_or("—");
     let part = |slot: &Slot| {
         SLOTS
             .iter()
@@ -175,7 +175,7 @@ fn skill_rows(catalog: &Catalog, before: Option<&Snapshot>, s: &Snapshot) -> Vec
     }
     sort_skills(&mut out);
     if let Some(previous) = before {
-        let prev_name = |slot: &Slot| equipment_name(catalog, &previous.definitions[slot]);
+        let prev_name = |slot: &Slot| previous.name(catalog, *slot).unwrap_or("—");
         let prev_parts_of = |series: &str| {
             let set = &catalog.series[series];
             previous
@@ -272,7 +272,7 @@ fn jewel_levels(catalog: &Catalog, jewel: &Decoration) -> Vec<SkillRow> {
     rows
 }
 
-impl Panels {
+impl Model {
     pub(super) fn refresh_skills(&mut self, session: &Session, catalog: &Catalog) {
         let view = self.view();
         if matches!(view, Categories(_)) {

@@ -41,8 +41,27 @@ pub enum Stat {
     Skill(String),
     #[serde(rename = "socket")]
     SocketLevel(u16),
+    Name,
+    Model,
     #[serde(untagged)]
     Feature(FeatureStatKey),
+}
+
+impl Stat {
+    pub(crate) fn accepts_text(&self, value: Option<&str>) -> bool {
+        match self {
+            Self::Name => value.is_none_or(crate::character::valid_name),
+            Self::Model => value.is_none_or(|id| !id.trim().is_empty()),
+            Self::Feature(key) => key.valid(),
+            _ => false,
+        }
+    }
+}
+
+impl FeatureStatKey {
+    fn valid(&self) -> bool {
+        !self.feature.is_empty() && !self.path.is_empty() && !self.path.iter().any(String::is_empty)
+    }
 }
 
 /// Decimal inputs are normalized once. Persist integers so reloading cannot change rounding.
@@ -88,13 +107,14 @@ impl<'de> Deserialize<'de> for Ratio {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "op", content = "value", deny_unknown_fields)]
 pub enum Operation {
     Add(i32),
     Multiply(Ratio),
     AddAfterMul(i32),
     Override(i32),
+    SetString(String),
     Remove,
 }
 
@@ -105,16 +125,18 @@ pub enum OperationKind {
     Multiply,
     AddAfterMul,
     Override,
+    SetString,
     Remove,
 }
 
 impl Operation {
-    pub fn kind(self) -> OperationKind {
+    pub fn kind(&self) -> OperationKind {
         match self {
             Self::Add(_) => OperationKind::Add,
             Self::Multiply(_) => OperationKind::Multiply,
             Self::AddAfterMul(_) => OperationKind::AddAfterMul,
             Self::Override(_) => OperationKind::Override,
+            Self::SetString(_) => OperationKind::SetString,
             Self::Remove => OperationKind::Remove,
         }
     }
@@ -128,24 +150,36 @@ pub struct Modifier {
 }
 
 impl Modifier {
+    pub(crate) fn text(&self) -> Option<&str> {
+        match self.operations.as_slice() {
+            [Operation::SetString(value)] => Some(value),
+            _ => None,
+        }
+    }
+
     pub fn validate(&self) -> Result<()> {
+        if let Some(value) = self.text() {
+            return self
+                .stat
+                .accepts_text(Some(value))
+                .then_some(())
+                .ok_or_else(|| format!("invalid SetString target or value: {:?}", self.stat));
+        }
         if self.operations.is_empty() {
             return Err("empty modifier".into());
         }
         match &self.stat {
             Stat::Skill(id) if id.is_empty() => return Err("empty skill id".into()),
             Stat::SocketLevel(0) => return Err("invalid socket id".into()),
-            Stat::Feature(key)
-                if key.feature.is_empty()
-                    || key.path.is_empty()
-                    || key.path.iter().any(String::is_empty) =>
-            {
-                return Err("invalid feature target".into());
-            }
+            Stat::Feature(key) if !key.valid() => return Err("invalid feature target".into()),
+            Stat::Name | Stat::Model => return Err("expected a single SetString".into()),
             _ => {}
         }
         for operation in &self.operations {
             let kind = operation.kind();
+            if kind == OperationKind::SetString {
+                return Err("SetString must be the only operation".into());
+            }
             let allowed = match self.stat {
                 Stat::Skill(_) | Stat::SocketLevel(_) => matches!(
                     kind,
@@ -172,17 +206,18 @@ struct Group {
     terminal: Option<Option<i32>>,
 }
 impl Group {
-    fn push(&mut self, op: Operation) -> Result<()> {
+    fn push(&mut self, op: &Operation) -> Result<()> {
         match op {
-            Operation::Add(n) => self.add += i64::from(n),
-            Operation::Multiply(f) => self.factors.push(f),
-            Operation::AddAfterMul(n) => self.after += i64::from(n),
+            Operation::Add(n) => self.add += i64::from(*n),
+            Operation::Multiply(f) => self.factors.push(*f),
+            Operation::AddAfterMul(n) => self.after += i64::from(*n),
+            Operation::SetString(_) => return Err("expected numeric operation".into()),
             Operation::Override(_) | Operation::Remove => {
                 if self.terminal.is_some() {
                     return Err("conflicting overrides/removals".into());
                 }
                 self.terminal = Some(if let Operation::Override(n) = op {
-                    Some(n)
+                    Some(*n)
                 } else {
                     None
                 });
@@ -219,7 +254,7 @@ pub fn settle<'a>(base: &Stats, sources: impl IntoIterator<Item = &'a Modifier>)
     for source in sources {
         source.validate()?;
         let group = groups.entry(&source.stat).or_default();
-        for &op in &source.operations {
+        for op in &source.operations {
             group.push(op)?;
         }
     }

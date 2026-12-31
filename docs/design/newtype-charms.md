@@ -103,6 +103,6 @@
 
 ## 清单与验收
 
-[六类清单](../../plugins/equipment-newtype/content/base/)随 `base.ntc` 编译，使用 [`skills.ntc` 中的技能](../../plugins/equipment-newtype/content/skills/)。每款都有独立装备 ID，`slot: charm` 指定护石部位，`stats.skills` 写成品提供的技能。用 `group.order` 把分支排在来源下一行，实际连线由 `derive` 指定。每张 `craft` 和 `derive` 都写全费用与用料。罗马数字只用于名称，稀有度只影响图标颜色。沿用 v1 清单、存档和联机快照。
+[六类清单](../../plugins/equipment-newtype/content/base/)随 `base.ntc` 编译，使用 [`skills.ntc` 中的技能](../../plugins/equipment-newtype/content/skills/)。每款都有独立装备 ID，`slot: charm` 指定护石部位，`stats.skills` 写成品提供的技能。用 `group.order` 把分支排在来源下一行，实际连线由 `derive` 指定。每张 `craft` 和 `derive` 都写全费用与用料。罗马数字只用于名称，稀有度只影响图标颜色。清单和联机快照沿用 v1，[角色存档](equipment-newtype.md#既有装备的版本迁移)写入 v2。
 
 [核心测试](../../crates/equipment-newtype-core/tests/flow/charms.rs)逐款检查穿戴技能、同组派生和 20 个分支的累计成本。[ARM 离线回放](../../plugins/equipment-newtype/tests/verify_world.py)的 `charms` 使用正式基础包、技能包和模拟角色，核对工房扣料、派生保留编号、直产新建实例、重读和 Classic 队友查看。运行方法见[插件验证说明](../../plugins/equipment-newtype/README.md#离线回放)。

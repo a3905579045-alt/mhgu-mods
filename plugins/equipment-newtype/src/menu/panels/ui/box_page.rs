@@ -1,13 +1,9 @@
 //! MHW-style Equipment Box icon grid with category filter, live fitting, and item actions.
 use super::*;
 
-pub(in crate::menu::panels) const BOX_COLS: usize = 7;
-pub(in crate::menu::panels) const BOX_ROWS: usize = 6;
-pub(in crate::menu::panels) const BOX_FILTERS: [&str; 8] = [
-    "全部", "武器", "头部", "身体", "腕部", "腰部", "脚部", "护石",
-];
+const BOX_ROWS: usize = 6;
 
-impl Panels {
+impl Model {
     pub(super) fn equipment_box(&self, c: &mut Canvas, d: &Data) {
         let Some(save) = d.save() else { return };
         let menu = self.view() == BoxMenu;
@@ -212,21 +208,26 @@ impl Panels {
         }
 
         if menu {
-            self.box_popover(c, selected);
+            self.box_popover(c);
         }
     }
 
-    fn box_popover(&self, c: &mut Canvas, _anchor: usize) {
+    fn box_popover(&self, c: &mut Canvas) {
         let rows = &self.rows;
+        let first = self.current.index / PAGE * PAGE;
         let h = 50;
-        let height = h * rows.len().max(1) as i32 + 64;
+        let height = h * rows.len().clamp(1, PAGE) as i32 + 64;
         let x = 516;
         let y = (720 - height) / 2;
         let w = 316;
-        panel(c, Rect(x, y, w, height));
-        header(c, Rect(x, y, w, height), "装备操作", "");
-        for (i, row) in rows.iter().enumerate() {
-            let yy = y + 56 + i as i32 * h;
+        let r = Rect(x, y, w, height);
+        panel(c, r);
+        header(c, r, "装备操作", &page(self.current.index, rows.len()));
+        if rows.len() > PAGE {
+            key_target(c, Rect(x + w - 110, y + 7, 94, 40), PAGE_KEYS);
+        }
+        for (i, row) in rows.iter().enumerate().skip(first).take(PAGE) {
+            let yy = y + 56 + (i - first) as i32 * h;
             let r = Rect(x + 12, yy, w - 24, h - 1);
             c.hits.add(r, Target::Row(i));
             let selected = i == self.current.index;

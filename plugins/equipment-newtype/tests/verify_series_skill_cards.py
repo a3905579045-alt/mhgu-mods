@@ -1,5 +1,6 @@
 """Read skill and series cards from local, fitting and remote Newtype draw lists."""
 
+from pack_source import affixes
 from inspect_room_profile import ROOT, Endpoint, roster
 from panel_cases import DOWN, RIGHT, ZL, ZR, A, B, step
 from world_series import SLOTS, armor
@@ -21,12 +22,12 @@ def verify(image):
             for i in range(5)
         ]
         if row == 635:
-            pieces[0]["modifiers"] = [
+            pieces[0]["modifiers"] = affixes([
                 {
                     "stat": {"skill": "latent_power"},
                     "operations": [{"op": "Add", "value": level}],
                 }
-            ]
+            ])
         g.equip_file(
             "bherna_great_sword", extra=pieces, armor=zip(SLOTS, range(2, count + 2))
         )

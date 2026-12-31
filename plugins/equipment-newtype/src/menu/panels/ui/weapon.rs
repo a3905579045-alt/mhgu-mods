@@ -4,23 +4,16 @@ use crate::features;
 use equipment_newtype_api::panel as region;
 use extensions::WeaponView;
 
-impl Panels {
-    pub(in crate::menu::panels) fn stats_pages(&self, session: &Session) -> usize {
-        self.snapshot(session)
-            .and_then(|s| WeaponView::local(s, &self.extensions))
-            .map_or(usize::from(self.native.is_some()), |view| {
-                view.pages().1 + usize::from(!self.status_overview())
-            })
-    }
-
+impl Model {
     pub(super) fn weapon_summary(
         &self,
         c: &mut Canvas,
+        d: &Data,
         s: &Snapshot,
         position: u32,
         r: Rect,
     ) -> i32 {
-        let Some(view) = WeaponView::local(s, &self.extensions) else {
+        let Some(view) = WeaponView::local(s, d.catalog, &self.game.extensions) else {
             return r.1;
         };
         let Rect(x, _, w, h) = r;
@@ -48,7 +41,7 @@ impl Panels {
     pub(super) fn weapon_page(&self, c: &mut Canvas, d: &Data, r: Rect) {
         let Some(view) = d
             .snapshot
-            .and_then(|s| WeaponView::local(s, &self.extensions))
+            .and_then(|s| WeaponView::local(s, d.catalog, &self.game.extensions))
         else {
             return self.status(c, d, r, "");
         };
@@ -87,12 +80,6 @@ pub(super) fn ranged_link(
 }
 
 impl<'a> WeaponView<'a> {
-    pub(super) fn pages(self) -> (features::Pages<'a>, usize) {
-        let pages = features::Pages::new(self.weapon);
-        let count = pages.len() + self.panels(region::PAGE).count();
-        (pages, count)
-    }
-
     pub(super) fn draw_page(
         self,
         pages: &features::Pages<'_>,
@@ -104,9 +91,9 @@ impl<'a> WeaponView<'a> {
         let native = pages.len();
         if n < native {
             pages.draw(c, r, n, counter);
-        } else if let Some(ext) = self.panels(region::PAGE).nth(n - native) {
+        } else if let Some((ext, feature)) = self.panels(region::PAGE).nth(n - native) {
             let body = page_body(c, r, &ext.title, counter);
-            ext.draw(c, self, region::PAGE, body);
+            ext.draw(c, self, feature, region::PAGE, body);
         }
     }
 
@@ -115,8 +102,8 @@ impl<'a> WeaponView<'a> {
         let mut y = features::summary(c, self.weapon, position, r);
         // One narrow line per position. Additional providers retain their own
         // full page even when there is no room in the shared summary.
-        if let Some(ext) = self.panels(position).next() {
-            ext.draw(c, self, position, Rect(x, y, w, h));
+        if let Some((ext, feature)) = self.panels(position).next() {
+            ext.draw(c, self, feature, position, Rect(x, y, w, h));
             y += h;
             rule(c, x, y, w);
         }

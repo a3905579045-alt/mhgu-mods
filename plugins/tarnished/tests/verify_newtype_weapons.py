@@ -93,11 +93,11 @@ def workshop(image):
         assert params(g, g.actor) == (1, 0, 1, 1, 3, 5, 0, 0)
     g.save()
     data = unpack(g.files[FILE])
-    assert data["version"] == 1 and data["next_id"] == 3 and data["style"] == 100
-    assert data["instances"][1] == dict(id=2, equipment="er_40002_8", tuning=tuning(1))
+    assert data["version"] == 2 and data["next_id"] == 3 and data["style"] == 100
+    assert data["instances"][1] == dict(id=2, equipment="er_40002_8", modifiers=tuning(1))
     g.select()
     assert g.snapshot()[-3] == 390 and params(g, g.actor)[:4] == (1, 0, 1, 1)
-    print("Direct forge, seven derivations, exact costs, Lion's Claw, Heavy and v1 reload passed")
+    print("Direct forge, seven derivations, exact costs, Lion's Claw, Heavy and v2 reload passed")
 
     # Unlock a common art and a Great Sword art. Only the common one belongs here.
     g.put(PLAYER + 3364, (1 << 1) | (1 << 11))
@@ -117,7 +117,7 @@ def workshop(image):
     eq = g.get(g.actor + 5060)
     assert g.run(0xE79C8, eq + 4, 0) == 1 and g.run(0xE7A6C, eq + 4, 0)
     assert params(g, g.actor)[:4] == (1, 0, 1, 1)
-    print("Tarnished style, common Hunter Arts, SP and v1 reload passed")
+    print("Tarnished style, common Hunter Arts, SP and v2 reload passed")
 
 
 def mixed_party(image):
@@ -132,7 +132,7 @@ def mixed_party(image):
         (40000, 4, 330, "唤星"), (40001, 5, 305, "崩坏波"),
         (40002, 2, 300, "尸横遍野"), (40002, 1, 390, "尸横遍野"),
     ]:
-        g.equip_file(f"er_{row}_8", tuning=tuning(inf))
+        g.equip_file(f"er_{row}_8", modifiers=tuning(inf))
         assert "褪色者" in step(g, 0, X)
         local = step(g, RIGHT)
         step(g, B)
@@ -157,7 +157,7 @@ def mixed_party(image):
     print("Three dedicated skills, Classic viewer, peer details and quest handoff passed")
 
     # Attack Boost 3 raises total attack from 315 to 324. Its +9 is not bleed.
-    g.equip_file("er_40002_8", tuning=tuning(3),
+    g.equip_file("er_40002_8", modifiers=tuning(3),
                  sockets={str(i): "attack_boost" for i in range(1, 4)})
     labels = step(g, 0, X)
     assert "324" in labels and any("出血 31" in t for t in labels), labels
@@ -171,7 +171,7 @@ def mixed_party(image):
     g.save()
     data = unpack(g.files[FILE])
     assert data["decorations"] == {"attack_boost": 3}
-    assert data["instances"][0] == dict(id=1, equipment="er_40002_8", tuning=tuning(1))
+    assert data["instances"][0] == dict(id=1, equipment="er_40002_8", modifiers=tuning(1))
     step(g, A, A)
     assert params(g, g.actor)[:4] == (1, 0, 0, 1)
     step(g, B, B, B, B, L, L, L, L, A)
@@ -221,7 +221,7 @@ def controls(g):
 
     replace(g, g.trampolines.get(CHANGE_ACTION, CHANGE_ACTION), change)
     for row, ash_slot in [(40000, 18), (40001, 15), (40002, 17), (40002, None)]:
-        g.equip_file(f"er_{row}_8", tuning=tuning(1, int(ash_slot is not None)))
+        g.equip_file(f"er_{row}_8", modifiers=tuning(1, int(ash_slot is not None)))
         for key, slot in [(0x40, 8), (0x800, ash_slot)]:  # R, ZR
             change(actor, 1, 0, 0)
             g.cpu.mem_write(actor + 10057, b"\1")
@@ -273,7 +273,7 @@ def gauges(g):
     g.stub(0x282870, lambda _, key, *args: factor(1.2 if key == 218 else 1.0))
 
     for inf, gain in [(1, 100), (4, 120), (2, 100)]:
-        eq = g.equip_file("er_40000_8", tuning=tuning(inf))
+        eq = g.equip_file("er_40000_8", modifiers=tuning(inf))
         assert g.run(0xDBB98, eq + 24) == int(inf == 4)
         g.run(0x1722C0, 0, hit, monster, box, actor)
         g.put(actor + 2528 * 4, 0)
@@ -315,7 +315,7 @@ def combat(image):
         (40000, 1, None), (40001, 1, None),
         (40002, 0, 9), (40002, 2, 10), (40002, 3, 10), (40002, 1, 8),
     ]:
-        eq = g.equip_file(f"er_{weapon}_8", tuning=tuning(infusion))
+        eq = g.equip_file(f"er_{weapon}_8", modifiers=tuning(infusion))
         if expected == 8:
             eq = enter_quest(g)
         g.run(0xE174C, eq + 4, 0, 500)

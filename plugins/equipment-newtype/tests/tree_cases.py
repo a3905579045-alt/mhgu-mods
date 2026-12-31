@@ -46,12 +46,12 @@ def verify_tree(image, replay, player, file, unpack, capture=None):
     original = tuning("scope_1", "rapid_2", "gun_enable_1")
     g.equip_file(
         "iron_lbg",
-        tuning=tuning("light_barrel_1"),
+        modifiers=tuning("light_barrel_1"),
         extra=[
             dict(
                 id=2,
                 equipment="iron_lbg",
-                tuning=original,
+                modifiers=original,
                 sockets={"1": "eye"},
             )
         ],
@@ -87,7 +87,7 @@ def verify_tree(image, replay, player, file, unpack, capture=None):
     shot("confirm")
     assert step(g, B) == other and stock() == (5000, 70, 10)
     cancelled = saved()
-    assert cancelled["instances"][1]["tuning"] == original
+    assert cancelled["instances"][1]["modifiers"] == original
     assert cancelled["instances"][1]["sockets"] == {"1": "eye"}
     assert not cancelled["decorations"]
     assert "是否立即穿戴？" not in step(g, A, A)
@@ -96,7 +96,7 @@ def verify_tree(image, replay, player, file, unpack, capture=None):
     assert a["equipment"] == "iron_lbg" and b["equipment"] == "rathalos_lbg"
     assert b["id"] == 2 and "level" not in b and "armor_level" not in b and after["next_id"] == 3
     assert not b.get("sockets") and after["decorations"] == {"eye": 1}
-    assert b["tuning"] == kept and g.snapshot()[3:] == initial
+    assert b["modifiers"] == kept and g.snapshot()[3:] == initial
     assert a == cancelled["instances"][0], (a, cancelled["instances"][0])
     assert stock() == (4700, 68, 10)
     assert "直接生产" in step(g, ZR, ZL)
@@ -110,7 +110,7 @@ def verify_tree(image, replay, player, file, unpack, capture=None):
 
     # Actual fork. The first vertical move lands on a short, deeper row;
     # the next one still targets the beginning of the intended branch.
-    g.equip_file("accel_axe_4609_ii", tuning=tuning("axe_cost_80"))
+    g.equip_file("accel_axe_4609_ii", modifiers=tuning("axe_cost_80"))
     step(g, 0, L, L)
     rows = choose(g, "生产武器", "爆速斧")
     assert "武器树 · 爆速斧" in rows, rows
@@ -127,7 +127,7 @@ def verify_tree(image, replay, player, file, unpack, capture=None):
     new = saved()
     weapon = new["instances"][0]
     assert new["equipped"]["weapon"] == 1 and weapon["equipment"] == "accel_axe_4610"
-    assert "level" not in weapon and "armor_level" not in weapon and weapon["tuning"] == tuning("axe_cost_80")
+    assert "level" not in weapon and "armor_level" not in weapon and weapon["modifiers"] == tuning("axe_cost_80")
     assert g.snapshot()[-3] == 170 and stock() == (4120, 65, 9)
     # Same-group and cross-group links both use the tree's paid derive action.
     offer = step(g, RIGHT)
@@ -139,7 +139,7 @@ def verify_tree(image, replay, player, file, unpack, capture=None):
     assert g.snapshot()[-3] == 230 and stock() == (3920, 65, 8)
     upgraded = saved()["instances"]
     assert upgraded[0]["equipment"] == "accel_axe_4610_ii"
-    assert upgraded[0]["tuning"] == tuning("axe_cost_80")
+    assert upgraded[0]["modifiers"] == tuning("axe_cost_80")
     assert "level" not in upgraded[0] and "armor_level" not in upgraded[0]
     locked = g.draw_ui()
     # Upgrading consumed the only prerequisite, even though II is equipped.

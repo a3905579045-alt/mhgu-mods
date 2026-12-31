@@ -1,5 +1,6 @@
 //! Build offers from recipe keys and instance IDs. Display text is never parsed.
 use super::{rows::available, *};
+use crate::extensions::Extensions;
 use alloc::collections::BTreeMap;
 use equipment_newtype_core::{
     character::Instance,
@@ -37,7 +38,7 @@ impl Operation {
         }
     }
 
-    fn accepts(self, product: &Product, item: &Instance, piece: &Definition) -> bool {
+    pub(super) fn accepts(self, product: &Product, item: &Instance, piece: &Definition) -> bool {
         match (self, product) {
             (Self::UpgradeArmor, Product::UpgradeArmor { equipment, level }) => {
                 piece.slot.is_armor()
@@ -53,7 +54,7 @@ impl Operation {
                 },
             ) => {
                 equipment.matches(&item.equipment, piece, modifiers)
-                    && (!modifiers.is_empty() || item.tuning.contains_key(group))
+                    && (!modifiers.is_empty() || item.modifiers.contains_key(group))
             }
             _ => false,
         }
@@ -181,6 +182,7 @@ pub(super) fn owned<'a>(
 pub(super) fn modifications<'a>(
     save: &'a Save,
     catalog: &'a Catalog,
+    extensions: &'a Extensions,
     operation: Operation,
 ) -> impl Iterator<Item = (Category, Entry)> + 'a {
     // Copies at the same level share the offer, never the target instance.
@@ -230,7 +232,9 @@ pub(super) fn modifications<'a>(
                 }
             }
             Operation::Augment => {
-                if !augments.iter().any(|p| operation.accepts(p, item, piece)) {
+                if !extensions.has_augments(piece)
+                    && !augments.iter().any(|p| operation.accepts(p, item, piece))
+                {
                     return None;
                 }
                 Intent::Go(Modify(id, operation))
@@ -246,7 +250,7 @@ pub(super) fn modifications<'a>(
                 current: save.outfit.equipped.get(&piece.slot) == Some(&id),
                 badge: rows::armor_badge(item),
                 disabled: matches!(intent, Intent::None),
-                ..Entry::new(&piece.name, intent)
+                ..Entry::new(catalog.name(item), intent)
             },
         ))
     })
@@ -255,6 +259,7 @@ pub(super) fn modifications<'a>(
 pub(super) fn categories(
     session: &Session,
     catalog: &Catalog,
+    extensions: &Extensions,
     section: Section,
     shop: bool,
 ) -> Result<(Vec<Entry>, Vec<Vec<Entry>>)> {
@@ -273,9 +278,8 @@ pub(super) fn categories(
     }
     let mut groups = BTreeMap::<Category, Vec<Entry>>::new();
     if let Section::Owned(operation) = section {
-        for (category, entry) in
-            modifications(session.saved().ok_or("装备不可用")?, catalog, operation)
-        {
+        let save = session.saved().ok_or("装备不可用")?;
+        for (category, entry) in modifications(save, catalog, extensions, operation) {
             groups.entry(category).or_default().push(entry);
         }
     } else {
@@ -553,7 +557,7 @@ pub(super) fn offers(
     // clearing a group. The displayed recipe and the payable one may differ.
     options.sort_by_key(|(group, key, ..)| (*group, *key));
     for (group, key, recipe, modifiers) in options {
-        let current = item.tuning.get(group) == Some(modifiers);
+        let current = item.modifiers.get(group) == Some(modifiers);
         let action = if current {
             resets.remove(group)
         } else {
@@ -598,26 +602,57 @@ pub(super) fn traits(session: &mut Session, catalog: &Catalog, id: Id) -> Result
 }
 
 pub(super) struct AugmentGroup {
-    pub label: String,
-    pub value: String,
+    pub entry: Entry,
     pub options: Vec<Entry>,
 }
 
-/// Only split registrations whose groups each control a single named enum.
-/// Mixed or obsolete recipes must still work in the original flat list.
+/// Actions and recipe groups share the same indices on the parent page.
 pub(super) fn augment_groups(
     session: &mut Session,
     catalog: &Catalog,
+    extensions: &Extensions,
     id: Id,
+    rows: &mut Vec<Entry>,
+) -> Result<Vec<AugmentGroup>> {
+    let panel = session.panel(id)?;
+    let item = session
+        .saved()
+        .and_then(|save| save.instances.get(&id))
+        .ok_or("找不到这件装备")?;
+    let piece = catalog.definition(item)?;
+    let mut groups: Vec<_> = extensions
+        .augments(piece, item, &panel)
+        .map(|(label, value, action)| AugmentGroup {
+            entry: Entry {
+                badge: value.into(),
+                ..Entry::new(label, Intent::Extension(action))
+            },
+            options: Vec::new(),
+        })
+        .collect();
+    if rows.is_empty() || groups.is_empty() && !piece.model.is_some_and(|m| m.registered) {
+        return Ok(groups);
+    }
+    match recipe_groups(catalog, item, &panel, rows) {
+        Some(recipes) if !groups.is_empty() || recipes.len() >= 2 => groups.extend(recipes),
+        // Keep mixed or obsolete recipes together, even alongside actions.
+        None if !groups.is_empty() => groups.push(AugmentGroup {
+            entry: Entry::go("客制方案", Modify(id, Operation::Augment)),
+            options: core::mem::take(rows),
+        }),
+        _ => {}
+    }
+    Ok(groups)
+}
+
+/// Each recipe group must control a single named enum.
+fn recipe_groups(
+    catalog: &Catalog,
+    item: &Instance,
+    panel: &Panel,
     rows: &[Entry],
 ) -> Option<Vec<AugmentGroup>> {
     use equipment_newtype_core::{feature::FieldKind, stat::Operation::Override};
-    let item = session.saved()?.instances.get(&id)?;
-    if !catalog.definition(item).ok()?.model?.registered {
-        return None;
-    }
-    let panel = session.panel(id).ok()?;
-    let item = session.saved()?.instances.get(&id)?;
     let mut groups = BTreeMap::new();
     for row in rows {
         let Product::Augment {
@@ -629,7 +664,7 @@ pub(super) fn augment_groups(
         // The action for the fitted choice is a reset, so read its original
         // modifier from the instance rather than the empty reset recipe.
         let mods = if row.current {
-            item.tuning.get(group)?
+            item.modifiers.get(group)?
         } else {
             modifiers
         };
@@ -656,8 +691,10 @@ pub(super) fn augment_groups(
             (
                 path,
                 AugmentGroup {
-                    label: label.into(),
-                    value: value.into(),
+                    entry: Entry {
+                        badge: value.into(),
+                        ..Entry::go(label, Modify(item.id, Operation::Augment))
+                    },
                     options: Vec::new(),
                 },
             )
@@ -670,5 +707,5 @@ pub(super) fn augment_groups(
             ..Entry::new(name, row.intent.clone())
         });
     }
-    (groups.len() >= 2).then(|| groups.into_values().map(|(_, section)| section).collect())
+    Some(groups.into_values().map(|(_, section)| section).collect())
 }

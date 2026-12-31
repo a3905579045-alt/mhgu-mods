@@ -4,7 +4,7 @@ use Command::*;
 use equipment_newtype_core::{
     Result,
     battle::{Action, Battle, Cue, Event, Feedback, Kind, Origin},
-    character::{Instance, Save, Slot, System},
+    character::{AFFIXES, Instance, Save, Slot, System},
     content::{Catalog, Cost, Product},
     loadout::Snapshot,
     pack::{Pack, read_source},
@@ -95,6 +95,7 @@ struct Gu {
     active: Option<Snapshot>,
     fail: Option<&'static str>,
     debits: usize,
+    crafts: usize,
     credits: usize,
     restores: usize,
 }
@@ -108,6 +109,14 @@ impl Gu {
     }
 }
 impl World for Gu {
+    fn on_craft(&mut self, catalog: &Catalog, item: &mut Instance) {
+        self.crafts += 1;
+        let def = catalog.definition(item).unwrap();
+        if def.features.contains_key("test:text") {
+            assert!(item.set_text("title", Stat::Name, Some(format!("paid-{}", self.debits))));
+            assert!(item.set_text("look", Stat::Model, Some("starter_blade".into())));
+        }
+    }
     fn rank(&self) -> u16 {
         10
     }
@@ -983,14 +992,19 @@ fn exact_operations_and_rebalance() {
     a.armor_level = Some(5);
     let mut b = a.clone();
     b.id = 1002;
-    b.modifiers.push(Modifier {
-        stat: Stat::Defense,
-        operations: vec![Operation::Add(8)],
-    });
-    b.modifiers.push(Modifier {
-        stat: Stat::Skill("critical_eye".into()),
-        operations: vec![Operation::Add(1)],
-    });
+    b.modifiers.insert(
+        AFFIXES.into(),
+        vec![
+            Modifier {
+                stat: Stat::Defense,
+                operations: vec![Operation::Add(8)],
+            },
+            Modifier {
+                stat: Stat::Skill("critical_eye".into()),
+                operations: vec![Operation::Add(1)],
+            },
+        ],
+    );
     let pair = |cat: &Catalog| [&a, &b].map(|item| cat.panel(item).unwrap().stats[&Stat::Defense]);
     assert_eq!(pair(&cat), [70, 78]);
     cat.equipment
@@ -1355,12 +1369,15 @@ fn explicit_migration_refunds_only_owned_jewels_once() {
     run(&mut s, &mut w, Remember("old".into()));
     let mut old = s.pending_save().unwrap().unwrap();
     let item = old.instances.get_mut(&id).unwrap();
-    for (stat, n) in [(Stat::Skill("critical_eye".into()), 1), (Stat::Defense, 8)] {
-        item.modifiers.push(Modifier {
-            stat,
-            operations: vec![Operation::Add(n)],
-        });
-    }
+    item.modifiers.insert(
+        AFFIXES.into(),
+        [(Stat::Skill("critical_eye".into()), 1), (Stat::Defense, 8)]
+            .map(|(stat, n)| Modifier {
+                stat,
+                operations: vec![Operation::Add(n)],
+            })
+            .into(),
+    );
     let frame = save::encode(&old).unwrap();
     let mut version = catalog();
     version
@@ -1408,6 +1425,100 @@ fn explicit_migration_refunds_only_owned_jewels_once() {
     .unwrap();
     assert_eq!(again.saved(), Some(&stored));
     assert!(again.pending_save().unwrap().is_none());
+}
+
+#[test]
+fn v1_inventory_upgrades_to_grouped_modifiers_once() {
+    use ruzstd::encoding::{CompressionLevel, compress_to_vec};
+    use serde_json::json;
+    let (mut s, mut w) = (start(None), Gu::new());
+    run(&mut s, &mut w, Switch(System::Newtype));
+    let id = make(&mut s, &mut w, "rathalos_chest");
+    run(&mut s, &mut w, Equip(id));
+    run(&mut s, &mut w, smith("socket_up", Some(id)));
+    make(&mut s, &mut w, "tenderizer");
+    run(&mut s, &mut w, socket(id, 2, Some("tenderizer")));
+    run(&mut s, &mut w, Remember("存档迁移".into()));
+    let mut expected = s.pending_save().unwrap().unwrap();
+    expected
+        .plugin_data
+        .insert("other".into(), json!({"version": 1, "tuning": "private"}));
+    let mut legacy = serde_json::to_value(&expected).unwrap();
+    legacy["version"] = json!(1);
+    let index = legacy["instances"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .position(|item| item["id"] == id)
+        .unwrap();
+    let item = &mut legacy["instances"][index];
+    item["tuning"] = item["modifiers"].take();
+    item["modifiers"] = json!([{"stat":"defense", "operations":[{"op":"Add","value":8}]}]);
+    expected.instances.get_mut(&id).unwrap().modifiers.insert(
+        AFFIXES.into(),
+        vec![Modifier {
+            stat: Stat::Defense,
+            operations: vec![Operation::Add(8)],
+        }],
+    );
+    let frame = |value: &serde_json::Value| {
+        compress_to_vec(
+            serde_json::to_vec(value).unwrap().as_slice(),
+            CompressionLevel::Fastest,
+        )
+    };
+    // Reproduce the v1 skippable frame independently of the current save writer.
+    let body = frame(&legacy);
+    let mut summary = legacy.clone();
+    summary["loadouts"] = json!([]);
+    summary["plugin_data"] = json!({});
+    summary["instances"].as_array_mut().unwrap().retain(|item| {
+        expected
+            .outfit
+            .equipped
+            .values()
+            .any(|&id| item["id"] == id)
+    });
+    let mut data = b"NTP\x01".to_vec();
+    data.extend_from_slice(&(body.len() as u32).to_le_bytes());
+    data.extend_from_slice(&body[body.len() - 4..]);
+    data.extend(serde_json::to_vec(&summary).unwrap());
+    data.extend_from_slice(&twox_hash::XxHash64::oneshot(0, &data).to_le_bytes());
+    let mut old = 0x184D2A5Eu32.to_le_bytes().to_vec();
+    old.extend_from_slice(&(data.len() as u32).to_le_bytes());
+    old.extend(data);
+    old.extend(body);
+    let preview = save::preview::Preview::read(old.len(), 123456, |offset, bytes| {
+        bytes.copy_from_slice(&old[offset..offset + bytes.len()]);
+        true
+    })
+    .unwrap()
+    .resolve(Arc::new(catalog()))
+    .unwrap();
+    let migrated = save::decode(&old, 123456).unwrap();
+    assert_eq!(migrated, expected);
+    let mut loaded = start(Some(migrated));
+    assert_eq!(loaded.snapshot(), Some(&preview));
+    assert_eq!(loaded.panel(id).unwrap().stats[&Stat::Defense], 68);
+    assert_eq!(loaded.panel(id).unwrap().socket(2), Some(2));
+    loaded.refresh_preview(&old);
+    let next = loaded.pending_save().unwrap().unwrap();
+    assert_eq!(next.version, 2);
+    assert_eq!(next.instances, expected.instances);
+    assert_eq!(next.decorations, expected.decorations);
+    let current = save::encode(&next).unwrap();
+    assert_eq!(save::decode(&current, 123456).unwrap(), next);
+    let mut loaded = start(Some(next));
+    loaded.refresh_preview(&current);
+    assert!(loaded.pending_save().unwrap().is_none());
+    legacy["version"] = json!(2);
+    assert!(save::decode(&frame(&legacy), 123456).is_err());
+    legacy["version"] = json!(1);
+    let item = &mut legacy["instances"][index];
+    item["tuning"][AFFIXES] = item["modifiers"].clone();
+    assert!(save::decode(&frame(&legacy), 123456).is_err());
+    legacy["instances"][index]["modifiers"] = json!([]);
+    assert!(save::decode(&frame(&legacy), 123456).is_err());
 }
 
 #[test]
@@ -1766,17 +1877,17 @@ fn content_binary_and_external_schema_binding() {
     else {
         panic!()
     };
-    modded.tuning.insert(group.clone(), modifiers.clone());
+    modded.modifiers.insert(group.clone(), modifiers.clone());
     let ammo = |cat: &Catalog, item: &Instance| {
         cat.panel(item).unwrap().features["bowgun:ammo"].data["ammo"].clone()
     };
     assert_eq!(ammo(&assembled, &modded)["normal_2"]["capacity"], 8);
     assert_eq!(ammo(&assembled, &item)["normal_2"]["capacity"], 6);
-    modded.tuning.get_mut(group).unwrap()[0].operations =
+    modded.modifiers.get_mut(group).unwrap()[0].operations =
         vec![Operation::Multiply(Ratio::new(2, 1).unwrap())];
     assert!(assembled.panel(&modded).is_err());
-    modded.tuning.get_mut(group).unwrap()[0].operations = vec![Operation::Add(1)];
-    let Stat::Feature(key) = &mut modded.tuning.get_mut(group).unwrap()[0].stat else {
+    modded.modifiers.get_mut(group).unwrap()[0].operations = vec![Operation::Add(1)];
+    let Stat::Feature(key) = &mut modded.modifiers.get_mut(group).unwrap()[0].stat else {
         panic!()
     };
     key.path[2] = "unknown_field".into();
@@ -1790,7 +1901,7 @@ fn content_binary_and_external_schema_binding() {
         .get_mut("bowgun:ammo")
         .unwrap()
         .data["ammo"]["normal_2"]["capacity"] = 5.into();
-    modded.tuning.insert(group.clone(), modifiers.clone());
+    modded.modifiers.insert(group.clone(), modifiers.clone());
     assert_eq!(ammo(&bumped, &modded)["normal_2"]["capacity"], 7);
 }
 
@@ -2096,18 +2207,34 @@ fn derive_rechecks_jewels_after_whole_tuning_groups_are_removed() {
         stat,
         operations: vec![Operation::Add(n)],
     };
-    item.modifiers.push(add(Defense, 3));
-    item.tuning.insert(
+    item.modifiers.insert(AFFIXES.into(), vec![add(Defense, 3)]);
+    item.modifiers.insert(
         "first".into(),
         vec![add(SocketLevel(1), 1), add(Defense, 5)],
     );
-    item.tuning
+    item.modifiers
         .insert("second".into(), vec![add(SocketLevel(2), 1)]);
     item.sockets = [(1, "guard".into()), (2, "guard".into())].into();
 
-    let mut s = Session::open(Arc::new(c), 123456, Some(save)).unwrap();
-    s.set_place(Place::Village);
     let request = || smith("derive_attack_charm_ii", Some(id));
+    let c = Arc::new(c);
+    // The same incompatible change cannot be discarded if it was earned.
+    let mut earned = save.clone();
+    let groups = &mut earned.instances.get_mut(&id).unwrap().modifiers;
+    let first = groups.remove("first").unwrap();
+    groups.get_mut(AFFIXES).unwrap().extend(first);
+    let mut blocked = Session::open(c.clone(), 123456, Some(earned.clone())).unwrap();
+    blocked.set_place(Place::Village);
+    assert!(
+        blocked
+            .inspect_node("attack_charm_ii", Some(id), &g)
+            .is_err()
+    );
+    assert!(blocked.preview(request(), &g).is_err());
+    assert_eq!(blocked.saved(), Some(&earned));
+
+    let mut s = Session::open(c, 123456, Some(save)).unwrap();
+    s.set_place(Place::Village);
     g.items.insert(ORE, 0);
     assert!(s.preview(request(), &g).is_err());
     let fitted = s.inspect_node("attack_charm_ii", Some(id), &g).unwrap();
@@ -2115,7 +2242,7 @@ fn derive_rechecks_jewels_after_whole_tuning_groups_are_removed() {
     g.items.insert(ORE, 2);
     let preview = s.preview(request(), &g).unwrap();
     assert_eq!(preview.snapshot(), Some(&fitted));
-    assert_eq!(preview.removed_tuning(), 1);
+    assert_eq!(preview.removed_groups(), 1);
     assert_eq!(preview.returned(), &[(id, 1, "guard".into())]);
     assert_eq!(preview.item().unwrap().1.stats[&Defense], 3);
     s.confirm(&preview, &mut g).unwrap();
@@ -2152,12 +2279,12 @@ fn deriving_a_bowgun_drops_only_incompatible_tuning_on_confirmation() {
     assert_eq!(gun.special_shots[0], 2);
     let preview = s.preview(derive(), &g).unwrap();
     assert_eq!(preview.snapshot(), Some(&fitted));
-    assert_eq!(preview.removed_tuning(), 1);
+    assert_eq!(preview.removed_groups(), 1);
     assert!(
         !preview
             .edited(id)
             .unwrap()
-            .tuning
+            .modifiers
             .contains_key("gun_enable")
     );
     s.cancel();
@@ -2175,7 +2302,10 @@ fn deriving_a_bowgun_drops_only_incompatible_tuning_on_confirmation() {
     let item = &s.saved().unwrap().instances[&id];
     assert_eq!(item.equipment, "rathalos_lbg");
     assert_eq!(
-        item.tuning.keys().map(String::as_str).collect::<Vec<_>>(),
+        item.modifiers
+            .keys()
+            .map(String::as_str)
+            .collect::<Vec<_>>(),
         ["rapid", "scope"]
     );
     assert_eq!(
@@ -2190,7 +2320,7 @@ fn deriving_a_bowgun_drops_only_incompatible_tuning_on_confirmation() {
         assert_eq!(gun.special_shots[0], row);
         assert_eq!(gun.ammo[1].unwrap().capacity, 6);
     }
-    assert_eq!(s.saved().unwrap().instances[&id].tuning.len(), 1);
+    assert_eq!(s.saved().unwrap().instances[&id].modifiers.len(), 1);
 }
 
 #[test]
@@ -2206,9 +2336,9 @@ fn barrel_scope_and_ammo_are_per_instance_and_independently_reversible() {
     for recipe in ["normal_up", "scope_1", "light_barrel_2", "burst"] {
         run(&mut s, &mut g, smith(recipe, Some(a)));
     }
-    let tuning = &s.saved().unwrap().instances[&a].tuning;
-    assert_eq!(tuning.len(), 4);
-    assert!(tuning.contains_key("default"));
+    let groups = &s.saved().unwrap().instances[&a].modifiers;
+    assert_eq!(groups.len(), 4);
+    assert!(groups.contains_key("default"));
     let before = g.debits;
     assert!(s.preview(smith("light_barrel_2", Some(a)), &g).is_err());
     assert!(s.preview(smith("heavy_barrel_1", Some(a)), &g).is_err());
@@ -2400,7 +2530,7 @@ definitions:
     run(&mut s, &mut g, socket(id, 1, Some("guard")));
     let next = s.preview(forge("grow"), &g).unwrap();
     assert_eq!(next.returned(), &[(id, 1, "guard".into())]);
-    assert_eq!(next.removed_tuning(), 0);
+    assert_eq!(next.removed_groups(), 0);
     s.confirm(&next, &mut g).unwrap();
     let grown = s.snapshot().unwrap();
     assert_eq!(grown.equipment_models[&Slot::Weapon].variant, Some(1));
@@ -2551,7 +2681,7 @@ fn offhand_tuning_follows_the_attribute_across_dual_blade_nodes() {
         assert_eq!(fit.stats[&ice], 20);
         assert_eq!(fit.weapon.offhand, expected);
         let preview = s.preview(forge("derive_iron_db_steel_db"), &g).unwrap();
-        assert_eq!(preview.removed_tuning(), removed);
+        assert_eq!(preview.removed_groups(), removed);
         assert_eq!(preview.snapshot(), Some(&fit));
         s.confirm(&preview, &mut g).unwrap();
         assert_eq!(s.snapshot(), Some(&fit));
@@ -2814,6 +2944,8 @@ fn presets_manage_lifecycle_clear_sockets_and_inspect_full_armor_set() {
 mod armor;
 #[path = "flow/charms.rs"]
 mod charms;
+#[path = "flow/modifiers.rs"]
+mod modifiers;
 #[path = "flow/skills.rs"]
 mod skills;
 #[path = "flow/sockets.rs"]

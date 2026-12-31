@@ -1,5 +1,6 @@
 """Replay a peer's item action on the receiving console with in-memory saves."""
 
+from pack_source import affixes
 from inspect_room_profile import NATIVE, Endpoint, departure, roster
 from verify_newtype import QUEST, ROOT, enter_quest, find_service
 from world_utility import HOOKS, INLINE, SHARING_HOOKS, SHARING_INLINE, Hunt
@@ -13,11 +14,11 @@ def equip(g, wide, mushrooms=0):
         "id": 2,
         "equipment": "bherna_head",
         "armor_level": 1,
-        "modifiers": [
+        "modifiers": affixes([
             {"stat": {"skill": name}, "operations": [{"op": "Add", "value": n}]}
             for name, n in (("wide_range", wide), ("mushroomancer", mushrooms))
             if n
-        ],
+        ]),
     }
     return g.equip_file("bherna_great_sword", armor={"head": 2}, extra=[head])
 

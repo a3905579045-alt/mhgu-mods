@@ -11,10 +11,15 @@ doctest = false
 
 [dependencies]
 equipment-newtype-api = { path = "../../crates/equipment-newtype-api" }
-mhgu-forge = "1.5.0"
 mhgu-sdk = { path = "../../crates/mhgu-sdk" }
 mhgu-utilities-api = { path = "../../crates/mhgu-utilities-api" }
 libm = "0.2"
+
+[target.'cfg(target_arch = "arm")'.dependencies]
+mhgu-forge = "1.5.0"
+
+[dev-dependencies]
+equipment-newtype-core = { path = "../../crates/equipment-newtype-core" }
 
 [build-dependencies]
 equipment-newtype-core = { path = "../../crates/equipment-newtype-core" }

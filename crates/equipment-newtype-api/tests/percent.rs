@@ -1,6 +1,7 @@
 use core::ffi::c_void;
 use equipment_newtype_api::{
     Percent,
+    feature::Text,
     panel::{DETAIL, Region},
 };
 
@@ -44,8 +45,21 @@ unsafe extern "C" fn emit(
 }
 
 fn draw(preview: &mut Preview) -> bool {
-    let mut region =
-        unsafe { Region::new(preview, emit, read, DETAIL, [201, 26], (0, 0, true), 90) };
+    unsafe extern "C" fn get(_: *const c_void, _: Text<'_>) -> Text<'static> {
+        Text::new(None)
+    }
+    let mut region = unsafe {
+        Region::new(
+            preview,
+            emit,
+            read,
+            get,
+            DETAIL,
+            [201, 26],
+            (0, 0, true),
+            90,
+        )
+    };
     region.percent_pair(COST, GAIN)
 }
 

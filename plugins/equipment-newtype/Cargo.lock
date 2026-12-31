@@ -11,12 +11,14 @@ dependencies = [
  "mhgu-forge",
  "mhgu-sdk",
  "mhgu-ui",
+ "serde_json",
 ]
 
 [[package]]
 name = "equipment-newtype-api"
 version = "0.1.0"
 dependencies = [
+ "mhgu-forge",
  "mhgu-sdk",
 ]
 

@@ -14,12 +14,12 @@ GU 的装备资料始终完整。Newtype 另把一份可选的只读快照附在
 | 使用 GU 详情的队友 | 重弩本体、GU 改造和总攻防。GU 弹表可能与实际值不同 |
 | 安装了 Newtype、收到可读快照的队友 | 还可查看实际的 6 发弹仓、外观、镶嵌、静态属性和技能。查看者自己使用 Classic 也能打开 |
 
-清单依然由 YAML 编译成 NTC v1，角色仍使用 JSON + Zstd v1。武器和护石按派生节点识别，只有防具带强化等级。无需增加清单字段或存档数据。
+内容包与公开配装协议沿用 v1。[角色存档](equipment-newtype.md#既有装备的版本迁移)使用 Zstd 压缩的 JSON v2，读档时自动转换 v1。武器和护石按派生节点识别，只有防具带强化等级。
 
 ## 职责边界
 
 - [核心](../../crates/equipment-newtype-core/src/profile.rs)从已提交的配装取值，负责快照编解码。它不接触房间、网络和猎人地址。
-- [Newtype 插件](../../plugins/equipment-newtype/src/lib.rs)提交 [GU 投影](../../plugins/equipment-newtype/src/game.rs)和可选详情，复用[内建特性](../../plugins/equipment-newtype/src/features)绘制[队友页](../../plugins/equipment-newtype/src/menu/panels/paint/peer.rs)。只缓存当前查看的一份资料。
+- [Newtype 插件](../../plugins/equipment-newtype/src/lib.rs)提交 [GU 投影](../../plugins/equipment-newtype/src/game.rs)和可选详情，复用[内建特性](../../plugins/equipment-newtype/src/features)绘制[队友页](../../plugins/equipment-newtype/src/menu/panels/ui/peer.rs)。[检视状态](../../plugins/equipment-newtype/src/menu/panels/peer.rs)只缓存当前查看的一份资料，并独立处理切页和换人。
 - [SDK 装备会话](../../crates/mhgu-sdk/docs/equipment.md#可选装备会话)在现有单一提供方注册中以 `register_online` 显式启用联机能力。通过注册描述符 `size` 读取附加回调，保留 `EquipmentSessionV3` 函数表。普通注册沿用原有行为。
 - [SDK 装备资料](../../plugins/mhgu-sdk-runtime/src/weapon/profile.rs)管理 GU 收发、武器身份、槽位和出发交接。[通用附加块](../../plugins/mhgu-sdk-runtime/src/weapon/profile/public.rs)只校验标记和长度，把原始字节与同一条 GU 消息里的猎人资料一起交给查看方。SDK 不依赖 Newtype 的数据结构或规则。
 
@@ -84,7 +84,7 @@ GU 在受益人一侧执行部分共享动作。出发时由 [Newtype](../../plu
 
 | 字段 | 来源 |
 | --- | --- |
-| `equipment` | 以 `Slot` 为键，只列非空部位。每件包含本体 `equipment`、可选 `appearance` 和防具的 `armor_level` |
+| `equipment` | 以 `Slot` 为键，只列非空部位。每件包含本体 `equipment`、可选的[实例名称 `name` 和最终外观 `appearance`](equipment-newtype.md#实例名称与基础模型)，防具另有 `armor_level`。`name` 缺省时沿用本地定义名 |
 | 单件 `stats`、`sockets` | 强化、词缀和客制后的[结构化属性](../../crates/equipment-newtype-core/src/content/base_stats.rs)。`stats.sockets` 给出孔位等级，`sockets` 给出各孔已装珠子的定义键 |
 | 单件 `features` | 只传特性版本和已解析参数，其他选项及其效果留在本地目录。武器使用全套结算后的 `weapon_features`，其他部位使用单件结果。双剑副手、弓瓶、蓄力段和普通弹仓已包含适用的技能效果 |
 | `base_offhand` | 双剑副手数值受配装影响时，另带单件原值。单件页显示装备本身，总览显示两手的配装结果 |

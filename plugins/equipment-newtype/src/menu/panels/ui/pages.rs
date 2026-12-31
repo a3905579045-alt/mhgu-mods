@@ -59,7 +59,7 @@ fn summary(c: &mut Canvas, stats: &Stats, x: i32, y: i32, w: i32, h: i32) {
     }
 }
 
-impl Panels {
+impl Model {
     pub(super) fn presets(&self, c: &mut Canvas, d: &Data) {
         let Some(save) = d.save() else { return };
         let recording = self.view() == Record;
@@ -182,7 +182,7 @@ impl Panels {
             self.icons
                 .draw(c, *part, piece, Rect(x + 16, ly + 7, 26, 26), false);
             if let (Some(gear), Some(&id)) = (item, id) {
-                let name = equipment_name(d.catalog, &gear.equipment);
+                let name = d.catalog.name(gear);
                 let label = if i == 0 {
                     format!("{name} #{id:02}")
                 } else {
@@ -279,7 +279,7 @@ impl Panels {
             panel(c, DETAIL);
             header(c, DETAIL, "Newtype", "");
             for (i, part) in SLOTS.iter().enumerate() {
-                let name = s.definitions.get(part);
+                let name = s.name(d.catalog, *part);
                 let y = 141 + i as i32 * 53;
                 if i % 2 == 1 {
                     c.fill(Rect(671, y, 252, 50), ROW_ALT);
@@ -288,13 +288,7 @@ impl Panels {
                     marker(c, 669, y + 24, MINT);
                 }
                 c.label(Rect(678, y, 51, 49), 18, GOLD, Left, PARTS[i]);
-                c.label(
-                    Rect(740, y, 181, 49),
-                    18,
-                    WHITE,
-                    Right,
-                    name.map_or("—", |k| equipment_name(d.catalog, k)),
-                );
+                c.label(Rect(740, y, 181, 49), 18, WHITE, Right, name.unwrap_or("—"));
                 rule(c, 675, y + 50, 244);
             }
             summary(c, &s.stats, 675, 523, 244, 33);

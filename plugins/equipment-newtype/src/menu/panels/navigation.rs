@@ -1,7 +1,7 @@
 //! Page stack, tab transitions and input priority for both pad and pointer.
 use super::*;
 
-impl Panels {
+impl Model {
     pub(super) fn can_tab(&self) -> bool {
         // Some second columns use a child view for their own cursor. Stack
         // depth does not tell us whether an exclusive dialog is open.
@@ -11,7 +11,8 @@ impl Panels {
             && !self.stats
             && self.notice.is_none()
             && self.question.is_none()
-            && !self.rename
+            && self.keyboard.is_none()
+            && self.dialog.is_none()
             && (self.parents.is_empty() || self.panes().is_some())
     }
     pub(super) fn show_tab(&self, index: usize) -> bool {
@@ -45,7 +46,8 @@ impl Panels {
             ..Cursor::default()
         };
         self.name.clear();
-        self.rename = false;
+        self.keyboard = None;
+        self.dialog = None;
         self.socket = 0;
         self.socket_item = None;
         self.socket_part = index;
@@ -153,9 +155,9 @@ impl Panels {
         key: u32,
         session: &mut Session,
         catalog: &Catalog,
-    ) -> Result<u32> {
+    ) -> Result<Effect> {
         if key == 0 {
-            return Ok(host::OVERLAY);
+            return Ok(Effect::Redraw);
         }
         let step = if matches!(key, UP | LEFT | L | ZL) {
             -1
@@ -198,22 +200,24 @@ impl Panels {
             self.current.on_right = false;
         } else if key == B
             || key == LEFT
-                && (matches!(self.view(), Actions | Slots)
-                    || matches!(self.view(), Fitting | ArmorSets | PickStyle | Arts(_) | Jewels)
-                        && self.rows.len() <= PAGE)
+                && (self.view() == Slots
+                    || matches!(
+                        self.view(),
+                        Actions | Fitting | ArmorSets | PickStyle | Arts(_) | Jewels
+                    ) && self.rows.len() <= PAGE)
         {
             if self.parents.is_empty() {
                 return Ok(if self.origin == host::OPEN {
-                    host::DISMISS
+                    Effect::Dismiss
                 } else {
-                    host::PASS
+                    Effect::Back
                 });
             }
             self.back(session, catalog)?;
         } else if matches!(key, L | R) {
             self.tab_by(step, session, catalog)?;
         } else if key == Y
-            && let Some(id) = self.tuning_weapon()
+            && let Some(id) = self.augmented_weapon()
         {
             self.push(Traits(id), session, catalog)?;
         } else if key == Y && matches!(self.view(), Traits(_)) {
@@ -236,8 +240,7 @@ impl Panels {
                 self.apply_sort(session, catalog)?;
             }
         } else if self.view() == Box
-            && (BOX_FILTER_BASE..BOX_FILTER_BASE + paint::box_page::BOX_FILTERS.len() as u32)
-                .contains(&key)
+            && (BOX_FILTER_BASE..BOX_FILTER_BASE + BOX_FILTERS.len() as u32).contains(&key)
         {
             self.box_filter = (key - BOX_FILTER_BASE) as u8;
             self.current.index = 0;
@@ -346,35 +349,22 @@ impl Panels {
                     }
                 }
                 (Box, ZL | ZR) => {
-                    self.box_filter = circle(
-                        usize::from(self.box_filter),
-                        step,
-                        paint::box_page::BOX_FILTERS.len(),
-                    ) as u8;
+                    self.box_filter =
+                        circle(usize::from(self.box_filter), step, BOX_FILTERS.len()) as u8;
                     self.current.index = 0;
                     self.populate(session, catalog, false)?;
                 }
                 (Box, UP | DOWN | LEFT | RIGHT) => {
                     let len = self.rows.len();
                     if len > 0 {
-                        let next = focus::grid_step(
-                            self.current.index,
-                            key,
-                            paint::box_page::BOX_COLS,
-                            len,
-                        );
+                        let next = focus::grid_step(self.current.index, key, BOX_COLS, len);
                         self.select_row(next, session, catalog);
                     }
                 }
                 (Stock, UP | DOWN | LEFT | RIGHT) => {
                     let len = self.rows.len();
                     if len > 0 {
-                        let next = focus::grid_step(
-                            self.current.index,
-                            key,
-                            paint::decorations::STOCK_COLS,
-                            len,
-                        );
+                        let next = focus::grid_step(self.current.index, key, STOCK_COLS, len);
                         self.select_row(next, session, catalog);
                     }
                 }
@@ -449,17 +439,18 @@ impl Panels {
                 (Style, X | Y) => return self.edit_art(key, session, catalog),
                 (Status, UP | DOWN) => self.move_part(step),
                 (Sets, Y) => self.push(Record, session, catalog)?,
-                (Record, Y) => self.rename = true,
+                (Record, Y) => return Ok(Effect::preset_name(self.name.clone())),
                 (Armor, Y) if self.current.index < 5 => {
                     let slot = SLOTS[self.current.index + 1];
                     if self.draft.contains_key(&slot) {
                         self.current.candidate = None;
                         self.draft.remove(&slot);
                         self.draft_preset = None;
-                        self.preview = Some(session.preview(
-                            Command::ArmorAppearances(self.draft.clone()),
-                            &self.game,
-                        )?);
+                        self.preview =
+                            Some(session.preview(
+                                Command::ArmorAppearances(self.draft.clone()),
+                                &self.game,
+                            )?);
                         return self.commit(session, catalog);
                     }
                 }
@@ -526,7 +517,7 @@ impl Panels {
                 (_, UP | DOWN | LEFT | RIGHT) => {
                     let len = self.rows.len();
                     if len == 0 {
-                        return Ok(host::OVERLAY);
+                        return Ok(Effect::Redraw);
                     }
                     let i = self.current.index;
                     let new = list_step(i, key, step, len);
@@ -535,6 +526,6 @@ impl Panels {
                 _ => {}
             }
         }
-        Ok(host::OVERLAY)
+        Ok(Effect::Redraw)
     }
 }

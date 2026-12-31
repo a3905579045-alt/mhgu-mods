@@ -48,7 +48,7 @@ fn connect(c: &mut Canvas, (x, y): (i32, i32), (u, v): (i32, i32), bounds: Rect,
     }
 }
 
-impl Panels {
+impl Model {
     pub(super) fn branches(&self, c: &mut Canvas, d: &Data, category: Category) {
         let tree = &self.tree;
         let graph = &tree.graph;
@@ -225,7 +225,13 @@ impl Panels {
             Rect(x, 133, w, 28),
         );
         let y = sharpness::draw(c, s, Rect(x, y, w, 29));
-        let y = self.weapon_summary(c, s, equipment_newtype_api::panel::TREE, Rect(x, y, w, 28));
+        let y = self.weapon_summary(
+            c,
+            d,
+            s,
+            equipment_newtype_api::panel::TREE,
+            Rect(x, y, w, 28),
+        );
         let item = self
             .preview
             .as_ref()
@@ -275,7 +281,14 @@ impl Panels {
         };
         panel(c, r);
         let piece = &d.catalog.equipment[&node.equipment];
-        header(c, r, &piece.name, "");
+        // Keep the recipe destination visible even if the fitted copy retains its name.
+        let fitted = self
+            .display
+            .as_ref()
+            .and_then(|s| s.name(d.catalog, piece.slot))
+            .filter(|name| *name != piece.name.as_str())
+            .unwrap_or_default();
+        header(c, r, &piece.name, fitted);
         let x = r.0 + 19;
         let w = r.2 - 38;
         let mut source_y = 326;
@@ -307,19 +320,10 @@ impl Panels {
             source_y = source_y.max(self.forge_weapon_detail(c, d, piece, s, compare_stats, r));
         }
         let selected = tree.selected(node);
-        let (label, color) = match selected {
-            Some((route, target)) => {
-                if let Some(from) = route.from {
-                    let p = &tree.graph.nodes[from];
-                    let before = equipment_name(d.catalog, &p.equipment);
-                    match target {
-                        Some(id) => (format!("派生  {before} #{id:02}"), LIME),
-                        None => (format!("需要  {before}"), PALE),
-                    }
-                } else {
-                    ("直接生产".into(), LIME)
-                }
-            }
+        let (label, color) = match self.tree_source(d.session, d.catalog, node) {
+            Some((before, Some(id))) => (format!("派生  {before} #{id:02}"), LIME),
+            Some((before, None)) => (format!("需要  {before}"), PALE),
+            None if selected.is_some() => ("直接生产".into(), LIME),
             None if !tree.owned[i].is_empty() => (format!("持有  ×{}", tree.owned[i].len()), MINT),
             None => ("起始装备".into(), PALE),
         };
@@ -349,10 +353,6 @@ impl Panels {
                 &format!("{}/{}", tree.choice + 1, tree.choice_count()),
             );
         }
-        let Some((route, _)) = selected else { return };
-        let Some(recipe) = d.catalog.recipes.get(&route.recipe) else {
-            return;
-        };
-        self.price(c, x, source_y + 54, w, self.game.forge_cost(recipe));
+        self.price(c, x, source_y + 54, w, d);
     }
 }

@@ -1,6 +1,6 @@
 use super::*;
 
-impl Panels {
+impl Model {
     pub(super) fn footer(&self, c: &mut Canvas, session: &Session) {
         let mut hints: Vec<(u32, &str)> = Vec::new();
         let mut focus_key = None;
@@ -167,7 +167,7 @@ impl Panels {
             hints.push((
                 RIGHT,
                 if self.slot() == Slot::Weapon {
-                    "风格/外观"
+                    "武器操作"
                 } else {
                     "更换"
                 },
@@ -176,13 +176,16 @@ impl Panels {
         if self.stats_allowed(session) {
             hints.push((X, "能力值"));
         }
-        if self.tuning_weapon().is_some() {
+        if self.augmented_weapon().is_some() {
             hints.push((Y, "武器特性"));
         }
         if self.rows.len() > PAGE
             && matches!(
                 self.view(),
                 Categories(Section::Jewels | Section::Owned(_))
+                    | BoxMenu
+                    | Actions
+                    | AugmentGroups(_)
                     | Modify(..)
                     | Traits(_)
                     | Craft(_)
@@ -238,8 +241,7 @@ impl Panels {
             Record => hints.push((Y, "改名")),
             WeaponLook => hints.push((X, "显示本体")),
             Armor => {
-                if self.current.index < 5
-                    && self.draft.contains_key(&SLOTS[self.current.index + 1])
+                if self.current.index < 5 && self.draft.contains_key(&SLOTS[self.current.index + 1])
                 {
                     hints.push((Y, "还原此部位"));
                 }
@@ -261,10 +263,10 @@ impl Panels {
                     ));
                 }
             }
-        Jewels if self.rows.iter().any(|r| r.jewel.is_none()) => hints.push((Y, "快速取下")),
-        Jewels if self.jewel_filter != 0 || self.socket_cap > 1 => {
-            hints.push((Y, "筛选孔级"));
-        }
+            Jewels if self.rows.iter().any(|r| r.jewel.is_none()) => hints.push((Y, "快速取下")),
+            Jewels if self.jewel_filter != 0 || self.socket_cap > 1 => {
+                hints.push((Y, "筛选孔级"));
+            }
             _ => {}
         }
         hints.push((

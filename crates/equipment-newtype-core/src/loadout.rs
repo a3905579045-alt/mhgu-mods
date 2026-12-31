@@ -37,6 +37,8 @@ pub struct Snapshot {
     pub outfit: Outfit,
     /// The actual definitions selected for this outfit, including uncommitted fittings.
     pub definitions: BTreeMap<Slot, String>,
+    /// Only explicit name assignments, independent of the displayed model.
+    pub names: BTreeMap<Slot, String>,
     /// Actual GU identities. The appearance maps below may only affect rendering.
     pub equipment_models: BTreeMap<Slot, Model>,
     pub weapon: crate::weapon::Weapon,
@@ -72,7 +74,6 @@ impl Panels {
             && saved.equipment == item.equipment
             && saved.armor_level == item.armor_level
             && saved.modifiers == item.modifiers
-            && saved.tuning == item.tuning
         {
             return Ok(Arc::clone(panel));
         }
@@ -100,6 +101,16 @@ impl Snapshot {
 
     pub fn set_level(&self, id: &str) -> u16 {
         self.set_levels.get(id).copied().unwrap_or(0)
+    }
+
+    pub fn name<'a>(&'a self, catalog: &'a Catalog, slot: Slot) -> Option<&'a str> {
+        let key = self.definitions.get(&slot)?;
+        Some(
+            self.names
+                .get(&slot)
+                .map(String::as_str)
+                .unwrap_or_else(|| catalog.equipment_name(key)),
+        )
     }
 
     /// None means the part displays its own model.
@@ -154,6 +165,9 @@ impl Snapshot {
             }
             let panel = panels.get(catalog, item)?;
             result.definitions.insert(slot, item.equipment.clone());
+            if let Some(name) = &panel.name {
+                result.names.insert(slot, name.clone());
+            }
             result.contribute(&panel.stats, Contributor::Item(slot))?;
             if slot == Slot::Weapon {
                 result.weapon_stats = panel.stats.clone();
@@ -187,7 +201,8 @@ impl Snapshot {
                 item.weapon_appearance.as_ref()
             } else {
                 armor_appearances.get(&slot)
-            };
+            }
+            .or(panel.model.as_ref());
             let (appearance, shown) = if let Some(name) = selected {
                 let look = catalog
                     .equipment

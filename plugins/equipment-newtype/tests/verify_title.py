@@ -23,6 +23,9 @@ def legacy(slot):
     items = [
         {"id": i, "equipment": "starter_" + part, "armor_level": 1} for part, i in armor.items()
     ]
+    # An earned affix and a removable customization must survive independently.
+    items[0]["modifiers"] = [{"stat": "defense", "operations": [{"op": "Add", "value": 8}]}]
+    items[0]["tuning"] = {"guard": [{"stat": "defense", "operations": [{"op": "Add", "value": 2}]}]}
     data = {
         "version": 1,
         "character_id": UID + slot,
@@ -66,6 +69,10 @@ def save_files(image):
         assert saved[0:4] == b"\x5e\x2a\x4d\x18", g.logs[-3:]
         assert g.files[FILE + ".bak"] == old
         decoded = unpack(saved)
+        head = decoded["instances"][1]
+        original = unpack(old)["instances"][1]
+        assert decoded["version"] == 2 and "tuning" not in head
+        assert head["modifiers"] == {"equipment:affixes": original["modifiers"], **original["tuning"]}
         assert decoded["generation"] == 8 and decoded["character_id"] == UID + slot
         assert (
             len(decoded["instances"]) == 7 and decoded["plugin_data"] == unpack(old)["plugin_data"]

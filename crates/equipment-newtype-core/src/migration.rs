@@ -124,8 +124,7 @@ impl Catalog {
                         continue;
                     };
                     changed.insert(id);
-                    change.remap(&mut item.modifiers);
-                    item.tuning.retain(|_, mods| {
+                    item.modifiers.retain(|_, mods| {
                         change.remap(mods);
                         !mods.is_empty()
                     });

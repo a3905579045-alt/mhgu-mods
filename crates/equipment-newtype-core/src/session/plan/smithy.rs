@@ -43,7 +43,7 @@ impl Draft<'_> {
                     return Err("wrong derivation source".into());
                 }
                 let next = derive_item(self.catalog, self.panels, source, into)?;
-                self.request.removed_tuning = source.tuning.len() - next.tuning.len();
+                self.request.removed_groups = source.modifiers.len() - next.modifiers.len();
                 Some(next)
             }
             (Product::UpgradeArmor { equipment, level }, Some(id)) => {
@@ -67,13 +67,13 @@ impl Draft<'_> {
                     return Err("wrong augment target".into());
                 }
                 if modifiers.is_empty() {
-                    next.tuning.remove(group).ok_or("未应用该客制")?;
+                    next.modifiers.remove(group).ok_or("未应用该客制")?;
                 } else {
-                    if next.tuning.get(group) == Some(modifiers) {
+                    if next.modifiers.get(group) == Some(modifiers) {
                         return Err("已应用该客制".into());
                     }
                     previous_panel = Some(self.panels.get(self.catalog, &next)?);
-                    next.tuning.insert(group.clone(), modifiers.clone());
+                    next.modifiers.insert(group.clone(), modifiers.clone());
                 }
                 Some(next)
             }
@@ -86,7 +86,7 @@ impl Draft<'_> {
         Ok(())
     }
 
-    fn stage_item(
+    pub(super) fn stage_item(
         &mut self,
         mut edited: Instance,
         previous_panel: Option<&Arc<Panel>>,

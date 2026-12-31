@@ -160,6 +160,7 @@ def verify_trials(image):
                 g.put(g.chest + 26 + j * 4, item | qty << 16)
             if i < 2:
                 rows = choose(g, "生产武器", label)
+                assert not any("仿身泪滴" in text for text in rows), rows
             if i:
                 rows = step(g, RIGHT)
             assert node["name"] in rows and str(level["attack"]) in rows, rows
@@ -177,16 +178,17 @@ def verify_trials(image):
             assert rx.g.run(0xDB7E0, rx.room() + 24) == level["attack"]
         g.save()
         saved = unpack(g.files[FILE])
-        assert saved["version"] == 1 and saved["next_id"] == 3
+        assert saved["version"] == 2 and saved["next_id"] == 3
         assert saved["instances"][1] == dict(id=2, equipment=key)
         g.select()
         assert g.snapshot()[-3] == level["attack"] and rx.g.snapshot()[1] == 0
         assert node["name"] in frame()
         assert {"Lv.4", "Lv.2", "Lv.1"} <= set(frame(LEFT))
-        print(label, "direct forge, seven derivations, costs, Classic peer and v1 reload passed")
+        print(label, "direct forge, seven derivations, costs, Classic peer and v2 reload passed")
 
 
 def verify_load_orders(image, tarnished):
+    from panel_cases import UP, ZL, ZR
     from verify_weapon_styles import CASES
 
     content = [name + "-extreme" for name, *_ in CASES]
@@ -214,14 +216,22 @@ def verify_load_orders(image, tarnished):
             "磁斩锤", "穿龙棍",
         } <= categories, categories
         assert "爆速斧" not in categories
-        for kind, first in (("磁斩锤", "试作型磁斩锤－αⅠ"), ("穿龙棍", "试作型穿龙棍Ⅰ")):
+        # GU and registered kinds 16/17 must each list their own Mimic Tear.
+        trials = {"磁斩锤": "试作型磁斩锤－αⅠ", "穿龙棍": "试作型穿龙棍Ⅰ"}
+        for kind in ("铳枪", "弓", *trials):
             focus(g, kind)
-            offers = g.draw_ui()
-            assert first in offers and not any("死兆" in t or "幻影神威" in t for t in offers), offers
+            offers = step(g, ZR, UP)  # Wrap to the last page of direct recipes.
+            mimics = [t for t in offers if t.startswith("仿身泪滴")]
+            assert mimics == ([f"仿身泪滴·{kind}"] if tarnished else []), (kind, offers)
+            if kind in trials:
+                assert trials[kind] in offers and not any("死兆" in t or "幻影神威" in t for t in offers), offers
+            step(g, ZL)
         assert ("褪色者" in categories) == tarnished
         if tarnished:
             focus(g, "褪色者")
-            assert {"碎星大剑Ⅰ", "遗迹大剑Ⅰ", "尸山血海Ⅰ"} <= set(g.draw_ui())
+            offers = g.draw_ui()
+            assert {"碎星大剑Ⅰ", "遗迹大剑Ⅰ", "尸山血海Ⅰ"} <= set(offers)
+            assert not any("仿身泪滴" in t for t in offers), offers
         step(g, B)
         tuning = set(choose(g, "装备客制"))
         assert {"操虫棍", "轻弩", "重弩"} <= tuning

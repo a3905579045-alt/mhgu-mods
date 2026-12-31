@@ -107,18 +107,28 @@ impl FeatureDefinition {
     pub(crate) fn check_variants(
         &self,
         name: &str,
+        template: &FeatureTemplate,
         features: &BTreeMap<String, Self>,
         mut check: impl FnMut(Modifier) -> Result<()>,
     ) -> Result<()> {
         for (path, cases) in &self.variants {
+            let field = template.field(path)?;
             for (&value, modifiers) in cases {
                 check_outputs(features, modifiers)?;
+                // The compiler stores enum indices even for fields granting only SetString.
+                let operation = if field.allows(OperationKind::SetString)
+                    && let Value::String(key) = field.number(value, path)?
+                {
+                    Operation::SetString(key)
+                } else {
+                    Operation::Override(value)
+                };
                 check(Modifier {
                     stat: Stat::Feature(FeatureStatKey {
                         feature: name.into(),
                         path: path.clone(),
                     }),
-                    operations: alloc::vec![Operation::Override(value)],
+                    operations: alloc::vec![operation],
                 })?;
             }
         }
@@ -158,20 +168,22 @@ macro_rules! at_path {
 }
 
 impl FeatureDefinition {
-    pub(crate) fn has(&self, path: &[String]) -> bool {
-        at_path!(&self.data, path, get).is_some()
+    /// The definition value before instance modifiers and set effects.
+    pub(crate) fn get(&self, path: &[String]) -> Option<&Value> {
+        at_path!(&self.data, path, get)
     }
 }
 
 impl Feature {
-    pub(crate) fn get(&self, path: &[String]) -> Option<&Value> {
+    /// Resolve a parameter path against the values shown in the equipment panel.
+    pub fn get(&self, path: &[String]) -> Option<&Value> {
         at_path!(&self.data, path, get)
     }
 
     /// The complete template was checked at binding. Only writable leaves can change.
-    pub(crate) fn set(&mut self, path: &[String], field: &Field, value: i32) -> Result<()> {
+    pub(crate) fn set(&mut self, path: &[String], value: Value) -> Result<()> {
         let node = at_path!(&mut self.data, path, get_mut).ok_or("missing field")?;
-        *node = field.number(value, path)?;
+        *node = value;
         Ok(())
     }
 }
@@ -299,7 +311,14 @@ impl Field {
                 .map(Value::String)
                 .ok_or_else(|| format!("{path:?}: invalid enum index {n}"));
         }
-        let mut value = Value::from(n);
+        self.checked_value(Value::from(n), path)
+    }
+
+    pub(crate) fn text(&self, s: &str, path: &[String]) -> Result<Value> {
+        self.checked_value(Value::String(s.into()), path)
+    }
+
+    fn checked_value(&self, mut value: Value, path: &[String]) -> Result<Value> {
         validate_field(self, &mut value, format_args!("{path:?}"), &mut |_, _| true)?;
         Ok(value)
     }
@@ -314,8 +333,14 @@ impl Field {
     pub fn allows(&self, operation: OperationKind) -> bool {
         self.operations.contains(&operation)
             && match self.kind {
-                FieldKind::Int { .. } | FieldKind::Float { .. } => true,
-                FieldKind::Enum { .. } => operation == OperationKind::Override,
+                FieldKind::Int { .. } | FieldKind::Float { .. } => {
+                    operation != OperationKind::SetString
+                }
+                FieldKind::Enum { .. } => matches!(
+                    operation,
+                    OperationKind::Override | OperationKind::SetString
+                ),
+                FieldKind::String { .. } => operation == OperationKind::SetString,
                 _ => false,
             }
     }
@@ -365,6 +390,9 @@ impl FeatureTemplate {
 
     pub fn field(&self, path: &[String]) -> Result<&Field> {
         let (first, rest) = path.split_first().ok_or("field path must not be empty")?;
+        if path.iter().any(String::is_empty) {
+            return Err("field path contains an empty key".into());
+        }
         let mut field = self
             .fields
             .get(first)
@@ -375,10 +403,7 @@ impl FeatureTemplate {
                 FieldKind::Object { fields } => fields
                     .get(key)
                     .ok_or_else(|| format!("{}: unknown field '{key}'", prefix()))?,
-                FieldKind::Map { value, .. } if !key.is_empty() => value,
-                FieldKind::Map { .. } => {
-                    return Err(format!("{}: map key must not be empty", prefix()));
-                }
+                FieldKind::Map { value, .. } => value,
                 FieldKind::Array { items, max, .. } => {
                     let index = key
                         .parse::<usize>()
@@ -723,7 +748,7 @@ mod tests {
         let names = ["Add", "Multiply", "AddAfterMul", "Override", "Remove"];
         let field: Field =
             serde_json::from_value(json!({"type":"int", "operations":names})).unwrap();
-        assert_eq!(field.operations, operations.map(Operation::kind));
+        assert_eq!(field.operations, operations.each_ref().map(Operation::kind));
         assert_eq!(
             serde_json::to_value(&field).unwrap()["operations"],
             json!(names)
@@ -776,6 +801,50 @@ mod tests {
             features["test:table"].data,
             json!({"a/b~c.d":{"01":[1, 9], "1":[1, 2]}})
         );
+    }
+
+    #[test]
+    fn string_assignments_require_permission_and_a_single_writer() {
+        use crate::{content::Catalog, stat::Stats};
+        let mut catalog = Catalog::default();
+        let template: FeatureTemplate = serde_json::from_value(json!({"fields": {
+            "name": {"type":"string", "default":"", "operations":["SetString"]},
+            "locked": {"type":"string", "default":""},
+            "count": {"type":"int", "default":0, "operations":["Override"]},
+            "mode": {"type":"enum", "default":"heavy", "values":["heavy","keen"], "operations":["SetString"]},
+        }})).unwrap();
+        let mut feature = Feature {
+            version: 1,
+            data: json!({}),
+        };
+        template.validate(&mut feature).unwrap();
+        catalog.templates.insert("test:weapon".into(), template);
+        let mut features = BTreeMap::from([(String::from("test:weapon"), feature)]);
+        let change = |key: &str, value: &str| Modifier {
+            stat: Stat::Feature(FeatureStatKey {
+                feature: "test:weapon".into(),
+                path: path(&[key]),
+            }),
+            operations: alloc::vec![Operation::SetString(value.into())],
+        };
+        let name = change("name", "月隐");
+        let mut stats = Stats::new();
+        let mut apply =
+            |changes: &[Modifier]| catalog.apply(&mut stats, &mut features, changes, false);
+        assert!(apply(&[change("locked", "x")]).is_err());
+        assert!(apply(&[change("count", "1")]).is_err());
+        assert!(apply(&[change("mode", "invalid")]).is_err());
+        assert!(apply(&[name.clone(), name.clone()]).is_err());
+        let mut mixed = name.clone();
+        mixed.operations.push(Operation::Override(1));
+        assert!(apply(&[mixed]).is_err());
+        let mut physical = name.clone();
+        physical.stat = Stat::Attack;
+        assert!(apply(&[physical]).is_err());
+        assert!(apply(&[name, change("mode", "keen")]).unwrap());
+        assert_eq!(features["test:weapon"].data["name"], "月隐");
+        assert_eq!(features["test:weapon"].data["mode"], "keen");
+        assert!(stats.is_empty());
     }
 
     #[test]

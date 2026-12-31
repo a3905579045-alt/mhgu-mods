@@ -214,13 +214,15 @@ pub(super) fn alatreon(c: &Arc<Catalog>, starter: &Save) {
     let dragon = Stat::Element(Element::Dragon);
     for (fire, ice, bonus) in [(0, 0, 3), (18, 19, 6), (35, 35, 10), (45, 45, 10)] {
         let head = save.outfit.equipped[&Slot::Head];
-        save.instances.get_mut(&head).unwrap().modifiers =
+        save.instances.get_mut(&head).unwrap().modifiers.insert(
+            "resistance".into(),
             [(Element::Fire, fire), (Element::Ice, ice)]
                 .map(|(e, n)| Modifier {
                     stat: Stat::Resistance(e),
                     operations: vec![Operation::Add(n)],
                 })
-                .into();
+                .into(),
+        );
         let mut s = Session::open(c.clone(), 1, Some(save.clone())).unwrap();
         let raw = s.snapshot().unwrap();
         assert_eq!(resistances(&raw.stats), [fire, 0, 0, ice, -20]);

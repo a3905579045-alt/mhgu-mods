@@ -30,7 +30,7 @@ fn add_piece_skills<'a>(rows: &mut Vec<PieceSkill<'a>>, stats: &'a Stats, origin
     }
 }
 
-impl Panels {
+impl Model {
     pub(super) fn skills(&self, c: &mut Canvas, d: &Data) {
         if d.snapshot.is_none() {
             return;
@@ -212,7 +212,11 @@ impl Panels {
         // MHW-style Skill Detail Card pinned at bottom of the Skills panel.
         let card = Rect(x + 12, list_bottom + 6, w - 24, card_h);
         well(c, card);
-        c.gradient(Rect(card.0 + 1, card.1 + 1, card.2 - 2, 29), 0x463d3018, 0x1014110b);
+        c.gradient(
+            Rect(card.0 + 1, card.1 + 1, card.2 - 2, 29),
+            0x463d3018,
+            0x1014110b,
+        );
         let row = &rows[focus];
         let badge = if row.series || row.changed {
             row.value.clone()
@@ -340,7 +344,7 @@ impl Panels {
             let Some(gear) = save.instances.get(&id) else {
                 continue;
             };
-            let mut name = equipment_name(d.catalog, &gear.equipment).to_string();
+            let mut name = d.catalog.name(gear).to_string();
             let mut title = Rect(x + 80, y, w - 144, CELL);
             let subtitle = if *slot == Slot::Weapon {
                 name.push_str(&format!(" #{id:02}"));
@@ -409,7 +413,9 @@ impl Panels {
                         } else if self.view() == Equipment && n < 16 {
                             c.hits.add(
                                 r,
-                                Target::Button(DIRECT_SOCKET_BASE + ((i as u32) << 4) + u32::from(n)),
+                                Target::Button(
+                                    DIRECT_SOCKET_BASE + ((i as u32) << 4) + u32::from(n),
+                                ),
                             );
                         }
                         let is_active_hole = active_socket
@@ -469,7 +475,10 @@ impl Panels {
     }
 
     pub(super) fn removal_detail(&self, c: &mut Canvas, d: &Data, id: Id, r: Rect) {
-        let Some(piece) = d.equipment(id) else {
+        let Some(item) = d.save().and_then(|save| save.instances.get(&id)) else {
+            return;
+        };
+        let Ok(piece) = d.catalog.definition(item) else {
             return;
         };
         let Rect(x, y, w, _) = r;
@@ -483,7 +492,8 @@ impl Panels {
             false,
             true,
         );
-        c.label(Rect(x, y + 141, w, 34), 20, WHITE, Center, &piece.name);
+        let name = d.catalog.name(item);
+        c.label(Rect(x, y + 141, w, 34), 20, WHITE, Center, name);
         c.label(
             Rect(x, y + 177, w, 30),
             17,
@@ -600,7 +610,13 @@ impl Panels {
                 let number = format!("#{id:02}");
                 let width = (number.len() as i32 * 11).max(48);
                 let right = x + w - 20 - width;
-                c.label(Rect(tx, ry, right - tx - 4, line), 19, color, Left, &row.label);
+                c.label(
+                    Rect(tx, ry, right - tx - 4, line),
+                    19,
+                    color,
+                    Left,
+                    &row.label,
+                );
                 c.label(Rect(right, ry + 5, width, 26), 17, color, Right, &number);
                 let (badge, tint) = if row.current {
                     ("当前", MINT)
@@ -668,7 +684,8 @@ impl Panels {
                     _ => "1级",
                 };
                 let pr = Rect(x + 12 + idx as i32 * (pw + gap), py, pw, 24);
-                c.hits.add(pr, Target::Button(JEWEL_FILTER_BASE + u32::from(lv)));
+                c.hits
+                    .add(pr, Target::Button(JEWEL_FILTER_BASE + u32::from(lv)));
                 let on = self.jewel_filter == lv;
                 pill(
                     c,
@@ -804,7 +821,7 @@ impl Panels {
         };
         let Rect(x, y, w, h) = r;
         let weapon = def.slot == Slot::Weapon;
-        let mut title = def.name.clone();
+        let mut title = d.catalog.name(gear).to_string();
         if weapon {
             title.push_str(&format!(" #{id:02}"));
         }
@@ -841,6 +858,7 @@ impl Panels {
                 ly = sharpness::draw(c, s, Rect(x, ly, w, 31));
                 ly = self.weapon_summary(
                     c,
+                    d,
                     s,
                     equipment_newtype_api::panel::DETAIL,
                     Rect(x, ly, w, 30),

@@ -38,6 +38,8 @@ pub struct EquipmentSnapshot {
 pub struct EquippedItem {
     pub equipment: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub appearance: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub armor_level: Option<u16>,
@@ -47,6 +49,14 @@ pub struct EquippedItem {
     pub features: Table<Feature>,
     #[serde(default, skip_serializing_if = "Sockets::is_empty")]
     pub sockets: Sockets,
+}
+
+impl EquippedItem {
+    pub fn name<'a>(&'a self, catalog: &'a Catalog) -> &'a str {
+        self.name
+            .as_deref()
+            .unwrap_or_else(|| catalog.equipment_name(&self.equipment))
+    }
 }
 
 impl EquipmentSnapshot {
@@ -72,6 +82,7 @@ impl EquipmentSnapshot {
                 slot,
                 EquippedItem {
                     equipment: item.equipment.clone(),
+                    name: active.names.get(&slot).cloned(),
                     appearance: active.appearances.get(&slot).cloned(),
                     armor_level: item.armor_level,
                     stats: panel.stats.clone(),
@@ -109,6 +120,10 @@ impl EquipmentSnapshot {
         if !result.equipment.contains_key(&Slot::Weapon)
             || result.equipment.iter().any(|(slot, item)| {
                 item.equipment.is_empty()
+                    || item
+                        .name
+                        .as_deref()
+                        .is_some_and(|s| !crate::character::valid_name(s))
                     || slot.is_armor() != item.armor_level.is_some()
                     || item.armor_level == Some(0)
             })

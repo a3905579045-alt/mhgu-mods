@@ -24,7 +24,6 @@ pub const BLAST_ID: u8 = 13;
 #[derive(Clone, Copy)]
 pub struct Infusion {
     pub id: u8,
-    #[cfg_attr(target_arch = "arm", allow(dead_code))]
     pub key: &'static str,
     pub name: &'static str,
     pub option_label: &'static CStr,
@@ -57,6 +56,28 @@ pub static STANDARD: Infusion = Infusion {
     art_gauge_bonus: false,
 };
 
+// Shared tuning only. Every entry below supplies its own stable ID and display text.
+const ELEMENTAL: Infusion = Infusion {
+    attack_pct: 90,
+    heavy_elem_pct: 22,
+    light_elem_pct: 16,
+    ..STANDARD
+};
+const POISON_OR_BLAST: Infusion = Infusion {
+    attack_pct: 90,
+    heavy_elem_pct: 13,
+    light_elem_pct: 10,
+    ..STANDARD
+};
+const PARALYSIS_OR_SLEEP: Infusion = Infusion {
+    attack_pct: 85,
+    sharpness_delta: -1,
+    slots_delta: -1,
+    heavy_elem_pct: 10,
+    light_elem_pct: 8,
+    ..STANDARD
+};
+
 pub static INFUSIONS: &[Infusion] = &[
     Infusion {
         id: HEAVY_ID,
@@ -67,10 +88,7 @@ pub static INFUSIONS: &[Infusion] = &[
         affinity_delta: -10,
         sharpness_delta: -2,
         slots_delta: -2,
-        element: Element::NONE,
-        heavy_elem_pct: 0,
-        light_elem_pct: 0,
-        art_gauge_bonus: false,
+        ..STANDARD
     },
     Infusion {
         id: KEEN_ID,
@@ -80,11 +98,7 @@ pub static INFUSIONS: &[Infusion] = &[
         attack_pct: 88,
         affinity_delta: 30,
         sharpness_delta: 2,
-        slots_delta: 0,
-        element: Element::NONE,
-        heavy_elem_pct: 0,
-        light_elem_pct: 0,
-        art_gauge_bonus: false,
+        ..STANDARD
     },
     Infusion {
         id: QUALITY_ID,
@@ -95,10 +109,7 @@ pub static INFUSIONS: &[Infusion] = &[
         affinity_delta: 10,
         sharpness_delta: 1,
         slots_delta: 1,
-        element: Element::NONE,
-        heavy_elem_pct: 0,
-        light_elem_pct: 0,
-        art_gauge_bonus: false,
+        ..STANDARD
     },
     Infusion {
         id: MAGIC_ID,
@@ -107,138 +118,81 @@ pub static INFUSIONS: &[Infusion] = &[
         option_label: c"质变：魔力",
         attack_pct: 97,
         affinity_delta: 5,
-        sharpness_delta: 0,
         slots_delta: -2,
-        element: Element::NONE,
-        heavy_elem_pct: 0,
-        light_elem_pct: 0,
         art_gauge_bonus: true,
+        ..STANDARD
     },
     Infusion {
         id: FIRE_ID,
         key: "fire",
         name: "火",
         option_label: c"质变：火",
-        attack_pct: 90,
-        affinity_delta: 0,
-        sharpness_delta: 0,
-        slots_delta: 0,
         element: Element::FIRE,
-        heavy_elem_pct: 22,
-        light_elem_pct: 16,
-        art_gauge_bonus: false,
+        ..ELEMENTAL
     },
     Infusion {
         id: WATER_ID,
         key: "water",
         name: "水",
         option_label: c"质变：水",
-        attack_pct: 90,
-        affinity_delta: 0,
-        sharpness_delta: 0,
-        slots_delta: 0,
         element: Element::WATER,
-        heavy_elem_pct: 22,
-        light_elem_pct: 16,
-        art_gauge_bonus: false,
+        ..ELEMENTAL
     },
     Infusion {
         id: THUNDER_ID,
         key: "thunder",
         name: "雷",
         option_label: c"质变：雷",
-        attack_pct: 90,
-        affinity_delta: 0,
-        sharpness_delta: 0,
-        slots_delta: 0,
         element: Element::THUNDER,
-        heavy_elem_pct: 22,
-        light_elem_pct: 16,
-        art_gauge_bonus: false,
+        ..ELEMENTAL
     },
     Infusion {
         id: ICE_ID,
         key: "ice",
         name: "冰",
         option_label: c"质变：冰",
-        attack_pct: 90,
-        affinity_delta: 0,
-        sharpness_delta: 0,
-        slots_delta: 0,
         element: Element::ICE,
-        heavy_elem_pct: 22,
-        light_elem_pct: 16,
-        art_gauge_bonus: false,
+        ..ELEMENTAL
     },
     Infusion {
         id: DRAGON_ID,
         key: "dragon",
         name: "龙",
         option_label: c"质变：龙",
-        attack_pct: 90,
-        affinity_delta: 0,
-        sharpness_delta: 0,
-        slots_delta: 0,
         element: Element::DRAGON,
-        heavy_elem_pct: 22,
-        light_elem_pct: 16,
-        art_gauge_bonus: false,
+        ..ELEMENTAL
     },
     Infusion {
         id: POISON_ID,
         key: "poison",
         name: "毒",
         option_label: c"质变：毒",
-        attack_pct: 90,
-        affinity_delta: 0,
-        sharpness_delta: 0,
-        slots_delta: 0,
         element: Element::POISON,
-        heavy_elem_pct: 13,
-        light_elem_pct: 10,
-        art_gauge_bonus: false,
+        ..POISON_OR_BLAST
     },
     Infusion {
         id: PARALYSIS_ID,
         key: "paralysis",
         name: "麻痹",
         option_label: c"质变：麻痹",
-        attack_pct: 85,
-        affinity_delta: 0,
-        sharpness_delta: -1,
-        slots_delta: -1,
         element: Element::PARALYSIS,
-        heavy_elem_pct: 10,
-        light_elem_pct: 8,
-        art_gauge_bonus: false,
+        ..PARALYSIS_OR_SLEEP
     },
     Infusion {
         id: SLEEP_ID,
         key: "sleep",
         name: "睡眠",
         option_label: c"质变：睡眠",
-        attack_pct: 85,
-        affinity_delta: 0,
-        sharpness_delta: -1,
-        slots_delta: -1,
         element: Element::SLEEP,
-        heavy_elem_pct: 10,
-        light_elem_pct: 8,
-        art_gauge_bonus: false,
+        ..PARALYSIS_OR_SLEEP
     },
     Infusion {
         id: BLAST_ID,
         key: "blast",
         name: "爆破",
         option_label: c"质变：爆破",
-        attack_pct: 90,
-        affinity_delta: 0,
-        sharpness_delta: 0,
-        slots_delta: 0,
         element: Element::BLAST,
-        heavy_elem_pct: 13,
-        light_elem_pct: 10,
-        art_gauge_bonus: false,
+        ..POISON_OR_BLAST
     },
 ];
 
@@ -258,7 +212,7 @@ pub fn by_id(id: u8) -> &'static Infusion {
         .unwrap_or(&STANDARD)
 }
 
-fn is_heavy_category(category: WeaponCategory) -> bool {
+pub fn is_heavy_category(category: WeaponCategory) -> bool {
     matches!(
         category,
         WeaponCategory::Greatsword
@@ -283,6 +237,10 @@ impl Infusion {
 }
 
 pub fn apply(category: WeaponCategory, infusion: &Infusion, stats: &mut EffectiveWeaponStats) {
+    apply_weight(is_heavy_category(category), infusion, stats)
+}
+
+pub fn apply_weight(heavy: bool, infusion: &Infusion, stats: &mut EffectiveWeaponStats) {
     if infusion.id == STANDARD_ID {
         return;
     }
@@ -295,7 +253,7 @@ pub fn apply(category: WeaponCategory, infusion: &Infusion, stats: &mut Effectiv
     stats.slots = (i16::from(stats.slots) + i16::from(infusion.slots_delta)).clamp(0, 3) as u8;
 
     if infusion.element.id() != 0 {
-        let pct = if is_heavy_category(category) {
+        let pct = if heavy {
             infusion.heavy_elem_pct
         } else {
             infusion.light_elem_pct

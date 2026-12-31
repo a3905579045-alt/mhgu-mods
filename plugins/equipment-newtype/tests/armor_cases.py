@@ -105,7 +105,7 @@ def verify_g_armor(image, replay, player, file, unpack, capture=None):
     check(17, 772)
     g.save()
     save = unpack(g.files[file])
-    assert save["version"] == 1 and save["equipped"]["weapon"] == 7
+    assert save["version"] == 2 and save["equipped"]["weapon"] == 7
     assert save["instances"][1] == dict(gear[0], armor_level=6, sockets={"1": "weakness_exploit"})
     assert "sockets" not in save["instances"][2]
     assert save["decorations"] == {"attack_boost": 1, "attack_boost_2": 1}

@@ -70,6 +70,22 @@ impl<'a> Draft<'a> {
             Command::RenamePreset { index, name } => self.rename_preset(index, name)?,
             Command::DeletePreset(index) => self.delete_preset(index)?,
             Command::SaveArmorPreset { index, preset } => self.save_armor_preset(index, preset)?,
+            Command::SetString {
+                item,
+                group,
+                stat,
+                value,
+            } => {
+                let mut edited = self.item(item)?.clone();
+                // Clearing leaves no operation for panel resolution to check.
+                if value.is_none() {
+                    self.catalog.check_text_target(&edited, &stat)?;
+                }
+                if !edited.set_text(&group, stat, value) {
+                    return Err("字符串目标、内容或分组无效".into());
+                }
+                self.stage_item(edited, None, world)?;
+            }
             Command::WeaponAppearance {
                 item: id,
                 definition,
@@ -200,10 +216,7 @@ impl<'a> Draft<'a> {
 
     fn build_preset(&self, name: String) -> Result<Preset> {
         let trimmed = name.trim();
-        if trimmed.is_empty()
-            || trimmed.encode_utf16().count() > 12
-            || trimmed.chars().any(char::is_control)
-        {
+        if !crate::character::valid_name(trimmed) {
             return Err("empty preset name".into());
         }
         let mut sockets = BTreeMap::new();
@@ -236,10 +249,7 @@ impl<'a> Draft<'a> {
             return Err("找不到装备组合".into());
         }
         let trimmed = name.trim();
-        if trimmed.is_empty()
-            || trimmed.encode_utf16().count() > 12
-            || trimmed.chars().any(char::is_control)
-        {
+        if !crate::character::valid_name(trimmed) {
             return Err("组合名称无效".into());
         }
         self.request.patch.loadout_edit = Some(LoadoutEdit::Rename(index, trimmed.into()));

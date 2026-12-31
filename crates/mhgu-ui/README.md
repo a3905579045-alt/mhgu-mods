@@ -19,7 +19,8 @@
 1. 游戏线程打开菜单时调用一次 `Mouse::open()`，子菜单沿用同一个对象。关闭、强退或进入系统键盘时释放。
 2. 绘制时用同一矩形调用 `canvas.hits.add(rect, Target::Row(index))` 等方法。命中按绘制顺序从后往前查找。弹窗绘制前调用 `canvas.hits.modal()` 清空下层区域。
 3. 游戏线程用最近一帧的 `hits`、绘制时的 `Viewport::fit(width, height)` 和本帧是否有手柄输入调用 `Mouse::poll`。将返回的悬停、点击、返回或滚轮事件交给已有菜单控制器。手柄优先，静止鼠标不改变焦点。
-4. 纯 Rust 回放可直接使用 `Pointer::update` 和 [测试样例](tests/pointer.rs)。坐标按 MHGURecomp 默认的居中 HUD 映射。
+4. 独立 ImGui 窗口可读取 `Mouse::last()`，取得最近一次采样的设计坐标和按键状态。它不轮询主机，转换回画面坐标时使用与画布一致的缩放和偏移。
+5. 纯 Rust 回放可直接使用 `Pointer::update` 和 [测试样例](tests/pointer.rs)。坐标按 MHGURecomp 默认的居中 HUD 映射。
 
 ```sh
 cargo test --manifest-path crates/mhgu-ui/Cargo.toml

@@ -194,7 +194,7 @@ class Replay(StrictGame):
         self.modules = {}
         # Counting every instruction in Unicorn dominates the two full-catalog
         # passes. Bound those by elapsed time, keeping normal limits for gameplay.
-        full = "plugin" in order and not fixtures and weapons
+        full = "plugin" in order and not fixtures and (weapons or "tarnished" in order)
         start = self.cpu.emu_start
         if full:
             self.cpu.emu_start = partial(start, timeout=120_000_000)
@@ -390,15 +390,15 @@ class Replay(StrictGame):
             self.stub(addr, lambda *_: 0)
 
     def equip_file(
-        self, name, *, look=None, tuning=None, sockets=None, extra=(), armor=(), style=0, arts=(), sp=0
+        self, name, *, look=None, modifiers=None, sockets=None, extra=(), armor=(), style=0, arts=(), sp=0
     ):
-        weapon = dict(id=1, equipment=name, tuning=tuning or {})
+        weapon = dict(id=1, equipment=name, modifiers=modifiers or {})
         if sockets:
             weapon["sockets"] = sockets
         if look:
             weapon["weapon_appearance"] = look
         data = dict(
-            version=1,
+            version=2,
             character_id=UID,
             generation=1,
             preferred_system="newtype",
@@ -594,10 +594,10 @@ def verify_free_crafting(image):
     g.save()
     state = unpack(g.files[FILE])
     _, chest, charm, sword = state["instances"]
-    assert chest["armor_level"] == 2 and chest["tuning"]
+    assert chest["armor_level"] == 2 and chest["modifiers"]
     assert charm["equipment"] == "attack_charm_ii"
     assert sword["equipment"] == "rathalos_great_sword"
-    assert state["version"] == 1 and state["decorations"] == {"attack": 1}
+    assert state["version"] == 2 and state["decorations"] == {"attack": 1}
 
     # Sale income still uses the catalog. Turning off restores the normal debit.
     assert "出售装饰品" in step(g, B, L, A)
@@ -654,7 +654,7 @@ def verify_trade_save(image, g):
         1,
         UID,
     )
-    assert file["version"] == 1
+    assert file["version"] == 2
     assert all("level" not in item for item in file["instances"])
     assert [i["id"] for i in file["instances"] if "armor_level" in i] == list(range(2, 8))
     assert file["equipped"]["chest"] == 7 and len(file["instances"]) == 7
@@ -2028,8 +2028,8 @@ def verify_ammo(image):
     capacity(8)
     g.save()
     data = unpack(g.files[FILE])
-    assert data["equipped"]["weapon"] == 7 and "tuning" not in data["instances"][7]
-    assert set(data["instances"][6]["tuning"]) == {"default"}
+    assert data["equipped"]["weapon"] == 7 and "modifiers" not in data["instances"][7]
+    assert set(data["instances"][6]["modifiers"]) == {"default"}
     g.select()
     capacity(8)
     h = Replay(image, ["sdk", "plugin"], g.files, weapons=False)

@@ -124,7 +124,7 @@ def verify_melee(g, show):
         ("steel_gl", "iron_gl", (), "扩散型 Lv.3"),
         ("iron_gl", "steel_gl", ("shell_type_2", "shell_level_5"), "放射型 Lv.5"),
     ]:
-        g.equip_file(gear, look=look, tuning=tuning(*mods))
+        g.equip_file(gear, look=look, modifiers=tuning(*mods))
         after(step(g, 0), "炮击", [expected])
         stats = show("gunlance-" + expected[-1], X)
         after(stats, "炮击", [expected])
@@ -139,7 +139,7 @@ def verify_melee(g, show):
         (2, ("notes_2",), "紫红蓝"),
         (5, ("notes_5",), "白绿红"),
     ]:
-        eq = g.equip_file("iron_hh", look="steel_hh", tuning=tuning(*mods))
+        eq = g.equip_file("iron_hh", look="steel_hh", modifiers=tuning(*mods))
         _, level = record(g, eq)
         assert g.cpu.mem_read(level + 18, 1)[0] == song
         # Ask GU for the playable rows on the actual private weapon level.
@@ -166,7 +166,7 @@ def verify_melee(g, show):
         row = g.run(0x13F518, g.tables, index)
         return message(0x1856B64, g.get(row + 52))
 
-    g.equip_file("iron_ig", look="steel_ig", tuning=tuning("kinsect_2", "speed_12"))
+    g.equip_file("iron_ig", look="steel_ig", modifiers=tuning("kinsect_2", "speed_12"))
     current = insect(2)
     summary = f"{current} Lv.4"
     assert summary in step(g, 0)
@@ -202,7 +202,7 @@ def verify_weapon_pages(image, replay, capture):
     start_ui(g)
     install_localized_tables(g)
 
-    g.equip_file("iron_sa", look="steel_sa", tuning=tuning("sa_phial_2"))
+    g.equip_file("iron_sa", look="steel_sa", modifiers=tuning("sa_phial_2"))
     sa = show("sa", 0)
     assert "麻痹瓶 20" in sa and "灭龙瓶 30" not in sa, sa
     stats = step(g, X)
@@ -212,7 +212,7 @@ def verify_weapon_pages(image, replay, capture):
     g.equip_file(
         "iron_lbg",
         look="rathalos_lbg",
-        tuning=tuning("light_barrel_1", "scope_1", "rapid_2", "internal_6"),
+        modifiers=tuning("light_barrel_1", "scope_1", "rapid_2", "internal_6"),
     )
     lbg = show("lbg", 0)
     assert "消音器 · 瞄准镜" in lbg, lbg
@@ -245,7 +245,7 @@ def verify_weapon_pages(image, replay, capture):
     g.equip_file(
         "iron_bow",
         look="steel_bow",
-        tuning=tuning(
+        modifiers=tuning(
             "bow_arc_2", "bow_level_4", "bow_shot_14", "poison_2", "power_1", "close_2"
         ),
     )

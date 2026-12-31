@@ -3,7 +3,7 @@
 import struct
 from functools import cache
 
-from pack_source import FIXTURES, read_pack, test_equipment
+from pack_source import affixes, FIXTURES, read_pack, test_equipment
 from verify_newtype import ROOT, Replay, arm, enter_quest, find_service
 
 HOOKS = {0x2D6634, 0x2AD4F4, 0x278460, 0x11C9FC8, 0x12AD80}
@@ -108,14 +108,14 @@ class Hunt(Replay):
             }
             for i, slot in enumerate(SLOTS)
         ]
-        parts[0]["modifiers"] = [
+        parts[0]["modifiers"] = affixes([
             {
                 "stat": {"skill": skill},
                 "operations": [{"op": "Add", "value": skills[skill]}],
             }
             for skill in passive
             if skills.get(skill)
-        ]
+        ])
         eq = self.equip_file(weapon, extra=parts, armor=dict(zip(SLOTS, range(2, 7))))
         self.kind = self.get(eq + 1236) & 255
         self.service = find_service(self, b"mhgu::EquipmentProjectionV1", b"EPR1")

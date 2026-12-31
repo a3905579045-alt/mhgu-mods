@@ -1,6 +1,6 @@
 use super::*;
 
-impl Panels {
+impl Model {
     pub(super) fn list(&self, c: &mut Canvas, d: &Data, r: Rect, title: &str, role: List<'_>) {
         let (rows, index, focused) = match role {
             List::Main => (
@@ -39,11 +39,11 @@ impl Panels {
             );
             return;
         }
-        let tuning = matches!(
+        let augment = matches!(
             self.view(),
             Modify(_, Operation::Augment) | AugmentGroups(_)
         );
-        let line = if tuning { 53 } else { (h - 62) / PAGE as i32 };
+        let line = if augment { 53 } else { (h - 62) / PAGE as i32 };
         let first = index / PAGE * PAGE;
         let scrollable = rows.len() > PAGE;
         let inset_r = if scrollable { 28 } else { 24 };
@@ -153,8 +153,8 @@ impl Panels {
             }
             let price;
             let badge = if row.current {
-                if tuning { "已客制" } else { "当前" }
-            } else if !tuning && let Some(key) = row.recipe() {
+                if augment { "已客制" } else { "当前" }
+            } else if !augment && let Some(key) = row.recipe() {
                 price = format!("{} z", self.game.forge_cost(&d.catalog.recipes[key]).money);
                 &price
             } else {
@@ -162,7 +162,7 @@ impl Panels {
             };
             let gap = if badge.is_empty() {
                 0
-            } else if tuning || badge.len() < 7 {
+            } else if augment || badge.len() < 7 {
                 68
             } else {
                 101

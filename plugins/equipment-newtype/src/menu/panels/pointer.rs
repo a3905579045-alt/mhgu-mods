@@ -7,7 +7,7 @@ pub(in crate::menu) fn back(event: Event) -> bool {
     matches!(event, Event::Back | Event::Click(Target::Button(B)))
 }
 
-impl Panels {
+impl Model {
     // Both panes stay visible. Moving between them transfers focus without
     // accepting a preview. Clicks and wheel events then use normal row input.
     fn focus_pane(
@@ -43,7 +43,7 @@ impl Panels {
         event: Event,
         session: &mut Session,
         catalog: &Catalog,
-    ) -> Result<u32> {
+    ) -> Result<Effect> {
         let clicked = matches!(event, Event::Click(_));
         let target = match event {
             Event::Back => return self.navigate(B, session, catalog),
@@ -56,7 +56,7 @@ impl Panels {
                     );
                 }
                 if self.notice.is_some() || self.question.is_some() {
-                    return Ok(host::OVERLAY);
+                    return Ok(Effect::Redraw);
                 }
                 target
                     .map(|t| self.focus_pane(t, session, catalog))
@@ -89,7 +89,7 @@ impl Panels {
             Target::Tab(_) => {}
             Target::Choice(cancel) => {
                 let Some(question) = &mut self.question else {
-                    return Ok(host::OVERLAY);
+                    return Ok(Effect::Redraw);
                 };
                 question.selected = if cancel {
                     ConfirmChoice::Cancel
@@ -126,6 +126,6 @@ impl Panels {
                 }
             }
         }
-        Ok(host::OVERLAY)
+        Ok(Effect::Redraw)
     }
 }

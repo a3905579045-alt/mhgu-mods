@@ -3,7 +3,7 @@
 import struct
 from functools import cache
 
-from pack_source import test_equipment
+from pack_source import affixes, test_equipment
 from verify_newtype import QUEST, ROOT, Replay, arm, damage_target, enter_quest, find_service
 
 JEWELS = (
@@ -79,11 +79,11 @@ class Hunt(Replay):
             "id": 2,
             "equipment": "impact",
             "armor_level": 1,
-            "modifiers": [
+            "modifiers": affixes([
                 {"stat": {"skill": name}, "operations": [{"op": "Add", "value": n}]}
                 for name, n in stats.items()
                 if n
-            ],
+            ]),
             "sockets": {str(i + 1): name for i, name in enumerate(sockets)},
         }
         self.equip_file("bherna_great_sword", armor={"head": 2}, extra=[helmet])
