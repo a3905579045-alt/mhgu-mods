@@ -1598,6 +1598,8 @@ def verify_combat_inputs(g, actor, pad, set_action, clock, charge, motions, arch
         row = tag & 255
         fields = struct.unpack("<2fHBx3B", g.cpu.mem_read(strike, 15))
         assert fields[4] == 1, (row, reach, fields)  # Both lengths submit Impact, even at zero KO.
+        if 105 <= row <= 107:
+            assert tag >> 12 == min(fields[5] - reach, 10)  # Base stun before long form's +2.
         strikes.append((row, reach, shapes[shape], fields))
         return 1
     stub(submit, capture)
@@ -1936,6 +1938,43 @@ def verify_combat_inputs(g, actor, pad, set_action, clock, charge, motions, arch
     buttons(0, 114)
     assert state() == (16, 0x8000 | 50), state()
 
+    # Read the actual Strike sent to GU. Vita 81DE2302 modifies only rows 105–107
+    # of these charged attacks. Each pair below is (motion value, stun).
+    def thrust(slot):
+        private(slot, 0)
+        strikes.clear()
+        if slot < 133:
+            pos(12, 12)
+            g.cpu.mem_write(actor + 1206, b"\x04")
+            pad.dispatch()
+        for frame in ((24, 26) if slot <= 129 else (50, 52) if slot <= 132 else (42,)):
+            buttons(0, frame)
+        return {row: (data[2], data[5]) for row, _, _, data in strikes}
+
+    private(35, 0)  # Short form has no extra stun.
+    buttons(0, 2)
+    stub(0x2864C4, lambda owner, ident, *_: int(owner == actor and ident == native))
+    g.stub(0x2864D4, lambda owner, ident, *_: int(owner == actor and ident == 42))
+    for native, percent, scale in ((0, 0, 100), (0, 10, 110), (0, 20, 120), (0, 25, 125), (0, 30, 130),
+                                   (176, 30, 110), (175, 30, 120), (287, 30, 120)):
+        with g.weapon_modifiers(actor, shelling=percent):
+            for stage, (primary, wave) in enumerate((
+                ((11, 8), (8, 7)), ((38, 22), (23, 20)), ((58, 32), (33, 30)),
+            )):
+                expected = {93 + stage: primary, 105 + stage: tuple((v * scale + 99) // 100 for v in wave)}
+                actual = thrust(127 + stage)
+                assert actual == expected, (native, percent, stage, actual, expected)
+    g.cpu.hook_del(g.traps.pop(0x2864D4))
+    stub(0x2864C4, lambda *_: 0)
+    with g.weapon_modifiers(actor, shelling=30):
+        assert thrust(90) == {95: (58, 32)}
+        assert thrust(132) == {98: (100, 40), 110: (50, 20)}
+        assert thrust(135) == {77: (110, 70), 113: (55, 35)}
+    private(39, 0)
+    buttons(0, 2)
+    with g.weapon_modifiers(actor, shelling=30):
+        assert thrust(129) == {95: (58, 34), 107: (43, 41)}
+
     # A successful FZ dodge boosts the motion value before the tier bonus.
     def draw_power():
         private(0, 0)
@@ -2003,6 +2042,9 @@ def verify_combat_inputs(g, actor, pad, set_action, clock, charge, motions, arch
     buttons(0, 44)
     assert sorted((row, shape, data[2]) for row, _, shape, data in strikes) == [(12, 2, 0), (14, 1, 0)]
     stub(0xC1628, lambda *_: joint)
+    with g.weapon_modifiers(actor, shelling=30):
+        assert thrust(129)[107] == (45, 41)  # floor(43 * 1.05)
+    print("Tonfa EX thrust: Classic and Newtype Artillery, evade order, long stun and exclusions passed")
 
     # Family 101 emits one world wave, independent of a hit or the two MOT rings.
     wave, descent, delayed = layers(-25), layers(-24), layers(-23)

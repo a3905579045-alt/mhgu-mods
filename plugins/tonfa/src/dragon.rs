@@ -369,11 +369,11 @@ unsafe fn ko_skill(actor: u32) -> bool {
             || unsafe { hunter::has_food_skill(actor, 40) })
 }
 
-unsafe fn artillery_multiplier(actor: u32) -> f32 {
+pub(super) unsafe fn artillery_skill(actor: u32) -> f32 {
     if actor == 0 {
         return 1.;
     }
-    let base = if [175, 287]
+    if [175, 287]
         .into_iter()
         .any(|id| unsafe { hunter::has_skill(actor, id) })
     {
@@ -381,11 +381,14 @@ unsafe fn artillery_multiplier(actor: u32) -> f32 {
     } else if unsafe { hunter::has_skill(actor, 176) } {
         1.1
     } else {
-        // Both delayed bursts bypass GU's shelling damage routine. Resolve
-        // the original hunter's projection, including a confirmed peer.
+        // Resolve the attacking hunter's projection, including a confirmed peer.
         f32::from(100 + u16::from(ordnance_modifiers(actor).shelling)) / 100.
-    };
-    if unsafe { hunter::has_food_skill(actor, 42) } {
+    }
+}
+
+unsafe fn artillery_multiplier(actor: u32) -> f32 {
+    let base = unsafe { artillery_skill(actor) };
+    if actor != 0 && unsafe { hunter::has_food_skill(actor, 42) } {
         base * 1.1
     } else {
         base
@@ -425,7 +428,7 @@ pub fn contact(actor: u32, hit: &PartContact) {
     let packet = TARGETS.with(|targets| {
         let state = target(&mut targets[usize::from(monster.local_slot())], &monster);
         if matches!(state.roles[group], Effect::Stun) && unsafe { ko_skill(actor) } {
-            let base_stun = crate::program::contact(u16::from(row))[33];
+            let base_stun = (hit.tag >> 12) as u8;
             if (1..=9).contains(&base_stun) {
                 state.stun_tenths += base_stun;
                 let bonus = u16::from(state.stun_tenths / 10);
@@ -466,7 +469,7 @@ pub fn contact(actor: u32, hit: &PartContact) {
         } else {
             let part = &mut state.parts[group];
             let mut gain = u16::from(*DATA[..234].get(2 * tag)?);
-            let tier = (hit.tag >> 8).min(5);
+            let tier = ((hit.tag >> 8) & 0xf).min(5);
             if tier != 0 && DATA[2 * tag + 1] != 0 {
                 gain = gain * u16::from(DATA[234 + usize::from(tier - 1)]) / 100;
             }

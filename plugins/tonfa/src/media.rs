@@ -194,6 +194,14 @@ pub unsafe fn strike(
     } else {
         half(4) + crate::program::martial_king_power(id)
     };
+    let mut stun = row[33];
+    // 81DE2302 selects only the second combo's EX thrust waves. Use the
+    // hunter's shelling rate before evade, tier and long-form bonuses.
+    if (105..=107).contains(&id) {
+        let rate = unsafe { crate::dragon::artillery_skill(actor) };
+        motion = libm::ceilf(f32::from(motion) * rate) as u16;
+        stun = libm::ceilf(f32::from(stun) * rate) as u8;
+    }
     // 81DE1D32 writes 81ECF80A's truncated result to the motion value
     // before the remaining weapon multipliers and critical calculation.
     if evade_bonus {
@@ -220,7 +228,7 @@ pub unsafe fn strike(
             } else {
                 DamageKind::Impact
             },
-            stun: row[33].saturating_add(if form == 2 {
+            stun: stun.saturating_add(if form == 2 {
                 crate::program::param(1542) as u8
             } else {
                 0
@@ -229,8 +237,10 @@ pub unsafe fn strike(
             deflectable: true,
             reaction: MonsterReaction::Native,
         };
+        // Keep the adjusted base for Classic's fractional KO on hits below 10.
+        let tag = (u16::from(stun.min(10)) << 12) | (u16::from(tier) << 8) | id;
         HitPolicy::DEFAULT
-            .group(form, (u16::from(tier) << 8) | id)
+            .group(form, tag)
             .strike(actor, &strike, &shape);
     }
 }
