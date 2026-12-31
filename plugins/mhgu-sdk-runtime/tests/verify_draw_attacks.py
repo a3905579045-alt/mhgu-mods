@@ -286,7 +286,7 @@ def gunlance_blade_element():
         s.frame(0)
         hit, = s.hits
         assert (g.get(hit + 72), g.half(hit + 80)) == (mask, strength)
-    g.cpu.mem_write(properties + 56, struct.pack("<h", 3))
+    g.cpu.mem_write(properties + 56, struct.pack("<h", 2))  # GU Lv.3 uses index 2.
     s.change(16, 0x801C)
     s.frame(0)
     for _ in range(2):

@@ -343,7 +343,10 @@ def replay_load_order(repo, elf, *, include_accel_axe=False, extra=()):
         assert len(found) == len(CASES), found
         ids = sorted(g.get(style) for style in registrations)
         assert ids == sorted(groups), (ids, groups)
-        assert sorted(bindings) == ids, (bindings, ids)
+        # HitHooks::from_registration accepts the original prefix or an
+        # explicit byte count (including strike_skills) in the upper half.
+        assert all(key >> 16 in (0, 4 * (len(hits_api.HOOKS) + 1)) for key in bindings), bindings
+        assert sorted(key & 0xFFFF for key in bindings) == ids, (bindings, ids)
         for style in registrations:
             owner = g.get(style + 20)
             group = g.get(owner + 8)
