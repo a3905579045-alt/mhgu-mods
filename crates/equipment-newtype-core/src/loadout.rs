@@ -257,7 +257,7 @@ impl Snapshot {
                 Stack::Once => 1,
             };
             level.cap = skill.cap.max(caps.get(id).copied().unwrap_or_default());
-            level.apply_armor_bonus(&result.set_levels);
+            level.apply_armor_bonus(&result.counts);
             level.active = level.raw.min(u32::from(level.cap)) as u16;
             if let Some(reward) = skill.levels.get(&level.active) {
                 rewards.push(reward);

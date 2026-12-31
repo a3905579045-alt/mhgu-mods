@@ -88,10 +88,10 @@
 
 ## 防具系列效果
 
-[完整效果表](../../docs/design/newtype-armor-effects.html)可按技能、怪物和件数筛选。**48 个系列共 66 档**，覆盖 160 款、800 件防具。按实际穿戴的头、身、腕、腰、脚计件。同一系列列出的型号和 α、β 可混穿。武器、护石、珠子与幻化不计件。18 种二名穿三件或四件发动Ⅰ，五件升到Ⅱ，整套只结算最高档。
+[完整效果表](../../docs/design/newtype-armor-effects.html)可按技能、怪物和件数筛选。**48 个系列共 67 档**，覆盖 160 款、800 件防具。按实际穿戴的头、身、腕、腰、脚计件。同一系列列出的型号和 α、β 可混穿。武器、护石、珠子与幻化不计件。18 种二名穿三件或四件发动Ⅰ，五件升到Ⅱ，整套只结算最高档。
 
 - 装备详情、个人状态和队友页显示达标的系列。工房可在生产前查看各档门槛。常驻的技能和能力值随配装一起结算。临时增益在任务中判定，力尽或离场时清除。
-- [王座五件](../../docs/design/newtype-armor.md#阁螳螂王座和贪婪-xr)的「技能加点」让装备、护石和装饰品提供的普通技能各升 1 级。同名技能合并后只加一次，已满级或未获得的技能不变。
+- [王座](../../docs/design/newtype-armor.md#阁螳螂王座和贪婪-xr)三件或四件发动「黄金织甲」，火、水、雷、冰、龙耐性各自最低为 10，免疫防御力下降。五件保留「黄金织甲」，再发动「墟城」，让装备、护石和装饰品提供的普通技能各升 1 级。同名技能合并后只加一次，已满级或未获得的技能不变。
 - 胧隐纳刀满 2 秒后，背后会出现紫羽。拔刀后紫羽转到手臂，5 秒内首个命中的招式享受隐袭加成，同一招的后续命中也有效。
 - 连击按同一只大型怪物实际收到的武器伤害计数，间隔至少 0.2 秒。间隔超过 5 秒或换目标后从头计数。大雪主、千刃龙和泡狐龙看回避动作，霞龙、白疾风和天眼要求确实避开大型怪物的攻击。
 - 宝缠在同区部位破坏时立即叠层，按部破门槛和断尾等独立阶段计数，满层后仍会请求额外掉落，无需拾取。额外掉落保留怪物的普通掉落次数，放置受 GU 原生地面和同时存在的拾取点限制。
@@ -113,7 +113,7 @@
 
 **所有武器都能穿同一套防具。** 名称中的 α 提示技能偏近战，β 提示偏远程。可以混穿、分别强化、按同系列累计件数。换武器会保留防具、珠子与幻化。两款都沿用同系列 GU 剑士行的防御成长和五耐性，各自保留原模型。原生通用款保留原名。
 
-[18 种二名](../../docs/design/newtype-armor.md#二名防具)每套有③②②①四个孔，分布在四个部位，同部位的 α、β 孔位相同。其余防具保留 GU 原孔数。孔位与技能见[逐件清单](content/armor/stats/)，各档奖励见[系列清单](content/armor/series.yaml)。
+[18 种二名](../../docs/design/newtype-armor.md#二名防具)每套有 4～8 个孔，其中 1～2 个为④。同部位的 α、β 孔位相同。二名 β 可用弹种强化兼顾弓和轻重弩，弓按需选装强弓珠、毒瓶珠或爆瓶珠。其余防具保留 GU 原孔数。孔位与技能见[逐件清单](content/armor/stats/)，各档奖励见[系列清单](content/armor/series.yaml)。
 
 在工房或装备商店选择「生产防具」。2,536 件均可直接生产，包括活动素材款和全部 18 种二名。列表按当前猎人能使用的男女模型显示，每页七行。上下换组，左右选部位，ZL / ZR 或滚轮翻页。缺件留空，光标自动跳过，切回完整分组时恢复原来选的部位。生产只收指定素材和金钱。白疾风等原来从 Lv.11 进入 G 位的二名防具，可直接用该阶段素材和加工费生产 Newtype 的 Lv.1。
 
@@ -257,7 +257,7 @@ python3 -B plugins/equipment-newtype/tests/inspect_room_profile.py
 
 [风格技能回放](tests/verify_style_skills.py)需要上述十个武器成品。运行 `python3 plugins/equipment-newtype/tests/verify_style_skills.py`，核对实际任务绑定、各风格的水平位移和排除动作、穿龙棍跳步扣耐与普通格挡、磁斩锤及穿龙棍防御点、铳枪强防、利刃与炮术点火，以及爆速斧强霸体。另查穿龙棍、磁斩锤和爆速斧的飞燕判定，穿龙棍逐级核对击晕术的小数积累。爆速斧仅由回放临时提供装备定义。
 
-运行 `python3 plugins/equipment-newtype/tests/verify_world.py impact` 核对破坏王各级的直接伤害、已破坏部位与同帧混合命中。运行 `python3 plugins/equipment-newtype/tests/world_series.py peer_strikes` 核对 Classic 主机按队友的出发配装结算飞燕、击晕术和破坏王。
+运行 `python3 plugins/equipment-newtype/tests/world_series.py throne` 用正式四包回放王座二至五件混穿，检查五项耐性以及普通、强防御力下降的计时。运行 `python3 plugins/equipment-newtype/tests/verify_world.py impact` 核对破坏王各级的直接伤害、已破坏部位与同帧混合命中。运行 `python3 plugins/equipment-newtype/tests/world_series.py peer_strikes` 核对 Classic 主机按队友的出发配装结算飞燕、击晕术和破坏王。
 
 调试时用 `--case` 只运行受影响的流程，例如 `python3 plugins/equipment-newtype/tests/verify_newtype.py --case panels`。在 macOS 上如需对照排版，可选用 [AppKit 绘图脚本](tests/render_panels.swift)。它按成品的 ImGui 调用生成 PNG，使用随插件提供的字体和设计稿背景，输出到 `dist/newtype-replay/`。原生人物模型和实际字体栅格化仍需在游戏中观察。
 
@@ -284,7 +284,7 @@ swift plugins/equipment-newtype/tests/render_panels.swift
 | [`shortcuts`](tests/box_shortcuts.py) | 检查道具箱组合与风格入口、套用组合后改变风格、Classic 隔离与回退。另绕过入口保护回放 GU 原版组合重建猎人及发送前重算，确认旧猎人引用已解除 |
 | [`free-crafting`](tests/verify_newtype.py) | 操作 Forge 复选框，核对零金钱、零素材时的生产、派生、强化、客制、缺少前置、报价切换、立即穿戴、出售和恢复扣费 |
 | [`series`](tests/world_series.py) | 按正式门槛核对病毒、龙气、临时技能、补给、部破、掉落和混队时的控制权、动作与整备。连击和光鳞同时核对命中、通知、实际特效与力尽清理。红盔混搭天廻龙检查回复与攻防在同一帧生效。可单跑 `verify_world.py series` |
-| [系列清单](tests/series_catalog.py)与[特效](tests/verify_series_fx.py) | 对照效果表核对成员、门槛、二名固有技能及 α、β 逐部位孔位。[技能详情](tests/verify_series_skill_cards.py)检查红龙和金雷公的实际等级、说明和试穿取消。用 ARM 探针验证游戏 PEL、各层绘制数据、跟随、换区和清理。实际 GPU 显示、多人延迟和资源峰值仍需进游戏确认 |
+| [系列清单](tests/series_catalog.py)与[特效](tests/verify_series_fx.py) | 对照效果表核对成员、门槛、二名固有技能及 α、β 逐部位孔位。[技能详情](tests/verify_series_skill_cards.py)检查红龙和金雷公的实际等级、王座两档说明、试穿取消和队友页。用 ARM 探针验证游戏 PEL、各层绘制数据、跟随、换区和清理。实际 GPU 显示、多人延迟和资源峰值仍需进游戏确认 |
 | [`production`、`party`](tests/verify_world.py) | 19 件贝鲁纳赠装、14 把武器换装、六类制珠、阁螳螂大剑三步扣料、镶嵌、读档及轻重弩六个节点的特殊射击和装填开关。制珠核对缺钱、缺料和生产后的明暗变化，以及库存原色。Classic 队友读取单件镶嵌、整套技能和锋利度 |
 | [`charms`](tests/verify_world.py) | 攻击护石Ⅰ的生产与穿戴、Ⅱ的原位派生、无击护石的两种取得方式、费用与素材、图标明暗、重读及 Classic 队友查看 |
 | [`branch`](tests/verify_world.py) | 碎光击剑的直接生产与破岩爆破大剑分支，核对跨行选择、缺前置武器、取消、扣料、原编号和穿戴状态 |

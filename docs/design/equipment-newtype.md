@@ -428,7 +428,7 @@ GU 1.4 的火龙 S 套在 `armorSeriesData.asd` 中为系列 446。五件合计�
 
 ### 系列技能与特效
 
-[完整效果表](newtype-armor-effects.html)收录 48 个系列、66 档效果。常驻效果在[整套配装](../../crates/equipment-newtype-core/src/loadout.rs)中计算。进入任务后，[系列模块](../../plugins/equipment-newtype/src/series/mod.rs)只为实际配装启用所需的结算和通知。力尽、离场和失去配装会清除临时状态。换区不重复计算同一只怪物的破坏或发怒。
+[完整效果表](newtype-armor-effects.html)收录 48 个系列、67 档效果。常驻效果在[整套配装](../../crates/equipment-newtype-core/src/loadout.rs)中计算。进入任务后，[系列模块](../../plugins/equipment-newtype/src/series/mod.rs)只为实际配装启用所需的结算和通知。力尽、离场和失去配装会清除临时状态。换区不重复计算同一只怪物的破坏或发怒。
 
 [猎境预览与游戏特效](../../tools/mhgu-viewer/README.md#防具系列特效)共用 15 组专属效果和 11 组轻量效果。播放层按猎人关节和真实接触点挂载。技能判定与资源播放分开，缺少特效不会使技能失效。任何系列都不增加狩技槽积累、不返还槽值、不降低发动消耗。
 

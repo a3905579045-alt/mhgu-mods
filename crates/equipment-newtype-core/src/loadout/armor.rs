@@ -1,6 +1,10 @@
 //! Outfit-wide effects that must agree in fittings, player profiles and battle.
 use super::{Contributor, Level, Snapshot};
-use crate::{Result, content::Table, stat::Stat};
+use crate::{
+    Result,
+    content::Table,
+    stat::{Element, Stat},
+};
 
 impl Level {
     pub fn has_equipment_source(&self) -> bool {
@@ -9,9 +13,9 @@ impl Level {
             .any(|(source, _)| !matches!(source, Contributor::Set(..)))
     }
 
-    // Ahtal-Ka adds one point per equipped skill after its sources have stacked.
-    pub(super) fn apply_armor_bonus(&mut self, sets: &Table<u16>) {
-        if sets.contains_key("s1066")
+    // Only the full Ahtal-Ka set adds a point after all equipment sources stack.
+    pub(super) fn apply_armor_bonus(&mut self, counts: &Table<u16>) {
+        if counts.get("s1066") == Some(&5)
             && self.raw < u32::from(self.cap)
             && self.has_equipment_source()
         {
@@ -32,6 +36,13 @@ impl Snapshot {
     }
 
     pub(super) fn apply_armor_skills(&mut self) -> Result<()> {
+        // Both Ahtal-Ka tiers floor each resistance after ordinary skills settle.
+        if self.set_level("s1066") != 0 {
+            for &(_, element) in Element::NAMED {
+                let resistance = self.stats.entry(Stat::Resistance(element)).or_default();
+                *resistance = (*resistance).max(10);
+            }
+        }
         let defense = self.stats.get(&Stat::Defense).copied().unwrap_or(0);
         let bonus = Self::redhelm_attack(self.set_level("s617"), defense);
         if bonus > 0 {

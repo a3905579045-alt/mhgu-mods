@@ -52,15 +52,22 @@ def wear(g, rows, weapon="bherna_great_sword", skills=None):
 
 
 class Hunt(conditions.Hunt):
-    grid_hooks = conditions.Hunt.grid_hooks | impact.Hunt.grid_hooks | {0x2F4648, 0x2F6458}
+    grid_hooks = conditions.Hunt.grid_hooks | impact.Hunt.grid_hooks | {0x2F2FA0, 0x2F4648, 0x2F6458}
     inline_hooks = conditions.Hunt.inline_hooks | impact.Hunt.inline_hooks | grid_hooks
     strike = impact.Hunt.strike
 
-    def __init__(self, image, *rows, reverse=False):
+    def __init__(self, image, *rows, reverse=False, production=False):
         order = ["plugin", "sdk"] if reverse else ["sdk", "plugin"]
-        Replay.__init__(
-            self, image, order, fixtures=False, weapons=False, before_select=armor()
-        )
+        if production:
+            from verify_armor_switch import armor_catalog
+
+            Replay.__init__(self, image, order, fixtures=False)
+            raw = (self.rom_root / "table/armorSeriesData.asd").read_bytes()
+            armor_catalog(self, raw, self.tables, {3, *rows})
+        else:
+            Replay.__init__(
+                self, image, order, fixtures=False, weapons=False, before_select=armor()
+            )
         wear(self, rows)
         self.eq = enter_quest(self)
         self.prepare_hunter()
@@ -89,6 +96,28 @@ class Hunt(conditions.Hunt):
         self.health(25)
         self.stamina(200)
         self.tick()
+
+
+def throne(image):
+    # Use the actual α/β resistances and Dreadking's two high-fire pieces.
+    for rows, resistances in [
+        ((633, 1066, 634, 1067), (14, -2, -8, 0, -2)),
+        ((633, 1066, 634, 1067, 1066), (16, 10, 10, 10, 10)),
+        ((633, 1066, 1067, 1067, 1066), (13, 10, 10, 10, 10)),
+        ((1067, 1066, 1067, 1067, 1066), (10,) * 5),
+    ]:
+        count = sum(row in (1066, 1067) for row in rows)
+        g = Hunt(image, *rows, reverse=count % 2 == 1, production=True)
+        g.stub(0x2864E0, lambda *_: 0)  # No Palico defense-down immunity.
+        g.recalc()
+        assert struct.unpack("<5h", g.cpu.mem_read(g.eq + 844, 10)) == resistances
+        assert g.skill(g.eq, 23) == (count >= 3)
+        # GU checks ordinary and strong defense down separately.
+        for field, timer in [(12852, 10440), (12854, 10444)]:
+            g.cpu.mem_write(g.actor + field, struct.pack("<h", 60))
+            g.run(0x2F2FA0, g.actor)
+            assert g.get(g.actor + timer) == impact.bits(0 if count >= 3 else 10800)
+    print("Throne: mixed α/β, resistance floors and both defense-down timers passed")
 
 
 def condition(image):
@@ -738,6 +767,7 @@ def verify(image):
 CHECKS = {
     fn.__name__: fn
     for fn in (
+        throne,
         condition,
         native,
         feather,

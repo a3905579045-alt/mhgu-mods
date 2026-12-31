@@ -1,4 +1,4 @@
-"""Read ordinary skill cards from local, fitting and remote Newtype draw lists."""
+"""Read skill and series cards from local, fitting and remote Newtype draw lists."""
 
 from inspect_room_profile import ROOT, Endpoint, roster
 from panel_cases import DOWN, ZL, ZR, A, B, step
@@ -13,7 +13,7 @@ def verify(image):
     assert not frame()
     g = tx.g
 
-    def wear(row, count, level):
+    def wear(row, count, level=0):
         # Leave the other pieces in the box so a trial can cross a threshold
         # without changing the skill points on the helmet.
         pieces = [
@@ -64,6 +64,24 @@ def verify(image):
             lines = step(g, *([DOWN] * (count + 1)), A, ZR, DOWN)
             card(lines, level, *preview)
             card(step(g, ZL, B), level, effect, trigger)
+            assert g.snapshot() == before
+        step(g, B)
+    for count in (2, 3, 4, 5):
+        wear(1066, count)
+        local = step(g, 0)
+        for lines in (local, frame()):
+            assert ("黄金织甲" in lines) == (count in (3, 4)), lines
+            assert ("墟城" in lines) == (count == 5), lines
+            if count in (3, 4):
+                assert "最低为 10。免疫防御力下降" in "".join(lines), lines
+            if count == 5:
+                assert "保留黄金织甲" in "".join(lines), lines
+        if count in (2, 4):
+            before = g.snapshot()
+            lines = step(g, *([DOWN] * (count + 1)), A)
+            expected = "黄金织甲" if count == 2 else "墟城"
+            assert expected in lines, lines
+            assert expected not in step(g, B)
             assert g.snapshot() == before
         step(g, B)
     print(

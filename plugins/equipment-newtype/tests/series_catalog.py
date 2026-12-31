@@ -4,6 +4,7 @@ import json
 import sys
 import unittest
 from collections import Counter, defaultdict
+from itertools import product
 
 from pack_source import CONTENT, read_pack
 
@@ -59,9 +60,9 @@ class SeriesCatalog(unittest.TestCase):
             "紫毒姬": {"critical_status": 1},
             "铠裂": {"razor_sharp": 1},
         }
-        native = {"斩龙": 21, "巨兽": 20, "银火龙": 149, "金火龙": 148}
+        native = {"斩龙": 21, "巨兽": 20, "银火龙": 149, "金火龙": 148, "阁螳螂": 23}
         bonuses = {entry["name"]: entry["bonuses"] for entry in self.series.values()}
-        self.assertEqual(sum(map(len, bonuses.values())), 66)
+        self.assertEqual(sum(map(len, bonuses.values())), 67)
         for row in self.design["single"] + self.design["double"]:
             name, skill = row["name"], row["skill"]
             with self.subTest(series=name):
@@ -72,9 +73,10 @@ class SeriesCatalog(unittest.TestCase):
                 else:
                     self.assertEqual(set(tiers), {3, 5})
                     self.assertNotEqual(tiers[3]["description"], tiers[5]["description"])
-                    for count, level in zip((3, 4, 5), "ⅠⅠⅡ"):
+                    labels = (skill, row["skill5"]) if "skill5" in row else (skill + "Ⅰ", skill + "Ⅱ")
+                    for count, label in ((3, labels[0]), (4, labels[0]), (5, labels[1])):
                         active = tiers[max(n for n in tiers if n <= count)]
-                        self.assertEqual(active["name"], skill + level)
+                        self.assertEqual(active["name"], label)
                 # Only the highest matching tier applies. Each tier must stand on its own.
                 for bonus in tiers.values():
                     self.assertTrue(bonus["description"].strip())
@@ -86,27 +88,39 @@ class SeriesCatalog(unittest.TestCase):
                         self.assertLessEqual(level, self.skills[key]["cap"])
 
     def test_deviant_stats(self):
-        self.assertEqual(len(self.design["double"]), 18)
+        deviants = [row for row in self.design["double"] if "beast" in row]
+        self.assertEqual(len(deviants), 18)
+        bonuses = {entry["name"]: entry["bonuses"] for entry in self.series.values()}
+        bow_only = {"bow_charge_plus", "poison_coating", "blast_coating"}
         forms = defaultdict(dict)
         for piece in self.armor["equipment"].values():
             label = self.armor["groups"][piece["group"]]["name"]
             forms[label][piece["slot"]] = piece["stats"]
 
-        for row in self.design["double"]:
+        for row in deviants:
+            name = row["name"]
             for suffix, base in zip("αβ", row["base"], strict=True):
-                label = row["name"] + suffix
+                label = name + suffix
                 with self.subTest(variant=label):
                     totals = Counter()
-                    levels = []
-                    for slot in SLOTS:
+                    layout = []
+                    for part, slot in zip("头身腕腰脚", SLOTS, strict=True):
                         stats = forms[label][slot]
                         totals.update(stats["skills"])
-                        levels.append(stats.get("sockets", {}).get(1, 0))
+                        levels = stats.get("sockets", {}).values()
+                        layout.append(part + ("".join("—①②③④"[n] for n in levels) or "—"))
                     actual = [f"{self.skills[k]['name']} {n}" for k, n in totals.items()]
                     self.assertCountEqual(actual, base.split("、"))
-                    self.assertEqual(sorted(levels), [0, 1, 2, 2, 3])
-                    layout = " ".join(p + "—①②③"[n] for p, n in zip("头身腕腰脚", levels))
-                    self.assertEqual(layout, row["sockets"])
+                    self.assertFalse(totals.keys() & bow_only)
+                    self.assertEqual(" ".join(layout), row["sockets"])
+
+            # Any mix of the two variants must fit under the caps, including tier II.
+            for mix in product("αβ", repeat=len(SLOTS)):
+                totals = Counter(bonuses[name][5].get("skills", {}))
+                for slot, suffix in zip(SLOTS, mix):
+                    totals.update(forms[name + suffix][slot]["skills"])
+                for skill, level in totals.items():
+                    self.assertLessEqual(level, self.skills[skill]["cap"], (name, mix, skill))
 
 
 if __name__ == "__main__":

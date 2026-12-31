@@ -283,9 +283,14 @@ series:
     name: 阁螳螂
     members: [a1066_0, a1066_1, a1066_2, a1066_3, a1066_4, a1067_0, a1067_1, a1067_2, a1067_3, a1067_4]
     bonuses:
+      3:
+        name: 黄金织甲
+        description: 火、水、雷、冰、龙耐性各自最低为 10。免疫防御力下降。
+        reward: {native_skills: [23]}
       5:
-        name: 技能加点
-        description: 装备、护石和装饰品提供的普通技能各 +1 级。同名技能只加一次，不超过技能上限。
+        name: 墟城
+        description: 保留黄金织甲。装备、护石和装饰品提供的普通技能各 +1 级。同名技能只加一次，不超过技能上限。
+        reward: {native_skills: [23]}
 
   # 黑龙系列
   s1253:

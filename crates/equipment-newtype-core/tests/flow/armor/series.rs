@@ -12,15 +12,14 @@ pub(super) fn tiers(c: &Catalog, s: &mut Session, routes: &Routes) {
             869 | 924 | 926 | 928 | 930 | 934 | 938 | 968 | 990 | 996 | 1000 | 1002 | 1044
             | 1048 | 1050 | 1052 | 1054 | 1058 | 1060 | 1062 | 1070 | 1074 => &[3],
             1004 | 1006 | 1080 | 1253 => &[4],
-            1066 => &[5],
-            617 | 619 | 621 | 623 | 625 | 627 | 629 | 631 | 633 | 635 | 637 | 639 | 1108 | 1110
-            | 1112 | 1114 | 1116 | 1118 => &[3, 5],
+            617 | 619 | 621 | 623 | 625 | 627 | 629 | 631 | 633 | 635 | 637 | 639 | 1066 | 1108
+            | 1110 | 1112 | 1114 | 1116 | 1118 => &[3, 5],
             _ => panic!("unexpected series {id}"),
         };
         assert!(set.bonuses.keys().eq(thresholds), "{id}");
         let mut pieces = Vec::new();
         for part in 0..5 {
-            // Mix X, XR and GX, and alternate the two deviant models.
+            // Mix X, XR and GX, and alternate α and β on two-tier sets.
             let model = match row {
                 916 => [916, 961, 1150, 917, 960][part],
                 1004 => [1004, 1105, 1164, 1005, 1104][part],
@@ -39,6 +38,7 @@ pub(super) fn tiers(c: &Catalog, s: &mut Session, routes: &Routes) {
             match row {
                 // Redhelm includes Defense Boost on the actual panel before rounding.
                 617 => assert_eq!(snap.stats[&Stat::Attack], [60, 60, 67, 70, 80][part]),
+                1066 if n >= 3 => assert_eq!(resistances(&snap.stats), [10; 5]),
                 1070 => assert_eq!(
                     snap.attribute_bonus(&Stat::Element(Element::Fire)),
                     (0, if n < 3 { 0 } else { 3 })
@@ -84,6 +84,7 @@ pub(super) fn rewards(s: &Snapshot, id: &str, active: Option<u16>) {
         "s1006" => (&[], &[148]),
         "s930" => (&[], &[21]),
         "s928" => (&[], &[20]),
+        "s1066" => (&[], &[23]),
         "s869" | "s1253" => {
             // True Razor Sharp replaces GU's roll at consumption.
             assert_eq!(s.level("razor_sharp"), 0);
@@ -110,7 +111,7 @@ fn wear<'a>(c: &Catalog, save: &'a mut Save, key: &str) -> &'a mut Instance {
 }
 
 pub(super) fn throne(c: &mut Arc<Catalog>, starter: &Save) {
-    // Non-armor members and a matching appearance cannot supply the fifth piece.
+    // Count only real pieces, even if other items are listed as members.
     let catalog = Arc::get_mut(c).unwrap();
     let charm = "charm_attack_boost_3";
     let set = catalog.series.get_mut("s1066").unwrap();
@@ -122,20 +123,53 @@ pub(super) fn throne(c: &mut Arc<Catalog>, starter: &Save) {
     for key in ["a1066_0", "a1067_1"] {
         wear(c, &mut save, key).sockets.insert(1, compound.into());
     }
+    save.armor_appearances.insert(Slot::Legs, "a1066_4".into());
+    let two = Session::open(c.clone(), 1, Some(save.clone())).unwrap();
+    let snap = two.snapshot().unwrap();
+    assert_eq!(snap.counts["s1066"], 2);
+    assert!(!snap.native_skills.contains(&23));
+    // The three Bherna pieces still add one water resistance apiece.
+    assert_eq!(resistances(&snap.stats), [4, 1, -4, 0, 4]);
     wear(c, &mut save, "a1066_2")
         .sockets
         .insert(3, "attack_boost".into());
+    // One fire jewel takes 6 to 12. A floor before skills would give 16 instead.
+    let mut trial = save.clone();
+    let head = trial.outfit.equipped[&Slot::Head];
+    trial
+        .instances
+        .get_mut(&head)
+        .unwrap()
+        .sockets
+        .insert(2, "fire_resistance".into());
+    let mut three = Session::open(c.clone(), 1, Some(trial)).unwrap();
+    let snap = three.snapshot().unwrap();
+    assert_eq!(snap.counts["s1066"], 3);
+    assert!(snap.native_skills.contains(&23));
+    assert_eq!(snap.level("defense_lock"), 0);
+    assert_eq!(snap.level("attack_boost"), 4);
+    assert_eq!(snap.level("weakness_exploit"), 2);
+    assert_eq!(resistances(&snap.stats), [12, 10, 10, 10, 10]);
+    let shared = EquipmentSnapshot::capture(&mut three).unwrap();
+    assert_eq!(resistances(&shared.stats), [12, 10, 10, 10, 10]);
+    assert_eq!(
+        resistances(&shared.equipment[&Slot::Head].stats),
+        [2, -1, -2, 0, 2]
+    );
     wear(c, &mut save, "a1067_3");
-    save.armor_appearances.insert(Slot::Legs, "a1066_4".into());
     let four = Session::open(c.clone(), 1, Some(save.clone())).unwrap();
     let snap = four.snapshot().unwrap();
     assert_eq!(snap.counts["s1066"], 4);
+    assert!(snap.native_skills.contains(&23));
+    assert_eq!(resistances(&snap.stats), [10; 5]);
     assert_eq!(snap.level("attack_boost"), 4);
     assert_eq!(snap.level("weakness_exploit"), 2);
     wear(c, &mut save, "a1067_4");
     let mut five = Session::open(c.clone(), 1, Some(save.clone())).unwrap();
     let snap = five.snapshot().unwrap();
     assert_eq!(snap.counts["s1066"], 5);
+    assert!(snap.native_skills.contains(&23));
+    assert_eq!(resistances(&snap.stats), [10; 5]);
     assert_eq!(snap.level("critical_eye"), 0);
     assert_eq!(snap.level("weakness_exploit"), 3);
     assert_eq!(snap.level("health_boost"), 3);
