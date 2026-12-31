@@ -112,6 +112,24 @@ def verify(emd):
                     decisions += 1
     print(f"Vita 816ABB2E: {decisions} weighted choices match, all 31 macros")
 
+    # Enter main state 1 after 11 (attention mask), with mode 0 and no
+    # flash. Catch 05 before it changes the action and refreshes +1096.
+    main = word(0x82C75090)
+    entry = word(main + 4)
+    assert entry == 0x826F13C4 and read(entry, 4) == bytes((0x11, 0x0B, 0, 0))
+    for roll, expected in enumerate([(1, 2)] * 12 + [(1, 11)] * 8 + [(0, 7)] * 6 + [(0, 8)] * 6):
+        write(ACTOR, bytes(4096))
+        field(3, "B", 95)
+        field(2544, "III", 0x82C75090, STOP, STOP)
+        field(1096, "H", roll)
+        put(arm.UC_ARM_REG_R9, ACTOR)
+        put(arm.UC_ARM_REG_R7, entry + 1)
+        put(arm.UC_ARM_REG_R10, 0)
+        put(arm.UC_ARM_REG_SP, STACK)
+        cpu.emu_start(0x816AAA6B, 0x816AAEBC, count=8000)
+        pc = reg(arm.UC_ARM_REG_R7)
+        assert reg(arm.UC_ARM_REG_PC) == 0x816AAEBC and read(pc, 4) == bytes((5, *expected, 0)), (roll, hex(pc))
+
     # The old primary-motion-only trace stopped at the first pivot. Capture
     # all three direct channel requests as well as the table requests.
     motions, channels, actions = [], [], []
@@ -128,6 +146,41 @@ def verify(emd):
     hook(0x81D61ACE, lambda: actions.append((reg(r1), reg(r2))) or ret())
     hook(0x8168D562, ret)
     hook(0x8113CFD6, ret)
+    hook(0x816B0A9E, lambda: ret(int(reg(r1) == 9)))
+    for slot, channel in ((7, 1226), (8, 1220)):
+        channels.clear()
+        write(ACTOR, bytes(4096))
+        field(3, "B", 95)
+        field(20, "BB", slot, 0)
+        field(468, "I", 1)
+        field(628, "I", 1)
+        run(0x81D51512)
+        assert channels == [1001, channel, 1401], channels
+    # Supply the selected map row and point to the real 1:11 handler.
+    route, points = STOP + 0x100, STOP + 0x200
+    write(route, struct.pack("<HHI", 1, 1, points))
+    patrol_hooks = [hook(0x81696E1C, lambda: ret(route)), hook(0x81696D9E, lambda: ret(points))]
+    for distance in (500., 501.):
+        actions.clear()
+        write(ACTOR, bytes(4096))
+        field(3, "B", 95)
+        field(20, "BB", 11, 1)
+        field(2900, "I", route)
+        write(points, struct.pack("<3f", distance, 0., 0.))
+        run(0x81D522B0)
+        if distance == 500.:
+            assert not actions and read(ACTOR + 5, 1)[0] == 10
+        else:
+            assert actions == [(1, 12)] and read(ACTOR + 2852, 12) == read(points, 12)
+    for handle in patrol_hooks:
+        cpu.hook_del(handle)
+    for slot, clip in ((0, 3), (1, 10)):
+        motions.clear()
+        field(20, "BB", slot, 1)
+        field(5, "B", 0)
+        run(0x81D522B0)
+        assert motions == [clip], motions
+    print("Vita ground patrol: 32 choices, idle channels, 500/501 waypoint gate and walk/limp clips")
     for slot in (38, 67):
         for roll in (*range(11), 65535):
             motions.clear()
@@ -173,7 +226,6 @@ def verify(emd):
         put(arm.UC_ARM_REG_PC, STOP | 1)
 
     hook(0x81D5C502, lambda: put(arm.UC_ARM_REG_PC, 0x81D5C8E1))
-    hook(0x816B0A9E, lambda: ret(int(reg(r1) == 9)))
     hook(0x8183B51C, lambda: ret(1))
     for presentation in (0x81D57718, 0x81FACC24, 0x81FAD46A, 0x81FF69CC):
         hook(presentation, ret)
@@ -240,6 +292,7 @@ def verify(emd):
     descriptor = ACTOR + 0x6000
     row = descriptor + 192
     directory = struct.unpack_from("<I", emd, 12)[0]
+    write(descriptor, emd[directory + 95 * 192:directory + 96 * 192])
     offset = struct.unpack_from("<I", emd, directory + 95 * 192 + 72 + 3 * 4)[0]
     write(descriptor + 72 + 3 * 4, struct.pack("<I", row))
     write(row, emd[offset:offset + 60])
@@ -253,6 +306,11 @@ def verify(emd):
     hook(0x816B2DC0, lambda: ret(1))
     hook(0x818499F8, lambda: ret(1000))
     hook(0x81849A84, lambda: ret(hp))
+    for hp in (201, 200, 199):
+        write(ACTOR, bytes(4096))
+        field(3, "B", 95)
+        run(0x8169DAAE)
+        assert reg(arm.UC_ARM_REG_R0) == (hp <= 200)
     for hp in (1000, 999, 900, 899, 800, 799, 700, 699, 600, 599, 500, 499, 400,
                399, 300, 299, 200, 199, 100, 99, 1):
         write(ACTOR, bytes(4096))

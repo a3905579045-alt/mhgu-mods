@@ -32,6 +32,7 @@ mod flight;
 mod lightning;
 mod network;
 mod particle;
+mod patrol;
 #[rustfmt::skip]
 #[path = "../target/assets/bindings.rs"]
 mod port;
@@ -124,6 +125,7 @@ struct State {
     effects: discharge::Effects,
     requests: &'static [(u8, u8)],
     targeting: Tracking,
+    patrol: patrol::Patrol,
     turn_clip: u16,
     turn_elapsed: f32,
     attacks: Attacks,
@@ -446,15 +448,19 @@ fn start_turn(ctx: &mut MonsterContext<'_>, heading: Angle) {
     ctx.play_clip_blended(clip, 0, blend);
 }
 
-fn turn(ctx: &mut MonsterContext<'_>, elapsed_samples: f32) {
+fn turn(ctx: &mut MonsterContext<'_>, action: ActionId, elapsed_samples: f32) {
     let heading = Angle::from_units(ctx.yaw());
     // 816A35A6 locks the bearing once. A synchronized action already
     // carries the sender's bearing even if the local target has moved.
     if ctx.take_action_entry() {
-        let local = Target::motion_bearing(ctx).map(|b| b.yaw);
-        with_state(ctx, |s| {
-            s.synced.turn_target = s.synced.turn_target.or(local)
-        });
+        if action == TURN {
+            let local = Target::motion_bearing(ctx).map(|b| b.yaw);
+            with_state(ctx, |s| {
+                s.synced.turn_target = s.synced.turn_target.or(local)
+            });
+        } else {
+            with_state(ctx, |s| s.synced.turn_target = Some(s.patrol.heading));
+        }
         start_turn(ctx, heading);
         return;
     }
@@ -482,7 +488,11 @@ fn turn(ctx: &mut MonsterContext<'_>, elapsed_samples: f32) {
     }
     // 816A36CA starts another segment when a quarter turn was insufficient.
     if target.is_none_or(|t| t == facing) {
-        advance(ctx);
+        if action == patrol::FACE {
+            patrol::begin_walk(ctx);
+        } else {
+            advance(ctx);
+        }
     } else if segment_complete {
         start_turn(ctx, facing);
     }
@@ -725,7 +735,8 @@ fn tick_action(ctx: &mut MonsterContext<'_>, action: ActionId) {
         );
         return;
     }
-    if matches!(action, IDLE | TURN | PAUSE)
+    let searching = action == IDLE || patrol::active(action);
+    if (searching || matches!(action, TURN | PAUSE))
         && ctx.locally_owned()
         && ctx.health().0 > 0
         && !with_state(ctx, |s| s.flight.airborne)
@@ -733,7 +744,7 @@ fn tick_action(ctx: &mut MonsterContext<'_>, action: ActionId) {
     {
         return;
     }
-    if action == IDLE && ctx.locally_owned() {
+    if searching && ctx.locally_owned() && ctx.health().0 > 0 {
         if with_state(ctx, |s| s.flight.airborne) {
             with_state(ctx, |s| s.requests = &[port::AIR_REQUEST]);
             advance(ctx);
@@ -743,9 +754,16 @@ fn tick_action(ctx: &mut MonsterContext<'_>, action: ActionId) {
         if ctx.current_action() != action {
             return;
         }
+        if action == IDLE && ctx.entering_action() && patrol::start(ctx) {
+            return;
+        }
     }
-    if action == TURN {
-        turn(ctx, frames * motion_speed(ctx, action, clip));
+    if matches!(action, TURN | patrol::LOOK | patrol::FACE) {
+        turn(ctx, action, frames * motion_speed(ctx, action, clip));
+        return;
+    }
+    if matches!(action, patrol::WALK | patrol::LIMP) {
+        patrol::walk(ctx, action, frames);
         return;
     }
     if action == FLIGHT {
@@ -764,6 +782,10 @@ fn tick_action(ctx: &mut MonsterContext<'_>, action: ActionId) {
         actions::DEATH
     } else if action == IDLE {
         actions::WAIT
+    } else if action == patrol::REST_7 {
+        const { &[actions::clip(26)] }
+    } else if action == patrol::REST_8 {
+        const { &[actions::clip(20)] }
     } else if action == PAUSE {
         actions::PAUSE
     } else if let Some((slot, index)) = actions::decode(action) {

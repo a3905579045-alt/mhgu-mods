@@ -3,6 +3,7 @@
 import math
 import struct
 import zlib
+from contextlib import contextmanager
 
 from gu_replay import QUEST
 
@@ -78,6 +79,41 @@ AREA_TABLES = (
     ("area_link", 0x4BF84F6F), ("area_eat", 0x56D892D0), ("map_info", 0x197E4D7A),
     ("area_select", 0x15E98D21), ("area_patrol", 0x0947F3C8),
 )
+
+
+@contextmanager
+def patrol_route(game, actor, points, *, route=2):
+    """Bind a parsed GU area patrol for the duration of an action replay."""
+    status = game.get(actor + 5160)
+    selected = bytes(game.cpu.mem_read(status + 423, 1))
+    species = game.get(actor + 30220)
+    previous = game.get(0x18977A0)
+    stage = game.alloc(1200)
+    if previous:
+        game.cpu.mem_write(stage, bytes(game.cpu.mem_read(previous, 1200)))
+    table, rows, row = game.alloc(120), game.alloc(4), game.alloc(28)
+    game.put(table + 104, 1)
+    game.put(table + 116, rows)
+    game.put(rows, row)
+    game.put(row + 4, game.half(actor + 4179) | ((route & 1) << 16))
+    game.put(row + 12, len(points))
+    if points:
+        entries = game.alloc(len(points) * 4)
+        game.put(row + 24, entries)
+        for i, xyz in enumerate(points):
+            point = game.alloc(48)
+            game.put(entries + i * 4, point)
+            game.cpu.mem_write(point + 16, struct.pack("<3f", *xyz))
+    game.put(stage + 1184, table if route >= 2 else 0)
+    game.put(0x18977A0, stage)
+    game.put(actor + 30220, game.alloc(120) if route >= 2 else table)
+    game.cpu.mem_write(status + 423, bytes([route]))
+    try:
+        yield row
+    finally:
+        game.cpu.mem_write(status + 423, selected)
+        game.put(actor + 30220, species)
+        game.put(0x18977A0, previous)
 
 
 def verify_spawn(game, actor, arc, tag, native, limits, *, stage_native=None):

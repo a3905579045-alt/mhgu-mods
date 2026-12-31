@@ -1,16 +1,63 @@
 //! Owner-attached SDT strikes from the Vita clip virtuals. Frame is the MOT
-//! crossing passed in s0 to 81D97044. The asset builder subtracts the initial
-//! update from the lifetime passed to 81E17EEC, leaving attack.1 active 30 Hz ticks.
+//! marker passed in s0 to 81D97044. The asset builder subtracts the initial
+//! update from the lifetime passed to 81E17EEC. The HDE expiry is relative to birth.
 use crate::port::*;
-use mhgu_sdk::monster::context::AttackChannel;
+use mhgu_sdk::monster::context::{AttackChannel, MonsterContext};
 
-pub(super) struct Swing {
-    pub clip: u16,
-    pub frame: u32,
-    pub attack: (u16, u32),
-    pub flags: u32,
+struct Swing {
+    clip: u16,
+    frame: u32,
+    attack: (u16, u32),
+    flags: u32,
     // Vita mode bit 4 ties the shell to the pose. Mode 8 has no action channel.
-    pub channel: Option<AttackChannel>,
+    channel: Option<AttackChannel>,
+}
+
+impl Swing {
+    fn fire(&self, ctx: &mut MonsterContext<'_>, first: u32, previous: f32, now: f32) -> bool {
+        let speed = super::clip_speed(self.clip);
+        // 817006A6 runs before 81DBAEAA initializes this shell. 816FF410
+        // first submits it to 816FE058 one tick later, at age 1 of 1..=N-2.
+        let birth = super::tick_start(self.clip, first, self.frame);
+        // Mode 8 must survive a clip change between creation and the
+        // first eligible collision scan. Mode 4 can use the pose directly.
+        let open = if self.channel.is_some() {
+            birth + 2. * speed
+        } else {
+            birth
+        };
+        if !(previous < open && open <= now) {
+            return false;
+        }
+        let end = birth + (2 * self.attack.1) as f32 * speed;
+        // Compare in pose space first. Dividing by 0.9 before this check can
+        // leave a tiny positive duration and create a hit at the expiry.
+        if now >= end {
+            return true;
+        }
+        let late = (now - birth) / speed;
+        if let Some(channel) = self.channel {
+            ctx.open_attack_channel_scene_clock(channel, self.attack.0, self.flags, late);
+        } else {
+            crate::lightning::queue_body(ctx, self.attack.0, birth, speed, late);
+        }
+        true
+    }
+}
+
+pub(super) fn tick(ctx: &mut MonsterContext<'_>, clip: u16, first: u32, previous: f32, now: f32) {
+    for swing in SWINGS.iter().filter(|s| s.clip == clip && s.frame >= first) {
+        swing.fire(ctx, first, previous, now);
+    }
+}
+
+// Recovery runs outside the EMC sequence. Latch the first crossing even if
+// the game skipped the whole window.
+pub(crate) fn body_marker(ctx: &mut MonsterContext<'_>, clip: u16, frame: u32, now: f32) -> bool {
+    SWINGS
+        .iter()
+        .find(|s| s.clip == clip && s.frame == frame)
+        .is_some_and(|s| s.fire(ctx, 0, -1., now))
 }
 
 const fn swing(clip: u16, frame: u32, attack: (u16, u32), flags: u32) -> Swing {
@@ -34,7 +81,7 @@ const fn timed(clip: u16, frame: u32, attack: (u16, u32)) -> Swing {
 // level three. Row 25 carries its own element in HDE. Other body rows use
 // 81E18AF2 and keep their original attribute.
 const CHARGED: u32 = 0x40;
-pub(super) const SWINGS: &[Swing] = &[
+const SWINGS: &[Swing] = &[
     swing(8, 8, ATTACK_STEP_FIRST, 0),
     swing(8, 26, ATTACK_STEP_SECOND, 0),
     swing(9, 8, ATTACK_STEP_SECOND, 0),

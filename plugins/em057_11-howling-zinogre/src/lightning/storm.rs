@@ -43,15 +43,26 @@ impl Fan {
         let units = |degrees: i16| (i32::from(degrees) * 65536 + 180) / 360;
         let start = Angle::from_units(fan.yaw).offset(-units(arc / 2));
         let stride = units(arc / (rays - 1));
-        let (row, route, step) = if fan.second {
-            (port::ATTACK_FAN_35, port::FX_1233_14, 2.)
+        let (row, delay, route, step) = if fan.second {
+            (
+                port::ATTACK_FAN_35,
+                port::DELAY_FAN_35,
+                port::FX_1233_14,
+                2.,
+            )
         } else {
-            (port::ATTACK_FAN_33, port::FX_1233_13, 1.)
+            (
+                port::ATTACK_FAN_33,
+                port::DELAY_FAN_33,
+                port::FX_1233_13,
+                1.,
+            )
         };
         for wave in fan.next..end {
             let fire_age = first_age + 2 * wave * interval;
             let late = fan.age - fire_age as f32;
-            if late >= 2. + 2. * row.1 as f32 {
+            // 81DBAEAA visits the new SDT 33/35 on the next tick.
+            if late >= 2. + delay + 2. * row.1 as f32 {
                 continue;
             }
             for ray in 0..rays {
@@ -65,7 +76,7 @@ impl Fan {
                 ];
                 if let Some(floor) = ctx.character().floor_at(p) {
                     p[1] = floor;
-                    ctx.world_attack_at(row.0, p, port::shell_scale(row), 0., late);
+                    super::delayed_strike(ctx, row, p, delay, late - 2.);
                     if late < 2. {
                         fx_yaw(ctx, route, p, 1., fan.yaw);
                         if fan.second {
@@ -85,6 +96,7 @@ impl Fan {
 #[derive(Default)]
 pub(super) struct Storm {
     wall: Vec<u32>,
+    wall_wait: Option<(f32, u16)>,
     dome: Option<(OwnedEffect, super::thunderbugs::Cloud)>,
     center: [f32; 3],
     drops: Vec<FallingBolt>,
@@ -94,6 +106,7 @@ struct FallingBolt {
     position: [f32; 3],
     speed: f32,
     wait: u32,
+    activation: u32,
     remainder: f32,
     handle: Option<u32>,
 }
@@ -127,21 +140,9 @@ pub(super) fn marker(ctx: &mut MonsterContext<'_>, clip: u16, frame: u32, late: 
         let Some(center) = ground(ctx, [x, 500., z]) else {
             return;
         };
-        let mut handles = Vec::new();
-        for i in 0..36 {
-            let yaw = ((i * 65536 + 18) / 36) as u16;
-            if let Some(id) = ctx.spawn_world_attack(&WorldAttack {
-                row: port::ATTACK_WALL.0,
-                yaw,
-                position: center,
-                scale: port::shell_scale(port::ATTACK_WALL),
-                delay: 0.,
-                elapsed: late.min(port::DELAY_WALL),
-                damage_flags: 0,
-            }) {
-                handles.push(id);
-            }
-        }
+        // 81E17F8C copies actor +160 to shell +44. 81E18212 replaces only
+        // yaw, so both SDT 26 capsules retain the pitch at wall creation.
+        let pitch = ctx.pitch();
         let dome = (late < 2. && ctx.in_active_area()).then(|| {
             let (parent, _) = OwnedEffect::emit(
                 port::FX_1233_0,
@@ -155,22 +156,22 @@ pub(super) fn marker(ctx: &mut MonsterContext<'_>, clip: u16, frame: u32, late: 
             cloud.advance(ctx, late);
             (parent, cloud)
         });
-        let previous = state(ctx, |s| {
-            s.storm.dome = dome;
-            s.storm.center = center;
-            core::mem::replace(&mut s.storm.wall, handles)
-        });
-        for old in previous.into_iter().flatten() {
-            ctx.cancel_world_attack(old);
-        }
+        let Some(mut storm) = state(ctx, |s| core::mem::take(&mut s.storm)) else {
+            return;
+        };
+        storm.clear_wall(ctx);
+        storm.dome = dome;
+        storm.center = center;
+        storm.wall_wait = Some((port::DELAY_WALL + 2., pitch));
+        storm.advance_wall(ctx, late);
+        state(ctx, |s| s.storm = storm);
     }
     if clip == 192 && frame == 20 {
-        let previous = state(ctx, |s| {
-            s.storm.dome = None;
-            core::mem::take(&mut s.storm.wall)
-        });
-        for old in previous.into_iter().flatten() {
-            ctx.cancel_world_attack(old);
+        // update() normally retired the wall before this marker.
+        // Also cover a late entry directly on the release pose.
+        if let Some(mut storm) = state(ctx, |s| core::mem::take(&mut s.storm)) {
+            storm.clear_wall(ctx);
+            state(ctx, |s| s.storm = storm);
         }
     }
     if clip == 192 && frame == DROP_FRAME {
@@ -196,20 +197,12 @@ pub(super) fn marker(ctx: &mut MonsterContext<'_>, clip: u16, frame: u32, late: 
                 position,
                 speed: DROP.floats[1],
                 wait: delay as u32,
+                activation: delay as u32 + 1,
                 remainder: 0.,
                 handle: None,
             };
             // 81E1B136 dispatches 81E19116 on the creation tick.
             if drop.tick(ctx, late + 2.) {
-                drop.handle = ctx.spawn_world_attack(&WorldAttack {
-                    row: port::ATTACK_FALLING.0,
-                    yaw: angle,
-                    position: drop.position,
-                    scale: port::shell_scale(port::ATTACK_FALLING),
-                    delay: (2. * drop.wait as f32 - drop.remainder).max(0.),
-                    elapsed: 0.,
-                    damage_flags: 0,
-                });
                 drop.trail = if ctx.in_active_area() {
                     OwnedEffect::emit_routes(
                         &port::FALLING_PARTICLES,
@@ -234,6 +227,10 @@ impl FallingBolt {
         self.remainder += delta;
         let ticks = (self.remainder / 2.) as u32;
         self.remainder -= 2. * ticks as f32;
+        // 81E19116 copies the original wait into +104. The hit clock
+        // sees it one tick later than the movement countdown.
+        let active = ticks > self.activation;
+        self.activation = self.activation.saturating_sub(ticks);
         for tick in 0..ticks {
             if self.wait > 0 {
                 self.wait -= 1;
@@ -242,25 +239,22 @@ impl FallingBolt {
                     continue;
                 }
             }
-            self.position[1] += self.speed;
-            self.speed += DROP.floats[2];
+            // 81E19C36 probes from the pre-step height. A downward step
+            // can cross the surface used to place the SDT 31 impact.
             let floor = ctx
                 .character()
                 .floor_at(self.position)
                 .unwrap_or(ctx.ground_height());
+            self.position[1] += self.speed;
+            self.speed += DROP.floats[2];
             if self.position[1] <= floor {
                 self.position[1] = floor;
                 if let Some(id) = self.handle {
                     ctx.cancel_world_attack(id);
                 }
                 let late = 2. * (ticks - tick - 1) as f32 + self.remainder;
-                ctx.world_attack_at(
-                    port::ATTACK_IMPACT.0,
-                    self.position,
-                    port::shell_scale(port::ATTACK_IMPACT),
-                    0.,
-                    late,
-                );
+                // 81E19C36 allocates a separate SDT 31 for the next tick.
+                super::delayed_strike(ctx, port::ATTACK_IMPACT, self.position, 0., late - 2.);
                 if late < 2. {
                     fx(ctx, port::FX_1233_10, self.position, 1.);
                     crate::sound::one_of(ctx, [32, 33], self.position);
@@ -276,11 +270,55 @@ impl FallingBolt {
         }
         if let Some(id) = self.handle {
             ctx.sustain_world_attack(id, self.position);
+        } else if active {
+            self.handle = ctx.spawn_world_attack(&WorldAttack {
+                row: port::ATTACK_FALLING.0,
+                yaw: 0,
+                position: self.position,
+                scale: port::shell_scale(port::ATTACK_FALLING),
+                delay: 0.,
+                elapsed: 0.,
+                damage_flags: 0,
+            });
         }
         true
     }
 }
 impl Storm {
+    fn clear_wall(&mut self, ctx: &MonsterContext<'_>) {
+        self.dome = None;
+        self.wall_wait = None;
+        for id in self.wall.drain(..) {
+            ctx.cancel_world_attack(id);
+        }
+    }
+
+    fn advance_wall(&mut self, ctx: &mut MonsterContext<'_>, delta: f32) {
+        let Some((wait, pitch)) = self.wall_wait else {
+            return;
+        };
+        if wait > delta {
+            self.wall_wait = Some((wait - delta, pitch));
+            return;
+        }
+        self.wall_wait = None;
+        for i in 0..36 {
+            let yaw = ((i * 65536 + 18) / 36) as u16;
+            let wall = WorldAttack {
+                row: port::ATTACK_WALL.0,
+                yaw,
+                position: self.center,
+                scale: port::shell_scale(port::ATTACK_WALL),
+                delay: 0.,
+                elapsed: port::DELAY_WALL,
+                damage_flags: 0,
+            };
+            if let Some(id) = ctx.spawn_world_attack_with_pitch(&wall, pitch) {
+                self.wall.push(id);
+            }
+        }
+    }
+
     pub(super) fn update(
         &mut self,
         ctx: &mut MonsterContext<'_>,
@@ -306,14 +344,12 @@ impl Storm {
             } else if let Some((_, cloud)) = &mut self.dome {
                 cloud.advance(ctx, delta);
             }
+            self.advance_wall(ctx, delta);
             for &id in &self.wall {
                 ctx.sustain_world_attack(id, self.center);
             }
         } else {
-            self.dome = None;
-            for id in self.wall.drain(..) {
-                ctx.cancel_world_attack(id);
-            }
+            self.clear_wall(ctx);
         }
         self.drops.retain_mut(|d| d.tick(ctx, delta));
         true

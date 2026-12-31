@@ -195,18 +195,29 @@ def frontier(sdt, emd):
     for gauge in (49, 50):
         cpu.mem_write(hunter + 2162, struct.pack("<h", gauge))
         assert call(0x817420DE, hunter) == int(gauge >= 50)
-    return rows
+    params = word(sdt, families[146] + 20)
+    windups = [struct.unpack_from("<H", sdt, params + 32*i + 16)[0] for i in range(len(rows))]
+    return rows, windups
 
 
-def converted_rows(arc, source, bindings):
+def converted_rows(arc, source, windups, bindings):
     hde = member(arc, r"enemy\hit_data\em057_11_attackdata")
     attacks = [int(n) for n in re.findall(r"^pub const ATTACK_\w+: .*?; // source row (\d+)$", bindings, re.M)]
-    assert word(hde, 8) == len(attacks) == 42 and len(set(attacks)) == 29
+    assert word(hde, 8) == len(attacks) == 44 and len(set(attacks)) == 31
     rows = {}
     for index, number in enumerate(attacks):
         h = hde[16 + 32*index:48 + 32*index]
         s = source[number]
+        flags, = struct.unpack_from("<H", s, 10)
+        reaction, = struct.unpack_from("<H", s, 6)
+        delay, = struct.unpack_from("<H", s)
+        if number in (2, 8, 21, 22):
+            delay += 2 * windups[number]
+        assert struct.unpack_from("<H", h)[0] == delay & ~1, (index, number)
         assert h[4:6] == s[4:6] and h[11] == s[14]
+        assert h[6] == {1: 1, 2: 2, 5: 43, 15: 18, 76: 2, 150: 2, 151: 24}[reaction]
+        assert h[8] == (0x10 if flags & 6 == 4 else 0) | (0x20 if flags & 0x80 else 0)
+        assert h[9] == int(bool(flags & 0x600))
         assert word(h, 12) == {1: 0, 0x40: 0x40}[s[15]]
         assert h[29] == s[33]
         assert (word(h, 16), word(h, 20), h[24]) == (word(s, 20), 0, word(s, 24) if number == 9 else 0)
@@ -335,9 +346,9 @@ if __name__ == "__main__":
     parser.add_argument("--plugin", type=Path, default=PLUGIN)
     parser.add_argument("--sdk", type=Path, default=SDK_NRO)
     args = parser.parse_args()
-    source = frontier(args.sdt.read_bytes(), args.emd.read_bytes())
+    source, windups = frontier(args.sdt.read_bytes(), args.emd.read_bytes())
     bindings = args.arc.with_suffix(".bindings.rs")
     if not bindings.exists():
         bindings = ROOT / "plugins/em057_11-howling-zinogre/target/assets/bindings.rs"
-    gu(converted_rows(args.arc, source, bindings.read_text()), args.sdk, args.plugin)
+    gu(converted_rows(args.arc, source, windups, bindings.read_text()), args.sdk, args.plugin)
     print("Vita variant 11 and GU em057_11 hunter launch, hit history, thunderblight, stun and paralysis verified")

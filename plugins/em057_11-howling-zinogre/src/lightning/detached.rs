@@ -58,15 +58,13 @@ pub(super) fn marker(ctx: &mut MonsterContext<'_>, clip: u16, frame: u32, elapse
                     origin[1],
                     origin[2] + distance * cos,
                 ];
-                ctx.spawn_world_attack(&WorldAttack {
-                    row: port::ATTACK_RADIAL_COLUMN.0,
+                super::delayed_strike(
+                    ctx,
+                    port::ATTACK_RADIAL_COLUMN,
                     position,
-                    yaw,
-                    scale: port::shell_scale(port::ATTACK_RADIAL_COLUMN),
-                    delay: 0.,
+                    port::DELAY_RADIAL_COLUMN,
                     elapsed,
-                    damage_flags: 0,
-                });
+                );
                 // 81E1B136 emits at shell creation. SDT's windup only delays the hit.
                 if elapsed < 2. && ctx.in_active_area() {
                     super::fx(ctx, port::RADIAL_COLUMN_CORE, position, 1.);
@@ -112,6 +110,6 @@ pub(super) fn marker(ctx: &mut MonsterContext<'_>, clip: u16, frame: u32, elapse
             damage_flags: if clip != 155 && CHARGE == 3 { 0x40 } else { 0 },
         };
         let pitch = if clip == 155 { ctx.pitch() } else { 0 };
-        ctx.spawn_world_attack_with_pitch(&attack, pitch);
+        super::schedule(ctx, attack, pitch, 0., row.1);
     }
 }

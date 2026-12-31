@@ -3,6 +3,7 @@
 //! the em118 field, and can overtake an action without rewinding its clip.
 use crate::{
     ActionId, MonsterContext,
+    actions::PATROL,
     cactus::{Plant, Planting},
     port,
     transport::Flight,
@@ -127,8 +128,15 @@ extern "C" fn pack(ctx: &MonsterContext<'_>, action: ActionId, out: &mut Words) 
         state.stream.sent_entry = ctx.network_controller().map(|owner| (owner, serial));
         state.stream.pending = [None; 4];
         state.stream.last = None;
+        // Patrol has no macro continuation. Send the chosen bearing in
+        // its place so the guest never consults a local route or hunter.
+        let branch = if action == PATROL {
+            state.patrol.heading
+        } else {
+            u16::from_le_bytes([s.script, s.pc])
+        };
         *out = [
-            u32::from(serial) | u32::from(s.script) << 16 | u32::from(s.pc) << 24,
+            u32::from(serial) | u32::from(branch) << 16,
             u32::from(clock_word(s.age)) | u32::from(clock_word(s.previous)) << 16,
             u32::from(cooldowns[0])
                 | u32::from(cooldowns[1]) << 10
@@ -141,7 +149,8 @@ extern "C" fn pack(ctx: &MonsterContext<'_>, action: ActionId, out: &mut Words) 
                 | u32::from(s.right) << 20
                 | u32::from(s.plant.seed_mask()) << 21
                 | u32::from(s.plant.carrier) << 24
-                | u32::from(s.first) << 27,
+                | u32::from(s.first) << 27
+                | u32::from(action == PATROL && state.patrol.single_stride) << 28,
         ];
     });
 }
@@ -152,13 +161,16 @@ extern "C" fn unpack(ctx: &MonsterContext<'_>, action: ActionId, &[a, b, c, d]: 
     };
     let serial = a as u16;
     let heat = (c >> 30) as u8;
-    let script = (a >> 16) as u8;
-    let pc = (a >> 24) as u8;
+    let [script, pc] = if action == PATROL {
+        [0, 0]
+    } else {
+        ((a >> 16) as u16).to_le_bytes()
+    };
     let cool = [c, c >> 10, c >> 20, d].map(|v| (v & 1023) as f32);
     let carrier = ((d >> 24) & 7) as u8;
     let swallowed = d & (1 << 19) != 0;
     if heat > 2
-        || d >> 28 != 0
+        || d >> 28 > u32::from(action == PATROL)
         || carrier > 4
         || (carrier > 0 && swallowed)
         || b as u16 > CLOCK_LIMIT
@@ -210,6 +222,10 @@ extern "C" fn unpack(ctx: &MonsterContext<'_>, action: ActionId, &[a, b, c, d]: 
         st.cool = cool;
         st.script = script;
         st.pc = pc;
+        if action == PATROL {
+            s.patrol.heading = (a >> 16) as u16;
+            s.patrol.single_stride = d >> 28 != 0;
+        }
         for pending in &mut s.stream.pending {
             if let Some((sender, r)) = *pending {
                 if sender == owner && r.entry == serial {

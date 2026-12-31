@@ -2270,6 +2270,58 @@ fn rename_stage_path(s: &str, map_id: u8) -> String {
         .replace("ase16", &ase_tag)
 }
 
+/// GU 6C037C -> ACEA4 -> 6BBE8 puts the carrier (16) in actor+4179.
+/// 69E6F0 uses that key even though the resource path is _map70.
+fn fit_ancient_ruins_patrol(data: &mut [u8], floor: &Hits, grid: &PlayableGrid) -> Result<()> {
+    // Retail m16 RouteFindDataResource XFS v16. Each serialized object
+    // stores its byte length (excluding the type/id pair) at +4.
+    ensure!(
+        data.len() == 1305 && data[..8] == *b"XFS\0\x10\0\0\x01",
+        "unexpected m16 patrol XFS"
+    );
+    let word = |row: &[u8], at: usize| u32::from_le_bytes(row[at..at + 4].try_into().unwrap());
+    let root = 24 + word(data, 20) as usize;
+    ensure!(
+        root == 720 && word(data, 40) == 0x0947_f3c8 && word(data, root + 33) == 3,
+        "unexpected m16 patrol directory"
+    );
+    let mut start = root + 37;
+    for (route, count) in [(0, 4), (1, 3), (51, 1)] {
+        let size = 44 + 52 * count;
+        let row = &mut data[start..start + size];
+        ensure!(
+            row[..2] == [5, 0]
+                && word(row, 4) as usize == size - 4
+                && [row[12], row[17], row[22]] == [16, 1, route]
+                && word(row, 40) as usize == count,
+            "unexpected m16 patrol route {route}"
+        );
+        start += size;
+        // 5B508 only assigns map routes 0/1. Leave the special row untouched.
+        if route == 51 {
+            continue;
+        }
+        for point in row[44..].chunks_exact_mut(52) {
+            ensure!(
+                point[..2] == [7, 0] && word(point, 4) == 48 && word(point, 8) == 1,
+                "unexpected patrol point in m16 route {route}"
+            );
+            // Keep the shape and order, inside the intact st461 pillars.
+            let x = f32::from_bits(word(point, 12)) * (2.0 / 3.0);
+            let z = f32::from_bits(word(point, 20)) * (2.0 / 3.0);
+            ensure!(
+                x.is_finite() && z.is_finite() && grid.contains_world(x, z),
+                "patrol point outside st461: {x}, {z}"
+            );
+            let y = snap_floor_y(floor, x - A01_SHIFT[0], z - A01_SHIFT[2], "patrol")?;
+            point[12..16].copy_from_slice(&x.to_le_bytes());
+            point[16..20].copy_from_slice(&(y + A01_SHIFT[1]).to_le_bytes());
+            point[20..24].copy_from_slice(&z.to_le_bytes());
+        }
+    }
+    Ok(())
+}
+
 fn read_arc(path: &Path) -> Result<Vec<Asset>> {
     let raw = fs::read(path).with_context(|| format!("read {}", path.display()))?;
     arc::entries(&raw)?
@@ -2494,6 +2546,7 @@ fn main() -> Result<()> {
 
         let base_assets = read_arc(&native.join("loc/arc/stage/map_com/m16.arc"))?;
         let mut out_assets = Vec::with_capacity(base_assets.len());
+        let mut patrol_found = false;
         for mut a in base_assets {
             // Omit Sanctuary camp camera rail (`0x6b41a2f9`) and replace `0x02dd067f` below.
             if matches!(a.kind, 0x02dd_067f | 0x6b41_a2f9) {
@@ -2502,6 +2555,11 @@ fn main() -> Result<()> {
             let new_path = rename_stage_path(&a.name, map_id);
             let is_a00 = new_path.contains(&format!("m{map_id:02}a00"));
             match a.kind {
+                0x0947_f3c8 if map_id == 70 && a.name == r"enemy\area_patrol\_map16" => {
+                    ensure!(!patrol_found, "duplicate m16 patrol table");
+                    fit_ancient_ruins_patrol(&mut a.data, &st461.ground_hits, &arena_grid)?;
+                    patrol_found = true;
+                }
                 0x51fc_779f => {
                     let c = if is_a00 { &col_a00 } else { &col_a01 };
                     a.data = if new_path.ends_with("-a-g00") {
@@ -2552,6 +2610,7 @@ fn main() -> Result<()> {
             a.name = new_path;
             out_assets.push(a);
         }
+        ensure!(map_id != 70 || patrol_found, "missing m16 patrol table");
         if !koware_entries.is_empty() {
             out_assets.push(Asset {
                 name: format!("table\\stage\\kowareObjData\\m{map_id:02}d"),

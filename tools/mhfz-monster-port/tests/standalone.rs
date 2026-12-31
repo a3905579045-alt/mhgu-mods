@@ -61,7 +61,15 @@ fn compare_combat(
     let rows = actions(bindings);
     assert_eq!(rows.len(), 200);
     assert_eq!(rows, actions(native));
-    assert_eq!(standard[&0x1ac7b52d], packaged[&0x1ac7b52d]); // actor volumes
+    let mut body = standard[&0x1ac7b52d].clone();
+    if tag == "em057_11" {
+        // The plugin disables all 31 hurtboxes while waiting for the
+        // entrance. Preserve the independent sever bit on the last row.
+        for i in 0..31 {
+            body[16 + 44 * i + 13] |= 4;
+        }
+    }
+    assert_eq!(body, packaged[&0x1ac7b52d]);
     let hde = &packaged[&0x70bb64ba];
     let hit = |i: usize| &hde[16 + i * 32..48 + i * 32];
     let half = |data: &[u8], at: usize| u16::from_le_bytes(data[at..at + 2].try_into().unwrap());
@@ -77,7 +85,17 @@ fn compare_combat(
     match tag {
         "em057_11" => {
             // Row 4 has no SDT lifetime. Three native launches, one shared shape.
-            assert_eq!(hde.len(), 16 + 42 * 32);
+            assert_eq!(hde.len(), 16 + 44 * 32);
+            // Clip 178: SDT 2 has four preparation ticks. The SDT 20
+            // impact uses the first four source ticks minus its initial update.
+            assert_eq!([0, 2, 4].map(|at| half(hit(42), at)), [8, 158, 10]);
+            assert_eq!([0, 2, 4].map(|at| half(hit(43), at)), [0, 6, 95]);
+            for (name, row) in [("SCATTER", 42), ("RADIAL_COLUMN", 38), ("SPECIAL_BOLT", 22)] {
+                assert!(native.contains(&format!(
+                    "pub const DELAY_{name}: f32 = {}.0;",
+                    half(hit(row), 0)
+                )));
+            }
             assert!(!native.contains("fn motion_sound_parameter("));
             assert!(native.contains("fn shell_scale("));
             assert_eq!([0, 1, 2].map(|i| half(hit(i), 2)), [18, 24, 22]);

@@ -168,6 +168,7 @@ struct State {
     synced: network::Synced,
     stream: network::Stream,
     targeting: Tracking,
+    patrol: target::Patrol,
     motion: Motion,
     combat: combat::Combat,
     grip: Option<transport::Grip>,
@@ -354,7 +355,7 @@ unsafe extern "C" fn tick(ctx: &mut MonsterContext<'_>, action: ActionId) {
         } else if action.group == 10 {
             control::begin(ctx, action);
         } else {
-            if action == IDLE
+            if matches!(action, IDLE | PATROL)
                 && ctx.locally_owned()
                 && let Some(next) = ai::decide(ctx)
             {
@@ -381,9 +382,15 @@ unsafe extern "C" fn tick(ctx: &mut MonsterContext<'_>, action: ActionId) {
             ctx.finish_slain_motion();
         } else if action.group == 10 {
             control::tick(ctx, action, frames);
-        } else if action == IDLE
+        } else if matches!(action, IDLE | PATROL)
             && ctx.locally_owned()
-            && let Some(next) = ai::decide(ctx)
+            && let Some(next) = ai::decide(ctx).or_else(|| {
+                if action == IDLE && ctx.character().motion_ended() {
+                    target::patrol(ctx)
+                } else {
+                    None
+                }
+            })
         {
             request(ctx, next);
         } else if with_state(ctx, |s| s.motion.finished) {

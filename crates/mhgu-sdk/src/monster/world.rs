@@ -46,6 +46,16 @@ struct PitchedService(unsafe extern "C" fn(u32, &WorldAttack, u16) -> u32);
 struct SweepHdeService(unsafe extern "C" fn(u32, u32, &[f32; 3]) -> bool);
 
 // Published separately so MonsterWorldV1 keeps its frozen layout.
+const TRACE_SERVICE: service::Endpoint<MonsterWorldTraceV1> =
+    service::Endpoint::new(c"mhgu::MonsterWorldTraceV1", *b"MWT1");
+
+#[repr(C)]
+struct MonsterWorldTraceV1 {
+    sample: unsafe extern "C" fn(u32, u32, &[f32; 3]) -> bool,
+    create: unsafe extern "C" fn(u32, &WorldAttack, u16, u16) -> u32,
+    attach: unsafe extern "C" fn(u32, u16, f32, u16) -> u32,
+}
+
 const RADIUS_SERVICE: service::Endpoint<RadiusService> =
     service::Endpoint::new(c"mhgu::MonsterWorldAttack::Radius", *b"MWR1");
 #[repr(transparent)]
@@ -100,6 +110,25 @@ impl MonsterContext<'_> {
         attack: &WorldAttack,
         pitch: u16,
     ) -> Option<u32> {
+        self.create_world_attack(attack, pitch, None)
+    }
+    /// Submit a previously sampled pose. OwnerAtSpawn uses the captured
+    /// heading even when the owner has turned since the sample. Older runtimes
+    /// keep their normal live heading. Geometry still uses attack.yaw.
+    pub fn spawn_world_attack_at_pose(
+        &mut self,
+        attack: &WorldAttack,
+        pitch: u16,
+        owner_yaw: u16,
+    ) -> Option<u32> {
+        self.create_world_attack(attack, pitch, Some(owner_yaw))
+    }
+    fn create_world_attack(
+        &self,
+        attack: &WorldAttack,
+        pitch: u16,
+        owner_yaw: Option<u16>,
+    ) -> Option<u32> {
         if !attack.position.iter().all(|v| v.is_finite())
             || !attack.scale.is_finite()
             || attack.scale <= 0.
@@ -111,7 +140,11 @@ impl MonsterContext<'_> {
             return None;
         }
         let api = world()?;
-        let id = if pitch == 0 {
+        let id = if let Some(yaw) = owner_yaw
+            && let Some(trace) = unsafe { TRACE_SERVICE.find_on_game_thread() }
+        {
+            unsafe { (trace.create)(self.actor_address(), attack, pitch, yaw) }
+        } else if pitch == 0 {
             unsafe { (api.world.create)(self.actor_address(), attack) }
         } else {
             unsafe { (api.pitched.0)(self.actor_address(), attack, pitch) }
@@ -135,6 +168,23 @@ impl MonsterContext<'_> {
         let id = unsafe { (world()?.handle.0)(self.actor_address(), row, elapsed) };
         (id != 0).then_some(id)
     }
+    /// Retain the launch heading for OwnerAtSpawn while using the live
+    /// skeleton for collisions. Older runtimes use the current heading.
+    pub fn spawn_attached_attack_at_heading(
+        &mut self,
+        row: u16,
+        elapsed: f32,
+        owner_yaw: u16,
+    ) -> Option<u32> {
+        let Some(trace) = (unsafe { TRACE_SERVICE.find_on_game_thread() }) else {
+            return self.spawn_attached_attack_with_handle(row, elapsed);
+        };
+        if !elapsed.is_finite() || elapsed < 0. {
+            return None;
+        }
+        let id = unsafe { (trace.attach)(self.actor_address(), row, elapsed, owner_yaw) };
+        (id != 0).then_some(id)
+    }
     /// Move a retained contact and renew its lifetime without changing its hit serial or delay.
     pub fn sustain_world_attack(&self, id: u32, position: [f32; 3]) {
         if position.iter().all(|v| v.is_finite())
@@ -152,7 +202,16 @@ impl MonsterContext<'_> {
     /// HDE contact owned by this monster, or the runtime lacks this extension.
     pub fn sustain_world_attack_swept(&self, id: u32, position: [f32; 3]) -> bool {
         position.iter().all(|v| v.is_finite())
-            && world().is_some_and(|api| unsafe { (api.swept.0)(self.actor_address(), id, &position) })
+            && world()
+                .is_some_and(|api| unsafe { (api.swept.0)(self.actor_address(), id, &position) })
+    }
+    /// Retain each submitted sphere for one collision pass without sweeping
+    /// between centers. The last center persists. All samples share one serial.
+    /// Returns false for unsupported providers or invalid single-sphere handles.
+    pub fn sample_world_sphere(&self, id: u32, position: [f32; 3]) -> bool {
+        position.iter().all(|v| v.is_finite())
+            && unsafe { TRACE_SERVICE.find_on_game_thread() }
+                .is_some_and(|s| unsafe { (s.sample)(self.actor_address(), id, &position) })
     }
     /// Set the absolute radius of one live HDE world sphere in game units.
     /// Keeps its center, timing, serial and hit history. A pending swept path
@@ -188,17 +247,33 @@ impl MonsterContext<'_> {
     }
 }
 
+#[derive(Clone, Copy)]
+enum Trace {
+    Sweep([f32; 3]),
+    Sample,
+}
+
+impl Trace {
+    fn shape(self, center: [f32; 3]) -> (u32, [f32; 3], [f32; 3]) {
+        match self {
+            Self::Sweep(from) if from != center => (2, from, center),
+            _ => (1, center, center),
+        }
+    }
+}
+
 enum Geometry {
     Attached(usize),
     SweepSegment {
-        from: [f32; 3],
+        parent: usize,
+        trace: Trace,
         to: [f32; 3],
         radius: f32,
     },
     World {
         position: [f32; 3],
         shapes: Vec<(u32, [f32; 3], [f32; 3], f32)>,
-        sweep_from: Option<[f32; 3]>,
+        trace: Option<Trace>,
     },
 }
 impl Geometry {
@@ -232,8 +307,14 @@ pub unsafe fn publish() {
     static ATTACHED_HANDLE: AttachedHandleService = AttachedHandleService(create_attached_handle);
     static PITCHED: PitchedService = PitchedService(create_pitched);
     static SWEEP_HDE: SweepHdeService = SweepHdeService(keep_swept);
+    static TRACE: MonsterWorldTraceV1 = MonsterWorldTraceV1 {
+        sample,
+        create: create_at_pose,
+        attach: attach_at_heading,
+    };
     static RADIUS: RadiusService = RadiusService(set_radius);
     unsafe {
+        TRACE_SERVICE.publish(&TRACE);
         RADIUS_SERVICE.publish(&RADIUS);
         static API: MonsterWorldV1 = MonsterWorldV1 {
             world: &SERVICE_API,
@@ -248,11 +329,15 @@ pub unsafe fn publish() {
 }
 
 unsafe extern "C" fn keep(actor: u32, id: u32, pos: &[f32; 3]) {
-    move_world(actor, id, pos, false);
+    move_world(actor, id, pos, Movement::Replace);
 }
 
 unsafe extern "C" fn keep_swept(actor: u32, id: u32, pos: &[f32; 3]) -> bool {
-    move_world(actor, id, pos, true)
+    move_world(actor, id, pos, Movement::Sweep)
+}
+
+unsafe extern "C" fn sample(actor: u32, id: u32, pos: &[f32; 3]) -> bool {
+    pos.iter().all(|x| x.is_finite()) && move_world(actor, id, pos, Movement::Sample)
 }
 
 extern "C" fn set_radius(actor: u32, id: u32, radius: f32) -> bool {
@@ -275,7 +360,7 @@ extern "C" fn set_radius(actor: u32, id: u32, radius: f32) -> bool {
         }
         let Geometry::World {
             shapes,
-            sweep_from: None,
+            trace: None,
             ..
         } = &mut slot.geometry
         else {
@@ -289,7 +374,14 @@ extern "C" fn set_radius(actor: u32, id: u32, radius: f32) -> bool {
     })
 }
 
-fn move_world(actor: u32, id: u32, pos: &[f32; 3], swept: bool) -> bool {
+#[derive(PartialEq)]
+enum Movement {
+    Replace,
+    Sweep,
+    Sample,
+}
+
+fn move_world(actor: u32, id: u32, pos: &[f32; 3], movement: Movement) -> bool {
     SLOTS.with(|slots| {
         let Some(index) = slots
             .iter()
@@ -305,28 +397,35 @@ fn move_world(actor: u32, id: u32, pos: &[f32; 3], swept: bool) -> bool {
         let Geometry::World {
             position,
             shapes,
-            sweep_from,
+            trace,
         } = &mut s.geometry
         else {
             return false;
         };
-        let previous = if swept {
+        let previous = if movement != Movement::Replace {
+            if movement == Movement::Sample && !owner_is_live(actor, s.spawn, s.area) {
+                return false;
+            }
             let [(1, center, _, radius)] = shapes.as_slice() else {
                 return false;
             };
-            if *position == *pos {
+            if *position == *pos && (movement == Movement::Sweep || trace.is_some()) {
                 hit.set_window(hit.delay(), hit.duration().max(10.));
                 return true;
             }
-            sweep_from
-                .replace(*center)
-                .map(|from| Geometry::SweepSegment {
-                    from,
-                    to: *center,
-                    radius: *radius,
-                })
+            let next = if movement == Movement::Sample {
+                Trace::Sample
+            } else {
+                Trace::Sweep(*center)
+            };
+            trace.replace(next).map(|trace| Geometry::SweepSegment {
+                parent: index,
+                trace,
+                to: *center,
+                radius: *radius,
+            })
         } else {
-            *sweep_from = None;
+            *trace = None;
             None
         };
         for (_, start, end, _) in shapes {
@@ -343,7 +442,7 @@ fn move_world(actor: u32, id: u32, pos: &[f32; 3], swept: bool) -> bool {
             let leg = allocate_slot(slots, id, spawn, area, segment);
             copy_segment(source, slots[leg].storage.iter().next().unwrap());
             slots[index].earlier_segments.push(leg);
-        } else if !swept {
+        } else if movement == Movement::Replace {
             while let Some(leg) = slots[index].earlier_segments.pop() {
                 slots[leg].storage.iter().next().unwrap().disable();
             }
@@ -352,7 +451,7 @@ fn move_world(actor: u32, id: u32, pos: &[f32; 3], swept: bool) -> bool {
     })
 }
 
-// Each native HTS group has one descriptor. Give each additional capsule its
+// Each native HTS group has one descriptor. Give each additional shape its
 // own scene entry while sharing GU's hit serial and the recorded direction.
 // 1688C8 releases only +132. The intrusive next link belongs to the destination.
 fn copy_segment(source: u32, dest: Contact<'_>) {
@@ -449,21 +548,52 @@ fn owner_is_live(owner: u32, spawn: MonsterSpawn, area: u8) -> bool {
 }
 
 unsafe extern "C" fn create(actor: u32, attack: &WorldAttack) -> u32 {
-    spawn_contact(actor, attack.row, attack.elapsed, Some((attack, 0)))
+    spawn_contact(actor, attack.row, attack.elapsed, Some((attack, 0)), None)
 }
 unsafe extern "C" fn create_pitched(actor: u32, attack: &WorldAttack, pitch: u16) -> u32 {
-    spawn_contact(actor, attack.row, attack.elapsed, Some((attack, pitch)))
+    spawn_contact(
+        actor,
+        attack.row,
+        attack.elapsed,
+        Some((attack, pitch)),
+        None,
+    )
 }
 
 unsafe extern "C" fn create_attached(actor: u32, row: u16, elapsed: f32) -> bool {
-    spawn_contact(actor, row, elapsed, None) != 0
+    spawn_contact(actor, row, elapsed, None, None) != 0
 }
 
 unsafe extern "C" fn create_attached_handle(actor: u32, row: u16, elapsed: f32) -> u32 {
-    spawn_contact(actor, row, elapsed, None)
+    spawn_contact(actor, row, elapsed, None, None)
 }
 
-fn spawn_contact(actor: u32, row: u16, elapsed: f32, world: Option<(&WorldAttack, u16)>) -> u32 {
+unsafe extern "C" fn attach_at_heading(actor: u32, row: u16, elapsed: f32, yaw: u16) -> u32 {
+    spawn_contact(actor, row, elapsed, None, Some(yaw))
+}
+
+unsafe extern "C" fn create_at_pose(
+    actor: u32,
+    attack: &WorldAttack,
+    pitch: u16,
+    owner_yaw: u16,
+) -> u32 {
+    spawn_contact(
+        actor,
+        attack.row,
+        attack.elapsed,
+        Some((attack, pitch)),
+        Some(owner_yaw),
+    )
+}
+
+fn spawn_contact(
+    actor: u32,
+    row: u16,
+    elapsed: f32,
+    world: Option<(&WorldAttack, u16)>,
+    owner_yaw: Option<u16>,
+) -> u32 {
     let Some(ctx) = (unsafe { MonsterContext::from_raw(actor) }) else {
         return 0;
     };
@@ -496,7 +626,13 @@ fn spawn_contact(actor: u32, row: u16, elapsed: f32, world: Option<(&WorldAttack
         Geometry::Attached(count)
     };
     SLOTS.with(|slots| {
-        let index = allocate_slot(slots, next_id(), ctx.spawn(), ctx.character().area(), geometry);
+        let index = allocate_slot(
+            slots,
+            next_id(),
+            ctx.spawn(),
+            ctx.character().area(),
+            geometry,
+        );
         let s = &mut slots[index];
         let hit = s.storage.iter().next().unwrap();
         let init: unsafe extern "C" fn(u32, u32, u32, u32, u32, u32, u32, u32) =
@@ -542,7 +678,7 @@ fn spawn_contact(actor: u32, row: u16, elapsed: f32, world: Option<(&WorldAttack
         if !hit.enabled() {
             return 0;
         }
-        super::direction::record(&ctx, row, hit);
+        super::direction::record(&ctx, row, hit, owner_yaw);
         s.id
     })
 }
@@ -596,7 +732,7 @@ fn world_geometry(
     Some(Geometry::World {
         position: center,
         shapes,
-        sweep_from: None,
+        trace: None,
     })
 }
 
@@ -683,23 +819,18 @@ pub unsafe fn expand(raw: u32) -> Option<u32> {
             unsafe { ((raw + 28) as *mut u32).write(64) };
             return Some(0);
         }
-        if let Geometry::SweepSegment { from, to, radius } = slot.geometry {
-            unsafe { Contact::submit_world_shape(manager, 2, from, to, radius) };
+        if let Geometry::SweepSegment { trace, to, radius, .. } = slot.geometry {
+            let (kind, start, end) = trace.shape(to);
+            unsafe { Contact::submit_world_shape(manager, kind, start, end, radius) };
             return Some(1);
         }
-        let Geometry::World {
-            shapes, sweep_from, ..
-        } = &slot.geometry
-        else {
+        let Geometry::World { shapes, trace, .. } = &slot.geometry else {
             // The hook's original 1696FC transforms the current owner bones
             // and applies the native broken-part gates.
             return None;
         };
         for &(kind, start, end, radius) in shapes {
-            let (kind, start, end) = match sweep_from {
-                Some(from) if *from != start => (2, *from, start),
-                _ => (kind, start, end),
-            };
+            let (kind, start, end) = trace.map_or((kind, start, end), |leg| leg.shape(start));
             unsafe {
                 crate::combat::collision::Contact::submit_world_shape(
                     manager, kind, start, end, radius,
@@ -758,8 +889,8 @@ pub unsafe fn finish_hde_sweeps() {
         }
         for slot in slots {
             slot.earlier_segments.clear();
-            if let Geometry::World { sweep_from, .. } = &mut slot.geometry {
-                *sweep_from = None;
+            if let Geometry::World { trace, .. } = &mut slot.geometry {
+                *trace = None;
             } else if matches!(slot.geometry, Geometry::SweepSegment { .. }) {
                 slot.storage.iter().next().unwrap().disable();
             }

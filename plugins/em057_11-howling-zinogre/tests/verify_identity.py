@@ -288,7 +288,7 @@ def verify_stage_assets(mod):
         assert all((tp, 0x241F5DEB) in vis for tp in tex_paths), area
         rows = [
             (
-                struct.unpack_from("<I", mrl, mat_off + i * 60 + 0)[0],   # mat_class (MaterialStd / MaterialConstant)
+                struct.unpack_from("<I", mrl, mat_off + i * 60 + 0)[0],   # material class
                 struct.unpack_from("<I", mrl, mat_off + i * 60 + 12)[0],  # BlendState
                 struct.unpack_from("<I", mrl, mat_off + i * 60 + 16)[0],  # DepthStencilState
                 struct.unpack_from("<I", mrl, mat_off + i * 60 + 20)[0],  # RasterizerState
@@ -296,13 +296,16 @@ def verify_stage_assets(mod):
             )
             for i in range(mat_count)
         ]
-        assert {0x5FB0EBE4, 0x23823D1B} <= {r[0] for r in rows}
-        # Lit alpha-blended water/decals, lit alpha-cutout foliage, unlit opaque sky, and unlit clouds
-        # must use genuine hardware BlendState/DepthStencilState/RasterizerState tuples.
-        assert (0x5FB0EBE4, 0x23BAF188, 0x7D2F61BB, 0x923331D0, 0x8F900000) in rows
-        assert (0x5FB0EBE4, 0x62B2D186, 0xB81391B9, 0x923331D0, 0x8D908000) in rows
-        assert (0x23823D1B, 0x62B2D186, 0xB81391B9, 0x923331D0, 0x8C800000) in rows
-        assert (0x23823D1B, 0x23BAF188, 0x7D2F61BB, 0x923331D0, 0x8F900000) in rows
+        # Daylight terrain uses baked vertex colors. Fog is independent of draw order.
+        constant, fog = 0x23823D1B, 0x3C8994E1
+        assert {r[0] for r in rows} == {constant, fog}
+        assert (fog, 0x62B2D186, 0xB81391B9, 0x923331D0, 0x8D908000) in rows
+        assert (constant, 0x62B2D186, 0xB81391B9, 0x923331D0, 0x8C800000) in rows
+        assert (constant, 0x23BAF188, 0x7D2F61BB, 0x923331D0, 0x8F900000) in rows
+        if area == 0:
+            assert (fog, 0x23BAF188, 0x7D2F61BB, 0x923331D0, 0x8F900000) in rows
+        else:
+            assert (constant, 0x62B2D186, 0xB81391B9, 0x923331D0, 0x8D908000) in rows
         assert all(r[3] != 0x5342A1CE for r in rows)
         assert all(not (r[1] == 0x23BAF188 and r[2] == 0xB81391B9) for r in rows)
         assert all(not (r[1] == 0x62B2D186 and r[4] in (0x8C840000, 0x8D948000)) for r in rows)
@@ -360,8 +363,8 @@ def verify_stage_assets(mod):
             mesh_off = struct.unpack_from("<I", mod_bin, 48)[0]
             ibuf_off = struct.unpack_from("<I", mod_bin, 56)[0]
             ground_zwrite_ok = False
-            distant_const_sorts = []
-            near_std_sorts = []
+            distant_sorts = []
+            near_sorts = []
             for mi in range(meshes):
                 mo = mesh_off + mi * 48
                 _, _, bind_w, draw_w, _, stream_off, _, ib_start, strip_len = struct.unpack_from("<HH7I", mod_bin, mo)
@@ -381,7 +384,7 @@ def verify_stage_assets(mod):
                 span_xz = max(max(xs) - min(xs), max(zs) - min(zs))
                 min_y, max_y = min(ys), max(ys)
                 if (
-                    mat_cls == 0x5FB0EBE4
+                    mat_cls == constant
                     and mat_bs == 0x62B2D186
                     and mat_ds == 0xB81391B9
                     and -15.0 <= min_y
@@ -393,15 +396,11 @@ def verify_stage_assets(mod):
                 if mat_bs in (0x23BAF188, 0xD3B1D18E):
                     sort_byte = (draw_w >> 8) & 0xFF
                     assert sort_byte >= 0x10
-                    if mat_cls == 0x23823D1B:
-                        distant_const_sorts.append(sort_byte)
-                    elif mat_cls == 0x5FB0EBE4:
-                        near_std_sorts.append(sort_byte)
+                    near = (max_y < 2000 and span_xz < 20000) or (-120 <= min_y and max_y <= 50)
+                    (near_sorts if near else distant_sorts).append(sort_byte)
             assert ground_zwrite_ok, "Area 1 missing opaque DSZTestWrite main ground mesh"
-            assert distant_const_sorts and near_std_sorts
-            assert max(distant_const_sorts) < min(near_std_sorts), (
-                f"distant CONST BLEND sorts {distant_const_sorts} must precede near STD BLEND sorts {near_std_sorts}"
-            )
+            assert distant_sorts and near_sorts
+            assert max(distant_sorts) < min(near_sorts), (distant_sorts, near_sorts)
 
     def tex_pixel_rgba(tex_bytes, px, py, width=256, height=256):
         gob_h = 16
@@ -617,7 +616,8 @@ def packaged(native):
     assert struct.unpack_from("<HH", bdd, len(bdd) - 44) == (65535, 65535)
     assert struct.unpack_from("<6H", bdd, 16) == (23, 65535, 0, 0, 0, 0)
     assert struct.unpack_from("<3f", bdd, 16 + 20) == (0, 15, 20)
-    assert struct.unpack_from("<4H", bdd, 16 + 30 * 44 + 6) == (6, 7, 0, 1)
+    assert [struct.unpack_from("<H", bdd, 28 + i * 44)[0] for i in range(31)] == [0x400] * 30 + [0x401]
+    assert struct.unpack_from("<4H", bdd, 16 + 30 * 44 + 6) == (6, 7, 0, 0x401)
     for group, expected in enumerate((31, 2, 2, 32)):
         count, offset = struct.unpack_from("<II", hts, 16 + 8 * group)
         assert count == expected
@@ -711,10 +711,14 @@ def create(g, species, *, common_large=False, secondary=False):
         # Slot 133 may route EMC queries. With no handler, the wrapper
         # must reach the original method with the same actor and selector.
         ranges = [(6, 133), (134, 286)]
-        if secondary:
+        if secondary or species == HOWLING:
             # Species-specific secondary break predicate replaces only slot 140.
             assert g.get(actor_table + 140 * 4) != g.get(template + 140 * 4)
             ranges[1:] = [(134, 140), (141, 286)]
+        if species == HOWLING:
+            # 6C034 is the death veto. Other species keep the native method.
+            assert g.get(actor_table + 175 * 4) != g.get(template + 175 * 4)
+            ranges[-1:] = [(141, 175), (176, 286)]
         for first, end in ranges:
             size = (end - first) * 4
             assert g.cpu.mem_read(actor_table + first * 4, size) == g.cpu.mem_read(template + first * 4, size)
@@ -1010,7 +1014,7 @@ def verify_overlaps(g, actor, contact):
         0x18015C,
         0x16DA88,
         0x67254,
-        0x9DD40,
+        g.trampolines[0x9DD40],
         0x16DB68,
         0xAAB9C,
         0xBCC04,
@@ -1083,7 +1087,7 @@ def verify_overlaps(g, actor, contact):
 def verify_combat(g, actor, tables, *, selection_only=False):
     from unicorn import arm_const as arm
     from verify_monster_emc import directories
-    from verify_selection import BANDS, gu_weight_cases
+    from verify_selection import BANDS, check_gu_dashes, gu_weight_cases
 
     status = g.get(actor + 5160)
     g.put(status + 908, 0x3F800000)
@@ -1203,7 +1207,10 @@ def verify_combat(g, actor, tables, *, selection_only=False):
     macro_order = list(dict.fromkeys(slot for band in BANDS for slot, _ in band))
     state3 = g.get(g.get(tables) + 12)
     scratch = g.alloc(64)
-    size, off = next(directories(emc))[3]
+    directory = directories(emc)
+    size, off = next(directory)[3]
+    bindings = (Path(__file__).resolve().parents[1] / "target/assets/bindings.rs").read_text()
+    check_gu_dashes(emc, next(directory), bindings)
     cases = gu_weight_cases(emc[off+3:off+size])
     used = []
     watch = g.cpu.hook_add(UC_HOOK_CODE,
@@ -1285,7 +1292,7 @@ def verify_combat(g, actor, tables, *, selection_only=False):
         (10, (90, 18, 4, 2, 40, 0x10, 0x00)),
         (12, (0, 38, 4, 2, 30, 0x10, 0x01)),
         (19, (80, 8, 10, 2, 30, 0x10, 0x01)),
-        (23, (65, 6, 4, 1, 30, 0x10, 0x01)),
+        (23, (65, 8, 4, 1, 30, 0x10, 0x01)),
         (24, (120, 14, 14, 2, 45, 0x00, 0x00)),
         (26, (0, 58, 15, 43, 0, 0x10, 0x00)),
     ):
@@ -1402,7 +1409,8 @@ def verify_combat(g, actor, tables, *, selection_only=False):
 
     def sample(frame):
         g.cpu.mem_write(actor + 1280, struct.pack("<f", frame))
-        g.run(g.hooks[0xADB3C], actor)
+        # Long catch-ups can submit many discrete shell samples before the scan.
+        g.run(g.hooks[0xADB3C], actor, count=20_000_000)
 
     g.stub(0x13EFDC4, lambda dst, n, *_: g.cpu.mem_write(dst, bytes(n)) or dst)
     # GU's enemy status constructor initializes both embedded hit objects.
@@ -1431,18 +1439,19 @@ def verify_combat(g, actor, tables, *, selection_only=False):
     assert_speed(1.25)
     sample(44)  # FZ 44 is a foot effect, not this move's damage window.
     sample(45)
-    sample(71)
+    sample(70)
+    sample(72.25)
     assert not hits
-    sample(72)
-    sample(72)
+    sample(72.5)
+    sample(72.5)
     assert hits == [(actor, 0, 0, 5)]
     contact = status + 2456
     assert g.cpu.mem_read(contact + 5, 1)[0] and g.half(contact + 56) == 80
     assert g.get(contact + 132) == shapes and g.get(contact + 136) == 0
     assert g.get(contact + 64) & 0x40
     hunter = verify_overlaps(g, actor, contact)
-    # Scene clock expires the channel at 18 frames (~14.4s-scaled clip frames <= 18 GP frames).
-    expire_channel(contact, 18)
+    # Born at 70, eligible at 72.5, unchanged expiry at MOT 92.5.
+    expire_channel(contact, 16)
     # Verify per-clip speeds across 1.1x (131/132), 1.0x (173/191/192), and 1.25x (156->164).
     for slot_id, speed in ((134, 1.1), (156, 1.1), (147, 1.0), (152, 1.0), (153, 1.0)):
         begin(slot_id)
@@ -1450,37 +1459,39 @@ def verify_combat(g, actor, tables, *, selection_only=False):
     g.run(0x7E084, actor)
     begin(132)
     assert_speed(1.25)
-    sample(64)
+    sample(72.5)
+    sample(74.75)
     assert len(hits) == 1
-    sample(74)
+    sample(75)
     assert hits[-1] == (actor, 0, 1, 5)
-    expire_channel(contact, 24)
+    expire_channel(contact, 22)
     sample(100)
     sample(110)
     assert observed[-2:] == [(156, 0.0), (164, 0.0)]
     assert blends[-2:] == [6., 0.]
     assert_speed(1.25)
-    sample(43)
+    sample(42.5)
+    sample(44.75)
     assert len(hits) == 2
-    sample(44)
-    sample(44)
+    sample(45)
+    sample(45)
     assert hits[-1] == (actor, 0, 2, 5) and len(hits) == 3
-    expire_channel(contact, 22)
+    expire_channel(contact, 20)
     prior = len(resumes)
     g.cpu.mem_write(actor + 1206, b"\x04")
     sample(202)
     sample(202)
     assert len(resumes) == prior + 1
     begin(131)
-    sample(95)  # 72 + 18 * 1.25 = 94.5
+    sample(92.5)  # 70 + 18 * 1.25
     assert len(hits) == 3
     g.cpu.mem_write(actor + 29728, b"\0")
     begin(131)
-    sample(72)
-    sample(72)
+    sample(72.5)
+    sample(72.5)
     assert hits[3:] == [(actor, 0, 0, 5)]
     assert g.cpu.mem_read(contact + 5, 1)[0] and g.half(contact + 56) == 80
-    expire_channel(contact, 18)
+    expire_channel(contact, 16)
     previous = len(resumes)
     g.cpu.mem_write(actor + 1206, b"\x04")
     sample(202)
@@ -1507,18 +1518,21 @@ def verify_combat(g, actor, tables, *, selection_only=False):
         sample(30)
         assert g.get(status + 84) == 0
         g.cpu.mem_write(status + 464, struct.pack("<3f", 0, 0, 1000))
-    for yaw, clip, first_stamp, rows in (
-        (0xe000, 9, 8, (4, 3)), (0x6000, 37, 12, (3, 4)), (0xa000, 38, 12, (4, 3)),
+    for yaw, clip, stamps, rows in (
+        (0xe000, 9, (10, 27.5), (4, 3)), (0x6000, 37, (12.5, 32.5), (3, 4)),
+        (0xa000, 38, (12.5, 32.5), (4, 3)),
     ):
         g.put(status + 84, yaw)
         begin(129)
         assert observed[-1] == (clip, 0.)
-        for stamp, row in zip((first_stamp, first_stamp + 18), rows):
+        for stamp, row in zip(stamps, rows):
             before = len(hits)
+            sample(stamp - .25)
+            assert len(hits) == before
             sample(stamp)
             sample(stamp)
             assert hits[before:] == [(actor, 0, row, 5)]
-            expire_channel(contact, 8)
+            expire_channel(contact, 6)
     for yaw in (0, 0xaab, 0xf555):
         g.put(status + 84, yaw)
         n = len(observed)
@@ -1527,9 +1541,9 @@ def verify_combat(g, actor, tables, *, selection_only=False):
     g.put(status + 84, 0x2000)
     # Native EMC motion bindings for clip 8 and both clip 193 entry points.
     for slot, clip, first, windows in (
-        (129, 8, 0, ((8, 8, 3), (26, 8, 4))),
-        (154, 193, 0, ((60, 38, 5),)),
-        (159, 193, 26, ((60, 38, 5),)),
+        (129, 8, 0, ((10, 6, 3), (27.5, 6, 4))),
+        (154, 193, 0, ((62.5, 36, 5),)),
+        (159, 193, 26, ((61, 36, 5),)),
     ):
         begin(slot)
         assert observed[-1] == (clip, float(first))
@@ -1542,7 +1556,7 @@ def verify_combat(g, actor, tables, *, selection_only=False):
             assert hits[count:] == [(actor, 0, row, 5)]
             expire_channel(contact, duration)
     begin(131)
-    sample(72)
+    sample(72.5)
     assert g.cpu.mem_read(contact + 5, 1)[0]
     g.stub(0xB2D2C, lambda *_: 0)  # no live render controller in this fixture
     g.run(0x75574, actor, 10, 7, 1, until=0x7661C)
@@ -1615,6 +1629,11 @@ def verify_lightning(
             hit = g.get(hit + 44)
         return found
 
+    def advance(frame, delta):
+        g.cpu.mem_write(clock + 104, struct.pack("<f", delta))
+        sample(frame)
+        g.put(clock + 104, 0)
+
     def geometry(hit):
         g.put(manager + 10288, 0)
         count = g.run(g.hooks[0x1696FC], hit)
@@ -1666,6 +1685,11 @@ def verify_lightning(
         seen_s0.append(struct.unpack("<f", struct.pack("<I", g.cpu.reg_read(arm.UC_ARM_REG_S0)))[0])
         return int(blocked)
     g.stub(0x49C68, path)
+    # Body-only fixtures can leave independently timed shells on a frozen
+    # scene clock. Retire them before advancing the real claw chains.
+    begin(128)
+    advance(0, 500.)
+    contacts(True)
     from verify_selection import check_gu_claws
     check_gu_claws(g, actor, tables, sample, observed, contacts, geometry)
     if selection_only:
@@ -1693,7 +1717,10 @@ def verify_lightning(
         point = struct.unpack("<3f", g.cpu.mem_read(status + 64, 12))
         assert math.dist(point, (0., 0., expected) if blocked else (expected, 0., 0.)) < 0.01, point
         g.cpu.mem_write(actor + 1206, bytes([4]))
-        g.cpu.mem_write(clock + 104, struct.pack("<f", 19.))
+        advance(1, 2.)
+        if floor_found and not blocked:
+            assert any(g.half(h + 56) == 65 for h in contacts()), lead
+        g.cpu.mem_write(clock + 104, struct.pack("<f", 17.))
         sample(1)
         assert g.cpu.mem_read(status + 417, 1)[0] != 255
         g.cpu.mem_write(clock + 104, struct.pack("<f", 1.))
@@ -1739,7 +1766,7 @@ def verify_lightning(
     blocked = False
 
     # Finish the preceding jumps' independent bug timers before the next attack fixture.
-    assert any(g.half(h + 56) == 65 for h in contacts())
+    assert not any(g.half(h + 56) == 65 for h in contacts())
     contacts(True)
     g.cpu.mem_write(clock + 104, struct.pack("<f", 500.))
     sample(4)
@@ -1758,16 +1785,18 @@ def verify_lightning(
     g.cpu.mem_write(status + 1460, struct.pack("<f", 456.))
     begin(133)  # 168
     assert observed[-1] == (168, 0.)
-    sample(75)
+    sample(74.75)
     assert not contacts()
     before = len(effects)
-    sample(76)
+    sample(75)
+    assert not contacts()
+    advance(75, 2.)
     wave, flash = sorted(contacts(), key=lambda hit: g.half(hit + 56))
     assert [g.half(hit + 56) for hit in (wave, flash)] == [0, 90]
     assert g.cpu.mem_read(wave + 58, 1)[0] == 18  # GU short tremor
     assert g.cpu.mem_read(wave + 60, 1)[0] == 30 and g.cpu.mem_read(flash + 60, 1)[0] == 40
-    assert struct.unpack("<f", g.cpu.mem_read(wave + 96, 4))[0] == 18.
-    assert struct.unpack("<f", g.cpu.mem_read(flash + 96, 4))[0] == 18.
+    assert struct.unpack("<f", g.cpu.mem_read(wave + 96, 4))[0] == 16.
+    assert struct.unpack("<f", g.cpu.mem_read(flash + 96, 4))[0] == 16.
     for hit, radius in ((wave, 600.), (flash, 340.)):
         shape, = geometry(hit)
         assert abs(shape[1] - radius) < 0.01 and shape[2:5] == (1000., 456., 2400.), shape
@@ -1801,6 +1830,8 @@ def verify_lightning(
     g.put(status + 84, 0x1200)
     sample(50)
     g.put(status + 1460, saved_ground)
+    assert not contacts()
+    advance(50, 2.)
     (first,) = contacts()
     (first_shape,) = geometry(first)
     assert first_shape[3] == 8., first_shape
@@ -1827,6 +1858,8 @@ def verify_lightning(
     g.put(status + 84, 0x6500)
     sample(52)
     sample(52)
+    assert contacts() == [first]
+    advance(52, 2.)
     second, previous = contacts()
     assert previous == first and g.half(second + 52) != g.half(first + 52)
     assert geometry(first) == [first_shape] and geometry(second)[0][2] != first_shape[2]
@@ -1838,13 +1871,12 @@ def verify_lightning(
     g.cpu.mem_write(first + 52, struct.pack("<H", (serial + 1) & 0xffff))
     assert g.run(g.hooks[0x16DA88], manager, first, 0, 0) == 0  # native stub after reuse
     g.cpu.mem_write(first + 52, struct.pack("<H", serial))
-    # A new SDT 14 already spent one of its four Vita ticks. GU updates
-    # the equivalent six frames of life before testing the contact.
-    assert struct.unpack("<f", g.cpu.mem_read(second + 96, 4))[0] == 6.
+    # SDT 14 is visible to 816FE058 only at source ages 1 and 2.
+    assert struct.unpack("<f", g.cpu.mem_read(second + 96, 4))[0] == 4.
     g.cpu.mem_write(clock + 104, struct.pack("<f", 1.))
     for age in range(7):
         g.run(0x16919C, second)
-        assert bool(g.run(0x169328, second)) == (age < 6), age
+        assert bool(g.run(0x169328, second)) == (age < 4), age
     g.put(clock + 104, 0)
     contacts(True)
 
@@ -1852,6 +1884,7 @@ def verify_lightning(
     sample(146)
     g.put(status + 1460, saved_ground)
     sample(154)
+    advance(154, 2.)
     aftershocks = [
         shape for hit in contacts() for shape in geometry(hit)
         if abs(shape[1] - 575.) < 0.1
@@ -1862,12 +1895,18 @@ def verify_lightning(
     begin(160)
     sample(110)
     assert not contacts()
-    g.cpu.mem_write(clock + 104, struct.pack("<f", 2.0))
-    sample(112)
+    # Parent emits at age 2. First update at 4, SDT 33 active at 8.
+    advance(112, 2.)
+    assert not contacts()
+    advance(114, 2.)
+    assert not contacts()
+    advance(116, 2.)
+    assert not contacts()
+    advance(118, 2.)
     hits = contacts()
     assert len(hits) == 4 and all(geometry(h)[0][1] == 300 for h in hits)
     g.cpu.mem_write(clock + 104, struct.pack("<f", 4.0))
-    sample(116)
+    sample(120)
     assert len(contacts()) == 8
     assert len({geometry(h)[0][2:5] for h in contacts()}) == 5
     g.cpu.mem_write(clock + 104, struct.pack("<f", 100.0))
@@ -1876,23 +1915,28 @@ def verify_lightning(
     g.put(clock + 104, 0)
 
     # Replay every wave of the second fan. Vita sub_81E18308 starts after 1 tick
-    # (age 2) and fires 24 waves (4 frames apart) over life 50.
+    # (age 2), SDT 35 opens at age 8, then every 4 frames for 24 waves.
     old_yaw = g.get(status + 84)
     saved_sim = bytes(g.cpu.mem_read(status + 64, 12))
     g.put(status + 84, 0)
     g.cpu.mem_write(status + 64, struct.pack("<3f", 100., 0., 200.))
-    sample(206)
+    sample(205)
     g.cpu.mem_write(status + 64, saved_sim)
     g.put(status + 84, old_yaw)
     assert not contacts()
-    g.cpu.mem_write(clock + 104, struct.pack("<f", 2.0))
-    sample(208)
+    advance(208, 2.)
+    assert not contacts()
+    advance(210, 2.)
+    assert not contacts()
+    advance(212, 2.)
+    assert not contacts()
+    advance(214, 2.)
     center = geometry(contacts()[0])[0][2:5]
     assert (center[0], center[2]) == (100., 500.), center
     assert len(contacts(True)) == 4
     g.cpu.mem_write(clock + 104, struct.pack("<f", 4.0))
     for wave in range(1, 24):
-        sample(208 + wave * 4)
+        sample(212 + wave * 4)
         hits = contacts()
         assert len(hits) == 4
         points = []
@@ -1928,6 +1972,10 @@ def verify_lightning(
     assert pulses(start, "1233_5") == [(x, y + 20., z)] * 2
     released = min(dome)
     g.run(g.hooks[0x32A104], released)
+    assert not contacts()
+    advance(70, 23.)
+    assert not contacts()
+    advance(70, 1.)
     wall = contacts()
     assert len(wall) == 36
     assert all(len(geometry(h)) == 2 and geometry(h)[0][:2] == (2, 200.0) for h in wall)
@@ -1941,18 +1989,18 @@ def verify_lightning(
     assert set(stopped) & dome == dome - {released}
     assert len(pulses(start, "1233_8")) == len(routes["1233_8"])
     assert not pulses(start, "1233_9")
-    g.cpu.mem_write(clock + 104, struct.pack("<f", 50.))
-    sample(20)
-    g.put(clock + 104, 0)
+    assert not contacts()
+    advance(20, 2.)
+    ring_29 = [h for h in contacts() if g.half(h + 56) == 80 and geometry(h)[0][:2] == (1, 2070.0)]
+    assert len(ring_29) == 1 and len(contacts()) == 1
+    advance(20, 48.)
+    assert not contacts()
     assert len(pulses(start, "1233_8")) == 6 * len(routes["1233_8"])
     assert len(pulses(start, "1233_9")) == len(routes["1233_9"])
     assert not pulses(start, "1233_2") and not pulses(start, "1233_5")
-    ring_29 = [h for h in contacts() if g.half(h + 56) == 80 and geometry(h)[0][:2] == (1, 2070.0)]
-    assert len(ring_29) == 1 and len(contacts()) == 1
-    contacts(True)
     before_fall = set(units)
     sample(80)
-    assert len(contacts()) == 20
+    assert not contacts()
     falling_units = sorted(set(units) - before_fall)
     heads, tails = ([u for u in falling_units if units[u] in routes[key]]
                     for key in ("1233_11", "1233_12"))
@@ -1970,14 +2018,23 @@ def verify_lightning(
     g.cpu.mem_write(clock + 104, struct.pack("<f", 2.))
     sample(0)
     assert sum(particle_position(unit)[1] == 2480. for unit in heads) == 1
-    g.cpu.mem_write(clock + 104, struct.pack("<f", 68.))
-    sample(0)
+    assert not contacts()
+    advance(0, 2.)
+    assert not contacts()
+    advance(0, 2.)
+    first_drop, = contacts()
+    assert geometry(first_drop)[0][3] < 2480.
+    advance(0, 64.)
     (falling,) = [h for h in contacts() if geometry(h)[0][3] == 15.0]
     pair = [(a, b) for a, b in zip(heads, tails) if particle_position(a)[1] == 15.]
     assert len(pair) == 1
     assert all(particle_position(u) == tuple(geometry(falling)[0][2:5]) for u in pair[0])
     serial = g.half(falling + 52)
     g.cpu.mem_write(clock + 104, struct.pack("<f", 2.0))
+    sample(0)
+    assert not any(geometry(h)[0][3] == 0. for h in contacts())
+    sample(0)  # New SDT 31 first updates one tick after impact.
+    assert not any(geometry(h)[0][3] == 0. for h in contacts())
     sample(0)
     (landed,) = [h for h in contacts() if geometry(h)[0][3] == 0.0]
     assert set(pair[0]).issubset(stopped)
@@ -2117,8 +2174,15 @@ def verify_lightning(
     g.put(status + 84, 0)
     begin(157)
     sample(58)
+    assert not contacts()
+    advance(58, 1.)
+    assert not contacts()
+    advance(58, 3.)
     assert any(geometry(h)[0][1] == 800 for h in contacts())
     contacts(True)
+    advance(58, 6.)
+    # Both charge performances reached 314 at frozen scene time.
+    assert len([h for h in contacts(True) if g.half(h + 56) == 0]) == 2
     # The charged controller ignores grounded, out-of-area and invulnerable
     # hunters; accepted occupants produce a vertical capsule, then a cooldown.
     target = g.alloc(15000)
@@ -2148,15 +2212,21 @@ def verify_lightning(
     assert not contacts()
     g.put(target + 11072, 0)
     sample(58)
+    assert not contacts()
+    advance(58, 2.)
+    assert not contacts()
+    advance(58, 2.)
     (strike,) = contacts()
     assert geometry(strike) == [(2, 100.0, 50004.0, 0.0, 0.0, 50004.0, 1000.0, 0.0)]
     assert g.half(strike + 56) == 120 and g.get(strike + 64) & 0x40
-    g.cpu.mem_write(clock + 104, struct.pack("<f", 59.0))
+    g.cpu.mem_write(clock + 104, struct.pack("<f", 55.0))
     sample(58)
-    assert contacts() == [strike]
+    assert not contacts()
     g.cpu.mem_write(clock + 104, struct.pack("<f", 1.0))
     sample(58)
-    assert len(contacts()) == 2
+    assert not contacts()
+    advance(58, 4.)
+    assert len(contacts()) == 1
     g.put(status + 880, 1600)
     assert not choose()
     g.put(status + 880, 1599)
@@ -2167,6 +2237,8 @@ def verify_lightning(
     g.put(clock + 104, 0)
     contacts(True)
     sample(314)
+    assert not contacts()
+    advance(314, 4.)
     (new,) = contacts()
     assert geometry(new)[0][0:2] == (2, 100.0)
     check_side_hit(new)
@@ -2252,6 +2324,7 @@ def verify_lightning(
     assert bytes(g.cpu.mem_read(status + 64, 12)) == coords(-840)
     sample(26)
     assert bytes(g.cpu.mem_read(status + 64, 12)) == coords(-680)
+    advance(26, 2.)
     bursts = {geometry(hit)[0][4]: hit for hit in contacts()
               if g.half(hit + 56) == 120 and geometry(hit)[0][1] == 450.}
     assert {-700., -540.} <= set(bursts), bursts
@@ -2288,12 +2361,16 @@ def verify_lightning(
     assert not contacts()
     before = len(effects)
     sample(314)
+    assert not contacts()
+    advance(314, 9.)
+    assert not contacts()
+    advance(314, 1.)
     shock, = contacts()
     assert g.half(shock + 56) == 0 and g.half(shock + 54) & 0x10
     assert g.cpu.mem_read(shock + 55, 1)[0] & 0x01 == 0x01  # unguardable
     assert g.cpu.mem_read(shock + 60, 1)[0] == 30
     assert geometry(shock)[0][:5] == (1, 2000., *center)
-    assert struct.unpack("<2f", g.cpu.mem_read(shock + 92, 8)) == (8., 38.)
+    assert struct.unpack("<2f", g.cpu.mem_read(shock + 92, 8)) == (0., 36.)
     assert {row[3] for row in effects[before:] if row[0] in routes["1231_26"]} == {center}
     contacts(True)
     g.cpu.mem_write(actor + 64, previous_model)
@@ -2333,6 +2410,8 @@ def verify_lightning(
     begin(128)
     assert observed[-1] == (1, 0.) and g.cpu.mem_read(status + 564, 1)[0] == 255
     assert alert() == 0
+    from verify_perception import check_patrol
+    check_patrol(g, actor, target, begin, sample, observed)
     g.cpu.mem_write(target + 4180, same)
     # A late arrival behind the monster is not part of the opening sweep.
     g.second_hunter = other
@@ -2458,6 +2537,8 @@ def verify_lightning(
     begin(162)
     insects = {u for u in set(units) - before_bug if units[u] in routes["1231_13"]}
     assert len(insects) == 9
+    assert not contacts()
+    advance(0, 2.)
     bug, = contacts()
     assert g.half(bug + 56) == 65 and g.get(bug + 64) & 0x40
     assert g.cpu.mem_read(bug + 55, 1)[0] & 0x01 == 0x01  # unguardable
@@ -2467,17 +2548,21 @@ def verify_lightning(
     contacts(True)
     g.cpu.mem_write(status + 64, coords(2400))
     g.cpu.mem_write(status + 464, coords(3200))
-    g.cpu.mem_write(clock + 104, struct.pack("<f", 149.))
+    g.cpu.mem_write(clock + 104, struct.pack("<f", 147.))
     begin(128)
     assert not contacts()
     g.cpu.mem_write(clock + 104, struct.pack("<f", 1.))
     floor_y = 50.
     sample(2)
-    bolt, = contacts()
     assert insects <= set(stopped)
+    assert not contacts()
+    advance(2, 11.)
+    assert not contacts()
+    advance(2, 1.)
+    bolt, = contacts()
     assert g.half(bolt + 56) == 120 and g.get(bolt + 64) & 0x40
     assert g.cpu.mem_read(bolt + 60, 1)[0] == 45
-    assert struct.unpack("<2f", g.cpu.mem_read(bolt + 92, 8)) == (10., 14.)
+    assert struct.unpack("<2f", g.cpu.mem_read(bolt + 92, 8)) == (0., 12.)
     assert geometry(bolt) == [(2, 800., original[0], 50., original[2], original[0], 1050., original[2])], geometry(bolt)
     check_side_hit(bolt)
     floor_y = 0.
@@ -2495,6 +2580,7 @@ def verify_lightning(
     assert observed[-1] == (195, 20.) and g.get(status + 84) == 1820
     sample(26)
     assert g.get(status + 84) == 7280
+    advance(26, 2.)
     assert sorted(g.run(g.hooks[0x16DA88], manager, hit, 0, 0)
                   for hit in contacts() if g.half(hit + 56) == 120) == [3640, 5460]
     contacts(True)
@@ -2514,6 +2600,7 @@ def verify_lightning(
             before_fx = len(effects)
             begin(153)
             sample(20)
+            advance(20, 2.)
             assert len(effects) == before_fx and len(contacts()) == 1
             contacts(True)
 
@@ -2522,6 +2609,7 @@ def verify_lightning(
             before_fx = len(effects)
             begin(153)
             sample(20)
+            advance(20, 2.)
             assert len(effects) > before_fx and len(contacts()) == 1
             contacts(True)
 
@@ -2537,6 +2625,8 @@ def verify_lightning(
 
         begin(152)
         sample(70)
+        assert len(effects) == before_fx and not contacts()
+        advance(70, 202.)
         assert len(effects) == before_fx and len(contacts()) == 36
         contacts(True)
 
@@ -2549,7 +2639,9 @@ def verify_lightning(
         assert len(active_dome) == 25 and len(effects) > before_fx
         g.cpu.mem_write(scene_obj + 77, bytes([same[0] ^ 1]))
         sample(71)
-        assert active_dome <= set(stopped) and len(contacts()) == 36
+        assert active_dome <= set(stopped) and not contacts()
+        advance(71, 202.)
+        assert len(contacts()) == 36
         contacts(True)
 
         g.cpu.mem_write(scene_obj + 77, same)
@@ -2557,13 +2649,15 @@ def verify_lightning(
         before_units = set(units)
         sample(80)
         active_trails = set(units) - before_units
-        assert len(active_trails) > 0 and len(contacts()) == 20
+        assert len(active_trails) > 0 and not contacts()
         g.cpu.mem_write(scene_obj + 77, bytes([same[0] ^ 1]))
         before_fx = len(effects)
         g.cpu.mem_write(clock + 104, struct.pack("<f", 2.))
         sample(82)
         assert active_trails <= set(stopped) and len(effects) == before_fx
-        assert len(contacts()) == 20
+        assert not contacts()
+        advance(82, 20.)
+        assert len(contacts()) == 1
         g.cpu.mem_write(clock + 104, struct.pack("<f", 200.))
         sample(0)
         g.run(0x16919C, contacts()[0]) if contacts() else None
@@ -2693,6 +2787,10 @@ def verify_lightning(
         g.put(clock + 104, 0)
         link.action(after_special)
         begin(128)
+        assert not contacts()
+        advance(1, 2.)
+        assert not contacts()
+        advance(1, 2.)
         (strike,) = contacts(True)
         assert g.half(strike + 56) == 120
         g.cpu.mem_write(target + 10057, b"\0")
@@ -3204,6 +3302,7 @@ def check(reverse, quest, native, *, selection_only=False):
     # Test the two ARM instructions replaced by Forge in the actual entry paths.
     g.grid_hooks |= {
         0xADB3C,
+        0x9DD40,
         0x50B64,
         0x6FB14,
         0x3A3930,
@@ -3413,8 +3512,11 @@ def check(reverse, quest, native, *, selection_only=False):
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("romfs", type=Path)
+    p.add_argument("--maps", type=Path, default=MAP, help="frontier-maps romfs/nativeNX directory")
     p.add_argument("--selection-only", action="store_true", help="replay selection and paw continuations")
     args = p.parse_args()
+    MAP = args.maps
+    MAP_PLUGIN = MAP / "plugins/frontier_maps.nro"
     payload = packaged(args.romfs / "nativeNX")
     for number in (11000002, 11000003):
         new = f"{number:07d}"

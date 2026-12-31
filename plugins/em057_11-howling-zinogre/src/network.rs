@@ -1,6 +1,7 @@
 //! Species data in CommonLarge action packets and one-shot entrance updates.
 use crate::{
     lightning::{self, with_tracking},
+    patrol::Patrol,
     port,
     turn::{ENTRY_DELAY, Opening, Turn, lunge},
 };
@@ -43,6 +44,7 @@ pub(super) struct Synced {
     pub charge: Charge,
     pub pass: Option<u8>,
     pub phase_turn: Option<Turn>,
+    pub patrol: Option<Patrol>,
     pub landing: Landing,
     pub opening_target: Option<[f32; 3]>,
 }
@@ -108,6 +110,18 @@ extern "C" fn pack(ctx: &MonsterContext<'_>, action: ActionId, out: &mut Words) 
             | u32::from(charge.perform) << 15;
     }
     match clip {
+        Some(1) => {
+            // The guest need not have the same route binding or HP snapshot.
+            if let Some((step, cursor)) = with_tracking(ctx, |s| {
+                Patrol::choose(ctx, &mut s.patrol_cursor).map(|step| (step, s.patrol_cursor))
+            })
+            .flatten()
+            {
+                out[1] = u32::from(step.stride) | u32::from(cursor) << 16;
+                out[2] = u32::from(step.start.units());
+                out[3] = u32::from(step.heading.units());
+            }
+        }
         Some(177) => {
             if let Some(target) = ctx.target_yaw() {
                 out[1] = 1;
@@ -163,7 +177,8 @@ extern "C" fn unpack(ctx: &MonsterContext<'_>, action: ActionId, words: &Words) 
 }
 
 pub(crate) fn enter(ctx: &mut MonsterContext<'_>, action: ActionId) {
-    let select = port::motion(action).is_some_and(|m| m.0 == 177);
+    let clip = port::motion(action).map(|m| m.0);
+    let select = clip == Some(177);
     let charge = with_tracking(ctx, |s| {
         s.finished = false;
         let data = s
@@ -181,6 +196,22 @@ pub(crate) fn enter(ctx: &mut MonsterContext<'_>, action: ActionId) {
             _ => Landing::Local,
         };
         s.synced.phase_turn = None;
+        s.synced.patrol = if clip == Some(1) {
+            match data {
+                Some([_, stride, start, heading]) if matches!(stride as u16, 6 | 65) => {
+                    s.patrol_cursor = (stride >> 16) as u8;
+                    Some(Patrol {
+                        stride: stride as u16,
+                        start: Angle::from_units(start as u16),
+                        heading: Angle::from_units(heading as u16),
+                    })
+                }
+                Some(_) => None,
+                None => Patrol::choose(ctx, &mut s.patrol_cursor),
+            }
+        } else {
+            None
+        };
         if select {
             s.synced.phase_turn = match data {
                 Some([_, 1, start, target]) => {

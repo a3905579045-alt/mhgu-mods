@@ -25,6 +25,9 @@ struct State {
     area: u8,
     phase_estimated: bool,
     fans: Vec<Fan>,
+    strikes: Vec<TimedStrike>,
+    attached: Vec<BodyStart>,
+    attack_sample: Option<(u16, f32)>,
     bugs: thunderbugs::Swarm,
     bug_yaw: Option<(u16, u16)>,
     next_pair: Option<u32>,
@@ -36,6 +39,7 @@ struct State {
     lights: motion_fx::Lights,
     eyelids: crate::breaks::Eyelids,
     reaction: crate::reaction::Playback,
+    protection: f32,
     active_frames: u8,
     outgoing_blend: u8,
     aim: crate::turn::Tracking,
@@ -45,7 +49,6 @@ struct State {
     contacts_logged: u8,
     bursts_logged: u8,
     aftershock: Option<[f32; 3]>,
-    landing_wave: Option<u32>,
 }
 static ACTORS: Shared<[Option<State>; 10]> = Shared::new([const { None }; 10]);
 pub extern "C" fn created(ctx: &mut MonsterContext<'_>) {
@@ -79,8 +82,10 @@ fn state<R>(ctx: &MonsterContext<'_>, f: impl FnOnce(&mut State) -> R) -> Option
                 area: ctx.character().area(),
                 phase_estimated: false,
                 aftershock: None,
-                landing_wave: None,
                 fans: Vec::new(),
+                strikes: Vec::new(),
+                attached: Vec::new(),
+                attack_sample: None,
                 bugs: Default::default(),
                 bug_yaw: None,
                 next_pair: None,
@@ -92,6 +97,7 @@ fn state<R>(ctx: &MonsterContext<'_>, f: impl FnOnce(&mut State) -> R) -> Option
                 lights: Default::default(),
                 eyelids: crate::breaks::Eyelids::new(ctx.spawn().set_id),
                 reaction: Default::default(),
+                protection: 0.,
                 active_frames: 0,
                 outgoing_blend: 0,
                 aim: Default::default(),
@@ -107,14 +113,16 @@ fn state<R>(ctx: &MonsterContext<'_>, f: impl FnOnce(&mut State) -> R) -> Option
         {
             s.area = ctx.character().area();
             s.aim.changed_area();
+            s.protection = 0.;
             s.lights = Default::default();
             s.pulses.clear();
             s.fans.clear();
+            s.strikes.clear();
+            s.attached.clear();
             s.bugs = Default::default();
             s.bug_yaw = None;
             s.next_pair = None;
             s.aftershock = None;
-            s.landing_wave = None;
             s.storm = Storm::default();
         }
         slot.as_mut().map(f)
@@ -130,6 +138,13 @@ pub(super) fn with_reaction<R>(
     f: impl FnOnce(&mut crate::reaction::Playback) -> R,
 ) -> Option<R> {
     state(ctx, |s| f(&mut s.reaction))
+}
+
+pub(super) fn with_protection<R>(
+    ctx: &MonsterContext<'_>,
+    f: impl FnOnce(&mut f32) -> R,
+) -> Option<R> {
+    state(ctx, |s| f(&mut s.protection))
 }
 
 pub(super) fn with_audio<R>(
@@ -272,6 +287,11 @@ pub(super) fn enter_charge(ctx: &mut MonsterContext<'_>, select: bool, received:
         } else {
             s.guard_clocks.clear();
             s.pulses.clear();
+            for strike in &mut s.strikes {
+                if strike.attack.row == port::ATTACK_PUNISH.0 {
+                    strike.expires = 0.;
+                }
+            }
         }
         Some(charge.special)
     });
@@ -333,6 +353,212 @@ fn fx_yaw(ctx: &MonsterContext<'_>, route: usize, p: [f32; 3], scale: f32, yaw: 
         )
     }
 }
+// 816D9DB0: 817006A6 advances existing contacts BEFORE 81DBAEAA
+// initializes new shells. 816FF410 skips the initialization tick and the
+// tick that reduces +104 to zero. GU 16919C/169328 accepts a zero delay
+// immediately, so queue the sampled pose until its first eligible scan.
+struct TimedStrike {
+    attack: WorldAttack,
+    pitch: u16,
+    heading: u16,
+    ready: f32,
+    expires: f32,
+    handle: Option<u32>,
+}
+
+impl TimedStrike {
+    fn advance(&mut self, ctx: &mut MonsterContext<'_>, delta: f32) -> bool {
+        self.attack.elapsed += delta;
+        if self.attack.elapsed >= self.expires {
+            if let Some(id) = self.handle {
+                ctx.cancel_world_attack(id);
+            }
+            return false;
+        }
+        if let Some(id) = self.handle {
+            // GU 16919C consumes the *current* delta before the hit test.
+            // With uneven steps this can charge a long frame twice. Keep
+            // the same serial alive until the source clock reaches expiry.
+            if delta > 0. {
+                ctx.sustain_world_attack(id, self.attack.position);
+            }
+        } else if self.attack.elapsed >= self.ready {
+            self.handle = ctx.spawn_world_attack_at_pose(&self.attack, self.pitch, self.heading);
+            return self.handle.is_some();
+        }
+        true
+    }
+}
+
+fn schedule(
+    ctx: &mut MonsterContext<'_>,
+    attack: WorldAttack,
+    pitch: u16,
+    hde_delay: f32,
+    ticks: u32,
+) {
+    // 81E190E4 reverses +240 for the tail fan, leaving the geometry's
+    // orientation (+48) untouched.
+    let heading = if attack.row == port::ATTACK_TAIL_FAN.0 {
+        ctx.yaw() ^ 0x8000
+    } else {
+        ctx.yaw()
+    };
+    let mut strike = TimedStrike {
+        attack,
+        pitch,
+        heading,
+        ready: hde_delay + 2.,
+        expires: hde_delay + 2. * ticks as f32,
+        handle: None,
+    };
+    if strike.advance(ctx, 0.) {
+        state(ctx, |s| s.strikes.push(strike));
+    }
+}
+
+pub(super) fn delayed_strike(
+    ctx: &mut MonsterContext<'_>,
+    row: (u16, u32),
+    position: [f32; 3],
+    hde_delay: f32,
+    age: f32,
+) {
+    schedule(
+        ctx,
+        WorldAttack {
+            row: row.0,
+            position,
+            yaw: 0,
+            scale: port::shell_scale(row),
+            delay: 0.,
+            elapsed: age,
+            damage_flags: 0,
+        },
+        0,
+        hde_delay,
+        row.1,
+    );
+}
+
+// Mode 8 carries the original heading into the next collision pass,
+// even if the clip ended. After opening, GU owns the animated contact.
+struct BodyStart {
+    row: u16,
+    heading: u16,
+    age: f32,
+    pose: Option<(f32, f32)>,
+}
+
+impl BodyStart {
+    fn advance(&mut self, ctx: &mut MonsterContext<'_>, delta: f32) -> bool {
+        self.age += delta;
+        if ctx.entering_action() {
+            self.pose = None;
+        } else if let Some((birth, speed)) = self.pose {
+            self.age = self
+                .age
+                .max((ctx.character().motion_sample() - birth) / speed);
+        }
+        if self.age < 2. {
+            return true;
+        }
+        ctx.spawn_attached_attack_at_heading(self.row, self.age, self.heading);
+        false
+    }
+}
+
+pub(super) fn queue_body(ctx: &mut MonsterContext<'_>, row: u16, birth: f32, speed: f32, age: f32) {
+    if age >= 2. {
+        ctx.spawn_attached_attack(row, age);
+    } else {
+        let start = BodyStart {
+            row,
+            heading: ctx.yaw(),
+            age,
+            pose: Some((birth, speed)),
+        };
+        state(ctx, |s| s.attached.push(start));
+    }
+}
+
+pub(super) fn advance_strikes(ctx: &mut MonsterContext<'_>) {
+    // Do not refresh state here: thunderbugs must retire the old area's
+    // contacts and particles before it is replaced.
+    let Some(i) = ctx.roster_slot() else { return };
+    let Some((mut strikes, mut attached)) = ACTORS.with(|actors| {
+        let s = actors[i].as_mut()?;
+        if s.actor != ctx.actor_address()
+            || s.spawn != ctx.spawn()
+            || s.area != ctx.character().area()
+            || ctx.health().0 == 0
+        {
+            s.strikes.clear();
+            s.attached.clear();
+        }
+        (!s.strikes.is_empty() || !s.attached.is_empty()).then(|| {
+            (
+                core::mem::take(&mut s.strikes),
+                core::mem::take(&mut s.attached),
+            )
+        })
+    }) else {
+        return;
+    };
+    let delta = mhgu_sdk::combat::collision::scene_frames();
+    strikes.retain_mut(|strike| {
+        // 81B44E8C gives the wave mode 4. The accompanying SDT 13
+        // flash has mode 8 and survives the same transition.
+        if ctx.entering_action() && strike.attack.row == port::ATTACK_POUNCE_WAVE.0 {
+            strike.expires = 0.;
+        }
+        strike.advance(ctx, delta)
+    });
+    attached.retain_mut(|hit| hit.advance(ctx, delta));
+    state(ctx, |s| {
+        s.strikes = strikes;
+        s.attached = attached;
+    });
+}
+
+// A fractional high-water mark shared by body and detached strikes. Preserve
+// it on AI handoff and reset only on a new playback, even of the same clip.
+pub(super) fn previous_sample(
+    ctx: &MonsterContext<'_>,
+    clip: u16,
+    now: f32,
+    entering: bool,
+) -> Option<f32> {
+    state(ctx, |s| {
+        let previous = s
+            .attack_sample
+            .filter(|&(id, _)| !entering && id == clip)
+            .map_or(-1., |(_, last)| last);
+        s.attack_sample = Some((clip, previous.max(now)));
+        previous
+    })
+}
+
+// These clip callbacks use 81733142 and can cross a marker between
+// integer samples. The 1x air chain keeps its interleaved movement order.
+// Clip 19's EMD markers are exact multiples of the 2.5-frame step.
+pub(super) fn strike_frames(clip: u16) -> &'static [u32] {
+    match clip {
+        22 => &[22],
+        128 | 149 => &[4],
+        130 | 165 => &[58],
+        155 => &[84],
+        168 => &[76],
+        172 | 181 => &[110],
+        175 => &[92],
+        178 => &[278],
+        179 | 180 => &[102],
+        190 => &[38],
+        199 => &[110, 206],
+        _ => &[],
+    }
+}
+
 pub fn marker(ctx: &mut MonsterContext<'_>, clip: u16, frame: u32, late: f32) {
     detached::marker(ctx, clip, frame, late);
     if clip == 156 {
@@ -351,26 +577,30 @@ pub fn marker(ctx: &mut MonsterContext<'_>, clip: u16, frame: u32, late: f32) {
     if clip == 177 && frame == 314 {
         // 81B45F38 reads the bit accepted by 81B41862, never live HP.
         let enable = state(ctx, |s| {
-            if s.aim.synced.charge.flags & 2 == 0 {
-                return false;
+            (s.aim.synced.charge.flags & 2 != 0)
+                .then(|| !core::mem::replace(&mut s.aim.synced.charge.special, true))
+        })
+        .flatten();
+        if let Some(first) = enable {
+            if first {
+                ctx.select_alternate_zones(7, true);
             }
-            s.guard_clocks.push(0.);
-            !core::mem::replace(&mut s.aim.synced.charge.special, true)
-        });
-        if enable == Some(true) {
-            ctx.select_alternate_zones(7, true);
+            // 81B45F54 creates SDT 37 before the shell pass on this tick.
+            let cooldown = guard_airspace(ctx);
+            state(ctx, |s| s.guard_clocks.push(cooldown));
         }
     }
     // Each event owns its serial, clock and world position. A skipped window
     // must not start a fresh hit several frames after the emitter stopped.
-    let emit =
-        |ctx: &mut MonsterContext<'_>, row: (u16, u32), position, multiplier: f32, delay: f32| {
-            ctx.spawn_world_attack(&WorldAttack {
+    let emit = |ctx: &mut MonsterContext<'_>, row: (u16, u32), position, multiplier: f32| {
+        schedule(
+            ctx,
+            WorldAttack {
                 row: row.0,
                 yaw: 0,
                 position,
                 scale: multiplier * port::shell_scale(row),
-                delay,
+                delay: 0.,
                 elapsed: late,
                 damage_flags: if matches!(
                     row,
@@ -380,8 +610,12 @@ pub fn marker(ctx: &mut MonsterContext<'_>, clip: u16, frame: u32, late: f32) {
                 } else {
                     0
                 },
-            })
-        };
+            },
+            0,
+            0.,
+            row.1,
+        );
+    };
     let start = match clip {
         173 => Some(50),
         195 => Some(24),
@@ -393,13 +627,7 @@ pub fn marker(ctx: &mut MonsterContext<'_>, clip: u16, frame: u32, late: f32) {
             // 81B450E8 / 81B47694 use the owner's ground Y for both submissions.
             // The pose still has GU's model origin. Rebase it on the current
             // simulation position so each consumed marker gets its own step.
-            ctx.world_attack_at(
-                port::ATTACK_STEP_BURST.0,
-                p,
-                port::shell_scale(port::ATTACK_STEP_BURST),
-                0.,
-                late,
-            );
+            delayed_strike(ctx, port::ATTACK_STEP_BURST, p, 0., late);
             if ctx.locally_owned()
                 && let Some(target) = ctx.primary_target_position()
                 && state(ctx, |s| {
@@ -441,7 +669,7 @@ pub fn marker(ctx: &mut MonsterContext<'_>, clip: u16, frame: u32, late: f32) {
     }
     if matches!((clip, frame), (173, 154) | (195, 128)) {
         if let Some(p) = state(ctx, |s| s.aftershock.take()).flatten() {
-            emit(ctx, port::ATTACK_AFTERSHOCK, p, 5.75, 0.);
+            emit(ctx, port::ATTACK_AFTERSHOCK, p, 5.75);
         }
     }
     // 81B46DD4 dispatches vtable+960 (clip 149). 81B44120 takes the
@@ -450,7 +678,7 @@ pub fn marker(ctx: &mut MonsterContext<'_>, clip: u16, frame: u32, late: f32) {
         && frame == 4
         && let Some(p) = joint_on_owner_ground(ctx, port::JOINT_26)
     {
-        emit(ctx, port::ATTACK_GROUND_BURST, p, 10., 0.);
+        emit(ctx, port::ATTACK_GROUND_BURST, p, 10.);
         if late < 2. {
             fx(ctx, port::FX_1230_26, p, 1.);
         }
@@ -466,9 +694,8 @@ pub fn marker(ctx: &mut MonsterContext<'_>, clip: u16, frame: u32, late: f32) {
         if late < 2. {
             fx(ctx, port::FX_1230_30, p, 1.);
         }
-        emit(ctx, port::ATTACK_POUNCE_FLASH, p, 3.4, 0.);
-        let wave = emit(ctx, port::ATTACK_POUNCE_WAVE, p, 1., 0.);
-        state(ctx, |s| s.landing_wave = wave);
+        emit(ctx, port::ATTACK_POUNCE_FLASH, p, 3.4);
+        emit(ctx, port::ATTACK_POUNCE_WAVE, p, 1.);
     }
     if matches!(
         (clip, frame),
@@ -483,7 +710,7 @@ pub fn marker(ctx: &mut MonsterContext<'_>, clip: u16, frame: u32, late: f32) {
             // 81B4587C / 81B459AE read the owner's cached ground height.
             joint_on_owner_ground(ctx, joint)
         } else {
-            joint_at_simulation_root(ctx, joint).and_then(|mut p| {
+            joint_at_simulation_root(ctx, joint).map(|mut p| {
                 // 81B43BFA / 81B44C80 / 81B4701E query below the actor,
                 // then add the claw X/Z and clamp the resulting height to zero.
                 p[1] = ctx
@@ -491,19 +718,32 @@ pub fn marker(ctx: &mut MonsterContext<'_>, clip: u16, frame: u32, late: f32) {
                     .floor_at(ctx.simulation_position())
                     .unwrap_or(0.)
                     .max(0.);
-                Some(p)
+                p
             })
         };
         if let Some(p) = position {
             let special = with_tracking(ctx, |s| s.synced.charge.special).unwrap_or(false);
             if special || matches!(clip, 179 | 180 | 190) {
-                emit(ctx, port::ATTACK_SPECIAL_BOLT, p, 1., 0.);
+                delayed_strike(
+                    ctx,
+                    port::ATTACK_SPECIAL_BOLT,
+                    p,
+                    port::DELAY_SPECIAL_BOLT,
+                    late,
+                );
                 if late < 2. {
                     fx(ctx, port::FX_1230_18, p, 1.);
                     fx(ctx, port::FX_1230_19, p, 1.);
                 }
             } else {
-                emit(ctx, port::ATTACK_LIGHTNING, p, 1., 4.);
+                // SDT 11 re-probes at the claw (81E18E9E / 81E18ED4).
+                // The initializer keeps the final height even below zero.
+                let mut p = p;
+                for _ in 0..2 {
+                    p[1] = ctx.character().floor_at(p).unwrap_or(p[1]);
+                }
+                // 81E18E4A supplies two extra ticks outside the SDT row.
+                delayed_strike(ctx, port::ATTACK_LIGHTNING, p, 0., late - 4.);
                 if late < 2. {
                     fx(ctx, port::FX_1230_2, p, 1.);
                 }
@@ -520,7 +760,7 @@ pub fn marker(ctx: &mut MonsterContext<'_>, clip: u16, frame: u32, late: f32) {
             (191, 360) => (port::ATTACK_RING_28, port::FX_1233_6),
             _ => (port::ATTACK_RING_29, port::FX_1233_7),
         };
-        emit(ctx, row, p, 1., 0.);
+        emit(ctx, row, p, 1.);
         if late < 2. {
             fx(ctx, effect, p, 1.);
             thunderbugs::stationary(ctx, port::child_tracks(effect), p, late);
@@ -528,7 +768,13 @@ pub fn marker(ctx: &mut MonsterContext<'_>, clip: u16, frame: u32, late: f32) {
     }
     if clip == 177 && frame == 314 {
         let p = ctx.simulation_position();
-        emit(ctx, port::ATTACK_PHASE_SHOCK, p, 1., 0.);
+        delayed_strike(
+            ctx,
+            port::ATTACK_PHASE_SHOCK,
+            p,
+            port::DELAY_PHASE_SHOCK,
+            late,
+        );
         if late < 2. {
             fx(ctx, port::FX_1231_26, p, 1.);
             thunderbugs::stationary(ctx, port::CHILDREN_1231_26, p, late);
@@ -545,16 +791,7 @@ pub fn marker(ctx: &mut MonsterContext<'_>, clip: u16, frame: u32, late: f32) {
 pub fn update(ctx: &mut MonsterContext<'_>, clip: Option<u16>) {
     let delta = mhgu_sdk::combat::collision::scene_frames();
     if ctx.entering_action() {
-        if let Some(wave) = state(ctx, |s| {
-            s.aftershock = None;
-            s.landing_wave.take()
-        })
-        .flatten()
-        {
-            // 81B44E8C creates SDT 23 with mode 4, so 81EC71DA retires it
-            // when the owner leaves the clip. The SDT 13 flash has mode 8.
-            ctx.cancel_world_attack(wave);
-        }
+        state(ctx, |s| s.aftershock = None);
     }
     let Some(active_frames) = state(ctx, |s| {
         s.active_frames = s.active_frames.saturating_add(1);
@@ -612,35 +849,40 @@ pub fn update(ctx: &mut MonsterContext<'_>, clip: Option<u16>) {
         }
         *age < 20.
     });
+    state(ctx, |s| s.pulses = pulses);
     for cool in &mut guards {
         *cool = (*cool - delta).max(0.);
-        if *cool == 0.
-            && ctx.current_action().group != 10
-            && let Some(origin) = ctx.character().joint_position(port::JOINT_4 as u16)
-        {
-            for p in ctx.airborne_hunters().into_iter().flatten() {
-                let d: f32 = (0..3)
-                    .map(|i| (p[i] - origin[i]) * (p[i] - origin[i]))
-                    .sum();
-                if d <= GUARD_RANGE * GUARD_RANGE {
-                    ctx.world_attack_at(
-                        port::ATTACK_PUNISH.0,
-                        p,
-                        port::shell_scale(port::ATTACK_PUNISH),
-                        0.,
-                        0.,
-                    );
-                    fx(ctx, port::FX_1231_7, origin, 1.);
-                    *cool = 60.;
-                    pulses.push((p, 0.));
-                }
-            }
+        if *cool == 0. {
+            *cool = guard_airspace(ctx);
         }
     }
     state(ctx, |s| {
         s.storm = storm;
         s.fans = fans;
         s.guard_clocks = guards;
-        s.pulses = pulses;
     });
+}
+
+// 81E1A2B6 tests all local recipients before starting the cooldown.
+fn guard_airspace(ctx: &mut MonsterContext<'_>) -> f32 {
+    if ctx.current_action().group == 10 {
+        return 0.;
+    }
+    let Some(origin) = ctx.character().joint_position(port::JOINT_4 as u16) else {
+        return 0.;
+    };
+    let mut cooldown = 0.;
+    for p in ctx.airborne_hunters().into_iter().flatten() {
+        let d: f32 = (0..3)
+            .map(|i| (p[i] - origin[i]) * (p[i] - origin[i]))
+            .sum();
+        if d <= GUARD_RANGE * GUARD_RANGE {
+            // 81DBAEAA first visits the SDT 38 child the following tick.
+            delayed_strike(ctx, port::ATTACK_PUNISH, p, 0., -2.);
+            fx(ctx, port::FX_1231_7, origin, 1.);
+            cooldown = 60.;
+            state(ctx, |s| s.pulses.push((p, 0.)));
+        }
+    }
+    cooldown
 }

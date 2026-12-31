@@ -166,12 +166,52 @@ def verify(emd: bytes, sdt: bytes | None = None):
     # The unused macros include 12 and 24, which reference unpopulated
     # pose slots 42/88 and 108 in em158. Neither table may dispatch them.
     assert set(range(27)) - used_macros == {0, 5, 12, 24}
+    # root[0][1], mode 0. Stop at the first 05, exactly as for combat.
+    patrol = word(word(root_desc) + 4)
+    assert patrol == 0x824AFD00
+    for roll in range(32):
+        write(STACK, bytes(160))
+        write(ACTOR, bytes(4096))
+        field(0, "B", 1)
+        field(3, "B", 158)
+        field(1140, "I", 0x824AFB8C)
+        field(2544, "III", root_desc, STOP, STOP)
+        field(1096, "H", roll)
+        put(arm.UC_ARM_REG_R9, ACTOR)
+        put(arm.UC_ARM_REG_R7, patrol)
+        put(arm.UC_ARM_REG_R10, 0)
+        run(0x816AAA6A)
+        assert openings.pop()[-2:] == (0, 6 if roll < 12 else 7 if roll < 22 else 5)
     cpu.hook_del(h_fetch)
     for h in h_ang:
         cpu.hook_del(h)
     print(f"Vita 816ABB2E (EMD 301/302): {decisions} weighted choices through first request in all 8 buckets")
     if sdt is None:
         return openings
+
+    # 1:0 and 1:3 use different direction pairs, windows and turn speeds.
+    assert struct.unpack("<3f2H3I", read(0x82B2CA68, 28)) == (2., 50., 0., 16384, 0, 0, 5, 6)
+    poses = []
+    play = hook(0x81695980, lambda: poses.append(reg(arm.UC_ARM_REG_R1)) or ret())
+    for group, slot, clip in [(0, 5, 51), (0, 6, 53), (0, 7, 54), (1, 1, 3)]:
+        write(ACTOR, bytes(4096))
+        field(20, "B", slot)
+        handler = 0x810926BE if group == 0 else 0x810933C4
+        run(handler)
+        assert poses.pop() == clip
+        if clip in (53, 54):
+            field(468, "I", 1)
+            field(2848, "f", .8)
+            # 8109261E converts to unsigned, so the negative coefficient
+            # in the first window produces zero. The second is mirrored.
+            for frame in (102., 201., 202., 401., 402., 451., 452.):
+                field(164, "I", 0)
+                field(476, "f", frame)
+                run(handler)
+                expected = (524 if clip == 53 else -524) if 402 <= frame < 452 else 0
+                assert word(ACTOR + 164) & 0xFFFF == expected & 0xFFFF, (clip, frame)
+    cpu.hook_del(play)
+    print("Vita idle 32 rolls, clips 51/53/54, turn profile 5/6 and walk 3 verified")
 
     # 2. Verify EMD rank-7 rage row and 81699828 across all 11 HP bands.
     descriptor = ACTOR + 0x6000

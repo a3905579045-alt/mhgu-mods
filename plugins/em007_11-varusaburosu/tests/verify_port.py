@@ -39,7 +39,7 @@ from verify_identity import (
 from verify_monster_emc import directories
 
 from monster_effect_routes import effect_routes
-from monster_replay import member, verify_spawn
+from monster_replay import member, patrol_route, verify_spawn
 from verify_resistances import AILMENT_HOOKS
 from monster_network import MonsterLink, cross_part_threshold
 from verify_item_registry import verify_item_manifests
@@ -575,6 +575,12 @@ def verify(
         if (offset := struct.unpack_from("<I", motions, 8 + i * 4)[0])
     }
     assert len(available) == 67
+    # Source walk 3 has a real root track, turns 5/6 and rest 1 stay put.
+    for clip, length, stride in ((1, 181, 0.), (3, 137, 580.9375), (5, 71, 0.), (6, 71, 0.)):
+        offset = struct.unpack_from("<I", motions, 8 + clip * 4)[0]
+        assert available[clip] == length
+        assert struct.unpack_from("<3f", motions, offset + 16) == (0., 0., stride)
+    assert 10 not in available
     # Set up HDE, HTS, DTT, PEL, sound bank, bones, and terrain for full combat & shell replay.
     for address in (0x7AF37C, 0x7AF3A0):
         patch(address, game.alloc)
@@ -1313,6 +1319,84 @@ def verify(
             "GU actor destruction releases remaining effects and attack handles without touching recycled units"
         )
 
+    def patrol(hunters, area):
+        # No hunters. The first point is within one stride, the next
+        # requires a 90-degree turn before walking.
+        write(hunters[0] + 4180, "B", 255)
+        with patrol_route(game, actor, []):
+            begin(3, 128)
+            tick(True)
+            assert clips[-1] == 1 and action() == (3, 128)
+        route = [(-200, 0, 0), (900, 0, 0), (580.9375, 0, 3000)]
+        with patrol_route(game, actor, route):
+            begin(3, 128)
+            sample(90)
+            assert clips[-1] == 1 and action() == (3, 128)
+            tick(True)
+            assert action() == (3, 134), action()
+            tick()
+            assert clips[-1] == 6
+            assert cpu.mem_read(status + 564, 1)[0] == 255
+            with MonsterLink(game, actor, native_pose=True) as link:
+                packet = link.pack(134)
+                assert struct.unpack_from("<H", packet, 156)[0] == 0x4000
+                assert struct.unpack_from("<I", packet, 166)[0] >> 28 == 1
+                sample(35)
+                assert link.pose() == (0., 0., 0., 0x2000)
+                tick(True)
+                assert clips[-1] == 3 and link.pose() == (0., 0., 0., 0x4000)
+                tick(True)
+                assert cpu.mem_read(status + 417, 1)[0] == 255
+            # This fixture intercepts AFF40, so supply one LMT cycle's
+            # displacement. The cursor must now skip point 1, not go back
+            # to the more distant point 0. The next turn is to the left.
+            write(status + 64, "3f", 580.9375, 0., 0.)
+            begin(3, 128)
+            tick(True)
+            tick()
+            assert clips[-1] == 5
+            tick(True)
+            assert clips[-1] == 3 and game.get(status + 84) == 0
+        # A guest receives the owner's bearing without access to its route.
+        # Its own sight and damage credits must not cause a decision.
+        write(hunters[0] + 4180, "B", area)
+        write(hunters[0] + 64, "3f", 0., 0., 100.)
+        with MonsterLink(game, actor, native_pose=True) as link:
+            link.action(packet)
+            begin(3, 134)
+            assert clips[-1] == 6
+            game.run(0x9DD40, actor, 0, 0, 30, 0)
+            tick(True)
+            assert clips[-1] == 3 and link.pose() == (0., 0., 0., 0x4000)
+            tick(True)
+            assert action() == (3, 134)
+        # Two unrecognized hunters behind the owner. A non-player, a
+        # hunter in another area and zero damage must all be ignored.
+        for i in (0, 2):
+            write(hunters[i] + 4180, "B", area)
+            write(hunters[i] + 64, "3f", -1500. - i, 0., 0.)
+        with patrol_route(game, actor, [(3500, 0, 0)]):
+            begin(3, 128)
+            tick(True)
+            tick()
+            assert action() == (3, 134) and clips[-1] == 3
+            for kind, slot, damage in ((1, 0, 30), (0, 1, 30), (0, 0, 0)):
+                game.run(0x9DD40, actor, kind, slot, damage, 0)
+                tick()
+                assert not cpu.mem_read(status + 589, 1)[0] & 15
+            before = len(clips)
+            tick(True)
+            assert clips[before:] == [3]
+            game.run(0x9DD40, actor, 0, 2, 1, 0)
+            tick()
+            assert action() == (3, 131), action()
+            assert cpu.mem_read(status + 589, 1)[0] & 15 == 4
+            assert cpu.mem_read(status + 564, 1)[0] == 2
+        write(hunters[2] + 4180, "B", 255)
+        write(hunters[0] + 64, "3f", 0., 0., -300.)
+        write(status + 84, "I", 0)
+        print("GU waypoint advance, rest, both turns, guest, walk loop and rear hit by slot 2 verified")
+
     def encounter():
         party = game.alloc(8192)
         game.put(0x1885B58, party)
@@ -1340,14 +1424,23 @@ def verify(
         write(status + 880, "2I", hp, hp)
         area = cpu.mem_read(actor + 4180, 1)[0]
         write(hunters[0] + 4180, "B", area)
-        write(hunters[0] + 64, "3f", 0.0, 0.0, -301.0)
-        begin(3, 128)
-        assert not cpu.mem_read(status + 589, 1)[0] & 1
-        write(hunters[0] + 64, "3f", 0.0, 0.0, -300.0)
-        tick()
-        assert cpu.mem_read(status + 589, 1)[0] & 1
-        assert action() == (3, 128)
-        elapse(118)
+        if star == 7:
+            patrol(hunters, area)
+        else:
+            with patrol_route(game, actor, [(0., 0., 3200.)], route=0):
+                write(hunters[0] + 64, "3f", 0., 0., -301.)
+                begin(3, 128)
+                tick(True)
+                tick()
+                assert action() == (3, 134) and clips[-1] == 3
+                write(hunters[0] + 64, "3f", 0., 50., -300.)
+                tick()
+                assert not cpu.mem_read(status + 589, 1)[0] & 1
+                write(hunters[0] + 64, "3f", 0., 0., -300.)
+                tick()
+                assert cpu.mem_read(status + 589, 1)[0] & 1
+                assert action() == (3, 134)
+                elapse(115)
         assert action() == (3, 131), (action(), clips)
         tick()
         check_roar(80)

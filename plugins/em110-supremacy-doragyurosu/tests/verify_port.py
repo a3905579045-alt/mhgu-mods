@@ -330,6 +330,10 @@ def verify(native, romfs, number, template, star, difficulty, hp, defense, *, sd
     pose = member(arc, rf"enemy\em110\{TAG}\mot\fz_pose")
     count, = struct.unpack_from("<H", pose, 6)
     motion_offsets = struct.unpack_from(f"<{count}I", pose, 8)
+    # Patrol relies on the shipped walk track, including the root delta.
+    for slot, frames, travel in ((3, 109, 620.), (10, 93, 496.3125)):
+        assert struct.unpack_from("<I", pose, motion_offsets[slot] + 8) == (frames,)
+        assert struct.unpack_from("<3f", pose, motion_offsets[slot] + 16) == (0., 0., travel)
     played = set()
 
     def play(_, clip, *_args):

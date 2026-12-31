@@ -67,6 +67,8 @@ fn start() {
 
 `MonsterContext::base_hunter_sight()` 读取已绑定 DTT 首行的视距、上下高差和水平半视角，表或行指针为空时返回 `None`。`hunter_recognition_frames()` 从 DTB 读取识别时长。两个查询都不修改 GU 的警戒和主目标。
 
+`MonsterContext::patrol_point(index)` 只读当前区域的巡逻点和点数。它沿用 GU `5B508 → 8A7FC → 69E6F0` 的路线选择，按 `status + 423` 区分物种路线 0、1 和地图路线 2、3。尚未分配时按 GU 的顺序查物种和地图的 0 号路线。地图号从实体虚表 `+156` 读取。没有匹配表、点数为零、索引越界或坐标无效时返回 `None`。查询不改 EMC 游标、猎人目标或位置，移动、停留、接战和联机同步由调用插件处理。
+
 `SpeciesIcon::Atlas(tile)` 选择 GU 怪物图集中的 0–195 号格。`SpeciesIcon::Texture { code, path }` 登记独立贴图，`code` 为 1-based `u32`（`>= 197`）：`197..=255` 可直接写入 `EXT` 图标栏，`>= 256` 则在自定义任务清单（`nativeNX/table/quest/**/*.json`）的可选 `icons` 数组（最多 5 项，`null` 保留 `EXT` 原字节，`0` 清空，`1..=196` 走 GU 原生图集，`>= 197` 走扩展贴图）中绑定。将 TEX 放在柜台可直接加载的 `romfs/nativeNX/` 路径下，注册时使用反斜杠并省略扩展名。
 
 怪物的部位进度由 GU 保存。`MonsterContext::part_break_state(part)` 读取部位 0–7 的硬直次数，`part_break_stage(part)` 读取第二耐久对应的破坏或切断阶段，`break_reaction_part()` 读取本次反应选择的部位。
@@ -201,7 +203,7 @@ GU `CB330` 已为 8 个部位各写入 16 位数据，高 4 位是硬直次数�
 
 ### 世界攻击与方向
 
-`MonsterWorldV1`（`MWD1`）提供世界、挂接和扫掠接触体的创建、更新与取消，半径调整单独发布 `MWR1`。插件统一通过 `MonsterContext` 调用，服务端点说明见[运行时怪物服务](../../../plugins/mhgu-sdk-runtime/docs/monsters.md#怪物服务与兼容)。怪物插件另可用 [`sound::Bank::play_monster`](../src/sound.rs) / `play_monster_at` 通过第 8 类怪物音源提交私有 SRQR 请求。
+`MonsterWorldV1`（`MWD1`）提供世界、挂接和扫掠接触体的创建、更新与取消，半径调整单独发布 `MWR1`，离散采样与历史姿态提交共用 `MonsterWorldTraceV1`（`MWT1`）。插件统一通过 `MonsterContext` 调用，服务端点说明见[运行时怪物服务](../../../plugins/mhgu-sdk-runtime/docs/monsters.md#怪物服务与兼容)。怪物插件另可用 [`sound::Bank::play_monster`](../src/sound.rs) / `play_monster_at` 通过第 8 类怪物音源提交私有 SRQR 请求。
 
 物种回调可用 `MonsterContext::spawn_world_attack` 从自己的 HDE 和 HTS 创建独立世界攻击体。HTS 关节位的 `0xffff` 表示世界轴，`0xfffe` 表示按提交的朝向旋转。需要俯仰的调用方可用 `spawn_world_attack_with_pitch(attack, pitch)`，让定向端点先绕局部 X 轴旋转，再应用朝向。角度均以 65536 单位为一周。
 
@@ -212,6 +214,10 @@ GU `CB330` 已为 8 个部位各写入 16 位数据，高 4 位是硬直次数�
 `set_world_sphere_radius(id, radius)` 用游戏单位设置已有单球 HDE 的绝对半径。保留中心、原生命中序号、计时与命中历史。独立服务 `mhgu::MonsterWorldAttack::Radius`（`MWR1`）缺失，或拥有者、句柄、形状、正有限半径不符合要求时返回 `false`。有未完成的扫掠时须先让该轮碰撞扫描完成。
 
 `spawn_attached_attack(row, elapsed)` 为物种创建带独立寿命的绑骨 HDE 接触体。GU 按场景时钟扣除剩余帧，每次碰撞按本体当前骨骼和部位状态展开 HTS。换动作保留接触地址和命中序号，调用方传入越过起始标记的 GU 帧数。
+
+`sample_world_sphere(id, position)` 移动并续时已有的世界单球。多次调用按顺序保留各个球心，不连接相邻球心。只在本轮扫描中保留中间点，后续使用最新球心。所有球共用命中序号和历史。无服务、拥有者不符或形状不支持时返回 `false`，可回退到 `sustain_world_attack` 保留最新点。
+
+`spawn_world_attack_at_pose(attack, pitch, owner_yaw)` 用采样时的本体朝向解释 `OwnerAtSpawn`，形状仍用 `attack.yaw` 和 `pitch` 展开。旧运行时沿用提交时的本体朝向。绑骨接触体可通过 `spawn_attached_attack_at_heading(row, elapsed, owner_yaw)` 保留此前采样的朝向，形状跟随实时骨骼。这些能力共用可选的 `MWT1`，原 `MWD1` 的布局和行为保持不变。
 
 需要提前结束绑骨判定时，使用 `spawn_attached_attack_with_handle(row, elapsed)`。成功后用返回的句柄调用 `cancel_world_attack(id)`，不影响同一动作的其他判定。运行时缺少 `MonsterWorldV1` 或创建失败时返回 `None`。
 
@@ -248,6 +254,8 @@ GU `CB330` 已为 8 个部位各写入 16 位数据，高 4 位是硬直次数�
 ## 怪物异常与受制反应
 
 `MonsterEntity::ailments` 通过 `MonsterCombatV2` 按完整物种编号登记 `AilmentRules`。配置可调整单次命中蓄积、异常难度倍率、中毒计时、捕获与地面束缚资格。`on_reaction_enter` 在 GU 初始化第 10 组动作及其 DT 计时后调用，内容可通过 `MonsterContext` 读写当前反应或陷阱的剩余帧数。未登记的物种走 GU 原生路径。
+
+`MonsterContext::queued_sleep_or_paralysis_threshold()` 在 `9A34C` 消耗剂量前只读检查本次排队的睡眠或麻痹蓄积是否达标。该查询不修改计量、动作或切断资格。实际异常结算仍由 GU 执行。
 
 GU `C8DDC` 在各端通过 `72128` 递减 `status + 24076`。若完整持续时间从趴地开始，在对应片段切换时调用 `restart_ailment_timer()`。它按当前睡眠、麻痹或气绝标志读取 GU `A28BC`、`A2C04`、`A2F0C` 所用的 DT 行，只恢复计时。未置标志的束缚或缺失的时长行保留原计时。物种自行指定时长时可用 `set_ailment_frames()`。自定义麻痹、气绝动作在转入恢复片段时用 `finish_timed_ailment()` 清理本机仍有效的异常标志。该方法按标志调用原生清理函数，重复调用时不会再次提高已清理异常的耐性。请求下一动作和续行 EMC 交给 SDK 检查控制权。
 

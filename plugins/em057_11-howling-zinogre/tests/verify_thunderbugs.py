@@ -1,4 +1,4 @@
-"""Replay shell 7 flight and retirement in the ARM build against GU's world-contact service."""
+"""Compare Vita thunderbug flights with GU's ARM world contacts and hunter receiver."""
 import argparse
 import math
 import re
@@ -171,19 +171,24 @@ def bits(f):
 
 
 class ElfImage:
-    """Game.load expects segments in virtual-address order with the linker MOD0 header."""
+    """Game.load opens a path with segments in virtual-address order and MOD0."""
     def __init__(self, elf):
-        self.elf = elf
-
-    def read_bytes(self):
-        data = self.elf.read_bytes()
+        data = elf.read_bytes()
         image = bytearray()
         for i in range(struct.unpack_from("<H", data, 44)[0]):
             kind, offset, va, _, length, _, _, _ = struct.unpack_from("<8I", data, 52 + 32 * i)
             if kind == 1:
                 image.extend(bytes(va - len(image)))
                 image.extend(data[offset:offset + length])
-        return bytes(image)
+        self.directory = TemporaryDirectory()
+        self.path = Path(self.directory.name) / elf.stem
+        self.path.write_bytes(image)
+
+    def __fspath__(self):
+        return str(self.path)
+
+    def read_bytes(self):
+        return self.path.read_bytes()
 
 
 def observe_particles(g):
@@ -217,7 +222,222 @@ def observe_particles(g):
     return emitted, stopped
 
 
-def check(plugin, arc, sdk, bindings):
+def vita_flights(emd, sdt):
+    """Run the Vita pose callbacks, shell constructors, flight and active-window clocks."""
+    from verify_body_callbacks import machine
+
+    cpu = machine((ROOT / "research/mhfz/eboot.bin.elf").read_bytes())
+    obj, actor, data, stack, stop, pool, table = (
+        0x1000000 + off for off in (0, 0x1000, 0x3000, 0x8000, 0x9000, 0x10000, 0x40000))
+    cpu.mem_map(obj, 0x40000 + ((len(sdt) + 4095) & ~4095))
+
+    def read(p, fmt):
+        return struct.unpack("<" + fmt, cpu.mem_read(p, struct.calcsize("<" + fmt)))
+
+    def put(p, fmt, *args):
+        cpu.mem_write(p, struct.pack("<" + fmt, *args))
+
+    def reg(i):
+        return cpu.reg_read(arm.UC_ARM_REG_R0 + i)
+
+    def ret(value=0):
+        cpu.reg_write(arm.UC_ARM_REG_R0, value)
+        cpu.reg_write(arm.UC_ARM_REG_PC, cpu.reg_read(arm.UC_ARM_REG_LR))
+
+    def hook(pc, fn):
+        cpu.hook_add(UC_HOOK_CODE, lambda *_: fn(), begin=pc, end=pc)
+
+    def call(pc, *args):
+        for i, arg in enumerate(args):
+            cpu.reg_write(arm.UC_ARM_REG_R0 + i, arg)
+        cpu.reg_write(arm.UC_ARM_REG_SP, stack)
+        cpu.reg_write(arm.UC_ARM_REG_LR, stop | 1)
+        cpu.emu_start(pc | 1, stop, count=100000)
+        assert cpu.reg_read(arm.UC_ARM_REG_PC) == stop, (hex(pc), hex(cpu.reg_read(arm.UC_ARM_REG_PC)))
+
+    def allocate():
+        p = pool + 0x400 * len(shells)
+        if clip in (156, 164):
+            assert read(actor + 164, "I") == ({156: 7106, 164: 58417}[clip],)
+        cpu.mem_write(p, bytes(0x400))
+        put(p, "H", 1)
+        put(p + 28, "I", p + 0x200)
+        shells.append(p)
+        ret(p)
+
+    def joint():
+        joints.append(reg(1))
+        for i, v in enumerate((100., 200., 300.)):
+            cpu.reg_write(arm.UC_ARM_REG_S0 + i, bits(v))
+        ret()
+
+    # Relocate just the family-146 directory, shape pointers and EMD action rows.
+    word = lambda p: struct.unpack_from("<I", emd, p)[0]
+    start = word(word(12) + 192 * 146 + 176)
+    cpu.mem_write(data, emd[start:start + 8000])
+    put(obj + 0x200 + 176, "I", data)
+    hook(0x8189604A, lambda: ret(obj + 0x200))
+    cpu.mem_write(table, sdt)
+    family = next(p for p in range(table, table + len(sdt), 28) if read(p + 2, "H") == (146,))
+    for offset in (8, 12, 16, 20):
+        put(family + offset, "I", table + read(family + offset, "I")[0])
+    for idx in (1, 5):
+        ptr = read(family + 16, "I")[0] + 32 * idx
+        put(ptr, "I", table + read(ptr, "I")[0])
+    hook(0x81898A2C, lambda: ret(family))
+    hook(0x81DBAD70, allocate)
+    hook(0x823D2010, lambda: cpu.mem_write(reg(0), bytes(cpu.mem_read(reg(1), reg(2)))) or ret(reg(0)))
+    hook(0x823D2000, lambda: cpu.mem_write(reg(0), bytes([reg(1)]) * reg(2)) or ret(reg(0)))
+    hook(0x816B0A9E, lambda: ret(int(reg(0) == 146 and reg(1) == 11)))
+    hook(0x81D97404, joint)
+    hook(0x8170469E, lambda: (cpu.reg_write(arm.UC_ARM_REG_S0, bits(floor)), ret()))
+    hook(0x81919D28, lambda: ret(0xffff))
+    for pc in (0x811505E2, 0x81D96E4E, 0x81E1832C, 0x81E17EEC, 0x81E184A4, 0x81E186F4,
+               0x81F49A36, 0x81F49AB6, 0x81677B1C, 0x816A141A, 0x818DDBB4, 0x818DDD36,
+               0x81EC5B28, 0x81F495F4, 0x81F497FC, 0x81B35D7E, 0x818DCF20, 0x81F1A07C,
+               0x81F1A0E4, 0x818543D8, 0x8166D520):
+        hook(pc, ret)
+    put(obj, "II", 0x82B1F974, actor)
+    put(obj + 48, "II", actor, actor + 5)
+    put(actor, "4B", 1, 1, 0, 146)
+    put(actor + 16, "B", 1)
+    put(actor + 2726, "B", 1)
+    put(actor + 3268, "BB", 3, 100)
+    hook(0x81699812, lambda: ret(obj + 0x300))
+    for pc in (0x816A135C, 0x816A13D6):
+        hook(pc, ret)
+    put(actor + 3452, "I", obj)
+    put(0x82C3B320, "I", obj + 0xa000)
+    floor = 0.
+    shells, joints = [], []
+
+    # Stop at the hunter damage routine. Run 816FE058's real shape dispatch,
+    # sphere/capsule math and history-independent eligibility checks.
+    hunter = obj + 0xb000
+
+    def hurtbox():
+        x, y, z = probe
+        put(reg(1), "7f", x, y - 3., z, x, y + 3., z, 2.)
+        ret()
+
+    hook(0x8182DDD4, hurtbox)
+    hook(0x8182B166, ret)
+    hook(0x816F3816, ret)
+    hook(0x816F5B3E, lambda: cpu.reg_write(arm.UC_ARM_REG_PC, stop | 1) or hits.append(probe))
+
+    def step(p):
+        # 816D9DB0 main loop, independently covered by verify_detached:
+        # hunter clock, shell update (including retirement), then hunter test.
+        put(0x83AC1AA8, "I", p)
+        call(0x817006A6)
+        call(0x81E1B136, p)
+        return read(p + 15, "B") == (2,)
+
+    # Monster speed for the ordinary enraged case (+2929 = 0). Use the
+    # actual pose increment in 816B4DD2 and the main layer's 817327EE
+    # addition, outside blending and the optional map speed modifier.
+    def block(start, end, r4):
+        cpu.reg_write(arm.UC_ARM_REG_R4, r4)
+        cpu.reg_write(arm.UC_ARM_REG_SP, stack)
+        cpu.emu_start(start | 1, end, count=1000)
+        assert cpu.reg_read(arm.UC_ARM_REG_PC) == end
+
+    # 81E19760 zero-extends -272 before converting to radians. Check
+    # the exact Vita sinf/cosf used repeatedly on the clockwise paths.
+    theta = struct.unpack("<f", struct.pack("<f", math.tau))[0] * 65264 / 65536
+    for fn, value in ((0x81FFE1FA, 0xBCD59ACE), (0x81FFE204, 0x3F7FE9B8)):
+        cpu.reg_write(arm.UC_ARM_REG_S0, bits(theta))
+        call(fn)
+        assert cpu.reg_read(arm.UC_ARM_REG_S0) == value
+    traces = {}
+    for clip, first, last in ((151, 0, 75), (156, 0, 110), (164, 0, 70),
+                              (193, 0, 95), (193, 26, 95), (178, 0, 170)):
+        shells.clear()
+        put(actor + 812, "H", 1000 + clip)
+        if clip != 164:
+            put(actor + 164, "I", 0)
+            put(obj + 86, "H", 0)
+        launches = []
+        put(actor + 476, "ffffI", first, 0., 0., 310., 0)
+        cpu.reg_write(arm.UC_ARM_REG_R0, 146)
+        cpu.reg_write(arm.UC_ARM_REG_R1, actor)
+        block(0x81B4159E, 0x81B4160C, obj)
+        assert read(actor + 2848, "f") == (1.25,)
+        for i in range(1 + int((last - first) / 2.5)):
+            block(0x816B4DA0, 0x816B4DE2, actor)
+            now, stride = read(actor + 476, "ff")
+            assert (now, stride) == (first + i * 2.5, 2.5)
+            before = len(shells)
+            call(0x81D97F38, obj, actor)
+            if len(shells) != before:
+                assert joints[-1] == {151: 25, 178: 1}.get(clip, 4)
+                launches.extend([now] * (len(shells) - before))
+                if clip in (156, 164, 178):
+                    assert read(actor + 164, "I")[0] == {156: 7106, 164: 57124, 178: 48008}[clip]
+                if clip == 178:
+                    break
+            block(0x817327EE, 0x8173280A, actor)
+        assert len(launches) == {151: 8, 156: 12, 164: 12, 193: 30, 178: 18}[clip]
+        if clip != 193:
+            stamp = {151: 70., 156: 87.5, 164: 62.5, 178: 167.5}[clip]
+            assert set(launches) == {stamp}
+        if clip == 156:
+            assert read(actor + 164, "I") == (9690,)
+        if clip == 178:
+            # verify_detached replays the full 2/20 windows. A shape pointer
+            # alone does not make 81E18BA2's ground follower dangerous.
+            parent = shells[0]
+            assert not step(parent)
+            child = shells[-1]
+            assert read(child + 6, "H") == (3,) and not step(child)
+            shape, = read(parent + 160, "I")
+            assert shape and read(child + 160, "I") == (shape,)
+            assert read(parent + 108, "H") == (10,)
+            assert read(child + 106, "HH") == (0, 0) and read(child + 236, "f") == (0.,)
+            continue
+        paths = traces[clip, first] = []
+        for index, (p, stamp) in enumerate(zip(shells, launches)):
+            assert read(p + 344, "I")[0] & 0xe == 8
+            assert read(p + 6, "H") == (7,)
+            life = 150 if clip == 151 else 120
+            assert read(p + 152, "H") == (life,)
+            path = []
+            paths.append((stamp, path))
+            for age in range(life):
+                active = step(p)
+                remaining, = read(p + 152, "H")
+                assert active == (age > 0 and remaining > 0), (clip, index, age, active, remaining)
+                if not remaining:
+                    break
+                assert remaining == life - age - 1
+                path.append(read(p + 56, "3f"))
+                if age == 0:
+                    assert read(p + 15, "B") == (1,)
+                if age == 1:
+                    assert read(p + 108, "HH") == (75, 2)
+                    assert read(p + 119, "B") == (0x40,)
+                    assert read(p + 236, "f") == (1.,)
+                    shape, = read(p + 160, "I")
+                    assert read(shape, "HH8xf") == (127, 0, 100.)
+                    assert read(shape + 40, "H") == (0xffff,)
+                if index == 0 and age == 1:
+                    hits = []
+                    put(p + 68, "3f", *path[0])
+                    # Only 151 travels far enough to separate the two
+                    # centers by more than the contact radius.
+                    for probe in path if clip == 151 else path[1:]:
+                        call(0x816FE058, p, actor, hunter)
+                    assert hits == [path[1]], hits
+            assert read(p + 8, "B") == (2,) and read(p + 152, "H") == (0,)
+            if clip == 151:
+                assert len(path) == (41 if index % 2 else 67)
+            else:
+                assert len(path) == (61 if path[0][1] < 150. else 119)
+    print("Vita 146: 92 shell-7 paths, hunter sphere, 178 timing and harmless ground follower")
+    return traces
+
+
+def check(plugin, arc, sdk, bindings, vita=None):
     g = quest_game()
     bind_atan2(g)
     g.grid_hooks = g.grid_hooks | {0x178B00}
@@ -231,7 +451,8 @@ def check(plugin, arc, sdk, bindings):
     registered = []
     g.cpu.hook_add(UC_HOOK_CODE, lambda c, *_: registered.append(c.reg_read(arm.UC_ARM_REG_R1)),
                    begin=register, end=register)
-    boot(g, ElfImage(plugin) if plugin.read_bytes().startswith(b"\x7fELF") else plugin, 0xA000000)
+    program = ElfImage(plugin) if plugin.read_bytes().startswith(b"\x7fELF") else plugin
+    boot(g, program, 0xA000000)
     assert registered, (hex(service), hex(api), hex(register), g.logs[-6:])
     hooks, = registered
     action_tick = g.get(hooks + 12)
@@ -260,7 +481,11 @@ def check(plugin, arc, sdk, bindings):
     g.put(methods + 208, get_joint)
     g.put(actor + 1172, matrix)
     g.put(actor + 1176, g.alloc(256))
-    g.stub(get_joint, lambda *_: matrix)
+    # Distinguish the launch joint from every other mapped bone. Keep
+    # unrelated markers usable when testing effects and the dash.
+    other_joint = g.alloc(80)
+    expected_joint = None
+    g.stub(get_joint, lambda actor, joint, *_: matrix if expected_joint in (None, joint) else other_joint)
     g.cpu.mem_write(matrix + 48, struct.pack("<3f", 100., 200., 300.))
     g.put(0x21270E0, g.alloc(64))
     floor = 0.
@@ -333,7 +558,7 @@ def check(plugin, arc, sdk, bindings):
     assert layers(1231, 31) == [(25, (0., 100., 0.), 0)]
     emitted, stopped = observe_particles(g)
 
-    def contacts(swept=False):
+    def contacts(advance=False):
         g.put(manager + 8224, 0)
         g.run(g.hooks[0x16ABAC], manager)
         hit = g.get(manager + 8224)
@@ -343,13 +568,15 @@ def check(plugin, arc, sdk, bindings):
             if g.half(hit + 56) != 75:
                 hit = g.get(hit + 44)
                 continue
+            if advance:
+                g.run(0x16919C, hit)
+            assert g.run(0x169328, hit), (hit, g.get(hit + 92))
             assert g.get(hit + 64) & 0x40
             g.put(manager + 10288, 0)
             assert g.run(g.hooks[0x1696FC], hit) == 1
             kind, radius, *points = struct.unpack("<B3x7f", g.cpu.mem_read(manager + 8240, 32))
-            assert (kind, radius) == (2 if swept else 1, 100.), (kind, radius)
-            start, end = tuple(points[:3]), tuple(points[3:])
-            result[hit] = (start, end) if swept else start
+            assert (kind, radius) == (1, 100.), (kind, radius)
+            result[hit] = tuple(points[:3])
             hit = g.get(hit + 44)
         return result
 
@@ -387,45 +614,216 @@ def check(plugin, arc, sdk, bindings):
         group, slot = g.cpu.mem_read(actor + 29664, 2)
         action(group, slot)
 
+    def hit_floor():
+        nonlocal floor
+        floor = 10000.
+        tick(2.)
+        floor = 0.
+        assert not contacts()
+
+    worst = {}
+
+    def compare(clip, first, sample, points):
+        if vita is None:
+            return
+        actual = list(points)
+        for stamp, path in vita[clip, first]:
+            if stamp > sample:
+                continue
+            age = math.floor((sample - stamp) / 2.5)
+            if age == 0 or age >= len(path):
+                continue
+            assert actual, (clip, first, stamp, age, path[age])
+            point = min(actual, key=lambda p: math.dist(p, path[age]))
+            error = math.dist(point, path[age])
+            worst[clip] = max(worst.get(clip, 0.), error)
+            assert error < .1, (clip, first, stamp, age, error, point, path[age])
+            actual.remove(point)
+        assert not actual, (clip, first, sample, actual)
+
+    # 178 exists in em146_b but is not selected by this quest. Inject only
+    # the pose in this guest, retaining GU's action and collision callbacks.
+    motion_table = b"".join(struct.pack("<IHBB", start, clip, a, z) for clip, start, a, z in motions)
+    copies = [0xA000000 + m.start() + 8 * (slots[151] - 128) + 4
+              for m in re.finditer(re.escape(motion_table), program.read_bytes())]
+    assert copies
+    for address in copies:
+        g.cpu.mem_write(address, struct.pack("<H", 178))
+    slots[178] = slots[151]
+
+    def scatter_contacts():
+        g.put(manager + 8224, 0)
+        g.run(g.hooks[0x16ABAC], manager)
+        hit = g.get(manager + 8224)
+        flying, bolts = {}, {}
+        while hit:
+            power = g.half(hit + 56)
+            if power in (10, 95):
+                g.run(0x16919C, hit)
+                if g.run(0x169328, hit):
+                    serial = g.half(hit + 52)
+                    assert g.get(hit + 64) & 0x40 and g.get(hit + 92) == 0
+                    g.put(manager + 10288, 0)
+                    assert g.run(g.hooks[0x1696FC], hit) == 1
+                    kind, radius, *p = struct.unpack("<B3x7f", g.cpu.mem_read(manager + 8240, 32))
+                    if power == 10:
+                        assert kind == 1 and abs(radius - 120.) < .001
+                        flying.setdefault(serial, []).append(tuple(p[:3]))
+                    else:
+                        assert (kind, radius) == (2, 350.)
+                        assert p[3:] == [p[0], p[1] + 1000., p[2]]
+                        bolts[serial] = tuple(p[:3])
+            hit = g.get(hit + 44)
+        return flying, bolts
+
+    expected_joint = 1
+    volley(178, 167.25)
+    assert not scatter_contacts()[0]
+    g.put(status + 84, 48008)  # observed post-turn heading when 81E18BA2 runs
+    before = len(emitted)
+    sample(178, 167.5)
+    sample(178, 167.5)
+    units = [u for u, k, _ in emitted[before:] if k == selectors(1231, 15).start]
+    assert len(units) == 18
+    flights = ast.literal_eval("[" + re.search(r"SCATTER_FLIGHTS: .*?= &\[(.*?)\];", binding)[1] + "]")
+    lives = [f[3] for f in flights]
+    assert (len(lives), min(lives), max(lives)) == (18, 62, 84)
+    impact_points, seen_bolts = {}, {}
+    floor = 36.
+    for age in range(max(lives) + 2):
+        before = len(emitted)
+        if age:
+            tick(2.)
+        else:
+            g.put(clock + 104, bits(2.))
+        flying, bolts = scatter_contacts()
+        positions = [struct.unpack("<3f", g.cpu.mem_read(u + 304, 12)) for u in units]
+        if age in (0, 5):
+            steps = age + 1
+            for p, (offset, speed, accel, _) in zip(positions, flights):
+                distance = steps * speed + accel * steps * (steps + 1) / 2
+                theta = (48008 + offset) * math.tau / 65536
+                start = (100. + distance * math.sin(theta), 150., 300. + distance * math.cos(theta))
+                assert math.dist(p, start) < .02, (age, p, start)
+        live = [i for i, life in enumerate(lives) if 5 <= age < life - 1]
+        assert len(flying) == len(live), (age, len(flying), len(live))
+        if age == 5:
+            ids = [min(flying, key=lambda key: math.dist(flying[key][0], p)) for p in positions]
+            assert len(set(ids)) == 18
+        for i in live:
+            point, = flying[ids[i]]
+            assert math.dist(point, positions[i]) < .02
+            if age == lives[i] - 4:
+                x, _, z = positions[i]
+                impact_points[i] = (x, floor, z)
+        # 81E194FA creates 20 at age life-3, using the preceding center.
+        # 81DBAEAA first visits it at child age 1 (FX), then the hunter
+        # can see it at child ages 2 and 3. It expires at child age 4.
+        active = [i for i, life in enumerate(lives) if life - 1 <= age <= life]
+        assert len(bolts) == len(active), (age, bolts, active)
+        effects = [p for _, k, p in emitted[before:] if k == selectors(1231, 35).start]
+        assert len(effects) == sum(age == life - 2 for life in lives)
+        for i, life in enumerate(lives):
+            if age == life - 2:
+                assert impact_points[i] in effects
+        for i in active:
+            serial = min(bolts, key=lambda key: math.dist(bolts[key], impact_points[i]))
+            assert math.dist(bolts[serial], impact_points[i]) < .02
+            assert seen_bolts.setdefault(i, serial) == serial and serial not in ids
+    assert len(set(seen_bolts.values())) == 18
+    # A long frame crosses the warmup. Retain ages 5 and 6, with no
+    # age-4 sphere. Then skip the first bolt's visual onset and reach its
+    # final live tick, checking the ground pose and the last flying center.
+    g.stub(0x17260C, lambda *_: 0)
+    def finish_scan():
+        g.put(manager + 8224, 0)
+        g.run(0x16B15C, manager)
+
+    floor = 0.
+    volley(178, 167.5)
+    floor = 36.
+    tick(6.)
+    assert scatter_contacts() == ({}, {})
+    tick(6.)
+    paths, bolts = scatter_contacts()
+    assert len(paths) == 18 and all(len(p) == 2 for p in paths.values()) and not bolts
+    finish_scan()
+    for _ in range(6, 58):
+        tick(2.)
+    before = len(emitted)
+    tick(6.)
+    paths, bolts = scatter_contacts()
+    assert sorted(map(len, paths.values())) == [2] + [3] * 17
+    serial, = bolts
+    finish_scan()
+    tick(2.)
+    _, bolts = scatter_contacts()
+    assert list(bolts) == [serial]
+    strike, = bolts.values()
+    assert strike == impact_points[lives.index(62)]
+    assert strike in [p for _, k, p in emitted[before:] if k == selectors(1231, 35).start]
+    finish_scan()
+    g.put(status + 880, 0)
+    tick(2.)
+    assert scatter_contacts() == ({}, {})
+    g.put(status + 880, 8000)
+    for address in copies:
+        g.cpu.mem_write(address, struct.pack("<H", 151))
+    floor = 0.
+    g.put(status + 84, 0)
+    print("GU 178: 18 moving spheres from age 5, 18 ground strikes with 1231:35 at age 1 and hits at 2..3")
 
     # Run the volley and GU's hunter HP checks on the non-AI console.
     g.cpu.mem_write(actor + 29728, b"\0")
-    volley(151, 72)
-    launched = contacts()
-    # 81E1B136 runs 81E19708 on the creation tick.
-    assert len(launched) == 8 and {p[1] for p in launched.values()} == {195., 197.}
+    expected_joint = 25
+    volley(151, 69.75)
+    assert not contacts()
+    g.put(status + 84, 0x4000)  # 151 keeps the heading captured on entry
+    sample(151, 70.)
+    sample(151, 70.)
+    g.put(status + 84, 0)
+    assert not contacts()
+    # 81E1B136 moves on creation, after the hunter clock. Particles
+    # first appear one movement before their contacts can hurt a hunter.
+    origins = {u: p for u, k, p in emitted if k in core}
+    assert len(origins) == 8 and {p[1] for p in origins.values()} == {195., 197.}
     for center in [(173.30, 197., 486.08), (143.33, 195., 495.25)]:
-        assert any(math.dist(center, p) < .02 for p in launched.values())
-    core_units = {u for u, k, p in emitted if k in core}
-    assert len(core_units) == 8
-    child_units = {u for u, k, p in emitted if k in children and p in launched.values()}
+        assert any(math.dist(center, p) < .02 for p in origins.values())
+    core_units = set(origins)
+    child_units = {u for u, k, p in emitted if k in children and p in origins.values()}
     assert len(child_units) == 8 * len(children), (children, emitted[:16])
     before = len(emitted)
+    tick(1.75)
+    assert not contacts()
+    tick(.25)
+    launched = contacts()
+    compare(151, 0, 72.5, launched.values())
+    assert len(launched) == 8 and {p[1] for p in launched.values()} == {190., 194.}
     raw = next(iter(launched))
     serial = g.half(raw + 52)
     g.put(raw + 96, bits(8.))
     tick(1.)
     assert contacts() == launched and g.get(raw + 96) == bits(8.)
     tick(7.)
-    swept = contacts(swept=True)
-    assert len(swept) == 8 * 4
+    samples = contacts()
+    assert len(samples) == 8 * 4
     paths = {}
     for primary, origin in launched.items():
-        legs = [hit for hit in swept if g.half(hit + 52) == g.half(primary + 52)]
-        assert len(legs) == 4 and legs[-1] == primary
+        steps = [hit for hit in samples if g.half(hit + 52) == g.half(primary + 52)]
+        assert len(steps) == 4 and steps[-1] == primary
         point = origin
-        for leg in legs:
-            start, end = swept[leg]
-            assert start == point and 199 < math.dist(start, end) < 201
-            point = end
-        paths[primary] = legs
+        for step in steps:
+            assert 199 < math.dist(point, samples[step]) < 201
+            point = samples[step]
+        paths[primary] = steps
     assert g.half(raw + 52) == serial
-    moved = {hit: swept[hit][1] for hit in launched}
-    assert all(p[1] in (175., 185.) for p in moved.values())
+    moved = {hit: samples[hit] for hit in launched}
+    compare(151, 0, 82.5, moved.values())
+    assert all(p[1] in (170., 182.) for p in moved.values())
     assert not any(k in children for _, k, _ in emitted[before:])
     for i, unit in enumerate(sorted(core_units)):
         turn = -272 if i % 2 else 273
-        heading = (3641 - 1091 * i + 5 * turn) & 0xffff
+        heading = (3641 - 1091 * i + 6 * turn) & 0xffff
         angles = struct.unpack("<3f", g.cpu.mem_read(unit + 160, 12))
         position = struct.unpack("<3f", g.cpu.mem_read(unit + 304, 12))
         assert math.isclose(angles[1], heading * 360 / 65536, abs_tol=0.001)
@@ -437,12 +835,12 @@ def check(plugin, arc, sdk, bindings):
             assert math.dist(c_pos, position) < 0.001
     for i in range(8):
         sign = -272 if i % 2 else 273
-        angles = [(3641 - 1091 * i + sign * j) * math.tau / 65536 for j in range(1, 6)]
-        expected = (100 + sum(200 * math.sin(a) for a in angles), 175 if i % 2 else 185,
+        angles = [(3641 - 1091 * i + sign * j) * math.tau / 65536 for j in range(1, 7)]
+        expected = (100 + sum(200 * math.sin(a) for a in angles), 170 if i % 2 else 182,
                     300 + sum(200 * math.cos(a) for a in angles))
         assert any(math.dist(expected, p) < 0.12 for p in moved.values()), expected
 
-    # Probe the native hunter receiver on both sides of the bend.
+    # Probe an intermediate center and the gap between two source spheres.
     # GU 16BB38 tests the expanded shape; 178B00
     # computes thunder damage and 2F0F04 commits the resulting HP change.
     g.put(manager + 10288, 0)
@@ -467,39 +865,36 @@ def check(plugin, arc, sdk, bindings):
     def capsule(x, y, z):
         g.cpu.mem_write(manager + 28 + 32 * 31,
                         struct.pack("<B3x7f", 2, 2, x, y - 3, z, x, y + 3, z))
-    chord_mid = tuple((a + b) * .5 for a, b in zip(launched[raw], moved[raw]))
-    leg = paths[raw][1]
-    bend = swept[leg][1]
-    dx, dz = bend[0] - chord_mid[0], bend[2] - chord_mid[2]
-    offset = 98. / math.hypot(dx, dz)
-    # Both probes lie near the radius boundary. The inside of the old chord
-    # misses every real leg, and the outside of the bend hits its middle leg.
-    capsule(chord_mid[0] - dx * offset, chord_mid[1], chord_mid[2] - dz * offset)
-    for segment in paths[raw]:
+    step = paths[raw][1]
+    a, b = samples[step], samples[paths[raw][2]]
+    x, y, z = ((p + q) * .5 for p, q in zip(a, b))
+    # Offset by 50 normal to a 200-unit step. A swept capsule would hit.
+    capsule(x + (b[2] - a[2]) * .25, y, z - (b[0] - a[0]) * .25)
+    for point in paths[raw]:
         g.put(manager + 10288, 0)
-        assert g.run(g.hooks[0x1696FC], segment) == 1
-        g.run(0x16BB38, manager, segment, hunter)
+        assert g.run(g.hooks[0x1696FC], point) == 1
+        g.run(0x16BB38, manager, point, hunter)
         assert g.half(hunter + 12828) == 0
-    capsule(bend[0] + dx * offset, bend[1], bend[2] + dz * offset)
+    capsule(*a)
     g.put(manager + 10288, 0)
-    assert g.run(g.hooks[0x1696FC], leg) == 1
+    assert g.run(g.hooks[0x1696FC], step) == 1
     for defense, resist, expected in [(0, 0, 75), (80, 25, 28)]:
         g.cpu.mem_write(armor + 842, struct.pack("<h", defense))
         g.cpu.mem_write(armor + 848, struct.pack("<h", resist))
         # Simulate a full shape pool on the second resolution. The hunter
-        # resolver temporarily re-expands the same swept HDE and restores it.
+        # resolver temporarily re-expands the intermediate sphere and restores it.
         if defense:
-            g.put(leg + 28, 64)
+            g.put(step + 28, 64)
             g.put(manager + 10288, 64)
         saved = bytes(g.cpu.mem_read(manager + 8240, 32))
-        g.run(g.hooks[0x16BB38], manager, leg, hunter)
+        g.run(g.hooks[0x16BB38], manager, step, hunter)
         assert g.half(hunter + 12828) == expected, g.half(hunter + 12828)
         assert g.run(0x16BA4C, 0, hunter + 12772, serial) != 0
         assert g.cpu.mem_read(hunter + 12822, 1) == b"\x02"
         ailments = (g.half(hunter + 12838), g.half(hunter + 12860))
         assert ailments == ((60, 0) if resist else (30, 41)), (resist, ailments)
         if defense:
-            assert g.get(leg + 28) == g.get(manager + 10288) == 64
+            assert g.get(step + 28) == g.get(manager + 10288) == 64
             assert bytes(g.cpu.mem_read(manager + 8240, 32)) == saved
         hp = g.half(hunter + 5078)
         g.run(0x2F0F04, hunter, expected, g.alloc(4))
@@ -507,9 +902,7 @@ def check(plugin, arc, sdk, bindings):
         assert (g.get(hunter + 10320) >> 4) & 3 == 2
 
     # The next pass must see the current sphere, without leaving a stale trail.
-    g.put(manager + 8224, 0)
-    g.stub(0x17260C, lambda *_: 0)
-    g.run(0x16B15C, manager)
+    finish_scan()
     assert contacts() == moved
     g.put(manager + 10288, 0)
     assert g.run(g.hooks[0x1696FC], raw) == 1
@@ -554,11 +947,52 @@ def check(plugin, arc, sdk, bindings):
     g.cpu.mem_write(actor + 29664, bytes((1, 6)))
     tick(0.)
     assert contacts() == moved and not ((core_units | child_units) & set(stopped))
-    tick(300.)
-    assert not contacts() and (core_units | child_units) <= set(stopped)
+    hit_floor()
+    assert (core_units | child_units) <= set(stopped)
+    # Cross launch and five more ticks in one real scene update. Omit
+    # the creation center, then a second scan retains only
+    # the last center. A late synchronized pose without this delta must
+    # not replay old contacts.
+    volley(151, 67.5)
+    g.put(clock + 104, bits(12.))
+    sample(151, 82.5)
+    crossed = contacts()
+    assert len(crossed) == 40
+    for age in range(5):
+        compare(151, 0, 72.5 + 2.5 * age, list(crossed.values())[age::5])
+    finish_scan()
+    assert len(contacts()) == 8
+    hit_floor()
+    # Jump from age 39 to 41. The fast descenders contribute their last
+    # valid center at 40, then hit the ground. Keep no position from 41
+    # for those four, and no stale samples in the next update.
+    volley(151, 167.5)
+    assert len(contacts()) == 8
+    tick(4.)
+    final = contacts()
+    assert sorted(p[1] for p in final.values()) == [-5.] * 4 + [74.] * 4 + [77.] * 4
+    finish_scan()
+    tick(0.)
+    assert len(contacts()) == 4
+    hit_floor()
+    # Simulate the optional service being unavailable on an older SDK.
+    g.cpu.mem_write(label, b"mhgu::MonsterWorldTraceV1\0")
+    service = g.run(0x7AEF68, g.run(0x7CBDB4, label, 0xFFFFFFFF) & 0x7FFFFFFF)
+    assert bytes(g.cpu.mem_read(service + 32, 4)) == b"MWT1"
+    g.put(service + 32, 0)
+    try:
+        volley(151, 72.5)
+        initial = contacts()
+        tick(8.)
+        fallback = contacts()
+        assert len(fallback) == 8 and fallback.keys() == initial.keys()
+        assert all(any(math.dist(p, q) < .001 for q in moved.values()) for p in fallback.values())
+        hit_floor()
+    finally:
+        g.cpu.mem_write(service + 32, b"MWT1")
     before = len(emitted)
-    # An eight-scene-frame overshoot (10 MOT frames at 1.25x speed) starts all eight at their current location.
-    volley(151, 82)
+    # A pose sync with no scene advance keeps only the current center.
+    volley(151, 82.5)
     assert all(any(math.dist(p, q) < 0.001 for q in moved.values()) for p in contacts().values())
     assert len(contacts()) == 8
     late_core = {u for u, k, p in emitted[before:] if k in core}
@@ -574,66 +1008,84 @@ def check(plugin, arc, sdk, bindings):
     volley(151, 272)  # crossed terrain during catch-up
     assert not contacts() and not any(k in core or k in children for _, k, _ in emitted[before:])
 
-    for clip, frame in [(156, 88), (164, 64)]:
+    expected_joint = 4
+    for clip, frame in [(156, 87.5), (164, 62.5)]:
         if clip == 156:
             g.put(status + 84, 0)
-            volley(156, frame)
-            yaw = 14 * 517
+            begin(156)
+            yaw = 7106
         else:
+            g.put(clock + 104, 0)
             sample(156, 110)  # actual 156 -> 164 segment transition
-            sample(156, frame)
-            yaw = (19 * 517 - 18 * 1035) & 0xFFFF
+            yaw = 58417  # 81B44B56 launches before 81B44C20 turns to 57124.
+        sample(156, frame - .25)
+        assert not contacts()
+        sample(156, frame)
+        sample(156, frame)
+        assert not contacts()
+        tick(2.)
         flying = contacts()
-        back = (100. - 500. * math.sin(yaw * math.tau / 65536), 180.,
+        compare(clip, 0, frame + 2.5, flying.values())
+        back = (100. - 500. * math.sin(yaw * math.tau / 65536), 210.,
                 300. - 500. * math.cos(yaw * math.tau / 65536))
-        assert len(flying) == 12
-        rising = [p for p in flying.values() if p[1] == 180.]
-        assert len(rising) == 4 and sum(p[1] == 147.5 for p in flying.values()) == 8
-        assert all(abs(math.dist(p, back) - (165. if clip == 156 else 135.)) < .05 for p in rising)
+        assert len(flying) == 12, (clip, frame, len(flying))
+        rising = [p for p in flying.values() if p[1] == 210.]
+        assert len(rising) == 4 and sum(p[1] == 145. for p in flying.values()) == 8
+        chord = (165. if clip == 156 else 135.) * 2 * math.cos(math.radians(.75))
+        assert all(abs(math.dist(p, back) - chord) < .05 for p in rising)
         tick(2.)
         next_positions = contacts()
+        compare(clip, 0, frame + 5., next_positions.values())
         assert next_positions.keys() == flying.keys() and next_positions != flying
-        tick(240.)
-        assert not contacts()
+        hit_floor()
     g.put(status + 84, 0)
     # 81B3FB88 calls 817333AA before testing crossed markers.
     # Entry 0 reaches pairs 0..14. Entry 26 reaches pairs 1..15.
-    for first, pattern, last, last_yaw in [(0, [4, 2, 2, 2], 88, 29128),
-                                           (26, [2, 2, 4, 2], 90, 24577)]:
+    for first, pattern, last, last_yaw in [(0, [4, 2, 2, 2], 90, 29128),
+                                           (26, [2, 2, 4, 2], 91, 24577)]:
         slots[193] = next(i + 128 for i, m in enumerate(motions) if m[:2] == (193, first))
         volley(193, 59)
         assert not contacts()
         total = 0
-        for i, n in enumerate(pattern * 3):
+        for i in range(12):
             frame = 60. + first % 2.5 + i * 2.5
+            g.put(clock + 104, bits(1.75))
             sample(193, frame - .25)
             assert len(contacts()) == total
+            g.put(clock + 104, bits(.25))
             sample(193, frame)
+            g.put(clock + 104, 0)
             sample(193, frame)
-            total += n
+            if i:
+                total += pattern[(i - 1) % 4]
             assert len(contacts()) == total
-        tick(240.)
+        tick(2.)
+        assert len(contacts()) == 30
+        hit_floor()
         volley(193, last)
         pairs = contacts()
+        compare(193, first, last, pairs.values())
         assert len(pairs) == 30 and (100., 150., 300.) not in pairs.values()
-        theta = (last_yaw - 272) * math.tau / 65536
-        expected = (100. + 75. * math.sin(theta), 147.5, 300. + 75. * math.cos(theta))
+        angles = [(last_yaw - j * 272) * math.tau / 65536 for j in (1, 2)]
+        expected = (100. + sum(75. * math.sin(a) for a in angles), 145.,
+                    300. + sum(75. * math.cos(a) for a in angles))
         assert any(math.dist(p, expected) < .02 for p in pairs.values())
         sample(193, 90)
         sample(193, 90)
         assert len(contacts()) == 30
         if not first:
-            tick(240.)
+            hit_floor()
     g.put(status + 880, 0)
     tick(0.)
     assert not contacts()
     g.put(status + 880, 8000)
-    volley(193, 62)
+    volley(193, 63.5)
     assert len(contacts()) == 2
     g.cpu.mem_write(actor + 4180, bytes((2,)))
     tick(0.)
     sample(193, 90)  # a stale pose in the next area cannot restart the volley
     assert not contacts()
+    expected_joint = None
     # The 194 windup moves after caching its origin. 182 must still start
     # its row there, and the controller keeps emitting 14 after the actor leaves.
     bugs = selectors(1231, 13)
@@ -836,14 +1288,38 @@ def check(plugin, arc, sdk, bindings):
         tick(10.)
         assert burst_units <= set(stopped) and (shot_core | shot_children) <= set(stopped)
         assert not any(k in sparks or k in bugs or k in core or k in children for _, k, _ in emitted[before:])
-        assert len(contacts(swept=True)) == 8 * 5
+        assert len(contacts()) == 8 * 5
         tick(200.)
         assert shot_cues() == [12]
     finally:
         g.put(0x188CA48, 0)
         g.put(0x1896F5C, 0)
+    if vita is not None:
+        tick(300.)
+        for (clip, first), flights in vita.items():
+            slot = 156 if clip == 164 else clip
+            if clip == 164:
+                g.put(clock + 104, 0)
+                sample(slot, 110)
+            else:
+                g.put(status + 84, 0)
+                slots[clip] = next(i + 128 for i, m in enumerate(motions) if m[:2] == (clip, first))
+                begin(slot)
+            frame = min(stamp for stamp, _ in flights)
+            end = max(stamp + 2.5 * len(path) for stamp, path in flights)
+            sample(slot, frame - .25)
+            assert not contacts()
+            g.put(clock + 104, bits(2.))
+            while frame <= end:
+                # Freeze the pose after emission. Shell clocks keep advancing
+                # at 30 Hz, including the tick on the floor and the last live tick.
+                sample(slot, min(frame, flights[-1][0]))
+                compare(clip, first, frame, contacts(advance=True).values())
+                frame += 2.5
+        print("Vita/GU: every active center and first inactive tick for all 92 flying shells, "
+              "max distance", {k: round(v, 5) for k, v in worst.items()})
     print("GU ARM shell 9: saved 194 origin, 300-unit ground spacing, looping child, both 174/198 passes, pending trail and bolt discarded on area change")
-    print("GU ARM shell 7: 8 / 12 / 12 / 30 shots, both 193 entries, plus 12/13/14, clip 151 radius-100 sweep with the same HDE serial, 75/28 hunter HP damage, late launch, ground, lifetime, interrupt, death and area retirement")
+    print("GU ARM shell 7: 8 / 12 / 12 / 30 shots, both 193 entries, plus 12/13/14, discrete radius-100 spheres sharing one serial per bug, 75/28 HP, late launch, floor, lifetime, interrupt, death and area retirement")
     check_lightning_tiles(plugin, arc, sdk, core, children, selectors(1233, 0))
 
 
@@ -853,5 +1329,10 @@ if __name__ == "__main__":
     parser.add_argument("arc", type=Path, help="converted em057_11 ARC")
     parser.add_argument("--sdk", type=Path, default=SDK_NRO)
     parser.add_argument("--bindings", type=Path, help="matching generated Rust bindings (defaults to the ARC sidecar)")
+    parser.add_argument("--emd", type=Path, help="decoded Vita mhfemd.bin for the source comparison")
+    parser.add_argument("--sdt", type=Path, help="decoded Vita mhfsdt.bin for the source comparison")
     args = parser.parse_args()
-    check(args.plugin, args.arc, args.sdk, args.bindings or args.arc.with_suffix(".bindings.rs"))
+    if bool(args.emd) != bool(args.sdt):
+        parser.error("supply both --emd and --sdt for the Vita comparison")
+    vita = vita_flights(args.emd.read_bytes(), args.sdt.read_bytes()) if args.emd else None
+    check(args.plugin, args.arc, args.sdk, args.bindings or args.arc.with_suffix(".bindings.rs"), vita)

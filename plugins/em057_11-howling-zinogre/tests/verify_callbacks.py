@@ -60,6 +60,23 @@ def check_vita(emd):
     for fn in (0x811505E2, 0x816A135C, 0x816A13D6, 0x816A2FEA, 0x816A2C1E):
         hook(fn, ret)
 
+    # 1:7 chooses a gait through the retail low-HP predicate 8169DAAE.
+    # 8189604A returns root[3][species]; 8184A0FA reads the quest's rank.
+    description = obj + 0x6000
+    cpu.mem_write(description, emd[desc:desc + 192])
+    assert all(math.isclose(t, .1, rel_tol=1e-6) for t in read(description + 120, "10f"))
+    desc_hook = hook(0x8189604A, lambda: ret(description))
+    walk_hook = hook(0x81695980, lambda: clips.append(reg(arm.UC_ARM_REG_R1)) or ret(1))
+    for hp, clip in ((801, 65), (800, 6)):
+        clips = []
+        write(actor + 5, "B", 0)
+        run(0x81B37D4C, obj)
+        assert clips == [clip] and read(actor + 8, "I") == (120,)
+    cpu.hook_del(walk_hook)
+    cpu.hook_del(desc_hook)
+    write(actor + 5, "B", 0)
+    write(actor + 8, "I", 0)
+
     # 81B41506 after the per-tick controller dispatch. Let the retail variant
     # predicates, speed selection and both timer writes execute.
     limit, duration, _, attack = read(rage, "hhff")

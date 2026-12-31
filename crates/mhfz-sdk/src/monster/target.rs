@@ -13,6 +13,8 @@ const SCORE_CAP: f32 = 30000.;
 /// Species-specific recognition rules outside the DTT sight row.
 pub struct Perception {
     pub close_range: f32,
+    /// Upper distances for the +10 and +5 per-tick threat bands (8169C81C).
+    pub proximity: [f32; 2],
     pub missing_timer: f32,
 }
 
@@ -67,12 +69,37 @@ impl Tracking {
     }
 
     pub fn credit_hit(&mut self, slot: u8) {
-        self.pending_hits |= 1 << slot;
+        if slot < 4 {
+            self.pending_hits |= 1 << slot;
+        }
     }
 }
 
 pub fn bearing(from: [f32; 3], to: [f32; 3]) -> Bearing {
     Bearing::between_xz((from[0], from[2]), (to[0], to[2]))
+}
+
+/// Read one waypoint at a time. The species owns the stride, turning and
+/// network action. A route never supplies a hunter target or a teleport.
+pub fn patrol_goal(ctx: &MonsterContext<'_>, cursor: &mut u8, reach: f32) -> Option<[f32; 3]> {
+    if !ctx.locally_owned() {
+        return None;
+    }
+    let origin = ctx.simulation_position();
+    let (first, count) = ctx.patrol_point(0)?;
+    *cursor %= count;
+    for _ in 0..count {
+        let point = if *cursor == 0 {
+            first
+        } else {
+            ctx.patrol_point(*cursor)?.0
+        };
+        if bearing(origin, point).distance > reach {
+            return Some(point);
+        }
+        *cursor = (*cursor + 1) % count;
+    }
+    None
 }
 
 /// 8169C6C2 / 8169C5CE for species using GU's own EMC selector.
@@ -158,35 +185,42 @@ pub trait Targeting {
                 };
                 let to = bearing(origin, position);
                 let dy = position[1] - origin[1];
-                let (in_range, within_height, visible) = match &sight {
-                    Some(eye) => {
-                        let range = to.distance <= eye.distance;
-                        let height = (-eye.below..=eye.above).contains(&dy);
-                        let visible = range
-                            && height
-                            && heading.delta_to(to.yaw).unsigned_abs() <= eye.half_angle;
-                        (range, height, visible)
-                    }
-                    None => (false, false, false),
-                };
+                let visible = sight.as_ref().is_some_and(|eye| {
+                    to.distance <= eye.distance
+                        && (-eye.below..=eye.above).contains(&dy)
+                        && heading.delta_to(to.yaw).unsigned_abs() <= eye.half_angle
+                });
+                // 8169C81C uses the 3D distance at +2740 independently of the sight cone.
+                let distance_sq = to.distance * to.distance + dy * dy;
+                let [near, far] = Self::PERCEPTION.proximity;
+                let in_range = distance_sq <= far * far;
                 // 8169BAA6 decays the locked hunter and out-of-range candidates.
                 if primary || !in_range || hunter.score >= SCORE_CAP {
                     hunter.score = decayed;
                 }
                 let saw = visible && !hunter.in_sight && !in_battle;
                 let hit = hits & (1 << slot) != 0;
-                // 825766D4/82577614: distance milestones also build recognition.
-                let proximity = if to.distance <= 3000. { 5. } else { 2.5 };
+                let proximity = if distance_sq <= near * near { 5. } else { 2.5 };
                 let score = (if saw { SIGHT_SCORE } else { 0. })
                     + (if hit { HIT_SCORE } else { 0. })
                     + if in_range { proximity * frames } else { 0. };
-                hunter.score = (hunter.score + score).min(SCORE_CAP);
+                // 8168BC9C -> 8169C512: a surprise hit starts combat at full
+                // threat. Ordinary hits in combat keep their normal +3000.
+                if hit && !in_battle && !was_recognized {
+                    hunter.score = SCORE_CAP;
+                    ai.delay = 0.;
+                } else {
+                    hunter.score = (hunter.score + score).min(SCORE_CAP);
+                }
                 hunter.in_sight = visible;
                 // Sustained sight keeps an acquired hunter recognized while threat
                 // decays for target selection. Only the sight edge awards SIGHT_SCORE.
-                if returning
+                // GU 9DD40 -> C4194 identifies the attacker even out of sight.
+                // HIT_SCORE affects priority, not whether a landed hit is noticed.
+                if hit
+                    || returning
                     || visible && was_recognized
-                    || within_height && to.distance <= Self::PERCEPTION.close_range
+                    || distance_sq <= Self::PERCEPTION.close_range * Self::PERCEPTION.close_range
                     || score > 0. && hunter.score >= RECOGNITION_SCORE
                 {
                     hunter.recognition = recognition;

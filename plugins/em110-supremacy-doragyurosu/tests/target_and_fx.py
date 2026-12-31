@@ -180,6 +180,7 @@ def check_ground_hold(g, actor, emc, action, tick, clips):
 
 def check_target(g, native, actor, status, patch, tick, clips):
     from monster_network import MonsterLink
+    from monster_replay import patrol_route
 
     emc = (native / "enemy/em110_09/main.emc").read_bytes()
     group = struct.unpack_from("<I", emc, 20)[0]
@@ -233,6 +234,147 @@ def check_target(g, native, actor, status, patch, tick, clips):
     g.put(status + 424, 1)
     g.cpu.mem_write(status + 560, bytes([255]) * 5)
     g.cpu.mem_write(status + 589, b'\0')
+
+    # Keep each first encounter's private threat, turn and sequence independent.
+    cpu = g.cpu
+    saved_actor = bytes(cpu.mem_read(actor, 51904))
+    saved_status = bytes(cpu.mem_read(status, 24576))
+
+    def fresh(index):
+        cpu.mem_write(actor, saved_actor)
+        cpu.mem_write(status, saved_status)
+        cpu.mem_write(status + 438, struct.pack("<H", g.half(status + 438) + index))
+        position(0, -1900., 0., -1400.)
+        position(1, -1800., 0., -1500.)
+
+    fresh(10)
+    with patrol_route(g, actor, [(0., 0., 500.)]):
+        idle()
+        assert action() == (3, 128) and clips[-1] == 1 and primary() == 255
+    points = [(0., 0., 500.), (1600., 0., 0.)]
+    with patrol_route(g, actor, points):
+        patch(0x27C8F8, lambda *_: roll)
+        for roll in range(32):
+            idle()
+            expected = 244 if roll < 12 else 245 if roll < 20 else 247 if roll < 26 else 248
+            assert action() == (3, expected) and primary() == 255, (roll, action())
+            tick()
+            assert clips[-1] == {244: 6, 245: 6, 247: 26, 248: 20}[expected]
+        roll = 12
+        idle()
+        tick()
+        for n in range(60):
+            tick(n == 56)
+            if action() == (3, 246):
+                break
+        assert yaw() == 0x4000 and action() == (3, 246), (yaw(), action())
+        tick()
+        assert clips[-1] == 3 and primary() == 255
+        # Supply one LMT cycle's translation in the renderer-free fixture.
+        cpu.mem_write(status + 64, struct.pack("<3f", 620., 0., 0.))
+        tick(True)
+        assert clips[-2:] == [3, 3] and yaw() == 0x4000 and primary() == 255
+        cpu.mem_write(status + 64, struct.pack("<3f", 1601., 0., 0.))
+        tick()
+        assert cpu.mem_read(status + 417, 1)[0] == 255
+        assert cpu.mem_read(status + 64, 12) == struct.pack("<3f", 1601., 0., 0.)
+
+    # The owner picks the second point. Transfer the turn to a replica with
+    # a different local hunter pose before it takes over and starts walking.
+    fresh(11)
+    with patrol_route(g, actor, points), MonsterLink(g, actor) as link, link.snapshots():
+        idle()
+        wire, = link.actions
+        assert tuple(wire[89:91]) == (3, 245)
+        assert struct.unpack_from("<I", wire, 166)[0] == (same[0] << 24) | 0x14000
+        link.action(wire)
+        g.run(0x76154, actor, 3, 245, 4, 0)
+        position(0, 0., 0., 500.)
+        tick()
+        for n in range(60):
+            tick(n == 56)
+        assert yaw() == 0x4000 and len(link.actions) == 1 and primary() == 255
+        position(0, -1900., 0., -1400.)
+        g.run(0xB161C, actor, link.controller)
+        tick()
+        assert tuple(link.actions[-1][89:91]) == (3, 246), action()
+        tick()
+        assert clips[-1] == 3
+        # A wall may stop all forward travel. EMD 17 limits the leg to 150 ticks.
+        for _ in range(299):
+            tick()
+        assert cpu.mem_read(status + 417, 1)[0] != 255
+        tick()
+        assert cpu.mem_read(status + 417, 1)[0] == 255
+
+    fresh(12)
+    with patrol_route(g, actor, [(0., 0., 1800.)]):
+        idle()
+        tick()
+        tick(True)
+        tick()
+        assert clips[-1] == 3 and primary() == 255
+        g.run(0x9DD40, actor, 1, 0, 10, 0)
+        g.run(0x9DD40, actor, 0, 0, 0, 0)
+        tick()
+        assert primary() == 255 and action() == (3, 246)
+        cpu.mem_write(hunters[0] + 4180, other)
+        credit(0)
+        tick()
+        assert primary() == 255 and action() == (3, 246)
+        cpu.mem_write(hunters[0] + 4180, same)
+        roll = 0
+        credit(1)
+        tick()
+        assert primary() == 1 and action() == (3, 129), (primary(), action())
+        tick()
+        assert clips[-1] == 5
+    # Stop a rest at the inclusive radius, even when the hunter is behind.
+    fresh(13)
+    with patrol_route(g, actor, points):
+        roll = 20
+        idle()
+        for _ in range(120):
+            tick()
+        assert action() == (3, 247)
+        position(0, 0., 601., -800.)
+        tick()
+        assert primary() == 255
+        position(0, 0., 600., -800.)
+        tick()
+        assert primary() == 0 and action() != (3, 247)
+    # Sight interrupts the turn before the first walking frame.
+    fresh(14)
+    with patrol_route(g, actor, points):
+        roll = 26
+        idle()
+        for _ in range(120):
+            tick()
+        roll = 12
+        idle()
+        tick()
+        assert action() == (3, 245)
+        position(0, 0., 0., 1500.)
+        tick()
+        assert primary() == 0 and action() != (3, 245)
+
+    for index, hp, expected in ((15, 201, 3), (16, 200, 10)):
+        fresh(index)
+        with patrol_route(g, actor, [(0., 0., 1800.)]):
+            g.put(status + 880, hp)
+            idle()
+            assert action() == (3, 240)  # awakening takes priority over patrol
+            cpu.mem_write(actor + 29664, bytes((3, 242)))
+            cpu.mem_write(status + 417, bytes(1))
+            tick()
+            idle()
+            tick()
+            tick(True)
+            tick()
+            assert clips[-1] == expected, (hp, action(), clips[-4:])
+    print("GU patrol: 32 choices, turns, walk/limp, arrival, takeover, timeout, sight, rear attacker and 3D proximity")
+    fresh(0)
+    patch(0x27C8F8, lambda *_: 0)
     position(0, 0., 0., -1500.)
     position(1, 0., 2500., 1500.)
     idle()

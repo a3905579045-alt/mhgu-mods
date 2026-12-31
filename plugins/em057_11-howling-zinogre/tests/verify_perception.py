@@ -7,6 +7,65 @@ from gu_replay import StrictGame as Game
 from unicorn import arm_const as arm
 
 
+def check_patrol(g, actor, hunter, begin, sample, observed):
+    """After the entrance, follow a route until a previously unseen hunter lands a hit."""
+    from monster_network import MonsterLink
+    from monster_replay import patrol_route
+
+    status = g.get(actor + 5160)
+    write = g.cpu.mem_write
+    byte = lambda p: g.cpu.mem_read(p, 1)[0]
+    saved = [(p, bytes(g.cpu.mem_read(p, n))) for p, n in (
+        (status + 64, 24), (status + 880, 8), (hunter + 64, 12), (hunter + 4180, 1),
+    )]
+    g.run(0xBCB9C, actor, 0)
+    write(status + 589, bytes(1))
+    write(status + 712, bytes(16))
+    write(status + 64, bytes(12))
+    g.put(status + 84, 0)
+    g.put(status + 884, 8000)
+    g.put(status + 880, 801)
+    with patrol_route(g, actor, [(0, 0, 0), (3200, 0, 0)]):
+        begin(128)
+        assert observed[-1] == (9, 0.), observed[-1]
+        sample(21)
+        assert g.half(status + 84) == 0x4000
+        write(actor + 1206, b"\x04")
+        sample(61)
+        assert observed[-1] == (65, 0.), observed[-1]
+        assert byte(status + 564) == 255
+        write(actor + 1206, bytes(1))
+        write(status + 64, struct.pack("<3f", 3200, 0, 0))
+        sample(110)
+        assert byte(status + 417) == 255
+        write(status + 64, bytes(12))
+        with MonsterLink(g, actor) as link:
+            g.put(status + 880, 800)
+            packet = link.pack(128)
+            g.put(status + 880, 801)
+            with patrol_route(g, actor, []):
+                link.action(packet)
+                begin(128)
+                assert observed[-1] == (6, 0.), observed[-1]
+    g.put(status + 84, 0)
+    write(hunter + 64, struct.pack("<3f", 0, 0, -2000))
+    write(hunter + 4180, bytes([byte(actor + 4180)]))
+    with patrol_route(g, actor, [(0, 0, 3200)]):
+        begin(128)
+        assert observed[-1] == (65, 0.) and byte(status + 564) == 255
+        for kind, slot, damage in ((0, 0, 0), (2, 0, 10), (0, 4, 10)):
+            g.run(0x9DD40, actor, kind, slot, damage, 0)
+            sample(1)
+            assert byte(status + 564) == 255
+        g.run(0x9DD40, actor, 0, 0, 1, 0)
+        sample(2)
+        assert byte(status + 564) == 0 and byte(status + 417) == 255
+        assert byte(status + 589) & 1 and byte(status + 704) == 1
+    for p, data in saved:
+        write(p, data)
+    print("GU patrol turn, stride, synchronized limp and rear hit interrupt verified")
+
+
 def check_perception(elf, row, operands):
     g = Game(elf)
 

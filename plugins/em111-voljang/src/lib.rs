@@ -31,6 +31,7 @@ mod combat;
 mod control;
 mod network;
 mod particle;
+mod patrol;
 #[path = "../target/assets/bindings.rs"]
 pub(crate) mod port;
 mod shells;
@@ -148,6 +149,7 @@ pub(crate) struct State {
     synced: network::Synced,
     stream: network::Stream,
     pub(crate) targeting: Tracking,
+    patrol: patrol::Patrol,
     pub(crate) ai: ai::AiState,
     pub(crate) motion: actions::Motion,
     pub(crate) blink: appearance::Blink,
@@ -177,6 +179,7 @@ impl Default for State {
             synced: network::Synced::default(),
             stream: network::Stream::default(),
             targeting: Tracking::default(),
+            patrol: patrol::Patrol::default(),
             ai: ai::AiState::default(),
             motion: actions::Motion::default(),
             blink: appearance::Blink::default(),
@@ -409,6 +412,9 @@ unsafe extern "C" fn tick(ctx: &mut MonsterContext<'_>, action: ActionId) {
             matches!(slot, Some(11 | 25)) && network::remote_stage(ctx, action).is_none();
         with_state(ctx, |s| {
             network::begin(s, action);
+            if patrol::contains(action) {
+                s.ai.clear();
+            }
             if ctx.network_controller().is_some() {
                 s.sound_seed = ctx.action_seed().max(1);
             }
@@ -642,27 +648,34 @@ fn tick_action(ctx: &mut MonsterContext<'_>, action: ActionId, frames: f32) {
         return;
     }
 
-    // Idle decision entry (`3:128`).
-    if action == IDLE && ctx.locally_owned() {
+    // An owner may interrupt the entire patrol, including its turns and pauses.
+    // Never use GU's incidental primary slot as a discovery signal.
+    if (action == IDLE || patrol::contains(action)) && ctx.locally_owned() && ctx.health().0 > 0 {
         if check_rage_transition(ctx) {
             return;
         }
-        if let Some((group, slot)) = ai::select(ctx) {
-            if group == 3 && check_rage_transition(ctx) {
-                return;
-            }
+        let noticed = with_state(ctx, |s| s.targeting.has_recognized_hunter());
+        if (action == IDLE || noticed)
+            && let Some((group, slot)) = ai::select(ctx)
+        {
             let next = action_for(ctx, group, slot);
             if next != action {
                 request(ctx, next);
                 return;
             }
         }
+        if action == IDLE && !noticed && patrol::start(ctx) {
+            return;
+        }
     }
 
-    // `1:3` Turn.
-    if action == TURN {
+    if action == TURN || action == patrol::TURN {
         let speed = with_state(ctx, |s| s.speed);
         actions::tick_turn(ctx, frames, speed, advance);
+        return;
+    }
+    if patrol::contains(action) {
+        patrol::tick(ctx, action, frames);
         return;
     }
 

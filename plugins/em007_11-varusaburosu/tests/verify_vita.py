@@ -203,17 +203,77 @@ def verify(emd: bytes, sdt: bytes | None = None):
                     request,
                 )
                 results.append((phase, distance, angle, roll, *request[0]))
+    # The unalerted state calls table 1 slot 4. Its weights are not the
+    # flash-only direction choices in state 0. Supply the map point query.
+    hooks.append(hook(0x81696E72, ret))
+    rest = word(word(root) + 5 * 4)
+    route = word(word(root + 9 * 4) + 4)
+    assert (rest, route) == (0x8261AB40, 0x8261AB78)
+    assert read(route, 20) == bytes.fromhex(
+        "1b 00 01 06 02 00 00 4d 05 01 03 00 05 01 00 00 1b 02 ff 03"
+    )
+    for roll in range(32):
+        request.clear()
+        write(ACTOR, bytes(4096))
+        field(3, "B", 130)
+        field(1096, "H", roll)
+        field(2544, "III", root, STOP, STOP)
+        put(arm.UC_ARM_REG_R9, ACTOR)
+        put(arm.UC_ARM_REG_R7, rest)
+        put(arm.UC_ARM_REG_R10, 0)
+        run(0x816AAA6A)
+        assert request == [(0, 1)], (roll, request)
     for h in hooks:
         cpu.hook_del(h)
     print(
         f"Vita 816AAA6A: {len(results)} opening requests, EMD 74..76 and all 36 macros verified"
     )
     if sdt is not None:
+        verify_patrol(cpu, run, hook, ret)
         verify_race(cpu, run, emd)
         verify_shells(cpu, run, sdt)
         verify_attacks(cpu, run, sdt, emd, bindings)
         verify_chains(cpu, run)
     return results
+
+
+def verify_patrol(cpu, run, hook, ret):
+    """Replay 81AC4E84 and group 1 with native timer and turn dispatch."""
+    read, write = cpu.mem_read, cpu.mem_write
+    reg, put = cpu.reg_read, cpu.reg_write
+    group = int.from_bytes(read(0x8261A8AC, 4), "little") - 1
+    assert group == 0x81ABC12C
+    clips, calls = [], []
+    hooks = [
+        hook(0x81849A84, lambda: ret(hp)),
+        hook(0x818499F8, lambda: ret(7000)),
+        hook(0x816A2C1E, ret),
+        hook(0x816991EC, lambda: ret(calls.append(reg(arm.UC_ARM_REG_R2)) or 1)),
+        hook(0x81719FC4, lambda: ret((yaw + 0x4000) & 65535)),
+        hook(0x8182B488, ret),
+        hook(0x81695980, lambda: ret(clips.append(reg(arm.UC_ARM_REG_R1)) or 1)),
+    ]
+    for hp, roll, slot, clip in (
+        (7000, 0, 0, 3), (2100, 119, 0, 3), (2099, 120, 6, 10)
+    ):
+        write(ACTOR, bytes(4096))
+        write(ACTOR + 1096, struct.pack("<H", roll))
+        put(arm.UC_ARM_REG_R2, 0)
+        put(arm.UC_ARM_REG_R3, 0)
+        run(0x81AC4E84, ACTOR, 1)
+        assert calls[-1] == slot
+        assert int.from_bytes(read(ACTOR + 8, 4), "little") == (180 + roll % 120) // 2
+        write(ACTOR + 20, bytes((slot, 1)))
+        run(group)
+        assert clips[-1] == clip
+    for yaw, clip in ((-3641, 5), (-3640, 3), (3640, 3), (3641, 6)):
+        write(ACTOR, bytes(4096))
+        write(ACTOR + 20, bytes((3, 1)))
+        run(group)
+        assert clips[-1] == clip, (yaw, clips)
+    for handle in hooks:
+        cpu.hook_del(handle)
+    print("Vita unalerted rest, route 9:1, turns 5/6, walk 3 and low-HP 10 verified")
 
 
 def verify_race(cpu, run, emd):

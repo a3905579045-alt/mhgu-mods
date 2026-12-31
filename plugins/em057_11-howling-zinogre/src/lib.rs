@@ -10,8 +10,10 @@ mod ailments;
 mod breaks;
 mod combat;
 mod hunter_status;
+mod patrol;
 #[path = "../target/assets/bindings.rs"]
 mod port;
+mod protection;
 mod reaction;
 mod sound;
 mod tail;
@@ -77,7 +79,9 @@ static HOOKS: behavior::BehaviorHooks = behavior::BehaviorHooks {
 static DEFINITION: MonsterDefinition = MonsterDefinition {
     entities: &[MonsterEntity {
         hooks: Some(&HOOKS),
+        combat: Some(&protection::HOOKS),
         directions: Some(&port::ATTACK_DIRECTIONS),
+        on_damage_credit: Some(turn::credit_damage),
         on_hunter_hit: Some(hunter_status::on_hunter_hit),
         ailments: Some(&ailments::RULES),
         note: Some(&NOTE),
@@ -127,10 +131,16 @@ unsafe extern "C" fn tick(ctx: &mut MonsterContext<'_>, action: ActionId) {
         network::enter(ctx, action);
     }
     maintain_rage(ctx);
-    // Retire old-area projectiles before refreshing the per-area state.
+    // Advance existing timers before any controller adds another strike.
+    lightning::advance_strikes(ctx);
     lightning::thunderbugs::update(ctx);
     lightning::advance_lights(ctx);
     let intro = port::source_action(action) == Some((0, 18));
+    update_action(ctx, action, intro);
+    protection::update(ctx, action, intro);
+}
+
+fn update_action(ctx: &mut MonsterContext<'_>, action: ActionId, intro: bool) {
     let recognized = turn::refresh_engagement(ctx, intro);
     tail::update(ctx);
     breaks::update(ctx, action);
@@ -143,7 +153,8 @@ unsafe extern "C" fn tick(ctx: &mut MonsterContext<'_>, action: ActionId) {
         return;
     }
     let bound = port::motion(action);
-    if bound.is_some() && turn::recover_target(ctx, bound.is_some_and(|m| m.0 == 1), recognized) {
+    let idle = bound.is_some_and(|m| m.0 == 1);
+    if bound.is_some() && turn::recover_target(ctx, idle, recognized) {
         lightning::update(ctx, None);
         return;
     }
@@ -163,6 +174,9 @@ unsafe extern "C" fn tick(ctx: &mut MonsterContext<'_>, action: ActionId) {
         return;
     }
     if hold {
+        return;
+    }
+    if idle && patrol::tick(ctx) {
         return;
     }
     if turn_request && motion.is_none() {

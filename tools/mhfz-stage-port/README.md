@@ -18,6 +18,8 @@ cargo run --release --manifest-path tools/mhfz-stage-port/Cargo.toml -- \
   --map-id 70
 ```
 
+输出 `m70` 时，转换器按古迹地形校准 `enemy\area_patrol\_map70` 中的两条常规巡逻路线。XFS 内部地图键保留 GU 载体号 16。其他输出编号沿用模板巡逻表。见[巡逻查询与验收](../../plugins/frontier-maps/docs/ancient-ruins.md#1-区巡逻)。
+
 依次验证源格式、GU 编解码和场地转换。
 
 ```sh

@@ -99,25 +99,28 @@ unsafe extern "C" fn record_channel_raw(owner: u32, row: u16, raw: u32) {
     if let Some(ctx) = unsafe { MonsterContext::from_raw(owner) }
         && let Some(hit) = unsafe { Contact::from_raw(raw) }
     {
-        record(&ctx, row, hit);
+        record(&ctx, row, hit, None);
     }
 }
 
-pub(super) fn record(ctx: &MonsterContext<'_>, row: u16, hit: Contact<'_>) {
+pub(super) fn record(ctx: &MonsterContext<'_>, row: u16, hit: Contact<'_>, owner_yaw: Option<u16>) {
     DIRECTIONS.with(|state| {
         let raw = hit.as_raw();
         if let Some(i) = state.contacts.iter().position(|attack| attack.raw == raw) {
             state.contacts.swap_remove(i);
         }
         let kind = ctx.kind();
-        let rule = state.rules
+        let rule = state
+            .rules
             .iter()
             .find(|&&(registered, _)| registered == kind)
             .and_then(|&(_, rows)| rows.get(usize::from(row)));
         let heading = match rule {
-            Some(AttackDirection::OwnerAtSpawn(offset)) => {
-                Heading::Fixed(ctx.yaw().wrapping_add_signed(*offset))
-            }
+            Some(AttackDirection::OwnerAtSpawn(offset)) => Heading::Fixed(
+                owner_yaw
+                    .unwrap_or_else(|| ctx.yaw())
+                    .wrapping_add_signed(*offset),
+            ),
             Some(AttackDirection::RelativeToHunter(offset)) => Heading::HunterOffset(*offset),
             _ => return,
         };

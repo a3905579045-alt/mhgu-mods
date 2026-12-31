@@ -88,6 +88,11 @@ extern "C" fn pack(ctx: &MonsterContext<'_>, action: ActionId, out: &mut Words) 
     with_state(ctx, |s| {
         // GU packs before the first tick. The current motion still belongs
         // to the previous action, so only persistent data is meaningful.
+        let parameter = if crate::patrol::contains(action) {
+            s.patrol.pack()
+        } else {
+            parameter
+        };
         *out = packet(s, s.synced.flags() & !0x3e, parameter);
         s.stream.entry = Some(out[0]);
         s.stream.pending = Some((action, parameter));
@@ -212,9 +217,12 @@ pub(super) fn begin(s: &mut State, action: ActionId) {
     s.synced.stage = 0;
     if let Some((id, value)) = s.stream.pending.take()
         && id == action
-        && matches!(action, control::TOPPLE | control::STUN)
     {
-        s.synced.topple_right = value != 0;
+        if crate::patrol::contains(action) {
+            s.patrol.unpack(value);
+        } else if matches!(action, control::TOPPLE | control::STUN) {
+            s.synced.topple_right = value != 0;
+        }
     }
 }
 

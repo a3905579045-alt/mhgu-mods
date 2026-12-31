@@ -1,4 +1,5 @@
 """Compare the Vita clip callbacks with the packaged GU body strikes."""
+import argparse
 import ast
 import re
 import struct
@@ -13,34 +14,60 @@ ROOT = PLUGIN.parents[1]
 sys.path.insert(0, str(ROOT / "tools/mhfz-monster-port"))
 from trace_actions import machine
 
-# Source clip, MOT crossing, family-146 row, generated GU binding.
+# Clip, 81D97044 argument, family-146 row, 81E17EEC ticks, GU binding.
 WINDOWS = (
-    (112, 66, 17, "ROAR_112"),
-    (135, 8, 4, "RUSH_135"),
-    (136, 2, 4, "RUSH_136"),
-    (141, 112, 4, "FOLLOWUP_164"),
-    (142, 2, 4, "RUSH_142_145"),
-    (144, 112, 4, "SLAM_151"),
-    (145, 2, 4, "RUSH_142_145"),
-    (153, 8, 4, "RUSH_153_175"),
-    (154, 58, 18, "FOREBODY"),
-    (155, 76, 12, "TAIL_SWEEP"),
-    (172, 100, 19, "TAIL_AND_LEGS"),
-    (175, 44, 4, "RUSH_153_175"),
-    (178, 146, 25, "RUSH_178"),
-    (181, 100, 19, "TAIL_AND_LEGS"),
-    (183, 130, 17, "ROAR_183"),
+    (8, 8, 6, 5, "STEP_FIRST"), (8, 26, 5, 5, "STEP_SECOND"),
+    (9, 8, 5, 5, "STEP_SECOND"), (9, 26, 6, 5, "STEP_FIRST"),
+    (37, 12, 6, 5, "STEP_FIRST"), (37, 30, 5, 5, "STEP_SECOND"),
+    (38, 12, 5, 5, "STEP_SECOND"), (38, 30, 6, 5, "STEP_FIRST"),
+    (112, 66, 17, 30, "ROAR_112"),
+    (135, 8, 4, 90, "RUSH_135"),
+    (136, 2, 4, 9, "RUSH_136"),
+    (141, 112, 4, 12, "FOLLOWUP_164"),
+    (142, 2, 4, 21, "RUSH_142_145"),
+    (144, 112, 4, 10, "SLAM_151"),
+    (145, 2, 4, 21, "RUSH_142_145"),
+    (150, 64, 4, 27, "RUSH_150"), (150, 114, 4, 21, "RUSH_142_145"),
+    (151, 72, 4, 10, "SLAM_151"),
+    (153, 8, 4, 15, "RUSH_153_175"),
+    (154, 58, 18, 6, "FOREBODY"),
+    (155, 76, 12, 10, "TAIL_SWEEP"),
+    (156, 74, 4, 13, "SLAM_156"),
+    (164, 44, 4, 12, "FOLLOWUP_164"),
+    (172, 100, 19, 8, "TAIL_AND_LEGS"),
+    (173, 142, 15, 4, "BODY_BURST"),
+    (175, 44, 4, 15, "RUSH_153_175"),
+    (178, 146, 25, 16, "RUSH_178"),
+    (181, 100, 19, 8, "TAIL_AND_LEGS"),
+    (183, 130, 17, 60, "ROAR_183"),
+    (193, 60, 25, 20, "BODY_193"),
+    (195, 116, 15, 4, "BODY_BURST"),
 )
-# Earlier windows already have GU integration coverage in verify_identity.
-EARLIER = (
-    (8, 8, 6, 5), (8, 26, 5, 5), (9, 8, 5, 5), (9, 26, 6, 5),
-    (37, 12, 6, 5), (37, 30, 5, 5), (38, 12, 5, 5), (38, 30, 6, 5),
-    (151, 72, 4, 10), (156, 74, 4, 13), (164, 44, 4, 12),
-    (173, 142, 15, 4), (193, 60, 25, 20), (195, 116, 15, 4),
-)
-# Clip 150 uses both GU channels. 163 and 176 have empty b motion slots.
-OVERLAP = ((150, 64, 4, 27), (150, 114, 4, 21))
-ABSENT = ((163, 116, 4, 10), (176, 126, 4, 22))
+ABSENT = ((163, 116, 4, 10, None), (176, 126, 4, 22, None))
+
+
+def speed(clip):
+    return {173: 1., 175: .9, 195: 1.}.get(clip, 1.25)
+
+
+def crossing(clip, frame, first=0):
+    step = 2 * speed(clip)
+    return step if frame == 2 else first + int((frame - first) / step) * step
+
+
+def body_sites(cpu):
+    # All direct Thumb BLs to 81E17EEC from the 63 nonempty clip callbacks
+    # are forward branches under 4 MiB. The owner-bound sites end in MOVS r3, #0.
+    start, end = 0x81B42D40, 0x81B48084
+    code = cpu.mem_read(start, end - start)
+    sites = set()
+    for offset in range(2, len(code) - 2, 2):
+        pc = start + offset
+        delta = 0x81E17EEC - (pc + 4)
+        if struct.unpack_from("<3H", code, offset - 2) == (
+                0x2300, 0xF000 | (delta >> 12), 0xF800 | (delta >> 1 & 0x7FF)):
+            sites.add(pc)
+    return sites
 
 
 def source_windows():
@@ -66,9 +93,8 @@ def source_windows():
 
     handlers = {}
 
-    # Intercept only the source clock, world/FX helpers and final allocator.
-    # Execute the actual 81D97F38 switch and the virtual function it selects.
-    hook(0x81D97044, lambda: ret(int(cpu.reg_read(arm.UC_ARM_REG_S0) == stamp_bits)))
+    # Keep the 81D97F38 dispatcher, clip virtuals and 81D97044 -> 81733142
+    # crossing test live. Supply the actor clock, FX helpers and final allocator.
     hook(0x816B0A9E, lambda: ret(int(cpu.reg_read(arm.UC_ARM_REG_R0) == 146
                                     and cpu.reg_read(arm.UC_ARM_REG_R1) == 11)))
 
@@ -91,14 +117,21 @@ def source_windows():
         hook(address, lambda: ret(0))
     steering_stub = hook(0x81D9724E, lambda: ret(0))
 
+    sites = body_sites(cpu)
+
+    modes = {}
+
     def opened():
         assert cpu.reg_read(arm.UC_ARM_REG_R0) == actor
         mode = 12 if clip in (150, 155) else 8 if clip in (172, 173, 181, 195) else 4
         assert cpu.reg_read(arm.UC_ARM_REG_R1) == mode
+        modes[clip, frame] = mode
         assert cpu.reg_read(arm.UC_ARM_REG_R3) == 0  # no detached world position
         row = cpu.reg_read(arm.UC_ARM_REG_R2)
         ticks, = struct.unpack("<I", cpu.mem_read(cpu.reg_read(arm.UC_ARM_REG_SP), 4))
-        hits.append((row, ticks))
+        site = (cpu.reg_read(arm.UC_ARM_REG_LR) & ~1) - 4
+        assert site in sites, (clip, hex(site))
+        hits.append((row, ticks, site))
         ret(0)
 
     hook(0x81E17EEC, opened)
@@ -118,16 +151,28 @@ def source_windows():
         assert cpu.reg_read(arm.UC_ARM_REG_PC) == stop, (clip, stamp)
 
     result = {}
-    for clip, frame, row, _ in (*EARLIER, *WINDOWS, *OVERLAP, *ABSENT):
-        for stamp in (frame - 1, frame):
-            run(clip, stamp)
-            if stamp < frame:
-                assert not hits, (clip, stamp, hits)
-            else:
-                assert len(hits) == 1 and hits[0][0] == row, (clip, frame, hits)
-                result[clip, frame] = hits[0][1]
-    for clip, frame, _, ticks in (*EARLIER, *OVERLAP, *ABSENT):
-        assert result[clip, frame] == ticks
+    for clip, frame, row, ticks, _ in (*WINDOWS, *ABSENT):
+        # Let the native monster update write +480 from +2848. Include both
+        # 193 entries and the nonzero starts of the two burst clips.
+        cpu.mem_write(actor + 2848, struct.pack("<f", speed(clip)))
+        cpu.reg_write(arm.UC_ARM_REG_R4, actor)
+        cpu.emu_start(0x816B4DA1, 0x816B4DE2, count=100)
+        step, = struct.unpack("<f", cpu.mem_read(actor + 480, 4))
+        assert abs(step - speed(clip) * 2) < .0001
+        for first in {173: (0, 18, 26), 193: (0, 26), 195: (20,)}.get(clip, (0,)):
+            start = crossing(clip, frame, first)
+            for stamp in (start - step, start + step, start):
+                cpu.mem_write(actor + 476, struct.pack("<4f", stamp, step, 0., 512.))
+                run(clip, stamp)
+                if stamp != start:
+                    assert not hits, (clip, stamp, hits)
+            assert len(hits) == 1 and hits[0][:2] == (row, ticks), (clip, start, hits)
+        sites.remove(hits[0][2])
+        result[clip, frame] = hits[0][1]
+    assert not sites, ("unreplayed owner-bound calls", sorted(map(hex, sites)))
+
+    # The remaining world and movement probes supply isolated marker events.
+    hook(0x81D97044, lambda: ret(int(cpu.reg_read(arm.UC_ARM_REG_S0) == stamp_bits)))
 
     # 168 creates the damage and clip-bound wave in this order at one point.
     def landing_flash():
@@ -261,11 +306,9 @@ def source_windows():
     hook(0x81F1A0E4, lambda: ret(0))
     hook(0x81EC8152, lambda: ret(actor))
     hook(0x8168D532, lambda: ret(stack - 1024))
-    for clip, row, frame in ((172, 19, 100), (181, 19, 100),
-                             (173, 14, 50), (195, 14, 24),
-                             (173, 15, 142), (195, 15, 116), (151, 4, 72)):
+    def check_life(clip, frame, row, interrupt):
         ticks = result[clip, frame]
-        mode = 4 if clip == 151 else 8
+        mode = modes.get((clip, frame), 8)
         cpu.mem_write(shell, bytes(400))
         for offset, word in ((172, actor), (304, 1), (344, mode)):
             cpu.mem_write(shell + offset, struct.pack("<I", word))
@@ -275,7 +318,7 @@ def source_windows():
         cpu.mem_write(shell + 8, b"\1")
         cpu.mem_write(actor + 812, struct.pack("<H", clip + 1000))
         for step in range(1, ticks + 1):
-            if step == 2:
+            if interrupt and step == 2:
                 cpu.mem_write(actor + 812, struct.pack("<H", 1001))
             cpu.reg_write(arm.UC_ARM_REG_R0, shell)
             cpu.reg_write(arm.UC_ARM_REG_SP, stack)
@@ -283,11 +326,17 @@ def source_windows():
             cpu.emu_start(0x81E1B137, stop, count=2000)
             assert cpu.reg_read(arm.UC_ARM_REG_PC) == stop
             retired = cpu.mem_read(shell + 8, 1)[0] == 2
-            assert retired == (step == ticks or mode == 4 and step == 2), (clip, step)
-            if row == 14:
-                assert struct.unpack("<h", cpu.mem_read(shell + 152, 2))[0] == 4 - step
+            cancelled = interrupt and (mode & 4) != 0 and step == 2
+            assert retired == (step == ticks or cancelled), (clip, frame, mode, step)
+            left, = struct.unpack("<h", cpu.mem_read(shell + 152, 2))
+            assert left == (0 if retired else ticks - step)
             if retired:
                 break
+            assert struct.unpack("<h", cpu.mem_read(shell + 106, 2))[0] == left
+
+    for clip, frame, row, *_ in (*WINDOWS, *ABSENT, (173, 50, 14), (195, 24, 14)):
+        check_life(clip, frame, row, False)
+        check_life(clip, frame, row, True)
 
     # Exercise 816F3816 against the recorded shell yaw, a separate live
     # owner yaw and two defender headings. Stub only the shape bearing and
@@ -327,6 +376,51 @@ def generated_tables(start=0):
     return lib, rows, slots
 
 
+def check_assets(sdt):
+    """Check every HTS entry against family 146, including both local endpoints."""
+    from verify_identity import ENEMY, member
+
+    hde = member(ENEMY, r"enemy\hit_data\em057_11_attackdata")
+    hts = member(ENEMY, r"enemy\hit_data\em057_11_hitsize")
+    lmt = member(ENEMY, r"enemy\em057\em057_11\mot\fz_pose")
+    _, rows, _ = generated_tables()
+    family = next(p for p in range(0, len(sdt), 28) if struct.unpack_from("<H", sdt, p + 2)[0] == 146)
+    attacks, _, descriptors, stats = struct.unpack_from("<4I", sdt, family + 8)
+    groups = set()
+    for clip, frame, row, ticks, name in (*WINDOWS, *ABSENT):
+        motion, = struct.unpack_from("<I", lmt, 8 + 4 * clip)
+        assert bool(motion) == (name is not None), clip
+        if not motion:
+            continue
+        assert frame < struct.unpack_from("<I", lmt, motion + 8)[0]
+        source = attacks + row * 40
+        delay, _, power = struct.unpack_from("<3H", sdt, source)
+        assert delay == struct.unpack_from("<H", sdt, stats + row * 32 + 16)[0] == 0
+        target = 16 + rows[name] * 32
+        assert struct.unpack_from("<3H", hde, target) == (0, 2 * (ticks - 1), power), clip
+        descriptor, = struct.unpack_from("<H", sdt, source + 16)
+        pos, = struct.unpack_from("<I", sdt, descriptors + 32 * descriptor)
+        group = hde[target + 25]
+        count, base = struct.unpack_from("<II", hts, 16 + 8 * group)
+        groups.add(group)
+        for i in range(count):
+            # 81141B3C -> 816EE842 conditionally skips one tail-tip capsule.
+            mask = 0
+            if struct.unpack_from("<H", sdt, pos)[0] == 125:
+                mask, skip = struct.unpack_from("<HH", sdt, pos + 2)
+                assert mask == skip == 1
+                pos += 40
+            bone, kind = struct.unpack_from("<HH", sdt, pos)
+            assert bone < 51 and kind in (0, 1)
+            dst = base + i * 48
+            assert struct.unpack_from("<5H", hts, dst) == (bone, 65535, kind, 0, mask), (clip, i)
+            assert struct.unpack_from("<4f4x3f", hts, dst + 12) == struct.unpack_from(
+                "<7f", sdt, pos + 12), (clip, row, i, bone)
+            pos += 40
+        assert struct.unpack_from("<H", sdt, pos)[0] == 0xFFFF, (clip, group, count)
+    print(f"SDT -> ARC: {len(WINDOWS)} windows, {len(groups)} HTS groups, two empty LMT slots")
+
+
 def check_ground_burst(g, actor, begin, sample, observed, contacts, geometry):
     _, _, slots = generated_tables()
     status = g.get(actor + 5160)
@@ -342,24 +436,29 @@ def check_ground_burst(g, actor, begin, sample, observed, contacts, geometry):
         assert observed[-1] == (128, 0.)
         g.cpu.mem_write(actor + 64, struct.pack("<3f", 20., 200., 80.))
         g.cpu.mem_write(status + 64, struct.pack("<3f", 25., 7., 90.))
-        sample(3)
+        sample(2.25)
         assert not contacts()
-        sample(4)
-        sample(4)
+        sample(2.5)
+        assert not contacts()
+        clock = g.get(0x2126764)
+        g.cpu.mem_write(clock + 104, struct.pack("<f", 2.))
+        sample(5.)
+        g.put(clock + 104, 0)
+        sample(5.)
         hit, = contacts()
         assert g.half(hit + 56) == 90 and g.get(hit + 64) & 0x40
-        assert g.cpu.mem_read(hit + 96, 4) == struct.pack("<f", 10.)
+        assert g.cpu.mem_read(hit + 96, 4) == struct.pack("<f", 8.)
         shape, = geometry(hit)
         assert shape[:5] == (1, 1000., 128., 456., 355.), shape
         g.cpu.mem_write(matrix, bytes(12))
         assert geometry(hit) == [shape]
         contacts(True)
         begin(slots[128])
-        sample(16)
-        assert len(contacts()) == 1  # (16 - 4) / 1.25 = 9.6 < 10.0 active frames
+        sample(14.5)
+        assert len(contacts()) == 1  # (14.5 - 2.5) / 1.25 = 9.6 < 10.0 active frames
         contacts(True)
         begin(slots[128])
-        sample(17)
+        sample(15)
         assert not contacts(), "expired 128 ground burst"
     finally:
         g.put(status + 1460, ground_word)
@@ -422,8 +521,8 @@ def check_timed_contacts(g, actor, begin, sample, observed, contacts, geometry, 
         g.run(0x16919C, hit)  # vtable+24 in GU's real collision pass
         g.put(clock + 104, 0)
 
-    for clip, frame, count, power, duration in ((172, 100, 17, 60, 14), (181, 100, 17, 60, 14),
-                                                (173, 142, 32, 100, 6), (195, 116, 32, 100, 6)):
+    for clip, frame, count, power, duration in ((172, 100, 17, 60, 12), (181, 100, 17, 60, 12),
+                                                (173, 142, 32, 100, 4), (195, 116, 32, 100, 4)):
         row = rows["BODY_BURST" if power == 100 else "TAIL_AND_LEGS"]
         first = 20 if clip == 195 else 0
         slot = (starts_at_20 if first else slots).get(clip)
@@ -436,19 +535,21 @@ def check_timed_contacts(g, actor, begin, sample, observed, contacts, geometry, 
             g.run(0x7E084, actor)
             begin(slot)
             assert observed[-1] == (clip, float(first))
-            sample(frame - 1)
-            assert not owning_hits()
+            sample(frame)
             spawn_yaw = g.get(status + 84)
-            step = 1.25 if clip in (172, 181) else 1.
-            sample(frame + step)  # compensate 1.0 scene frame on the HDE clock
-            sample(frame + step)
+            sample(frame + 2 * speed(clip) - .25)
+            assert not owning_hits()
+            if power == 60:
+                g.put(status + 84, (spawn_yaw + 0x1800) & 0xffff)
+            sample(frame + 2 * speed(clip))
+            sample(frame + 2 * speed(clip))
             hit, = owning_hits()
         finally:
             if hook is not None:
                 g.cpu.hook_del(hook)
         assert hit not in attached and not any(g.cpu.mem_read(p + 5, 1)[0] for p in attached)
         assert g.get(hit + 12) == actor and g.half(hit + 56) == power
-        assert g.cpu.mem_read(hit + 96, 4) == struct.pack("<f", duration - 1)
+        assert g.cpu.mem_read(hit + 96, 4) == struct.pack("<f", duration)
         hde = g.run(0x70FFC, actor, row)
         assert g.get(hit + 136) == g.cpu.mem_read(hde + 25, 1)[0]
         serial = g.half(hit + 52)
@@ -474,7 +575,7 @@ def check_timed_contacts(g, actor, begin, sample, observed, contacts, geometry, 
 
         g.run(0x75574, actor, 10, 7, 1, until=0x7661C)
         begin(slots[151])
-        sample(72)  # an unrelated primary contact can coexist
+        sample(72.5)  # an unrelated primary contact can coexist
         assert g.cpu.mem_read(attached[0] + 5, 1)[0] and g.half(attached[0] + 52) != serial
         assert owning_hits() == [hit] and g.half(hit + 52) == serial
         assert g.run(0x16BA4C, manager, history, g.half(hit + 52)) == 1
@@ -508,8 +609,8 @@ def check_timed_contacts(g, actor, begin, sample, observed, contacts, geometry, 
         assert bytes(g.cpu.mem_read(manager + 8240, 2048)) == prior
 
         clock_step(hit, 0)
-        assert g.cpu.mem_read(hit + 96, 4) == struct.pack("<f", duration - 1)
-        for _ in range(duration - 1):
+        assert g.cpu.mem_read(hit + 96, 4) == struct.pack("<f", duration)
+        for _ in range(duration):
             clock_step(hit, 1)
             assert g.run(0x169328, hit)
         clock_step(hit, 1)
@@ -517,14 +618,31 @@ def check_timed_contacts(g, actor, begin, sample, observed, contacts, geometry, 
         contacts(True)
         g.cpu.mem_write(bones, original_bones)
 
+    # Mode 8 survives even if the action changed before the first
+    # hunter check. Never let the incoming pose age the old strike.
+    begin(slots[173])
+    sample(142)
+    assert not owning_hits()
+    begin(slots[151])
+    g.cpu.mem_write(clock + 104, struct.pack("<f", 1.))
+    sample(10)
+    assert not owning_hits()
+    sample(11)
+    hit, = owning_hits()
+    assert g.half(hit + 56) == 100 and g.get(hit + 96) == 0x40800000
+    g.put(clock + 104, 0)
+    contacts(True)
+
     # A guest opens its own attached strike. Taking over AI does not re-arm it.
     g.cpu.mem_write(actor + 29728, b"\0")
     begin(slots[173])
     sample(142)
+    assert not owning_hits()
+    sample(144)
     hit, = owning_hits()
     serial = g.half(hit + 52)
     g.cpu.mem_write(actor + 29728, b"\1")
-    sample(142)
+    sample(144)
     assert owning_hits() == [hit] and g.half(hit + 52) == serial
     contacts(True)
 
@@ -533,7 +651,7 @@ def check_timed_contacts(g, actor, begin, sample, observed, contacts, geometry, 
                         (status + 23744, bytes([g.cpu.mem_read(status + 23744, 1)[0] ^ 1])),
                         (g.get(0x1851FE0) + 28, bytes(4))):
         begin(slots[173])
-        sample(142)
+        sample(144)
         hit, = owning_hits()
         saved = bytes(g.cpu.mem_read(field, len(gone)))
         g.cpu.mem_write(field, gone)
@@ -558,8 +676,10 @@ def check_gu(g, actor, begin, sample, hits, observed, lmt, hts):
     # Current EMC only selects a subset of the b PAC. For the other valid
     # motions substitute just the clip argument at combat::tick's ARM entry.
     # The packaged marker clock, HDE, HTS, and GU open/close run unmodified.
-    for clip, frame, source_row, name in WINDOWS:
-        if clip in (172, 181):  # independent contacts exercised in check_timed_contacts
+    for clip, frame, source_row, _, name in WINDOWS:
+        # Turns, the 156 chain, 151 and 193 run via their actual EMC slots in
+        # verify_identity. Separate fixtures exercise independent hits and 150.
+        if clip in (8, 9, 37, 38, 150, 151, 156, 164, 172, 173, 181, 193, 195):
             continue
         slot = slots.get(clip)
         hook = None
@@ -571,10 +691,13 @@ def check_gu(g, actor, begin, sample, hits, observed, lmt, hts):
             begin(slot)
             assert observed[-1] == (clip, 0.), (clip, observed[-1])
             count = len(hits)
-            sample(frame - 1)
-            assert len(hits) == count
-            sample(frame)
-            sample(frame)
+            birth = crossing(clip, frame)
+            start = birth + 2 * speed(clip)
+            sample(birth)
+            sample(start - .25)
+            assert len(hits) == count, (clip, start, hits[count:])
+            sample(start)
+            sample(start)
             assert hits[count:] == [(actor, 0, rows[name], 5)], (clip, hits[count:])
             power, reaction, shapes, kb = {
                 4: (80, 2, 31, 30), 12: (85, 2, 7, 40), 17: (0, 43, 1, 0),
@@ -592,19 +715,44 @@ def check_gu(g, actor, begin, sample, hits, observed, lmt, hts):
                 assert struct.unpack_from("<f", hts, at + 12)[0] == 1000.
             if source_row in (12, 19):
                 assert struct.unpack_from("<5H", hts, at + 6 * 48) == (32, 65535, 1, 0, 1)
-            duration = (ticks[clip, frame] - 1) * 2
-            assert g.cpu.mem_read(contact + 96, 4) == struct.pack("<f", duration)
+            duration = (ticks[clip, frame] - 2) * 2
+            actual, = struct.unpack("<f", g.cpu.mem_read(contact + 96, 4))
+            assert abs(actual - duration) < .00001, (clip, actual, duration)
             g.cpu.mem_write(clock + 104, struct.pack("<f", 1.))
             for _ in range(duration):
                 g.run(0x16919C, contact)
                 assert g.cpu.mem_read(contact + 5, 1)[0]
-            assert struct.unpack("<f", g.cpu.mem_read(contact + 96, 4))[0] == 0.
+            left, = struct.unpack("<f", g.cpu.mem_read(contact + 96, 4))
+            assert -.00001 < left <= 0., (clip, left)
             g.run(0x16919C, contact)
             assert not g.cpu.mem_read(contact + 5, 1)[0]
             g.put(clock + 104, 0)
+            if frame == 2 or clip == 175:
+                begin(slot)
+                sample(start + speed(clip))
+                actual, = struct.unpack("<f", g.cpu.mem_read(contact + 96, 4))
+                assert abs(actual - (duration - 1)) < .00001
+                g.run(0x7E084, actor)
+                begin(slot)
+                count = len(hits)
+                sample(start + duration * speed(clip))
+                assert len(hits) == count and not g.cpu.mem_read(contact + 5, 1)[0]
         finally:
             if hook is not None:
                 g.cpu.hook_del(hook)
+    # Freeze the scene timer and jump to the internal clip change. An action
+    # cleanup alone cannot retire 156's mode-4 strike on this path.
+    begin(slots[156])
+    sample(75)
+    old = g.half(contact + 52)
+    sample(109)
+    assert g.run(0x169328, contact) and g.half(contact + 52) == old
+    sample(110)
+    assert observed[-1] == (164, 0.) and not g.run(0x169328, contact)
+    sample(45)
+    assert g.run(0x169328, contact) and g.half(contact + 52) != old
+    g.run(0x7E084, actor)
+
     # Two calls to GU 7DC2C allocate two embedded contacts, each 184 bytes.
     # The first expiry must not retire the newer serial in channel one.
     hook = g.cpu.hook_add(UC_HOOK_CODE, lambda *_: g.cpu.reg_write(UC_ARM_REG_R1, 150),
@@ -616,16 +764,18 @@ def check_gu(g, actor, begin, sample, hits, observed, lmt, hts):
         begin(slot)
         assert observed[-1] == (150, 0.)
         count = len(hits)
-        sample(63)
+        sample(62.5)
+        sample(64.75)
         assert len(hits) == count
         g.put(status + 84, 0x2100)
-        sample(64)
+        sample(65)
         old = g.half(first + 52)
-        sample(113)
+        sample(112.5)
+        sample(114.75)
         assert g.cpu.mem_read(first + 5, 1)[0] and not g.cpu.mem_read(second + 5, 1)[0]
         g.put(status + 84, 0x8200)
-        sample(114)
-        sample(114)
+        sample(115)
+        sample(115)
         assert hits[count:] == [(actor, 0, rows["RUSH_150"], 5),
                                 (actor, 1, rows["RUSH_142_145"], 5)]
         new = g.half(second + 52)
@@ -638,7 +788,7 @@ def check_gu(g, actor, begin, sample, hits, observed, lmt, hts):
             assert g.cpu.mem_read(hit + 60, 1)[0] == 30
             assert g.cpu.mem_read(hit + 49, 1)[0] & 2 == 0
             assert g.get(hit + 136) == 0 and g.get(hit + 12) == actor
-            assert g.cpu.mem_read(hit + 96, 4) == struct.pack("<f", (ticks[150, frame] - 1) * 2)
+            assert g.cpu.mem_read(hit + 96, 4) == struct.pack("<f", (ticks[150, frame] - 2) * 2)
         g.put(scene + 10288, 0)
         for hit in (first, second):
             assert g.run(0x1696FC, hit) == 31
@@ -655,7 +805,7 @@ def check_gu(g, actor, begin, sample, hits, observed, lmt, hts):
         g.put(scene + 10288, 0)
         sample(118)
         assert all(g.cpu.mem_read(hit + 5, 1)[0] for hit in (first, second))
-        g.cpu.mem_write(clock + 104, struct.pack("<f", 40.))
+        g.cpu.mem_write(clock + 104, struct.pack("<f", 38.))
         g.run(0x16919C, first)
         g.run(0x16919C, second)
         g.put(clock + 104, 0)
@@ -670,8 +820,8 @@ def check_gu(g, actor, begin, sample, hits, observed, lmt, hts):
         g.put(clock + 104, 0)
         # GU's action switch must also clear both when the overlap is interrupted.
         begin(slot)
-        sample(64)
-        sample(114)
+        sample(65)
+        sample(115)
         g.run(0x7E084, actor)
         assert not any(g.cpu.mem_read(hit + 5, 1)[0] for hit in (first, second))
     finally:
@@ -682,6 +832,18 @@ def check_gu(g, actor, begin, sample, hits, observed, lmt, hts):
 
 
 if __name__ == "__main__":
-    for (clip, frame), ticks in source_windows().items():
-        print(f"{clip} @ {frame}: {ticks} ticks")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--sdt", type=Path, help="decoded mhfsdt.bin for packaged HDE/HTS comparison")
+    args = parser.parse_args()
+    ticks = source_windows()
+    for clip, frame, row, _, name in (*WINDOWS, *ABSENT):
+        for first in ((0, 26) if clip == 193 else (0,)):
+            birth = crossing(clip, frame, first)
+            start = birth + 2 * speed(clip)
+            duration = 2 * (ticks[clip, frame] - 2)
+            end = start + duration * speed(clip)
+            print(f"{clip}({first}) marker {frame} SDT {row}: birth {birth:g}, "
+                  f"contact [{start:g}, {end:g}), {duration} scene frames, {name or 'empty LMT'}")
+    if args.sdt:
+        check_assets(args.sdt.read_bytes())
     print("128 and 149 @ 4: bone 26 X/Z, owner ground Y, SDT 13, 6 ticks, scale 10")

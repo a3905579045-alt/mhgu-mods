@@ -9,7 +9,7 @@ from gu_replay import MANAGER, SDK_NRO, StrictGame, build_probe
 from verify_monster_rewards import ELF, ROOT, SPECIES_HOOKS
 
 sys.path.insert(0, str(ROOT / "tools/tests"))
-from monster_replay import bind_atan2
+from monster_replay import bind_atan2, patrol_route
 
 # Grouped monster services and their subtable counts (4-byte pointers on ARM32).
 GROUPS = {
@@ -18,6 +18,7 @@ GROUPS = {
     ("MonsterCombatV2", "MCB2"): 5,
     ("MonsterNetworkV1", "MNW1"): 2,
     ("MonsterWorldV1", "MWD1"): 6,
+    ("MonsterWorldTraceV1", "MWT1"): 3,
 }
 
 # Pre-consolidation individual and superseded group endpoints must not be published.
@@ -219,6 +220,9 @@ pub unsafe extern "C" fn probe_terrain(actor: u32, op: u32) -> u32 {
                 | u32::from(hunter.character().secondary_floor_zone().unwrap_or(255)) << 8
                 | u32::from(hunter.airborne()) << 16
         }),
+        8..=10 => return ctx.patrol_point((op - 8) as u8).map_or(0, |(xyz, n)| {
+            if xyz == [op as f32, 2., -3.] { n.into() } else { u32::MAX }
+        }),
         _ => {}
     }
     let start = [4., 30., 8.];
@@ -280,6 +284,31 @@ pub unsafe extern "C" fn probe_motion(actor: u32, op: u32) -> u32 {
     ctx.action_roll(17)
 }
 '''
+
+
+def check_patrol(game, probe):
+    actor, status, vtable = game.alloc(51904), game.alloc(24576), game.alloc(176)
+    game.put(actor, vtable)
+    game.put(actor + 5160, status)
+    game.cpu.mem_write(actor + 4179, bytes((19, 1)))
+    map_query = game.alloc(4)
+    game.put(vtable + 156, map_query)
+    game.stub(map_query, lambda *_: 19)
+    assert game.run(probe, actor, 8) == 0
+    for route in range(4):
+        with patrol_route(game, actor, [(8, 2, -3), (9, 2, -3)], route=route) as row:
+            saved = bytes(game.cpu.mem_read(actor + 29648, 16))
+            assert [game.run(probe, actor, op) for op in (8, 9, 10)] == [2, 2, 0]
+            assert bytes(game.cpu.mem_read(actor + 29648, 16)) == saved
+            game.cpu.mem_write(status + 423, b"\xff")
+            assert game.run(probe, actor, 8) == (0 if route & 1 else 2)
+            game.cpu.mem_write(status + 423, bytes([route]))
+            game.cpu.mem_write(row + 5, b"\x02")
+            assert game.run(probe, actor, 8) == 0
+    with patrol_route(game, actor, []):
+        assert game.run(probe, actor, 8) == 0
+    with patrol_route(game, actor, [(float("nan"), 2, -3)]):
+        assert game.run(probe, actor, 8) == 0
 
 
 def check_terrain(game, probe):
@@ -544,6 +573,7 @@ def verify(sdk, probe, mode):
     assert game.run(client["probe_intro"]) == (2 if old_quest else 1), mode
     assert not {0x14CAD8, 0x14DFDC, 0x69F4D8} & game.hooks.keys()
     check_terrain(game, client["probe_terrain"])
+    check_patrol(game, client["probe_terrain"])
     check_motion(game, client["probe_motion"])
     check_reaction_cursor(game, client["probe_motion"])
     print(f"monster services: {mode} passed")

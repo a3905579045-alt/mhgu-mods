@@ -331,7 +331,7 @@ pub(crate) fn tick_rage_ignite(
     }
 }
 
-/// `1:3` Turn (`7`/`8` clips, `816A35A6` / `816A36CA`: rotates in `[2, 30)` at ~1170/tick, repeats if needed).
+/// 816A35A6 / 816A36CA. 1:0 uses 82B2CA68 and 1:3 uses 82B2CA84.
 pub(crate) fn tick_turn(
     ctx: &mut MonsterContext<'_>,
     frames: f32,
@@ -340,17 +340,26 @@ pub(crate) fn tick_turn(
 ) {
     let heading = Angle::from_units(ctx.yaw());
     let entering = ctx.entering_action();
-    let target_yaw = entering
-        .then(|| Target::motion_bearing(ctx).map(|b| b.yaw))
-        .flatten();
+    let patrol = ctx.current_action() == crate::patrol::TURN;
+    let (first_clip, win_end) = if patrol { (5, 50.) } else { (7, 30.) };
+    let win_start = 2.0f32;
+    let per_sample = 16384. / (win_end - win_start);
+    let target_yaw = if !entering {
+        None
+    } else if patrol {
+        with_state(ctx, |s| s.patrol.heading)
+    } else {
+        Target::motion_bearing(ctx).map(|b| b.yaw)
+    };
 
-    // Positive delta (0 < diff < 0x8000) -> clip 8 (left turn), negative -> clip 7 (right turn).
-    let clip_for = |delta: i16| if delta >= 0 { 8u16 } else { 7u16 };
+    let clip_for = |delta: i16| first_clip + u16::from(delta >= 0);
 
     let (turn_clip, goal, prev_elapsed, now_elapsed) = with_state(ctx, |s| {
         if entering {
             s.turn_target = target_yaw;
-            s.turn_clip = s.turn_target.map_or(8, |t| clip_for(heading.delta_to(t)));
+            s.turn_clip = s
+                .turn_target
+                .map_or(first_clip + 1, |t| clip_for(heading.delta_to(t)));
             s.turn_elapsed = 0.0;
         }
         let prev = s.turn_elapsed;
@@ -365,14 +374,11 @@ pub(crate) fn tick_turn(
         return;
     }
 
-    // 816A36CA rotates during sample window [2, 30) at 16384 / 14 per Vita tick (= 585.14 / GU frame).
-    let win_start = 2.0f32;
-    let win_end = 30.0f32;
     let active_samples = (now_elapsed.min(win_end) - prev_elapsed.max(win_start)).max(0.0);
     if active_samples > 0.0
         && let Some(target_angle) = goal
     {
-        let step = (active_samples * (16384.0 / 28.0)) as u16;
+        let step = (active_samples * per_sample) as u16;
         let facing = heading.step_toward(target_angle, step);
         if facing != heading {
             ctx.set_yaw(facing);
@@ -381,9 +387,8 @@ pub(crate) fn tick_turn(
 
     if ctx.character().motion_ended() {
         let facing = Angle::from_units(ctx.yaw());
-        // 82B2CA84 gives 0x4000 units over 14 ticks. 816A36CA
-        // finishes within [-step, step) of the turn's saved heading.
-        let step = ((16384. / 14.) * speed) as i32;
+        // 816A36CA finishes within [-step, step) of the saved heading.
+        let step = (per_sample * 2. * speed) as i32;
         if let Some(target_angle) = goal
             && !(-step..step).contains(&i32::from(facing.delta_to(target_angle)))
         {

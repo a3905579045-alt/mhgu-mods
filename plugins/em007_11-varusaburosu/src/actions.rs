@@ -6,6 +6,7 @@ use crate::{
 use mhgu_sdk::geometry::{Angle, Bearing};
 
 pub const IDLE: ActionId = ActionId::new(3, 128);
+pub const PATROL: ActionId = walk(0);
 pub const WAIT: ActionId = ActionId::new(3, 129);
 pub const PAUSE: ActionId = ActionId::new(3, 130);
 pub const ROAR: ActionId = ActionId::new(3, 131);
@@ -62,10 +63,14 @@ pub fn start(ctx: &mut MonsterContext<'_>, clip: u16, first: u32) {
             _ if action.group != 3 => 1.,
             _ => port::EMD[43 + s.synced.heat as usize].floats[2],
         };
-        let delta = Bearing::between_xz((pos[0], pos[2]), (m.goal[0], m.goal[2]))
-            .yaw
-            .units()
-            .wrapping_sub(facing);
+        let heading = if action == PATROL {
+            s.patrol.heading
+        } else {
+            Bearing::between_xz((pos[0], pos[2]), (m.goal[0], m.goal[2]))
+                .yaw
+                .units()
+        };
+        let delta = heading.wrapping_sub(facing);
         let bias = match clip {
             // 816A368C -> 816A35A6. Use opposite offsets from the
             // hunter bearing to line up each flank before 141/142.
@@ -155,7 +160,9 @@ fn sequence(n: u8) -> &'static [u16] {
 
 pub fn enter(ctx: &mut MonsterContext<'_>, action: ActionId) {
     let origin = ctx.simulation_position();
-    let goal = if action == attack(65) {
+    let goal = if matches!(action, IDLE | PATROL) {
+        origin
+    } else if action == attack(65) {
         with_state(ctx, |s| s.synced.plant.pos)
             .or_else(|| ai::target(ctx))
             .unwrap_or(origin)
@@ -170,6 +177,18 @@ pub fn enter(ctx: &mut MonsterContext<'_>, action: ActionId) {
     let slot = action.slot;
     let seq: &'static [u16] = match action {
         IDLE | WAIT => &[1],
+        // 8261AB78 requests 1:3 then 1:0. 82C5544C selects the straight
+        // walk within 0xE38, otherwise 5/6 turn up to 90 degrees at a time.
+        PATROL => {
+            let turn = with_state(ctx, |s| s.patrol.heading.wrapping_sub(ctx.yaw()) as i16);
+            if turn.unsigned_abs() <= 0xE38 {
+                &[3]
+            } else if turn < 0 {
+                &[5, 3]
+            } else {
+                &[6, 3]
+            }
+        }
         PAUSE => &[51],
         ROAR => &[80, 111],
         REKINDLE => &[80, 81],
@@ -226,7 +245,11 @@ pub fn enter(ctx: &mut MonsterContext<'_>, action: ActionId) {
             400.
         };
         // The timer belongs to the run, not to one cycle of the 167-sample clip.
-        let timeout = if action == attack(16) || action == attack(17) {
+        let timeout = if action == PATROL {
+            // 81AC4E84 initializes +8 in 30 Hz ticks. 81ABC70A decrements
+            // only while walking, independently of the heat motion speed.
+            f32::from((ctx.action_seed() % 120 + 180) / 2) * 2.
+        } else if action == attack(16) || action == attack(17) {
             (to.distance / 30. + 30.) * 2.
         } else if action == attack(65) {
             (to.distance / 8. + 60.).min(600.)
@@ -329,7 +352,19 @@ pub fn tick_motion(ctx: &mut MonsterContext<'_>, action: ActionId, frames: f32, 
     if turn != 0 {
         ctx.set_yaw(Angle::from_units(base).offset(turn));
     }
-    if clip == 17 {
+    if action == PATROL && clip == 3 {
+        let stop = with_state(ctx, |s| {
+            let m = &mut s.motion;
+            m.run_frames += frames;
+            m.run_frames >= m.timeout || (ended && s.patrol.single_stride)
+        });
+        if !stop {
+            if ended {
+                start(ctx, clip, 10);
+            }
+            return;
+        }
+    } else if clip == 17 {
         let pos = ctx.simulation_position();
         let (goal, stop, timed_out, interrupted) = with_state(ctx, |s| {
             let m = &mut s.motion;

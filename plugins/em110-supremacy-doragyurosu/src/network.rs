@@ -1,5 +1,5 @@
 //! Action parameters and controller-owned awakening state.
-use crate::{ActionId, MonsterContext, State, TURN, Target, control, port, with_state};
+use crate::{ActionId, MonsterContext, State, TURN, Target, control, patrol, port, with_state};
 use mhfz_sdk::monster::target::Targeting;
 use mhgu_sdk::{
     geometry::Angle,
@@ -82,6 +82,8 @@ extern "C" fn pack(ctx: &MonsterContext<'_>, action: ActionId, out: &mut Words) 
     } else if action == TURN {
         let yaw = Target::motion_bearing(ctx).map_or(ctx.yaw(), |b| b.yaw.units());
         u32::from(yaw) | (u32::from(with_state(ctx, |s| s.synced.turn_macro)) << 16)
+    } else if patrol::active(action) {
+        with_state(ctx, |s| s.patrol.parameter())
     } else if ground_stagger(action) {
         with_state(ctx, |s| u32::from(s.synced.part_four_hit_yaw))
     } else {
@@ -178,7 +180,9 @@ pub(super) fn begin(s: &mut State, action: ActionId) {
             };
         }
     } else if let Some(value) = parameter {
-        if action == control::TOPPLE {
+        if patrol::active(action) {
+            s.patrol.receive(value);
+        } else if action == control::TOPPLE {
             s.synced.topple_right = value != 0;
         } else if ground_stagger(action) {
             s.synced.part_four_hit_yaw = value as u16;

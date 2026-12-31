@@ -1228,9 +1228,6 @@ impl Combat {
                 atk.attribute,
             )?;
             let delay = half(&row, 0);
-            if delay != 0 && atk.duration.is_some() {
-                writeln!(bindings, "pub const DELAY_{}: f32 = {delay}.0;", atk.name)?;
-            }
             ensure!(
                 !atk.windup || shell.is_some(),
                 "shell windup needs SDT parameters"
@@ -1255,6 +1252,11 @@ impl Combat {
                 if radius_scale == 1. && params.scale != 1. {
                     writeln!(rows, "        {index} => {:?},", params.scale)?;
                 }
+            }
+            // Expose the actual GU delay, including preparation added by the shell.
+            let delay = half(&row, 0);
+            if delay != 0 {
+                writeln!(bindings, "pub const DELAY_{}: f32 = {delay}.0;", atk.name)?;
             }
             hde.extend(row);
         }

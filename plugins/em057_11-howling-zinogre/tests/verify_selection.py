@@ -1,6 +1,8 @@
 """Replay the original selector and charged paw handlers. Pass the decoded mhfemd.bin."""
 
 import argparse
+import ast
+import re
 import struct
 import sys
 from collections import defaultdict
@@ -67,6 +69,39 @@ BANDS = [
     [(6, 7), (37, 4), (43, 3), (47, 4), (48, 4), (52, 5), (58, 5)],
     [(43, 3), (47, 3), (50, 8), (51, 9), (52, 5), (58, 4)],
 ]
+
+
+# EMD root[18] slot -> (Vita action in group 3, uninterrupted motion trace).
+# A second 182 after 198 is another trail within the same selection.
+DASH_ROUTES = {
+    47: (40, (199, 126, 182, 190, 184, 173)),
+    48: (41, (199, 127, 182, 195)),
+    49: (42, (199, 174, 182, 183)),
+    50: (43, (194, 182, 195)),
+    51: (44, (189, 182, 190, 184, 173)),
+    52: (45, (174, 182, 198, 182, 183)),
+    58: (51, (174, 182, 198, 182, 179)),
+}
+
+
+def check_gu_dashes(emc, macros, bindings):
+    order = list(dict.fromkeys(slot for band in BANDS for slot, _ in band))
+    assert ast.literal_eval(re.search(r"const SOURCE_MACROS:.*?= &(\[.*?\]);", bindings)[1]) == order
+    motions = ast.literal_eval(re.search(r"const MOTIONS:.*?= &(\[.*?\]);", bindings)[1])
+    for slot, (size, offset) in zip(order, macros, strict=True):
+        script = emc[offset : offset + size]
+        if slot not in DASH_ROUTES:
+            # Other leaves may branch on heading or range, but never issue 182.
+            for index, (clip, *_) in enumerate(motions):
+                if clip == 182:
+                    assert bytes((0, 3, 128 + index)) not in script, slot
+            continue
+        _, clips = DASH_ROUTES[slot]
+        assert script[-1] == 255 and len(script) == 3 * (1 + len(clips)) + 1
+        for i, expected in enumerate((8, *clips)):  # 1:0 turn, then a single group 3 action
+            op, group, action = script[i * 3 : i * 3 + 3]
+            assert (op, group) == (0, 3) and action >= 128
+            assert motions[action - 128][0] == expected, (slot, i, expected)
 
 
 def gu_weight_cases(script):
@@ -207,12 +242,35 @@ def check_gu_claws(g, actor, tables, sample, observed, contacts, geometry):
                     sample(last + 2)
                     aim = g.get(status + 84)
                     stamp = 58 if clip in (130, 165) else 102
+                    opening = start + ((stamp - start) // 2.5) * 2.5
                     contacts(True)
-                    sample(stamp)
-                    sample(stamp)
+                    sample(opening - .125)
+                    assert not contacts()
+                    sample(opening)
+                    sample(opening)
                     assert g.get(status + 84) == aim
-                    (hit,) = contacts()
-                    shapes = geometry(hit)
+                    # Run both parts of GU's collision pass. 16919C consumes
+                    # the current scene step before 169328 tests eligibility.
+                    clock = g.get(0x2126764) + 104
+                    dt = 1 if positive else 2
+                    delay, duration = (6, 4) if stamp == 58 else (4, 8)
+                    serials = set()
+                    for age in range(0, delay + duration + 1, dt):
+                        g.cpu.mem_write(clock, struct.pack("<f", dt))
+                        if age:
+                            sample(opening + 1.25 * age)
+                        live = []
+                        for contact in contacts():
+                            g.run(0x16919C, contact)
+                            if g.run(0x169328, contact):
+                                live.append(contact)
+                        assert len(live) == int(delay <= age < delay + duration), (clip, dt, age, live)
+                        if live:
+                            hit, = live
+                            serials.add(g.half(hit + 52))
+                            shapes = geometry(hit)
+                    g.put(clock, 0)
+                    assert len(serials) == 1
                     joint = 16 if clip in (130, 179) else 9
                     bones = g.get(actor + 1172)
                     (x,) = struct.unpack(
@@ -304,6 +362,7 @@ def check_vita(emd):
     }
     thresholds = bytes(cpu.mem_read(0x82576E14, 16))
     assert struct.unpack("<4f", thresholds) == (600.0, 1000.0, 1600.0, 2400.0)
+    assert bytes(cpu.mem_read(0x82576E14 + 32, 16)) == thresholds
 
     def fetch(cpu, *_):
         pc = cpu.reg_read(arm.UC_ARM_REG_R7)
@@ -370,6 +429,8 @@ def check_vita(emd):
                     (1, 0, 0),
                     (3, 35 if claw_distance == 1000 else 26, 0),
                 ], requests
+            if want in DASH_ROUTES:
+                assert requests == [(1, 0, 0), (3, DASH_ROUTES[want][0], 0)], (want, requests)
             actions.update(
                 (group, slot) for group, slot, extra in requests if extra == 0
             )
@@ -408,6 +469,8 @@ def check_vita(emd):
         (3, 6): "repeating actor state",
     }
     macros = {(3, 18): 1, (3, 19): 2, (3, 21): 3, (3, 22): 4}
+    dash_actions = {(3, action): clips for action, clips in DASH_ROUTES.values()}
+    assert dash_actions.keys() <= actions
     assert len(actions) == 25
     directional = set()
     for action in sorted(actions):
@@ -424,6 +487,9 @@ def check_vita(emd):
                     assert [
                         (c, start, cut) for c, start, _, _, cut in motions
                     ] == claws(macros[action], positive)
+                clips = tuple(m[0] for m in motions)
+                if 182 in clips or action in dash_actions:
+                    assert clips == dash_actions[action], (action, clips)
                 phases.append(motions)
             assert phases[0] == phases[1], action
             sides.append(phases[0])

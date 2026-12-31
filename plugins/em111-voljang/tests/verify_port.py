@@ -25,7 +25,7 @@ from verify_identity import (
 from verify_monster_emc import directories
 from gu_replay import MANAGER, build_probe
 from monster_effect_routes import effect_routes
-from monster_replay import member, verify_spawn
+from monster_replay import member, patrol_route, verify_spawn
 from verify_resistances import AILMENT_HOOKS
 from monster_network import MonsterLink, cross_part_threshold, verify_stun_clock
 from target_and_fx import particle_fixture
@@ -68,11 +68,8 @@ pub extern "C" fn try_hold(hunter: u32) -> u32 {
 """
 
 
-def check_control(game, actor, native, action, tick, clips, patch, hold):
-    """Drive GU's actual entry, damage clear, recovery and main-table dispatch."""
+def bind_idle(game, actor, native, patch):
     cpu = game.cpu
-    status = game.get(actor + 5160)
-    duration = int.from_bytes(struct.pack("<f", 120.), "little")
     emc = (native / f"enemy/{TAG}/main.emc").read_bytes()
     length, offset = next(directories(emc))[0]
     tables, main, entry = game.alloc(84), game.alloc(8), game.alloc(length)
@@ -83,10 +80,16 @@ def check_control(game, actor, native, action, tick, clips, patch, hold):
     empty = game.alloc(28)
     patch(0x48CBA4, lambda *_: empty)
     patch(0x27C8F8, lambda *_: 0)
-    # A hunter 300 units ahead is already recognized. Consume the initial
-    # discovery wait before checking the first choice after each interruption.
-    for _ in range(120):
-        tick()
+    return entry
+
+
+def check_control(game, actor, entry, action, tick, clips, hold):
+    """Drive GU's actual entry, damage clear, recovery and main-table dispatch."""
+    cpu = game.cpu
+    status = game.get(actor + 5160)
+    duration = int.from_bytes(struct.pack("<f", 120.), "little")
+    # Patrol already consumed the discovery delay. Check the opening choice
+    # with the same hunter 300 units ahead before forcing interruptions.
     assert action() == (3, 141), action()
     assert not game.run(0x81B2C, actor) and not game.run(0x81BB0, actor)
     assert not any(game.run(0x99D14, actor, flag) for flag in (32, 64, 4))
@@ -246,8 +249,10 @@ def check_resources(arc: Path):
     assert struct.unpack_from("<4sHH", poses) == (b"LMT\0", 67, 200)
     present = {i for i, offset in enumerate(struct.unpack_from("<200I", poses, 8)) if offset}
     assert len(present) == 66
-    assert {1, 7, 8, 16, 19, 20, 31, 32, 33, 40, 41, 43, 44, 48, 51, *range(60, 72),
+    assert {1, 3, 5, 6, 7, 8, 16, 19, 20, 31, 32, 33, 40, 41, 43, 44, 48, 51, 53, 54, *range(60, 72),
             77, 78, 80, 81, 85, 86, 91, 92, 93, 107, 109, *range(134, 152)} <= present
+    walk = struct.unpack_from("<I", poses, 8 + 4 * 3)[0]
+    assert struct.unpack_from("<3f", poses, walk + 16) == (0., 0., 651.125)
     mrl = member(arc, rf"enemy\em111\{TAG}\mod\{TAG}", 0x2749C8A8)
     mat_count = struct.unpack_from("<I", mrl, 8)[0]
     row_base = struct.unpack_from("<I", mrl, 24)[0]
@@ -671,9 +676,68 @@ def verify(native: Path, romfs: Path, number: int, template: int, star: int,
             return bool(cpu.mem_read(status + 589, 1)[0] & 1)
 
         assert not recognized(0., -301.)
+        assert not recognized(1., -300.)
         assert not recognized(1001., 1500.)
         assert not recognized(-1201., 1500.)
+        entry = bind_idle(game, actor, native, patch)
+
+        def resume_patrol():
+            game.put(actor + 29432, entry + 3)
+            tick(True)
+            assert game.run(0x82538, actor, 0) == 1 and cpu.mem_read(status + 417, 1)[0] == 255
+            game.run(0x82DDC, actor)
+            assert action() == (3, 128)
+            tick()
+
         if star == 3:
+            # Empty route. 824AFD00 allows looking and turning, but does not
+            # issue the walking request or supply a hunter as its goal.
+            with patrol_route(game, actor, []):
+                for roll, slot, clip, delta in [(0, 136, 53, 524), (12, 137, 54, -524), (22, 138, 51, 0)]:
+                    patch(0x27C8F8, lambda *_: roll)
+                    game.put(status + 84, 0)
+                    assert not recognized(0., -1500.)
+                    assert action() == (3, 128) and clips[-1] == 1
+                    tick(True)
+                    assert action() == (3, slot), (roll, action())
+                    tick()
+                    assert clips[-1] == clip
+                    if clip != 51:
+                        for stamp in (102., 103., 104., 402., 403., 404.):
+                            sample(stamp)
+                        assert game.get(status + 84) == delta & 0xFFFF
+                    tick(True)
+                    assert action() == (3, 134)
+                    tick()
+                    assert clips[-1] == (6 if roll == 12 else 5)
+                    assert cpu.mem_read(status + 64, 12) == bytes(12)
+            game.put(status + 84, 0)
+            patch(0x27C8F8, lambda *_: 0)
+            # Slot 0 is closer but has never been seen. A positive hit from
+            # slot 2 must wake the walking actor even before the spawn delay.
+            attacker = game.alloc(15000)
+            game.put(attacker, vt)
+            area = cpu.mem_read(actor + 4180, 1)[0]
+            write(attacker + 4180, "B", area ^ 1)
+            write(attacker + 64, "3f", 0., 0., -1800.)
+            patch(0x276748, lambda _, i, *_args: {0: hunter, 2: attacker}.get(i, 0))
+            with patrol_route(game, actor, [(0., 0., 2000.)]):
+                assert not recognized(0., -1500.)
+                assert action() == (3, 135), action()
+                tick()
+                assert clips[-1] == 3 and cpu.mem_read(status + 564, 1)[0] == 255
+                for kind, slot, damage in [(0, 2, 1), (0, 0, 0), (1, 0, 1), (0, 4, 1)]:
+                    game.run(0x9DD40, actor, kind, slot, damage, 0)
+                    tick()
+                    assert action() == (3, 135) and not cpu.mem_read(status + 589, 1)[0]
+                write(attacker + 4180, "B", area)
+                game.run(0x9DD40, actor, 0, 2, 1, 0)
+                tick()
+                assert cpu.mem_read(status + 589, 1)[0] == 4
+                assert cpu.mem_read(status + 564, 1)[0] == 2
+                assert action()[0] == 3 and (action()[1] == 130 or 140 <= action()[1] <= 167), action()
+            patch(0x276748, lambda _, i, *_args: hunter if i == 0 else 0)
+            print("GU rear hit during patrol: slot 2 woke on first damage, invalid credits ignored")
             assert recognized(0., -300.)
             write(actor + 46576, "H", 1)
             enter(1)
@@ -765,9 +829,62 @@ def verify(native: Path, romfs: Path, number: int, template: int, star: int,
             write(eye + 12, "f", 1499.)
             assert not recognized(-1200., 1500.)
             write(eye + 12, "f", 5000.)
+            with patrol_route(game, actor, [(-1302.25, 0., 0.)]):
+                assert not recognized(0., -1500.)
+                assert action() == (3, 134)
+                tick()
+                assert clips[-1] == 5
+                with MonsterLink(game, actor) as link:
+                    negative = link.pack(134)
+            with patrol_route(game, actor, [(1302.25, 0., 0.), (0., 0., 1800.)]):
+                assert not recognized(0., -1500.)
+                assert action() == (3, 134), action()
+                tick()
+                assert clips[-1] == 6
+                # Give the replica a conflicting local route and hunter point.
+                # Only the owner's saved negative heading can start clip 5.
+                with MonsterLink(game, actor) as link:
+                    write(status + 464, "3f", 1500., 0., 0.)
+                    assert link.action(negative)
+                    write(status + 417, "B", 0)
+                    tick()
+                    assert clips[-1] == 5
+                    write(actor + 29664, "2B", 3, 128)
+                    write(status + 417, "B", 0)
+                    tick()
+                    assert action() == (3, 128) and clips[-1] == 1
+                assert not recognized(0., -1500.)
+                tick()
+                assert clips[-1] == 6
+                for _ in range(64):
+                    tick()
+                assert 0x4000 - 64 <= game.get(status + 84) <= 0x4000
+                resume_patrol()
+                assert action() == (3, 135), action()
+                tick()
+                assert clips[-1] == 3 and cpu.mem_read(status + 564, 1)[0] == 255
+                assert cpu.mem_read(status + 64, 12) == bytes(12)
+                # Feed GU's decoded clip-3 root delta. The plugin must not
+                # displace the actor a second time or bypass native ground.
+                write(status + 64, "3f", 651.125, 0., 0.)
+                resume_patrol()
+                assert action() == (3, 136), action()
+                tick()
+                assert clips[-1] == 53
+                assert not cpu.mem_read(status + 589, 1)[0]
+                for _ in range(60):
+                    tick()
+                write(hunter + 64, "3f", 1651.125, 0., 0.)
+                tick()
+                assert cpu.mem_read(status + 564, 1)[0] == 0
+                assert action()[0] == 3 and (action()[1] == 130 or 140 <= action()[1] <= 167), action()
+            write(status + 64, "3f", 0., 0., 0.)
+            game.put(status + 84, 0)
+            print("GU map patrol: turn 6, walk 3, look 53 and immediate sight interruption verified")
+            write(status + 589, "B", 0)
             assert recognized(-1200., 1500.)
-            write(hunter + 64, "3f", 0., 0., 300.)
-            check_control(game, actor, native, action, tick, clips, patch, hold)
+            assert recognized(0., 300.)
+            check_control(game, actor, entry, action, tick, clips, hold)
             if openings:
                 # Fix the hunter on +Z and rotate the monster to set the
                 # exact relative angle without quantizing the hunter vector.

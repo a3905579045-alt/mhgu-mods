@@ -116,11 +116,13 @@ fn control(ctx: &mut MonsterContext<'_>, action: ActionId) -> bool {
     }
     sound::sample(ctx, ctx.character().motion_sample());
     // The wake-up and paralysis recovery paths play 112 outside the
-    // combat EMC. They still dispatch 81B4386C at sample 66.
-    if state.clip == 112 && !state.roar_fired && ctx.character().motion_sample() >= 66. {
+    // combat EMC. 81B4386C creates the roar at 65, first hunter check at 67.5.
+    if state.clip == 112
+        && !state.roar_fired
+        && crate::combat::body_marker(ctx, 112, 66, ctx.character().motion_sample())
+    {
         state.roar_fired = true;
         lightning::with_reaction(ctx, |s| s.control = Some(state));
-        crate::combat::body_marker(ctx, 112, 66, ctx.character().motion_sample());
     }
     let ended = ctx.character().motion_ended();
     let change = |ctx: &mut MonsterContext<'_>, next| {

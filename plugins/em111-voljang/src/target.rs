@@ -7,6 +7,7 @@ pub struct Target;
 impl Targeting for Target {
     const PERCEPTION: Perception = Perception {
         close_range: 300.,
+        proximity: [1200., 5000.],
         missing_timer: 3600.,
     };
 

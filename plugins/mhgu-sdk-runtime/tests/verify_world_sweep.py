@@ -163,6 +163,8 @@ def verify(elf):
     assert not collect_head()
     create = g.get(world_api)
     move = g.get(g.get(world + 16))
+    trace = find_service(g, b"mhgu::MonsterWorldTraceV1", b"MWT1")
+    sample = g.get(trace)
     resize = g.get(find_service(g, b"mhgu::MonsterWorldAttack::Radius", b"MWR1"))
 
     def set_radius(actor, handle, radius):
@@ -216,12 +218,37 @@ def verify(elf):
     g.put(manager + 10288, 0)
     assert g.run(g.hooks[0x1696FC], last) == 1
     assert struct.unpack("<B3x4f", g.cpu.mem_read(manager + 8240, 20)) == (1, 80., 260., 0., 180.)
+    # The same endpoints as the sweeping path must miss the hunter at
+    # the origin when sampled discretely. Then hit on an intermediate sphere.
+    assert not g.run(sample, target, shot, arg)
+    for at, expected in ((-260., 255), (0., 2)):
+        for x in (at, 260.):
+            write(arg, "<3f", x, 0., 0.)
+            assert g.run(sample, owner, shot, arg)
+            assert g.run(sample, owner, shot, arg)
+        assert not set_radius(owner, shot, 100.)
+        first = collect_head()
+        assert g.get(first + 44) == last and not g.get(last + 44)
+        g.put(manager + 10288, 0)
+        for i, leg in enumerate((first, last)):
+            assert g.half(leg + 52) == serial
+            write(leg + 6, "<B", 255)
+            assert g.run(g.hooks[0x1696FC], leg) == 1
+            shape_data = struct.unpack("<B3x4f", g.cpu.mem_read(manager + 8240 + i * 32, 20))
+            assert shape_data == (1, 80., (at, 260.)[i], 0., 0.), shape_data
+        write(target + 12768, "<164s", bytes(164))
+        scan(used=2, reset_list=False)
+        assert g.run(contact, owner, shot) == expected
+        assert collect_head() == last and not g.get(last + 44)
+    print("SDK only: discrete sphere samples, gap miss, intermediate hit and shared serial OK")
     g.run(cancel, owner, shot)
+    assert not g.run(sample, owner, shot, arg)
     assert not set_radius(owner, shot, 80.)
     write(arg, "<HH3ffffI", 0, 0, 0., 0., 0., 1., 0., 0., 0)
     write(shape + 4, "<H", 1)
     capsule_id = g.run(create, owner, arg)
     assert capsule_id and not set_radius(owner, capsule_id, 80.)
+    assert not g.run(sample, owner, capsule_id, arg)
     g.run(cancel, owner, capsule_id)
     write(shape + 4, "<H", 0)
     assert g.run(contact, owner, shot) == 0xffffffff
@@ -230,8 +257,15 @@ def verify(elf):
     write(cfg, "<HHH", 2, 24, 40)
     write(shape, "<H", 0)
     g.cpu.reg_write(arm.UC_ARM_REG_S0, 0)
+    # Snapshot creation is opt-in and never registers a direction rule.
+    snapshot = g.run(g.get(trace + 8), owner, 0, 0x4000)
+    assert snapshot and collect_head() and 0x16DA88 not in g.hooks
+    g.run(cancel, owner, snapshot)
+    assert not collect_head()
+    g.cpu.reg_write(arm.UC_ARM_REG_S0, 0)
     handle = g.run(tracked, owner, 0)
     assert not set_radius(owner, handle, 80.)
+    assert not g.run(sample, owner, handle, arg)
     native = collect_head()
     assert handle and native and g.half(native + 56) == 40
     g.run(cancel, target, handle)

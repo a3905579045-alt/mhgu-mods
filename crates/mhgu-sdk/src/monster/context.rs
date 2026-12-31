@@ -742,6 +742,59 @@ impl<'a> MonsterContext<'a> {
         (from != (x, z)).then(|| crate::geometry::Bearing::between_xz(from, (x, z)).yaw)
     }
 
+    /// Read an indexed waypoint and route length for the current area.
+    /// GU 8A7FC uses the route registered by 5B508 (species 0/1 or map 2/3).
+    /// This read-only query leaves GU's EMC route cursor and target untouched.
+    pub fn patrol_point(&self, index: u8) -> Option<([f32; 3], u8)> {
+        let species = self.actor.get::<u32>(Field::at(30220));
+        if species == 0 {
+            return None;
+        }
+        let route = self.status.get::<u8>(Field::at(423));
+        let stage_table = || {
+            let stage = unsafe { crate::memory::singleton(0x18977a0) }?;
+            Some(stage.get::<u32>(Field::at(1184)))
+        };
+        let lookup = |address: u32, number: u8| {
+            let table = unsafe { Object::at(address) }?;
+            if table.get::<u32>(Field::at(104)) == 0 || table.get::<u32>(Field::at(116)) == 0 {
+                return None;
+            }
+            let vtable = unsafe { Object::at(self.actor.get(Field::at(0))) }?;
+            let method = vtable.get::<u32>(Field::at(156));
+            if method == 0 {
+                return None;
+            }
+            unsafe {
+                let map: unsafe extern "C" fn(u32) -> u32 = core::mem::transmute(method);
+                let find: unsafe extern "C" fn(u32, u32, u32, u32) -> u32 =
+                    core::mem::transmute(entry(0x69e6f0));
+                Object::at(find(
+                    address,
+                    map(self.actor_address()),
+                    self.character().area().into(),
+                    number.into(),
+                ))
+            }
+        };
+        let row = match route {
+            _ if self.actor.get::<u8>(Field::at(46583)) != 0 || route == 255 => {
+                lookup(species, 0).or_else(|| lookup(stage_table()?, 0))
+            }
+            0 | 1 => lookup(species, route),
+            2 | 3 => lookup(stage_table()?, route - 2),
+            _ => None,
+        }?;
+        let count = u8::try_from(row.get::<u32>(Field::at(12))).ok()?;
+        if index >= count {
+            return None;
+        }
+        let points = unsafe { Object::at(row.get(Field::at(24))) }?;
+        let point = unsafe { Object::at(points.get(Field::at(usize::from(index) * 4))) }?;
+        let xyz = point.get::<[f32; 3]>(Field::at(16));
+        xyz.iter().all(|v| v.is_finite()).then_some((xyz, count))
+    }
+
     /// Segment against the current area's terrain, as queried by GU EMC 0x71.
     pub fn terrain_blocks_path(&self, from: [f32; 3], to: [f32; 3]) -> Option<bool> {
         unsafe { crate::memory::singleton(0x21270e0) }?;
@@ -901,6 +954,23 @@ impl<'a> MonsterContext<'a> {
     /// Remaining GU frames for sleep, paralysis or stun (A28BC/A2C04/A2F0C).
     pub fn ailment_frames(&self) -> f32 {
         self.status.get(Field::at(24076))
+    }
+
+    /// Check the queued sleep and paralysis doses before GU 9A34C applies
+    /// them. Mirrors the gauge comparisons in A27C8/A2B10 without mutating
+    /// either gauge. Final action eligibility still belongs to GU.
+    pub fn queued_sleep_or_paralysis_threshold(&self) -> bool {
+        if self.status.get::<u8>(Field::at(24072)) & (1 | 4 | 16) != 0
+            || (930..=932).any(|at| self.status.get::<u8>(Field::at(at)) != 0)
+        {
+            return false;
+        }
+        [(1224, 23702), (1228, 23724)].into_iter().any(|(queue, limit)| {
+            let dose = self.status.get::<i16>(Field::at(queue));
+            let threshold = self.status.get::<i16>(Field::at(limit));
+            let amount = self.status.get::<i16>(Field::at(limit + 2));
+            dose > 0 && threshold > 0 && amount.wrapping_add(dose) >= threshold
+        })
     }
 
     /// GU A2C04 sets the paralysis bit. A synthetic ground restraint may

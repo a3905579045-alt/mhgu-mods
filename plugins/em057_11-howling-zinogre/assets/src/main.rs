@@ -8,6 +8,7 @@ mod behavior;
 
 fn main() -> Result<()> {
     mhfz_monster_port::run(Extensions {
+        body_gate: 0x400, // 0:18, see protection::BODY_GATE
         appearance: Some(appearance::build),
         behavior: Some(behavior::build),
         combat: Some(combat),
@@ -71,7 +72,9 @@ fn combat(vita: &Vita<'_>, bindings: &mut String) -> Result<Combat> {
         Attack::sdt("FAN_33", 33),
         Attack::sdt("FAN_35", 35),
         Attack::sdt("SPECIAL_BOLT", 36),
-        spawned("THUNDERBUG", 9, 4),
+        // 81E19878: the separate four-tick contact timer starts after
+        // initialization. The mine itself survives until it emits SDT 8.
+        Attack::sdt("THUNDERBUG", 9).lasting(4),
         spawned("THUNDERBUG_BOLT", 8, 8).with_windup(),
         // 81E1854A sets the flying shell lifetime per launch.
         Attack::sdt("FLYING_BUG", 7).lasting(150),
@@ -91,6 +94,10 @@ fn combat(vita: &Vita<'_>, bindings: &mut String) -> Result<Combat> {
         spawned("ROOT_DISCHARGE", 13, 20),
         spawned("TAIL_FAN", 24, 15),
         spawned("GROUNDED_DISCHARGE", 13, 8),
+        // 81E18BA2 / 81E194FA: the moving sphere is sustained until each
+        // flight's EMD timer expires. Its ground bolt has a separate serial.
+        Attack::sdt("SCATTER", 2).lasting(79).with_windup(),
+        spawned("SCATTER_BOLT", 20, 4),
     ];
     Ok(Combat {
         hitzones: [2, 3], // 81B36344: variant 11, then special phase at charge 3.
@@ -172,7 +179,7 @@ fn shell_effects(
     }
 
     // 81B3FA6A reads 18 EMD rows. 81E18BA2 adds the shell's SDT windup
-    // to its visual lifetime. None of these rows registers an extra attack.
+    // to the flight timer. 81E194FA allocates SDT 20 with two ticks left.
     let windup = tables.shell_row(2)?.windup;
     let mut flights = Vec::new();
     for row in 26..=43 {

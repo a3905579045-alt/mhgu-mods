@@ -600,7 +600,8 @@ def hunt(number, romfs, arc, plugin, sdk, *, part, down=False, pitfall=False, re
     tick()
     if not pitfall:
         assert [cue for res, cue in audio[checkpoint:] if res == banks["base"]] == [40, 1, 6]
-    assert audio[checkpoint:].count((banks["plus"], 9)) == 1  # 113 at frame 4, 115 at frame 24
+    # The death marker (113 at 4, 115 at 24) uses the tagged plus bank.
+    assert audio[checkpoint:].count((banks["plus"], 256 + 9)) == 1
     assert not carve_calls
     tick(ended=True)
     tick(ended=True)

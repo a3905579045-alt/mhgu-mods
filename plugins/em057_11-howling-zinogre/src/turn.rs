@@ -56,6 +56,8 @@ pub(super) struct Tracking {
     trail: Option<Trail>,
     logged_bugs: bool,
     hunter: Option<u8>,
+    hit_hunters: u8,
+    pub patrol_cursor: u8,
     engaged: bool,
     bursts: alloc::vec::Vec<BugBurst>,
     pub lunge: Option<(Angle, f32)>,
@@ -256,6 +258,8 @@ impl Trail {
         Some((
             p,
             self.yaw.unwrap_or(current_yaw),
+            // SDT 9 counts its creation tick. Its child is initialized
+            // one tick after allocation by 81DBAEAA, cancelling that offset.
             2. * ((150 + self.index) / 2) as f32,
             self.frames,
         ))
@@ -302,11 +306,11 @@ pub(super) fn advance_bug_bursts(ctx: &mut MonsterContext<'_>) {
             .character()
             .floor_at(ctx.simulation_position())
             .unwrap_or(ctx.ground_height());
-        ctx.world_attack_at(
-            port::ATTACK_THUNDERBUG_BOLT.0,
+        crate::lightning::delayed_strike(
+            ctx,
+            port::ATTACK_THUNDERBUG_BOLT,
             position,
-            port::shell_scale(port::ATTACK_THUNDERBUG_BOLT),
-            0.,
+            port::DELAY_THUNDERBUG_BOLT,
             late,
         );
         if late < 2. {
@@ -353,13 +357,7 @@ fn bugs(ctx: &mut MonsterContext<'_>) {
         let mut p = point;
         // The dash callbacks (including 81B3EBBC) use owner +1800 for SDT 9.
         p[1] = ctx.ground_height();
-        ctx.world_attack_at(
-            port::ATTACK_THUNDERBUG.0,
-            p,
-            port::shell_scale(port::ATTACK_THUNDERBUG),
-            0.,
-            late,
-        );
+        crate::lightning::delayed_strike(ctx, port::ATTACK_THUNDERBUG, p, 0., late);
         if late < 2. {
             crate::sound::plus(ctx, 31, p);
         }
@@ -368,11 +366,11 @@ fn bugs(ctx: &mut MonsterContext<'_>) {
                 .character()
                 .floor_at(ctx.simulation_position())
                 .unwrap_or(ctx.ground_height());
-            ctx.world_attack_at(
-                port::ATTACK_THUNDERBUG_BOLT.0,
+            crate::lightning::delayed_strike(
+                ctx,
+                port::ATTACK_THUNDERBUG_BOLT,
                 p,
-                port::shell_scale(port::ATTACK_THUNDERBUG_BOLT),
-                0.,
+                port::DELAY_THUNDERBUG_BOLT,
                 late - delay,
             );
             continue;
@@ -406,16 +404,25 @@ fn bugs(ctx: &mut MonsterContext<'_>) {
     }
 }
 
+// Remember credited damage until the next owner tick. GU can clear discovery
+// at action entry between 9DD40 and the idle controller.
+pub(super) extern "C" fn credit_damage(ctx: &MonsterContext<'_>, slot: u8) {
+    if slot < 4 {
+        with_tracking(ctx, |s| s.hit_hunters |= 1 << slot);
+    }
+}
+
 // 81B42410 only calls 8169C6C2 on the transition into battle.
 // Species 146 uses 1000 in all four direction sectors.
 pub(super) fn refresh_engagement(ctx: &mut MonsterContext<'_>, intro: bool) -> u8 {
     if !ctx.locally_owned() || ctx.health().0 <= 0 {
         return 0;
     }
-    let Some((engaged, waiting)) = with_tracking(ctx, |s| {
+    let Some((engaged, waiting, hits)) = with_tracking(ctx, |s| {
         (
             s.engaged,
             matches!(s.opening, Opening::New | Opening::Waiting { .. }),
+            core::mem::take(&mut s.hit_hunters),
         )
     }) else {
         return 0;
@@ -424,6 +431,14 @@ pub(super) fn refresh_engagement(ctx: &mut MonsterContext<'_>, intro: bool) -> u
         return 0;
     }
     let hunters = ctx.hunters_in_area();
+    for (slot, position) in hunters.iter().enumerate() {
+        if hits & (1 << slot) != 0
+            && position.is_some()
+            && (!ctx.in_battle() || ctx.detected_hunters() & (1 << slot) == 0)
+        {
+            ctx.engage_hunter(slot as u8);
+        }
+    }
     let recognized = target::update_native(ctx, &hunters, 1000.);
     let battle = ctx.in_battle();
     if battle != engaged {
@@ -450,20 +465,13 @@ pub(super) fn recover_target(ctx: &mut MonsterContext<'_>, idle: bool, recognize
         }
         return false;
     }
-    let Some(previous) = with_tracking(ctx, |s| s.hunter).flatten() else {
-        return false;
-    };
-    if ctx.primary_target_position().is_some() && current.is_none() {
+    let previous = with_tracking(ctx, |s| s.hunter).flatten();
+    if previous.is_some() && ctx.primary_target_position().is_some() && current.is_none() {
         ctx.schedule_emc();
         return true;
     }
     let valid = |slot: &u8| recognized & (1 << slot) != 0;
-    let Some(slot) = current
-        .into_iter()
-        .chain([previous])
-        .chain(0..4)
-        .find(valid)
-    else {
+    let Some(slot) = current.into_iter().chain(previous).chain(0..4).find(valid) else {
         if current.is_some() {
             ctx.clear_primary_target();
         }
