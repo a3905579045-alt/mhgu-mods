@@ -1,6 +1,8 @@
 //! Optional equipment management page, character file and private cEquip projection.
 //! Register on the game thread via scene::when_ready. All borrowed buffers are call-scoped.
-use crate::equipment::modifiers::{Active, Modifiers, Support, impact::Ordnance, weapon};
+use crate::equipment::modifiers::{
+    Active, Modifiers, Support, defense::ReactionFn, impact::Ordnance, weapon,
+};
 use crate::service;
 use crate::weapon::{native::NativeWeaponLevel, trade::Recipe};
 use alloc::{string::String, vec::Vec};
@@ -283,6 +285,7 @@ pub struct OnlineListener {
     preview: Option<TitlePreview>,
     ready: Option<LoadReady>,
     battle_support: Option<BattleSupportFn>,
+    reactions: Option<ReactionFn>,
 }
 
 /// Start preparation when the title movie ends. Poll before selection or
@@ -345,10 +348,19 @@ impl OnlineListener {
     /// # Safety
     /// The registration must be readable for the byte count in its header.
     pub unsafe fn battle_support(listener: *const Listener) -> Option<BattleSupportFn> {
-        if unsafe { (*listener).size } < size_of::<Self>() as u32 {
+        if unsafe { (*listener).size } < core::mem::offset_of!(Self, reactions) as u32 {
             return None;
         }
         unsafe { (*listener.cast::<Self>()).battle_support }
+    }
+
+    /// # Safety
+    /// The registration must be readable for the byte count in its header.
+    pub unsafe fn reactions(listener: *const Listener) -> Option<ReactionFn> {
+        if unsafe { (*listener).size } < size_of::<Self>() as u32 {
+            return None;
+        }
+        unsafe { (*listener.cast::<Self>()).reactions }
     }
 }
 
@@ -560,22 +572,54 @@ pub fn register_online_with_preload(
 /// Decode shared effects and attack bonuses in one pass over the existing
 /// departure payload. Older hosts call only Profile::support.
 pub fn register_online_with_support(
-    mut listener: Listener,
-    mut profile: Profile,
+    listener: Listener,
+    profile: Profile,
     prefix: &CStr,
     extension: &CStr,
     preview: Option<TitlePreview>,
     ready: Option<LoadReady>,
     battle_support: Option<BattleSupportFn>,
 ) -> bool {
+    register_online_with_options(
+        listener,
+        profile,
+        prefix,
+        extension,
+        OnlineOptions {
+            preview,
+            ready,
+            battle_support,
+            reactions: None,
+        },
+    )
+}
+
+/// Optional callbacks in the size-delimited tail of the V3 registration.
+#[derive(Default)]
+pub struct OnlineOptions {
+    pub preview: Option<TitlePreview>,
+    pub ready: Option<LoadReady>,
+    pub battle_support: Option<BattleSupportFn>,
+    /// Called only for local outfits requesting condition::REACTIONS.
+    pub reactions: Option<ReactionFn>,
+}
+
+pub fn register_online_with_options(
+    mut listener: Listener,
+    mut profile: Profile,
+    prefix: &CStr,
+    extension: &CStr,
+    options: OnlineOptions,
+) -> bool {
     listener.size = size_of::<OnlineListener>() as u32;
     let registration = OnlineListener {
         listener,
         support: profile.support.take(),
         profile,
-        preview,
-        ready,
-        battle_support,
+        preview: options.preview,
+        ready: options.ready,
+        battle_support: options.battle_support,
+        reactions: options.reactions,
     };
     host().is_some_and(|s| unsafe {
         (s.register)(

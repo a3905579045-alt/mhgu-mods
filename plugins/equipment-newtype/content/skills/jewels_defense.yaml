@@ -87,6 +87,14 @@ decorations:
     sell_price: 60
     stats: {skills: {tremor_resistance: 1}}
 
+  defiance:
+    name: 磐石珠
+    level: 1
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 240
+    stats: {skills: {defiance: 1}}
+
   fire_resistance:
     name: 耐火珠
     level: 1
@@ -254,6 +262,14 @@ decorations:
     color: [134, 182, 252]
     sell_price: 480
     stats: {skills: {windproof: 2}}
+
+  defiance_3:
+    name: 磐石珠Ⅲ
+    level: 4
+    category: 防御与耐性
+    color: [134, 182, 252]
+    sell_price: 960
+    stats: {skills: {defiance: 3}}
 
   fire_resistance_2:
     name: 耐火珠Ⅱ
@@ -425,6 +441,9 @@ recipes:
   make_tremor_resistance:
     cost: {money: 300, materials: {340: 1, 923: 1, 392: 2}}
     product: {kind: decorate, jewel: tremor_resistance}
+  make_defiance:
+    cost: {money: 1200, materials: {342: 1, 1197: 2, 1236: 1}}
+    product: {kind: decorate, jewel: defiance}
   make_fire_resistance:
     cost: {money: 100, materials: {339: 1, 274: 5}}
     product: {kind: decorate, jewel: fire_resistance}
@@ -488,6 +507,9 @@ recipes:
   make_windproof_2:
     cost: {money: 2400, materials: {343: 1, 1543: 1, 325: 3}}
     product: {kind: decorate, jewel: windproof_2}
+  make_defiance_3:
+    cost: {money: 4800, materials: {344: 1, 1199: 1, 1201: 1, 1231: 1}}
+    product: {kind: decorate, jewel: defiance_3}
   make_fire_resistance_2:
     cost: {money: 2400, materials: {343: 1, 462: 1, 1204: 2}}
     product: {kind: decorate, jewel: fire_resistance_2}

@@ -177,6 +177,7 @@ SDK 实例的工房列表预留一行同名强化，另有七个派生目标。�
 | `register_online_with_preview` | 在 `register_online` 的参数后传入 `Some(TitlePreview)`，可为选人界面提供显示配装。SDK 仅在注册结构足够大时读取此字段。传入 `None`、旧版注册或旧版运行时均保留原预览 |
 | `register_online_with_preload` | 在预览回调之后追加可选的 `LoadReady`。片头影片退出后，运行时在游戏线程通知提供方开始准备。读取角色列表或创建角色前逐帧询问，首次询问也能触发准备。准备中返回 `false`，成功或失败后都应返回 `true`。不得在回调内等待后台任务。旧运行时忽略新增字段，提供方仍须处理提前到达的 `LOAD` |
 | `register_online_with_support` | 追加可选的 `BattleSupportFn`，出发时一次解析队友的 `Support` 和跳跃攻击、击晕、部位破坏百分比。旧运行时沿用 `Profile.support`，旧提供方的新增百分比均为零 |
+| `register_online_with_options` | 用 `OnlineOptions` 一次选用上述预览、预加载、出发支援以及本机的 `reactions` 回调。运行时按注册结构大小逐项读取，旧提供方的出发支援仍然可用。旧运行时忽略末尾的 `reactions`，需要动态抗性时须配套更新 |
 | `TitlePreview` | 首次 `LOAD` 前就可能收到。游戏线程传入槽号、公会卡身份、正式文件长度、上下文、`ReadRange` 和输出指针。按偏移读取指定字节数，短读或超界返回 `false`。上下文和指针只在回调内有效。验证该槽后写入 `Loadout` 并返回 `true`，失败返回 `false`。只用显示字段，宿主按预览槽的性别检查模型。不要激活配装或借用当前角色会话 |
 | `armor::fits_hunter(kind, row)` | 在游戏线程查询本地猎人的防具模型是否存在并适合角色性别。只检查防具部位和模型，不检查武器类型。表未就绪时返回 `None` |
 | `Profile::snapshot` | 当 `LOAD` 或菜单回调更新过投影，回调返回后才采集最终生效的公开字节。同步调用一次 `Sink`，没有详情可不调用。四字节 `tag`、编码和版本由提供方决定，宿主管理长度与发送预算 |
@@ -247,6 +248,7 @@ GU 1.4 的 `0x191F6F8` 指向常驻驱动。空闲时由 `0x863924` 清理上次
 | [条件](../src/equipment/modifiers/condition.rs) | `Sample.reset` 清理旧计时，`spawned` 表示任务或力尽后的首次存活采样。临时原生技能只影响当前私有装备的技能位。`Actions` 中的回复、装填、病毒等请求只执行一次。即时事件的 `elapsed` 可为零。`STANCE_CHANGE` 在拔刀或纳刀时立即采样 `drawn`，不推进时钟。`DEFENSE_CHANGE` 让依赖防御的能力在同次重算时读到最终防御 |
 | [命中](../src/equipment/modifiers/impact.rs) | `Before` 可被多次查询，不能消耗机会。`Applied` 提供已确认的武器命中，允许请求独立追加伤害。`Blast` 表示实际引爆。物理百分比、属性、异常、硬直、破坏和昏厥分别结算。额外伤害绕过武器命中和狩技积累。`threat` 调整新增仇恨，`target_weight_cut` 只降低选敌时的临时权重 |
 | [防御](../src/equipment/modifiers/defense.rs)与[移动](../src/equipment/modifiers/movement.rs) | 区分直接接触、实际扣血、硬直和有效回避。移动观察携带实际耗耐、完成的回避、狩技发动或自动纳刀结束。移动速度只影响主动移动 |
+| [动态抗性](../src/equipment/modifiers/defense.rs) | 登记 `OnlineOptions.reactions`，在需要的配装上启用 `condition::REACTIONS`。回调读取当前猎人和配装的条件参数，同时启用 `ENRAGED` 时收到判定当刻的同区发怒状态。可能多次查询，不推进计时或消耗资源。返回的 `Reactions` 按大小两档分别与常驻减免取较大值，100 免疫该反应。龙风压单独选用 `Normal`、`ReduceToLarge` 或 `Ignore` |
 | [武器资源](../src/equipment/modifiers/weapon.rs) | 在原生扣除斩味、弹药和瓶时作一次决策。完成磨刀、手动装填或装爆破瓶才发送整备事件。回避回复与固有效果协调，普通装填仍受库存和弹仓限制 |
 
 自管蓄力可调整目标时间，按速度推进的动作则用 `charge_rate` 调整速度。同一蓄力只选一种，释放后的挥击、硬直和输入窗口仍由动作本身控制。

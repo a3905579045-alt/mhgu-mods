@@ -104,14 +104,17 @@ mod entry {
             inspect,
             support: Some(support),
         };
-        if !host::register_online_with_support(
+        if !host::register_online_with_options(
             listener,
             profile,
             c"equipment-newtype",
             c"json.zst",
-            Some(title),
-            Some(preload::ready),
-            Some(battle_support),
+            host::OnlineOptions {
+                preview: Some(title),
+                ready: Some(preload::ready),
+                battle_support: Some(battle_support),
+                reactions: Some(crate::skills::condition::reactions),
+            },
         ) {
             return Err("equipment provider already registered".into());
         }

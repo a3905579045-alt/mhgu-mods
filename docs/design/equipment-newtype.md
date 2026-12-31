@@ -2,7 +2,7 @@
 
 [开发文档](../README.md) · [混队与装备同步](equipment-newtype-network.md) · [游戏内 UI 框架](mhgu-ui.md) · [AOT 与运行时缓存](aot-and-cache.md) · [现有装备与角色存档](../../plugins/mhgu-sdk-runtime/docs/equipment.md) · [SDK 职责边界](../development.md#sdk-职责边界)
 
-[G 位武器派生树](newtype-weapons.md) · [G 位防具](newtype-armor.md) · [防具系列效果表](newtype-armor-effects.html) · [护石派生树](newtype-charms.md) · [装备交互稿](newtype-ui/index.html) · [操作说明](newtype-ui/README.md) · [孔位对照](newtype-ui/sockets.html) · [系列效果界面示例](newtype-ui/series.html) · [《世界》《冰原》通用技能与装饰品](newtype-world/README.md)
+[G 位武器派生树](newtype-weapons.md) · [G 位防具](newtype-armor.md) · [防具系列效果表](newtype-armor-effects.html) · [护石派生树](newtype-charms.md) · [装备交互稿](newtype-ui/index.html) · [操作说明](newtype-ui/README.md) · [孔位对照](newtype-ui/sockets.html) · [系列效果界面示例](newtype-ui/series.html) · [通用技能与装饰品](newtype-world/README.md)
 
 **游戏内已接入装备管理、人物状态、装备详情、铁匠工房和装备商店。** 同一名猎人保留一份任务进度和素材库存，分别拥有 Classic（经典）和 Newtype 两套装备。选择「道具箱 → 装备管理 → 切换装备系统」进入[切换菜单](#在装备箱切换系统)。Classic 下保留 X 快捷键。随包内容、构建、按键和回放见[插件说明](../../plugins/equipment-newtype/README.md)。
 

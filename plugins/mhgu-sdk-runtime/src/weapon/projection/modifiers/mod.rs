@@ -4,13 +4,18 @@ use super::{in_battle, inventory, private_weapon, public};
 use crate::gu::{inline, read, resume};
 use core::sync::atomic::{AtomicBool, AtomicU8, Ordering::Relaxed};
 use mhgu_sdk::equipment::modifiers::{
-    Active, Modifiers, Support, impact::Ordnance, weapon::Params,
+    Active, Modifiers, Support,
+    condition::{ENRAGED, REACTIONS},
+    defense::Reactions,
+    impact::Ordnance,
+    weapon::Params,
 };
 use mhgu_sdk::equipment_session::BattleSupport;
 
 mod condition;
 pub(super) use condition::{stance_changed, temporary_skills};
 mod defense;
+use defense::reactions;
 mod gauges;
 pub(crate) use gauges::{health_bar, init_weapon};
 pub(crate) mod impact;
@@ -42,7 +47,10 @@ pub(super) fn enable(m: &Modifiers) {
         }
     }
     install!(gauges, m.health != 0);
-    install!(defense, m.defense != Default::default());
+    let has_defense = m.defense != Default::default();
+    let live = m.condition.watch & REACTIONS != 0 && super::extension::reactions().is_some();
+    install!(reactions, has_defense || live);
+    install!(defense, has_defense);
     if shots || m.impact != Default::default() {
         impact::install(forge::mem::text_addr());
     }
@@ -196,6 +204,26 @@ fn binding(actor: u32) -> Option<u32> {
 
 fn with_actor<T>(actor: u32, get: impl FnOnce(&Modifiers) -> T) -> Option<T> {
     with_equipment(binding(actor)?, get)
+}
+
+// No clock, HP or stat updates while GU selects a reaction. Release the
+// equipment and session locks before consulting GU or the provider.
+fn live_reactions(actor: u32) -> Reactions {
+    let Some(params) = with_actor(actor, |m| m.condition).filter(|p| p.watch & REACTIONS != 0)
+    else {
+        return Reactions::default();
+    };
+    let Some(query) = super::extension::reactions() else {
+        return Reactions::default();
+    };
+    if Scope::current(actor).is_none() || unsafe { read::<i16>(actor, 5078) <= 0 } {
+        return Reactions::default();
+    }
+    query(
+        actor,
+        &params,
+        params.watch & ENRAGED != 0 && condition::enraged(actor),
+    )
 }
 
 // A hunter address can survive a mission change. Quest timers follow the

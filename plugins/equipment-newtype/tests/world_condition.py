@@ -113,6 +113,12 @@ class Hunt(Replay):
         self.stub(noop, lambda *_: 0)
         for i in range(0, 2400, 4):
             self.put(table + i, noop)
+        self.stat_slots(table)
+        self.health(100)
+        self.stamina(500)
+        self.tick()
+
+    def stat_slots(self, table):
         for offset, fn in [
             (432, 0x269338),
             (436, 0x26935C),
@@ -125,9 +131,6 @@ class Hunt(Replay):
             fn = self.alloc(4)
             self.stub(fn, lambda *_, n=bits: self.cpu.reg_write(arm.UC_ARM_REG_S0, n))
             self.put(table + offset, fn)
-        self.health(100)
-        self.stamina(500)
-        self.tick()
 
     def monster(self, slot):
         em, data = self.alloc(50000), self.alloc(2000)
@@ -143,6 +146,7 @@ class Hunt(Replay):
             data + 1304,
         ):
             self.cpu.mem_write(p, b"\1")
+        return em, data
 
     def health(self, hp, red=None):
         self.cpu.mem_write(

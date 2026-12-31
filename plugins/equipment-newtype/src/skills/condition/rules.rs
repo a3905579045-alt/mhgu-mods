@@ -1,6 +1,33 @@
-use mhgu_sdk::equipment::modifiers::condition::*;
+use mhgu_sdk::equipment::modifiers::{
+    condition::*,
+    defense::{DragonWind, Reactions},
+};
 
 const SECOND: f32 = 60.;
+
+fn defiance(params: &Params, enraged: bool) -> u8 {
+    if enraged { params.data[0] >> 4 } else { 0 }
+}
+
+pub(crate) extern "C" fn reactions(_: u32, params: &Params, enraged: bool) -> Reactions {
+    let level = defiance(params, enraged);
+    let cut = match level {
+        0 => return Reactions::default(),
+        1 => [100, 0],
+        2 => [100, 50],
+        _ => [100, 100],
+    };
+    Reactions {
+        roar_cut: cut,
+        wind_cut: cut,
+        tremor_cut: cut,
+        dragon_wind: match level {
+            4 => DragonWind::ReduceToLarge,
+            5 => DragonWind::Ignore,
+            _ => DragonWind::Normal,
+        },
+    }
+}
 
 pub(crate) fn heroics_bonus(level: u8) -> (u16, i16) {
     (
@@ -32,7 +59,7 @@ impl Timers {
         charged: bool,
     ) -> Adjustment {
         let [
-            agitator,
+            rage,
             peak,
             resentment,
             heroics,
@@ -44,10 +71,12 @@ impl Timers {
         let guard = guard_and_draw & 0xf;
         let draw = guard_and_draw >> 4;
         let mut out = Adjustment::default();
-        if agitator > 0 && s.enraged {
+        if rage != 0 && s.enraged {
+            let agitator = rage & 0xf;
             out.active |= ENRAGED;
             out.attack += 4 * i16::from(agitator);
             out.affinity += [0, 5, 5, 7, 7, 10][agitator as usize];
+            out.defense += [0, 0, 5, 10, 20, 30][defiance(params, s.enraged) as usize];
         }
         if params.watch & FULL_HEALTH != 0
             && s.health == s.max_health
@@ -66,7 +95,7 @@ impl Timers {
             out.active |= LOW_HEALTH;
             let (attack, defense) = heroics_bonus(heroics);
             out.attack_bp = 100 * attack;
-            out.defense = defense;
+            out.defense += defense;
         }
         if params.watch & FAINTED != 0 && s.faints != 0 {
             out.active |= FAINTED; // GU 189 applies the two capped multipliers.

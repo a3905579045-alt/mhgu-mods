@@ -8,6 +8,7 @@ use alloc::{ffi::CString, format, string::String, vec::Vec};
 use core::ffi::{CStr, c_char};
 use forge::fs::savedata;
 use mhgu_sdk::{
+    equipment::modifiers::defense::ReactionFn,
     equipment_session::{self as api, Listener, Sink},
     sync::Shared,
 };
@@ -16,6 +17,7 @@ struct Owner {
     listener: Listener,
     preview: Option<api::TitlePreview>,
     ready: Option<api::LoadReady>,
+    reactions: Option<ReactionFn>,
     prefix: String,
     extension: String,
     slot: Option<u32>,
@@ -47,6 +49,10 @@ unsafe fn opening_movie(title: u32) -> u32 {
 
 pub(crate) fn listener() -> Option<Listener> {
     OWNER.with(|o| o.as_ref().filter(|o| o.id != 0).map(|o| o.listener))
+}
+
+pub(crate) fn reactions() -> Option<ReactionFn> {
+    OWNER.with(|o| o.as_ref().filter(|o| o.id != 0)?.reactions)
 }
 
 pub(super) fn notify(event: u32, slot: u8) {
@@ -123,6 +129,7 @@ unsafe extern "C" fn register(
             listener: unsafe { *listener },
             preview: unsafe { api::OnlineListener::preview(listener) },
             ready,
+            reactions: unsafe { api::OnlineListener::reactions(listener) },
             prefix: String::from_utf8(name.to_vec()).unwrap(),
             extension: String::from_utf8(ext.to_vec()).unwrap(),
             slot: None,

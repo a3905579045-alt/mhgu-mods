@@ -213,11 +213,11 @@ fn packaged_g_rank_routes_preserve_the_bherna_gifts() {
         registry.register(pack).unwrap();
     }
     let c = Arc::new(registry.bind().unwrap());
-    assert_eq!((c.skills.len(), c.decorations.len()), (118, 361));
+    assert_eq!((c.skills.len(), c.decorations.len()), (119, 363));
     assert_eq!(c.equipment.len(), 19 + CHARMS + WEAPONS);
     assert_eq!(
         c.recipes.len(),
-        361 + 11 + CHARM_RECIPES + WEAPONS + BRANCHES
+        363 + 11 + CHARM_RECIPES + WEAPONS + BRANCHES
     );
     let tree = EquipmentTree::build(&c, |def| def.slot == Slot::Weapon).unwrap();
     assert_eq!((tree.rows.len(), tree.nodes.len()), (CRAFTS, WEAPONS));

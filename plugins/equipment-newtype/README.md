@@ -8,7 +8,7 @@
 
 **后台加载**需要配套更新 `mhgu-sdk.nro` 和 `equipment_newtype.nro`。游戏启动时会提前准备装备数据。跳过片头较快时，角色列表可能稍晚出现。打开列表后切换角色会复用同一份装备数据。
 
-随包提供[贝鲁纳赠装和 14 类 G 位武器](../../docs/design/newtype-weapons.md)，共 **1,588 条路线、4,502 个 G 位节点**。另有 [2,536 件 G 位防具](../../docs/design/newtype-armor.md)、[264 款护石](../../docs/design/newtype-charms.md)和[118 项技能与 361 颗装饰品](../../docs/design/newtype-world/README.md)。有孔的武器和防具都可以镶珠。工房可改装轻重弩、更换普通猎虫。
+随包提供[贝鲁纳赠装和 14 类 G 位武器](../../docs/design/newtype-weapons.md)，共 **1,588 条路线、4,502 个 G 位节点**。另有 [2,536 件 G 位防具](../../docs/design/newtype-armor.md)、[264 款护石](../../docs/design/newtype-charms.md)和[119 项技能与 363 颗装饰品](../../docs/design/newtype-world/README.md)。有孔的武器和防具都可以镶珠。工房可改装轻重弩、更换普通猎虫。
 
 [穿龙棍](../tonfa/README.md#newtype-生产与派生)和[磁斩锤](../magnet-spike/README.md#newtype-生产与派生)各自提供一条试作型路线。安装相应武器插件后，在「铁匠工房 → 生产武器」用下位素材制作 Ⅰ，沿树派生至 Ⅷ。死兆･加利、幻影神威和爆速斧仍只在 Classic 提供。
 
@@ -70,9 +70,23 @@
 
 在「输出与控制」中可生产钝器珠【2】。一颗即可发动「钝器能手」，与骨制X腕甲α或银峰腕甲α合用时仍为 1 级。
 
+在「防御与耐性」中可生产[磐石珠【1】与磐石珠Ⅲ【4】](../../docs/design/newtype-world/single.md#体力与防御)，分别提供 1 级和 3 级「坚如磐石」。一颗磐石珠Ⅲ加两颗磐石珠即可达到 Lv.5。请同时更新 SDK 与 Newtype。
+
 普通孔可装相同或更低孔级的珠子。一颗复合珠占一个 4 级孔，两个技能各自累加、独立封顶。这里只采用普通上限，不开放极意。无孔装备无法镶嵌，库存里的散珠也不会自行生效。
 
 装备更新后，读档时会将穿戴和装备箱里装不下的珠子退回 Newtype 库存，仍合适的珠子留在原孔。套用旧组合时，确认框会提示跳过几颗装不下的珠子。组合保留原方案，恢复孔位后再套用即可。仍能镶嵌的珠子如果数量不足，需先补齐。
+
+「坚如磐石」和「挑战者」都在同区有大型怪物发怒时发动。未发怒时的开场咆哮不会触发。多头同时发怒只算一次，最后一头消怒或离开同区时结束。两项技能可以同时发动，提示分别显示。
+
+| 坚如磐石 | 防御力 | 发怒期间的效果 |
+| --- | ---: | --- |
+| Lv.1 | +0 | 免疫小咆哮、小风压和小震动 |
+| Lv.2 | +5 | 保留小型免疫，减轻大咆哮、大风压和大震动 |
+| Lv.3 | +10 | 免疫大小咆哮、风压和震动 |
+| Lv.4 | +20 | 保留 Lv.3 的免疫，龙风压降为大风压反应，仍可能打断动作 |
+| Lv.5 | +30 | 保留 Lv.3 的免疫，额外免疫龙风压 |
+
+各级防御力取表中对应值。与耳塞、风压耐性、耐震或系列效果同时生效时，每种干扰取较强的保护。攻击附带的伤害、击飞和异常仍按原有规则结算。
 
 「回避性能」对 GU 普通地面翻滚、垫步和武器专用回避生效。按 60 帧制，Lv.1～5 分别延长 2、4、6、9、12 帧。「死里逃生」或「泡沫之舞」生效时至少有 Lv.3 的效果，同类加成取最高值。磁斩锤的磁力回避和穿龙棍的跳步在满级时从 0.30 秒延长到 0.50 秒。穿龙棍的空中回避也有加成。GU 飞扑、空战跳跃、武士道精准回避、受身及格挡成功后的保护时间不变。
 
@@ -264,7 +278,9 @@ python3 -B plugins/equipment-newtype/tests/inspect_room_profile.py
 
 [风格技能回放](tests/verify_style_skills.py)需要上述十个武器成品。运行 `python3 plugins/equipment-newtype/tests/verify_style_skills.py`，核对实际任务绑定、各风格的水平位移和排除动作、穿龙棍跳步扣耐与普通格挡、磁斩锤及穿龙棍防御点、铳枪强防、利刃与炮术点火，以及爆速斧强霸体。另查穿龙棍、磁斩锤和爆速斧的飞燕判定，穿龙棍逐级核对击晕术的小数积累。爆速斧仅由回放临时提供装备定义。
 
-运行 `python3 plugins/equipment-newtype/tests/world_series.py throne` 用正式四包回放王座二至五件混穿，检查五项耐性以及普通、强防御力下降的计时。运行 `python3 plugins/equipment-newtype/tests/verify_world.py impact` 核对破坏王各级的直接伤害、已破坏部位与同帧混合命中。运行 `python3 plugins/equipment-newtype/tests/world_series.py peer_strikes` 核对 Classic 主机按队友的出发配装结算飞燕、击晕术和破坏王。
+运行 `python3 plugins/equipment-newtype/tests/world_series.py throne` 用正式四包回放王座二至五件混穿，检查五项耐性以及普通、强防御力下降的计时。运行 `python3 plugins/equipment-newtype/tests/verify_world.py defiance`，用[坚如磐石回放](tests/world_defiance.py)检查两种珠子的工房扣料、等级说明、怒吼首帧、五级防御和三类干扰、龙风压、双怪、挑战者与常驻抗性、换区及离场。
+
+运行 `python3 plugins/equipment-newtype/tests/verify_world.py impact` 核对破坏王各级的直接伤害、已破坏部位与同帧混合命中。运行 `python3 plugins/equipment-newtype/tests/world_series.py peer_strikes` 核对 Classic 主机按队友的出发配装结算飞燕、击晕术和破坏王。
 
 调试时用 `--case` 只运行受影响的流程，例如 `python3 plugins/equipment-newtype/tests/verify_newtype.py --case panels`。在 macOS 上如需对照排版，可选用 [AppKit 绘图脚本](tests/render_panels.swift)。它按成品的 ImGui 调用生成 PNG，使用随插件提供的字体和设计稿背景，输出到 `dist/newtype-replay/`。原生人物模型和实际字体栅格化仍需在游戏中观察。
 

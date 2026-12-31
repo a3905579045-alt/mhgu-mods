@@ -6,7 +6,7 @@ use mhgu_sdk::{
 };
 
 mod rules;
-pub(crate) use rules::heroics_bonus;
+pub(crate) use rules::{heroics_bonus, reactions};
 
 pub(super) fn project(s: &Snapshot, out: &mut Modifiers) {
     let mut watch = 0;
@@ -18,7 +18,9 @@ pub(super) fn project(s: &Snapshot, out: &mut Modifiers) {
         n
     };
     let data = [
-        level("agitator", ENRAGED, 5),
+        // One rage observation drives both skills. The reaction query also
+        // reads the high nibble if the roar precedes the next hunter tick.
+        level("agitator", ENRAGED, 5) | (level("defiance", ENRAGED | REACTIONS, 5) << 4),
         level("peak_performance", FULL_HEALTH, 3),
         level("resentment", RED_HEALTH, 5),
         level("heroics", LOW_HEALTH, 5),

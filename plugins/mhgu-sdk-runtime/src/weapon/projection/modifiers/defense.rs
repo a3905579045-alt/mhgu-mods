@@ -9,7 +9,7 @@ use mhgu_sdk::{
 
 mod direct;
 mod evade;
-mod reactions;
+pub(super) mod reactions;
 mod recovery;
 mod status;
 
@@ -22,7 +22,6 @@ fn params(actor: u32) -> Option<Params> {
 }
 
 pub(super) fn install(base: u32) {
-    reactions::install(base);
     recovery::install(base);
     status::install(base);
     inline(base, 0x2f4a5c, impact);

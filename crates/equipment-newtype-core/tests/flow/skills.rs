@@ -57,7 +57,7 @@ fn all_production_recipes_charge_once_and_only_grant_the_matching_jewel() {
     let c = &pack().definitions;
     assert_eq!(
         (c.skills.len(), c.decorations.len(), c.recipes.len()),
-        (118, 361, 361)
+        (119, 363, 363)
     );
     assert!(c.series.is_empty() && c.equipment.is_empty());
     for (id, skill) in &c.skills {
@@ -119,12 +119,58 @@ fn all_production_recipes_charge_once_and_only_grant_the_matching_jewel() {
         assert_eq!(w.money, 0);
         assert!(w.items.values().all(|n| *n == 0));
     }
-    assert_eq!(tiers, [98, 61, 202]);
-    assert_eq!(slots, [53, 31, 14, 263]);
-    assert_eq!(materials.len(), 263);
-    assert_eq!((covered.len(), w.debits), (98, 361));
-    assert_eq!(s.saved().unwrap().decorations.len(), 361);
+    assert_eq!(tiers, [99, 62, 202]);
+    assert_eq!(slots, [54, 31, 14, 264]);
+    assert_eq!(materials.len(), 268);
+    assert_eq!((covered.len(), w.debits), (99, 363));
+    assert_eq!(s.saved().unwrap().decorations.len(), 363);
     assert!(s.snapshot().unwrap().skills.is_empty());
+}
+
+#[test]
+fn defiance_jewels_cost_gu_materials_and_only_grant_conditional_levels() {
+    let (mut s, mut w) = start_with("", "{defense: 2, sockets: {1: 4, 2: 1, 3: 1, 4: 3}}");
+    let head = s.snapshot().unwrap().outfit.equipped[&Slot::Head];
+    let base = s.snapshot().unwrap().stats[&Stat::Defense];
+    let small = "defiance";
+    let large = "defiance_3";
+    w.money = 8400;
+    w.items = [
+        (342, 3),
+        (1197, 6),
+        (1236, 3),
+        (344, 1),
+        (1199, 1),
+        (1201, 1),
+    ]
+    .into();
+    assert!(s.preview(smith("make_defiance_3", None), &w).is_err());
+    w.items.insert(1231, 1);
+    make(&mut s, &mut w, large);
+    assert_eq!(w.money, 3600);
+    assert!(s.preview(socket(head, 4, Some(large)), &w).is_err());
+    run(&mut s, &mut w, socket(head, 1, Some(large)));
+    assert_eq!(s.snapshot().unwrap().level(small), 3);
+    for slot in 2..=4 {
+        make(&mut s, &mut w, small);
+        run(&mut s, &mut w, socket(head, slot, Some(small)));
+        let snap = s.snapshot().unwrap();
+        assert_eq!(snap.level(small), (slot + 2).min(5));
+        assert_eq!(snap.stats[&Stat::Defense], base);
+        assert!((10..=14).all(|id| !snap.native_skills.contains(&id)));
+    }
+    assert_eq!(s.snapshot().unwrap().skills[small].raw, 6);
+    assert_eq!(published(&mut s).skills[small], 5);
+    assert_eq!(w.money, 0);
+    assert!(w.items.values().all(|n| *n == 0));
+    let bytes = save::encode(s.saved().unwrap()).unwrap();
+    assert_eq!(&save::decode(&bytes, 1).unwrap(), s.saved().unwrap());
+    run(&mut s, &mut w, socket(head, 1, None));
+    assert_eq!(s.snapshot().unwrap().level(small), 3);
+    assert_eq!(s.saved().unwrap().decorations[large], 1);
+    run(&mut s, &mut w, ClearSockets(None));
+    assert_eq!(s.snapshot().unwrap().level(small), 0);
+    assert_eq!(s.saved().unwrap().decorations[small], 3);
 }
 
 #[test]

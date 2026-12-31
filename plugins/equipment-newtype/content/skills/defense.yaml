@@ -136,6 +136,16 @@ skills:
       2: {description: 免疫小震动，减轻大震动的影响。}
       3: {description: 免疫大小震动。, native_skills: [14]}
 
+  defiance:
+    name: 坚如磐石
+    cap: 5
+    levels:
+      1: {description: 同区大型怪物发怒时，免疫小咆哮、小风压和小震动。}
+      2: {description: 同区大型怪物发怒时，防御力 +5。免疫小咆哮、小风压和小震动，减轻大咆哮、大风压和大震动。}
+      3: {description: 同区大型怪物发怒时，防御力 +10，免疫大小咆哮、风压和震动。}
+      4: {description: 同区大型怪物发怒时，防御力 +20，免疫大小咆哮、风压和震动，减轻龙风压。}
+      5: {description: 同区大型怪物发怒时，防御力 +30，免疫大小咆哮、风压、震动及龙风压。}
+
   fire_resistance:
     name: 火耐性
     cap: 3

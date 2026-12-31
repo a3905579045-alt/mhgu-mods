@@ -58,6 +58,9 @@ impl Scope {
 fn peer_support(_: u32) -> Option<(Scope, mhgu_sdk::equipment::modifiers::Support)> { None }
 fn has_ailment(_: u32) -> bool { false }
 fn stamina_reduction(_: u32) -> u16 { 0 }
+fn live_reactions(_: u32) -> mhgu_sdk::equipment::modifiers::defense::Reactions {
+    Default::default()
+}
 
 #[unsafe(no_mangle)]
 pub extern "C" fn bubbles(actor: u32, active: bool) {
@@ -108,6 +111,7 @@ pub unsafe extern "C" fn bind(actor: u32, callbacks: u32, protection: u8) {
     PARAMS.with(|slot| *slot = Some(Modifiers { defense: p, ..Modifiers::default() }));
     static INSTALLED: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
     if p != Params::default() && !INSTALLED.swap(true, Relaxed) {
+        defense::reactions::install(forge::mem::text_addr());
         defense::install(forge::mem::text_addr());
         movement::install(forge::mem::text_addr());
     }

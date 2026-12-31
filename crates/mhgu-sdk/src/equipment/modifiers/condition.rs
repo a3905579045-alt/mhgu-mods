@@ -18,6 +18,9 @@ pub const HEALTH_CHANGE: u32 = 1 << 10;
 pub const DEFENSE_CHANGE: u32 = 1 << 11;
 /// Observe draw and sheathe transitions immediately, without advancing the clock.
 pub const STANCE_CHANGE: u32 = 1 << 12;
+/// Query the registered reaction policy on this outfit's roar, wind and tremor
+/// checks. ENRAGED additionally requests GU's current same-area rage state.
+pub const REACTIONS: u32 = 1 << 13;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

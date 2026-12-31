@@ -8,15 +8,8 @@ from pack_source import test_equipment
 from verify_newtype import QUEST, ROOT, Replay, arm, enter_quest, find_service
 
 # Copy both displaced words when emulating Forge's function-entry hooks.
-DEFENSE = {
-    0x2A3768,
-    0x2A3BEC,
-    0x2B99D4,
-    0x2F22E8,
-    0x2F2874,
-    0x2F2FA0,
-    0x2F331C,
-}
+REACTIONS = {0x2B99D4, 0x2F1918, 0x2F22E8, 0x2F2874}
+DEFENSE = REACTIONS | {0x2A3768, 0x2A3BEC, 0x2F2FA0, 0x2F331C}
 ENTRIES = DEFENSE | {0x2A3E50, 0x2A451C}
 FLOAT_HEALS = (0x29D018, 0x2E5680, 0x11DE200, 0x17934C)
 INLINE = {

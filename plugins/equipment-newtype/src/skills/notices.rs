@@ -9,8 +9,9 @@ use mhgu_ui::canvas::{Align::Left, Canvas, Rect};
 const POLISH: u32 = 1 << 29;
 const ADRENALINE: u32 = 1 << 30;
 const AFFLICTED: u32 = 1 << 31;
-const EFFECTS: [(u32, &str); 13] = [
+const EFFECTS: [(u32, &str); 14] = [
     (ENRAGED, "agitator"),
+    (ENRAGED, "defiance"),
     (FULL_HEALTH, "peak_performance"),
     (RED_HEALTH, "resentment"),
     (LOW_HEALTH, "heroics"),
@@ -87,6 +88,10 @@ impl Notices {
         self.lines
             .retain(|n| n.remaining > 0. && changed & n.bit == 0);
         let skills = EFFECTS.into_iter().filter_map(|(bit, id)| {
+            // The two rage notices share an edge, but either skill can stand alone.
+            if bit == ENRAGED && snapshot.level(id) == 0 {
+                return None;
+            }
             let name = &catalog.skills.get(id)?.name;
             Some((bit, name))
         });

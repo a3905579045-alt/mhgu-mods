@@ -754,6 +754,7 @@ if __name__ == "__main__":
     import argparse
 
     import world_condition
+    import world_defiance
     import world_defense
     import world_impact
     import world_movement
@@ -771,6 +772,7 @@ if __name__ == "__main__":
         "notices": notices,
         "shots": shots,
         "condition": world_condition.verify,
+        "defiance": world_defiance.verify,
         "defense": world_defense.verify,
         "impact": world_impact.verify,
         "movement": world_movement.verify,

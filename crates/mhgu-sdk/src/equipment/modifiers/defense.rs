@@ -19,6 +19,32 @@ pub const ROAR: u8 = 1 << 4;
 /// All wind pressure, including dragon wind.
 pub const WIND: u8 = 1 << 5;
 
+/// GU tests dragon wind separately, even when large wind is already suppressed.
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DragonWind {
+    #[default]
+    Normal,
+    ReduceToLarge,
+    Ignore,
+}
+
+/// Optional live reductions for each small/large reaction. The larger of these
+/// and the outfit's static reductions applies. 100 prevents the reaction.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Reactions {
+    pub roar_cut: [u8; 2],
+    pub wind_cut: [u8; 2],
+    pub tremor_cut: [u8; 2],
+    pub dragon_wind: DragonWind,
+}
+
+/// Read-only query on a live local hunter. May run more than once per hit.
+/// The last argument is sampled at the check, independently of the hunter clock.
+pub type ReactionFn =
+    extern "C" fn(actor: u32, params: &super::condition::Params, enraged: bool) -> Reactions;
+
 /// A single direct hit, after GU's defense and protection roll and before HP loss.
 /// Only `cut` and `ignore` are outputs. Neither cancels status processing.
 #[repr(C)]

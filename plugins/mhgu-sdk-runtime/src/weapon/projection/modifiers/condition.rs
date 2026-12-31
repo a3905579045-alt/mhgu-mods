@@ -241,6 +241,13 @@ fn apply(actor: u32, s: &Sample, actions: Actions) {
     }
 }
 
+// GU 29EDF4 checks for an enraged large monster in the hunter's current area.
+// A roar can arrive between hunter ticks. Never reuse an earlier observation.
+pub(super) fn enraged(actor: u32) -> bool {
+    let monsters = global(0x1851fe0);
+    monsters != 0 && unsafe { gu!(0x694d0, monsters, actor) == 1 }
+}
+
 fn observe(actor: u32, elapsed: f32, guarded: bool, preparation: u8) {
     let Some(params) = with_actor(actor, |m| m.condition).filter(|p| p.watch != 0) else {
         leave(actor);
@@ -282,10 +289,7 @@ fn observe(actor: u32, elapsed: f32, guarded: bool, preparation: u8) {
                 &[3, 0xc, 0x30, 0xc0, 0x300, 0xc00, 0x0780_0000, 0xe000_0000],
             ) as u32,
             native_full_health: read::<u32>(actor, 10304) & 0x0800_0000 != 0,
-            // 29EDF4 and 29CEC4 use the same-area large-monster queries below.
-            enraged: params.watch & ENRAGED != 0
-                && monsters != 0
-                && gu!(0x694d0, monsters, actor) == 1,
+            enraged: params.watch & ENRAGED != 0 && enraged(actor),
             engaged: params.watch & COMBAT_BONUS != 0
                 && monsters != 0
                 && gu!(0x66f5c, monsters, actor) == 1,
