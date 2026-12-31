@@ -23,6 +23,9 @@ python3 plugins/frontier-maps/package.py "$MHGU_ROMFS" --dat "$MHFZ_DAT"
 
 ```sh
 python3 plugins/mhgu-sdk-runtime/tests/verify_stage.py
+python3 plugins/frontier-maps/tests/verify_lighting.py
 ```
+
+光照检查从成品回读白昼灯光、雾、屏幕渐变、顶点色和材质绑定，并用 GU ARM 回放方向光参数。画面核对位置见[古迹验收](docs/ancient-ruins.md#复核画面)。
 
 在已构建极吼时再执行[任务与场景回放](../em057_11-howling-zinogre/docs/validation.md#任务图标与选招)，验证营地交互、地图依赖和[陷阱与爆弹的放置限制](docs/ancient-ruins.md#陷阱与爆弹)。

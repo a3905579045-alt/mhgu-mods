@@ -22,6 +22,7 @@ cargo run --release --manifest-path tools/mhfz-stage-port/Cargo.toml -- \
 
 ```sh
 cargo test --manifest-path tools/mhfz-resource/Cargo.toml
+MHFZ_DAT="$(cd "$MHFZ_DAT" && pwd)" cargo test --manifest-path tools/mhfz-resource/Cargo.toml --lib local_ancient_ruins_environments -- --ignored
 cargo test --manifest-path crates/mhgu-resource/Cargo.toml
 cargo test --manifest-path tools/mhfz-stage-port/Cargo.toml
 ```
@@ -33,9 +34,10 @@ cargo test --manifest-path tools/mhfz-stage-port/Cargo.toml
 | 环节 | 关键数据 |
 | --- | --- |
 | 场地与碰撞 | `stage::StageTableEntry`、`StagePac`、`hits::Hits`（40 字节头，每个三角面 56 字节）。`stage::read_map_txb_png` 从 `dat/map.txb` 提取小地图 |
-| 场景对象 | `Entry[31]` 中的 `NsoBundle`、`NsoArchive`。检查 20 字节 `[0xff..0xf0]` 分块符号链接和类型列表。`NsoMeta` 解析 `meta.obj` 的 68 字节变换、广告牌、隐藏、样条动画、无光照、加法混合、UV 滚动与翻页标志 |
+| 场景对象 | `Entry[31]` 中的 `NsoBundle`、`NsoArchive`。检查 20 字节 `[0xff..0xf0]` 分块符号链接和类型列表。`NsoMeta` 解析 `meta.obj` 的 68 字节变换、广告牌、隐藏、样条动画、关闭深度写入、加法混合、UV 滚动与翻页标志 |
 | 动画与材质 | `uv_period` 位于 +40/+42。另查 `alpha_ref`、`c1` 变换（`NsoTransformKey`）、`c2` 色彩与 `c4` 天气事件。FMOD `Material` 提供色值和贴图槽，`Attribute12` 对应切线 `tpn_vec` |
 | GU 碰撞 | `SBC\xff` 版本 `2015021600`。顶层 `BVHC` QBVH、单或多对象 `grco` 网格、可开关 `group_id` 和多行 `StageAttr` |
 | 区域资料 | `SIS\0` v6 记录出生、营地交互及换区门，配套 `rAreaInfo` v1.1、`rSetItemData` v1.0 和空的 `RPP\0`、`WAY\0`、`IPS\0`、`IPL\0` |
-| GU 模型与贴图 | `model::static_stage_colored` 使用含顶点色的 `IANonSkinBC` 24 字节顶点。图集用 `tex::rgba8_mip_limit` 限制 mip 层数 |
-| GU 材质 | `mrl::encode_stage` 写入受光 `MaterialStd`（`0x5fb0ebe4`）、无光照 `MaterialConstant`（`0x23823d1b`）及混合、深度与光栅化状态。`StageUvAnim` 写入 MRL v0x22 的 `CBMaterial`（`0x6c801214`，`target = 0x85008d01`）UV 动画 |
+| GU 模型与贴图 | `model::static_stage_colored` 使用含顶点色的 `IANonSkinBC` 24 字节顶点。`model::stage_rgba` 对顶点 RGB 做逆变换并保留线性 Alpha。图集用 `tex::rgba8_mip_limit` 限制 mip 层数 |
+| GU 材质 | `mrl::encode_lit_stage` 依据 FMOD 的雾开关写入 `MaterialConstantFog` 或 `MaterialConstant`，保留混合、深度、光栅化和 `CBMaterial` UV 动画。当前只支持古迹使用的关闭动态光照和高光的组合，遇到其他模式会报告区域及网格 |
+| 环境 | [白昼场景](src/lighting.rs)读取 `NsoBundle::environment_for_slot`，与子对象共用 `DAYTIME_SLOT`。两区分别生成 GU v22 的 `-f`，写入光源、投影、线性雾与全屏渐变。成品按[地图插件验证流程](../../plugins/frontier-maps/README.md#验证)回读 |

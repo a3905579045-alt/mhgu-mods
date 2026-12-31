@@ -1,13 +1,15 @@
 //! Convert MHF-Z Ancient Ruins (`st460` camp + `st461` boss arena) into an
 //! independent MHGU 1.4 custom stage (`m70` by default) on top of typed
 //! `mhfz-resource` and `mhgu-resource` codecs.
+mod lighting;
+
 use anyhow::{Context, Result, bail, ensure};
 use clap::Parser;
 use glam::{EulerRot, Mat3, Mat4, Vec2, Vec3};
 use mhfz_resource::{
     fmod::{
         ADDRESS_WORD, BLEND_OP_WORD, COLOR_SOURCE_WORD, CULL_WORD, Component, DEST_BLEND_WORD,
-        FOG_WORD, FaceGroup, Faces, Fmod, Object, SRC_BLEND_WORD, UV_MATRIX_WORD,
+        FOG_WORD, FaceGroup, Faces, Fmod, Object, UV_MATRIX_WORD,
     },
     hits::Hits,
     image as mhf_image,
@@ -37,6 +39,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+const DAYTIME_SLOT: u8 = 1;
 const LANGUAGES: [&str; 7] = ["eng", "fre", "ger", "ita", "spa", "chS", "chT"];
 
 /// Translation centering MHF-Z `st460` Camp (`X: 6184..16233, Z: 8900..13655`) around `(0, 0, 0)`
@@ -89,19 +92,19 @@ struct MatKey {
     nso_id: u32,
     fmod_mat: u32,
     blend: StageBlendMode,
-    unlit: bool,
     two_sided: bool,
     wrap_uv: bool,
     uv_anim: StageUvAnim,
+    constant_fog: bool,
+    depth_write: bool,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 struct RenderWords {
     color_source: u32,
     cull: u32,
     uv_matrix: u32,
-    fog: u32,
-    src_blend: u32,
+    constant_fog: bool,
     dest_blend: u32,
     blend_op: u32,
     address: u32,
@@ -113,8 +116,7 @@ impl Default for RenderWords {
             color_source: 0,
             cull: 1,
             uv_matrix: 0,
-            fog: 0,
-            src_blend: 2,
+            constant_fog: true,
             dest_blend: 3,
             blend_op: 0,
             address: 0,
@@ -122,23 +124,55 @@ impl Default for RenderWords {
     }
 }
 
-fn object_render_words(obj: &Object<'_>) -> RenderWords {
+impl RenderWords {
+    fn from_fmod(w: &[u32; mhfz_resource::fmod::RENDERING_WORDS]) -> Result<Self> {
+        use mhfz_resource::fmod::{LIGHTING_WORD, SPECULAR_WORD};
+
+        // 8172CC02 selects light and specular modes independently. The ruins
+        // already carry their shading in vertex colours.
+        ensure!(
+            matches!(w[COLOR_SOURCE_WORD], 0 | 1),
+            "unsupported FMOD color source mode {}",
+            w[COLOR_SOURCE_WORD]
+        );
+        ensure!(
+            w[LIGHTING_WORD] == 0,
+            "unsupported FMOD lighting mode {}",
+            w[LIGHTING_WORD]
+        );
+        ensure!(
+            matches!(w[SPECULAR_WORD], 0 | 1),
+            "unsupported FMOD specular mode {}",
+            w[SPECULAR_WORD]
+        );
+        let constant_fog = match w[FOG_WORD] {
+            0 => true,
+            1 | 2 => false,
+            mode => bail!("unsupported FMOD fog mode {mode}"),
+        };
+        Ok(Self {
+            color_source: w[COLOR_SOURCE_WORD],
+            cull: w[CULL_WORD],
+            uv_matrix: w[UV_MATRIX_WORD],
+            constant_fog,
+            dest_blend: w[DEST_BLEND_WORD],
+            blend_op: w[BLEND_OP_WORD],
+            address: w[ADDRESS_WORD],
+        })
+    }
+}
+
+fn object_render_words(obj: &Object<'_>) -> Result<RenderWords> {
     for c in &obj.components {
-        if let Component::Rendering(r) = c {
-            let w = &r.words;
-            return RenderWords {
-                color_source: w[COLOR_SOURCE_WORD],
-                cull: w[CULL_WORD],
-                uv_matrix: w[UV_MATRIX_WORD],
-                fog: w[FOG_WORD],
-                src_blend: w[SRC_BLEND_WORD],
-                dest_blend: w[DEST_BLEND_WORD],
-                blend_op: w[BLEND_OP_WORD],
-                address: w[ADDRESS_WORD],
-            };
+        match c {
+            Component::Rendering(r) => return RenderWords::from_fmod(&r.words),
+            Component::Unknown(b) if b.header.kind == mhfz_resource::fmod::RENDERING => {
+                bail!("unsupported FMOD rendering record count {}", b.header.count);
+            }
+            _ => {}
         }
     }
-    RenderWords::default()
+    Ok(RenderWords::default())
 }
 
 fn sub_object_transform(
@@ -175,30 +209,25 @@ fn sub_object_transform(
     (world, normal_mat)
 }
 
-fn classify_blend_and_lighting(
+fn classify_blend(
     sub: &NsoSubObject,
     rw: RenderWords,
     tex_has_cutout_alpha: bool,
     tex_has_soft_alpha: bool,
     tex_has_soft_foam: bool,
     verts_have_alpha_fade: bool,
-    is_near_ground_or_prop: bool,
     is_base_sky_dome: bool,
-    is_water_scroll: bool,
-) -> (StageBlendMode, bool, bool, bool) {
+) -> StageBlendMode {
     if is_base_sky_dome {
-        return (StageBlendMode::Opaque, true, true, false);
+        return StageBlendMode::Opaque;
     }
-    let is_additive = sub.is_additive_override()
-        || (rw.blend_op == 0
-            && (rw.dest_blend == 1 || (rw.src_blend == 1 && rw.dest_blend == 1)));
-    let blend = if is_additive {
+    let is_water_scroll = (sub.flags & 0x0380) != 0;
+    let is_additive = sub.is_additive_override() || (rw.blend_op == 0 && rw.dest_blend == 1);
+    if is_additive {
         StageBlendMode::Additive
-    } else if is_water_scroll
-        && (verts_have_alpha_fade || tex_has_soft_foam || tex_has_cutout_alpha)
+    } else if (is_water_scroll && (verts_have_alpha_fade || tex_has_soft_foam || tex_has_cutout_alpha))
+        || ((1..96).contains(&sub.alpha_ref) && verts_have_alpha_fade)
     {
-        StageBlendMode::AlphaBlend
-    } else if sub.alpha_ref > 0 && sub.alpha_ref < 96 && verts_have_alpha_fade {
         StageBlendMode::AlphaBlend
     } else if sub.alpha_ref > 0 && (tex_has_cutout_alpha || verts_have_alpha_fade) {
         StageBlendMode::Cutout
@@ -208,26 +237,65 @@ fn classify_blend_and_lighting(
         StageBlendMode::Cutout
     } else {
         StageBlendMode::Opaque
-    };
-    // Keep all non-additive playable-area ground, terrain decals, props, and pillars on GU's lit
-    // `MaterialStd` (`0x5fb0ebe4`) so ground/water blend layers match the base terrain lighting.
-    // Use unlit `MaterialConstant` (`0x23823d1b`) for additive shafts, sky domes, clouds, and
-    // outer horizons (paired with `BSSolid` / `BSBlendAlpha` / `BSAddAlpha`).
-    let unlit = if blend == StageBlendMode::Additive {
-        true
-    } else if is_near_ground_or_prop {
-        false
-    } else {
-        sub.is_unlit() || rw.fog != 0 || blend == StageBlendMode::AlphaBlend
-    };
+    }
+}
 
-    let two_sided = rw.cull == 0
-        || matches!(
+impl MatKey {
+    fn for_strip(
+        nso_id: u32,
+        fmod_mat: u32,
+        sub: &NsoSubObject,
+        rw: RenderWords,
+        blend: StageBlendMode,
+        is_base_sky_dome: bool,
+        uv_anim: StageUvAnim,
+    ) -> Self {
+        Self {
+            nso_id,
+            fmod_mat,
             blend,
-            StageBlendMode::Cutout | StageBlendMode::AlphaBlend | StageBlendMode::Additive
-        );
-    let wrap_uv = rw.address == 0;
-    (blend, unlit, two_sided, wrap_uv)
+            two_sided: is_base_sky_dome || rw.cull == 0 || blend != StageBlendMode::Opaque,
+            wrap_uv: (!is_base_sky_dome && rw.address == 0)
+                || matches!(uv_anim, StageUvAnim::Scroll { .. }),
+            uv_anim,
+            constant_fog: rw.constant_fog,
+            depth_write: !blend.transparent() && !sub.disables_depth_write(),
+        }
+    }
+
+    fn surface(self, name: String, albedo: usize) -> mrl::StageSurface {
+        mrl::StageSurface {
+            material: StageMaterial {
+                name,
+                albedo,
+                blend: self.blend,
+                unlit: true,
+                two_sided: self.two_sided,
+                wrap_uv: self.wrap_uv,
+                uv_anim: self.uv_anim,
+            },
+            pass: mrl::StagePass {
+                depth: if self.depth_write {
+                    mrl::StageDepth::TestWrite
+                } else {
+                    mrl::StageDepth::Test
+                },
+                bias: 0,
+                alpha_ref: if self.blend == StageBlendMode::Cutout { 128 } else { 0 },
+            },
+            // Source colour and daytime tint are already in the vertices.
+            diffuse: [1.; 4],
+            albedo: [1.; 4],
+            constant: [1.; 3],
+            constant_fog: self.constant_fog,
+            // Keep the previous GU shadow receiver strength on vertex-lit surfaces.
+            shadow_scale: 0.3,
+            reflect: [0.; 3],
+            specular: [0.; 3],
+            pre_light: [0.; 3],
+            emission: [0.; 3],
+        }
+    }
 }
 
 fn nso_sub_objects<'a>(nso: &'a NsoArchive, obj_count: usize) -> Cow<'a, [NsoSubObject]> {
@@ -1073,7 +1141,6 @@ fn convert_stage_area_visuals(
     map_id: u8,
     area_idx: u8,
     shift: [f32; 3],
-    mrl_templates: &[&[u8]],
 ) -> Result<Vec<Asset>> {
     let prefix = format!("stage\\m{map_id:02}d\\m{map_id:02}a{area_idx:02}d");
     let stem = format!("m{map_id:02}a{area_idx:02}d");
@@ -1084,7 +1151,6 @@ fn convert_stage_area_visuals(
         &stem,
         &stem,
         shift,
-        mrl_templates,
         |_, nso| !nso.has_chunk_type(13),
     )
 }
@@ -1094,7 +1160,6 @@ fn convert_stage_area_destructibles(
     map_id: u8,
     area_idx: u8,
     shift: [f32; 3],
-    mrl_templates: &[&[u8]],
     sdl_template: &[u8],
     sync_start: u8,
 ) -> Result<(Vec<Asset>, Vec<KowareObjEntry>)> {
@@ -1116,7 +1181,6 @@ fn convert_stage_area_destructibles(
             &model_stem,
             &tex_stem,
             local_shift,
-            mrl_templates,
             |nso_id, _| nso_id == obs.nso_id,
         )?;
         assets.extend(prop_assets);
@@ -1136,7 +1200,6 @@ fn convert_stage_area_destructibles(
     Ok((assets, entries))
 }
 
-#[allow(clippy::too_many_arguments)]
 fn convert_nso_visual_subset<F>(
     pac: &StagePac,
     area_idx: u8,
@@ -1144,7 +1207,6 @@ fn convert_nso_visual_subset<F>(
     model_stem: &str,
     tex_stem: &str,
     shift: [f32; 3],
-    mrl_templates: &[&[u8]],
     include_nso: F,
 ) -> Result<Vec<Asset>>
 where
@@ -1166,7 +1228,7 @@ where
         white_slot: None,
     };
     let mut mat_map: BTreeMap<MatKey, u32> = BTreeMap::new();
-    let mut stage_mats: Vec<StageMaterial> = Vec::new();
+    let mut surfaces = Vec::new();
     // (sort_tier, StageMeshGroup)
     let mut tiered_groups: Vec<(u8, StageMeshGroup)> = Vec::new();
 
@@ -1206,7 +1268,7 @@ where
             let color_tint = nso
                 .meta
                 .as_ref()
-                .map_or([255u8; 4], |m| m.color_for_sub_in_slot(sub_idx, 1));
+                .map_or([255u8; 4], |m| m.color_for_sub_in_slot(sub_idx, DAYTIME_SLOT));
             if color_tint[3] == 0 {
                 continue;
             }
@@ -1224,7 +1286,13 @@ where
                 continue;
             }
 
-            let rw = object_render_words(obj);
+            // Moving flipbooks (e.g. circling birds) require skeletal transforms.
+            if sub.is_uv_flipbook() && sub.has_transform_track() {
+                continue;
+            }
+            let rw = object_render_words(obj).with_context(|| {
+                format!("area {area_idx} NSO {nso_id:#06x} sub[{sub_idx}] mesh {}", sub.mesh_index)
+            })?;
             let normals = obj.normals().map(|b| b.values.as_slice());
             let uvs = obj.uvs().map(|b| b.values.as_slice());
             let colors = obj.components.iter().find_map(|c| match c {
@@ -1294,7 +1362,7 @@ where
                     opaque_verts += 1;
                 }
                 vert_faded.push(faded);
-                let color = StageVertex::encode_rgba(tinted);
+                let color = model::stage_rgba(tinted);
                 vertices.push(StageVertex {
                     position: wp,
                     normal: wn,
@@ -1303,11 +1371,6 @@ where
                 });
             }
 
-            // Skip moving flipbook actors that rely on missing stage skeletal transforms (e.g. circling birds),
-            // and keep static UV flipbooks (water caustics + crossed-quad torch flames).
-            if sub.is_uv_flipbook() && sub.has_transform_track() {
-                continue;
-            }
             if is_crossed_flame_billboard
                 && (rw.uv_matrix == 0 || resolve_flipbook(sub).is_none())
             {
@@ -1356,7 +1419,6 @@ where
                 && max_span_xz > 50000.0
                 && !verts_have_alpha_fade
                 && uv_span < 0.05;
-            let is_water_scroll = (sub.flags & 0x0380) != 0;
             let uv_anim = if rw.uv_matrix != 0 {
                 resolve_continuous_scroll(sub)
                     .or_else(|| resolve_flipbook(sub))
@@ -1421,9 +1483,8 @@ where
             }
 
             let mut opaque_strips: BTreeMap<u32, Vec<u16>> = BTreeMap::new();
-            let mut opaque_unlit = false;
             let mut trans_strips: BTreeMap<u32, Vec<u16>> = BTreeMap::new();
-            let mut trans_unlit = false;
+            let mut has_alpha_blend = false;
             let mut ordinal = 0usize;
 
             for g in &faces.groups {
@@ -1465,52 +1526,34 @@ where
                         mat_has_alpha_fade.get(&fmod_mat).copied().unwrap_or(false)
                     };
 
-                    let (blend, unlit, two_sided, mut wrap_uv) = classify_blend_and_lighting(
+                    let blend = classify_blend(
                         sub,
                         rw,
                         has_cutout,
                         has_soft,
                         has_soft_foam,
                         strip_has_alpha_fade,
-                        is_near_ground_or_prop,
                         is_base_sky_dome,
-                        is_water_scroll,
                     );
-                    wrap_uv = wrap_uv || matches!(uv_anim, StageUvAnim::Scroll { .. });
-                    let is_trans_strip =
-                        matches!(blend, StageBlendMode::AlphaBlend | StageBlendMode::Additive);
-
-                    let mkey = MatKey {
+                    let mkey = MatKey::for_strip(
                         nso_id,
                         fmod_mat,
+                        sub,
+                        rw,
                         blend,
-                        unlit,
-                        two_sided,
-                        wrap_uv,
+                        is_base_sky_dome,
                         uv_anim,
-                    };
-                    let gu_mat_idx = if let Some(&idx) = mat_map.get(&mkey) {
+                    );
+                    let gu_mat_idx = *mat_map.entry(mkey).or_insert_with(|| {
+                        let idx = surfaces.len() as u32;
+                        surfaces.push(mkey.surface(format!("{tex_stem}_m{idx:03}"), albedo_slot));
                         idx
-                    } else {
-                        let idx = stage_mats.len() as u32;
-                        stage_mats.push(StageMaterial {
-                            name: format!("{tex_stem}_m{idx:03}"),
-                            albedo: albedo_slot,
-                            blend,
-                            unlit,
-                            two_sided,
-                            wrap_uv,
-                            uv_anim,
-                        });
-                        mat_map.insert(mkey, idx);
-                        idx
-                    };
+                    });
 
-                    let out = if is_trans_strip {
-                        trans_unlit |= unlit;
+                    let out = if blend.transparent() {
+                        has_alpha_blend |= blend == StageBlendMode::AlphaBlend;
                         trans_strips.entry(gu_mat_idx).or_default()
                     } else {
-                        opaque_unlit |= unlit;
                         opaque_strips.entry(gu_mat_idx).or_default()
                     };
                     if !out.is_empty() {
@@ -1536,7 +1579,11 @@ where
             }
 
             if !opaque_strips.is_empty() {
-                let tier = if opaque_unlit { 1 } else { 0 };
+                // The sky and distant fading backdrop (st461 sub[27]) follow
+                // solid terrain. The split floor (sub[39]) must stay in tier 0.
+                let background =
+                    is_base_sky_dome || (!is_near_ground_or_prop && !trans_strips.is_empty());
+                let tier = u8::from(background);
                 let verts = if trans_strips.is_empty() {
                     std::mem::take(&mut vertices)
                 } else {
@@ -1552,8 +1599,11 @@ where
                 ));
             }
             if !trans_strips.is_empty() {
-                let is_ground_decal =
-                    (!trans_unlit || (bmax.y - bmin.y) < 10.0) && bmin.y <= 50.0 && bmax.y <= 400.0;
+                // Include sloping decals and thin additive ripples, not upright flames.
+                let is_ground_decal = ((is_near_ground_or_prop && has_alpha_blend)
+                    || bmax.y - bmin.y < 10.0)
+                    && bmin.y <= 50.0
+                    && bmax.y <= 400.0;
                 if is_ground_decal {
                     // Lift coplanar ground/water blend overlays slightly in authored order to prevent Z-fighting.
                     let y_bias = 0.5 + 0.35 * (ground_decal_rank as f32);
@@ -1581,21 +1631,9 @@ where
     tiered_groups.sort_by_key(|(tier, _)| *tier);
     let groups: Vec<StageMeshGroup> = tiered_groups.into_iter().map(|(_, g)| g).collect();
 
-    let mut tex_paths = tex_cache.tex_paths;
     let mut assets = tex_cache.assets;
-
-    // Neutral flat specular texture for lit terrain shaders.
-    let spec_slot = tex_paths.len();
-    let spec_path = format!("{prefix}\\{tex_stem}_sp");
-    assets.push(Asset {
-        name: spec_path.clone(),
-        kind: TEXTURE,
-        data: tex::rgba8(4, 4, &[12u8, 12, 12, 255].repeat(16))?,
-    });
-    tex_paths.push(spec_path);
-
-    let mrl_bytes = mrl::encode_stage(mrl_templates, &tex_paths, &stage_mats, Some(spec_slot))?;
-    let mat_names: Vec<String> = stage_mats.iter().map(|m| m.name.clone()).collect();
+    let mrl_bytes = mrl::encode_lit_stage(&tex_cache.tex_paths, &surfaces, &BTreeMap::new())?;
+    let mat_names: Vec<String> = surfaces.into_iter().map(|s| s.material.name).collect();
     let mod_bytes = model::static_stage_colored(&groups, &mat_names)?;
 
     assets.push(Asset {
@@ -2264,24 +2302,6 @@ fn main() -> Result<()> {
     let native = args.romfs.join("nativeNX");
     ensure!(native.is_dir(), "missing nativeNX under {}", args.romfs.display());
 
-    // Load retail stage MRL templates providing both lit `MaterialStd` (`0x5fb0ebe4`, opaque + cutout)
-    // and unlit `MaterialConstant` (`0x23823d1b`) permutations for `IANonSkinBC`.
-    let m16_a00_arc = read_arc(&native.join("arc/stage/m16d/a00.arc"))?;
-    let m02_a00_arc = read_arc(&native.join("arc/stage/m02d/a00.arc"))?;
-    let m16_mrl = m16_a00_arc
-        .iter()
-        .find(|a| a.kind == MATERIAL && a.name.ends_with("m16a00d"))
-        .context("missing m16a00d MRL in m16d/a00.arc")?
-        .data
-        .clone();
-    let m02_mrl = m02_a00_arc
-        .iter()
-        .find(|a| a.kind == MATERIAL && a.name.ends_with("m02a00d"))
-        .context("missing m02a00d MRL in m02d/a00.arc")?
-        .data
-        .clone();
-    let mrl_templates: [&[u8]; 2] = [&m16_mrl, &m02_mrl];
-
     // Parse MHF-Z Ancient Ruins camp (`st460`) and boss arena (`st461`) via typed `StagePac`.
     let st460 = StagePac::parse(
         fs::read(args.dat.join("stage/st460.pac")).context("read stage/st460.pac")?,
@@ -2300,24 +2320,26 @@ fn main() -> Result<()> {
     )?;
     let (col_a01, arena_grid) = build_area_collisions(&st461, A01_SHIFT, [0.0, 0.0])?;
 
-    let mut vis_a00 = convert_stage_area_visuals(&st460, map_id, 0, A00_SHIFT, &mrl_templates)?;
-    let mut vis_a01 = convert_stage_area_visuals(&st461, map_id, 1, A01_SHIFT, &mrl_templates)?;
-
     let m_tag = format!("m{map_id:02}");
     let map_tag = format!("map{map_id:02}");
     let map_u_tag = format!("map_{map_id:02}");
+    let areas = [(0u8, &st460, A00_SHIFT), (1u8, &st461, A01_SHIFT)];
 
-    // 1. Emit `arc/stage/m{id}d/a00.arc` and `a01.arc` with daylight lighting SDL (`-f`) and area SE.
-    for (area_idx, vis) in [(0u8, &mut vis_a00), (1u8, &mut vis_a01)] {
-        let mut out_assets = std::mem::take(vis);
-        let light_arc = native.join(format!("arc/stage/m02d/a{area_idx:02}.arc"));
-        for mut a in read_arc(&light_arc)? {
-            if a.kind == SCENE_DRAW_LIST && a.name.ends_with("-f") {
-                a.name = a.name.replace("m02", &m_tag);
-                a.data = retarget_fixed_ascii(a.data, &[("m02", &m_tag)])?;
-                out_assets.push(a);
-            }
-        }
+    // Area models and the scene environment use the same daytime event.
+    for (area_idx, pac, shift) in areas {
+        let mut out_assets = convert_stage_area_visuals(pac, map_id, area_idx, shift)?;
+        let area = format!("{m_tag}a{area_idx:02}d");
+        let environment = pac
+            .nso_bundle
+            .as_ref()
+            .context("missing NSO bundle")?
+            .environment_for_slot(DAYTIME_SLOT)
+            .with_context(|| format!("{area} daytime environment"))?;
+        out_assets.push(Asset {
+            name: format!(r"stage\{m_tag}d\{area}\sdl\{area}-f"),
+            kind: SCENE_DRAW_LIST,
+            data: lighting::encode(&environment)?,
+        });
         let sound_arc = native.join(format!("arc/stage/m16d/a{area_idx:02}.arc"));
         for mut a in read_arc(&sound_arc)? {
             if a.name.starts_with("sound\\") {
@@ -2357,14 +2379,13 @@ fn main() -> Result<()> {
             out_assets.push(a);
         }
 
-        for (area_idx, pac, shift) in [(0u8, &st460, A00_SHIFT), (1u8, &st461, A01_SHIFT)] {
+        for (area_idx, pac, shift) in areas {
             let sync_start = koware_entries.len() as u8;
             let (prop_assets, entries) = convert_stage_area_destructibles(
                 pac,
                 map_id,
                 area_idx,
                 shift,
-                &mrl_templates,
                 &koware_sdl_template,
                 sync_start,
             )?;
@@ -2805,7 +2826,7 @@ mod tests {
     }
 
     #[test]
-    fn convex_hull_extrudes_outward_walls_and_sky_water_materials_classify_cleanly() {
+    fn convex_hull_extrudes_outward_walls() {
         let pts = [
             [100.0, 200.0],
             [300.0, 200.0],
@@ -2829,60 +2850,112 @@ mod tests {
             let outward_dot = n.x * (tri_mid.x - centroid[0]) + n.z * (tri_mid.z - centroid[1]);
             assert!(outward_dot > 0.0, "expected outward wall normal, dot={outward_dot}");
         }
+    }
 
-        let dummy_sub = |flags: u32, alpha_ref: u8| NsoSubObject {
-            pos: [0.0; 3],
-            scale: [1.0; 3],
-            rot_rad: [0.0; 3],
-            unk_24: [0; 2],
-            uv_period: [0; 2],
-            uv_seed: 0,
-            bone: 0,
-            rot_order: 0,
-            unk_2f: 0,
+    fn dummy_sub(flags: u32, alpha_ref: u8) -> NsoSubObject {
+        use mhfz_resource::stage::NSO_SUB_OBJECT_LEN;
+
+        NsoSubObject {
             flags,
-            mesh_index: 0,
             alpha_ref,
-            color_track: 0,
-            pos_track: 0,
-            scale_track: 0,
-            rot_track: 0,
-            unk_3a: 0,
-            light_group: 0,
-            tail: [0; 8],
-        };
-        let rw = RenderWords::default();
+            ..NsoSubObject::parse(&[0; NSO_SUB_OBJECT_LEN], 0).unwrap()
+        }
+    }
 
-        // Base vertex-colored sky dome stays opaque unlit with depth write enabled.
-        assert_eq!(
-            classify_blend_and_lighting(&dummy_sub(0, 0), rw, true, true, true, false, false, true, false),
-            (StageBlendMode::Opaque, true, true, false)
-        );
-        // Flowing water/foam scroll planes (`0x80`/`0x100`/`0x200`) smoothly blend on the lit shader.
-        assert_eq!(
-            classify_blend_and_lighting(&dummy_sub(0x204, 0), rw, false, true, true, true, true, false, true),
-            (StageBlendMode::AlphaBlend, false, true, true)
-        );
-        // Opaque flowing water bed (`alpha_ref = 128` but opaque texture + no vertex fade) stays opaque.
-        assert_eq!(
-            classify_blend_and_lighting(&dummy_sub(0x80, 128), rw, false, false, false, false, true, false, true),
-            (StageBlendMode::Opaque, false, false, true)
-        );
-        // Foliage/flower cards with sharp/anti-aliased cutout edges (<20% soft pixels) stay Cutout even when `src_blend == 4`.
-        let mut leaf_rw = rw;
-        leaf_rw.src_blend = 4;
-        assert_eq!(
-            classify_blend_and_lighting(&dummy_sub(0, 0), leaf_rw, true, false, true, false, true, false, false),
-            (StageBlendMode::Cutout, false, true, true)
-        );
-        // Additive render state (`src_blend == 1 && dest_blend == 1 && blend_op == 0`) encodes Additive.
-        let mut add_rw = rw;
-        add_rw.src_blend = 1;
-        add_rw.dest_blend = 1;
-        assert_eq!(
-            classify_blend_and_lighting(&dummy_sub(0, 0), add_rw, false, false, false, false, false, false, false),
-            (StageBlendMode::Additive, true, true, true)
-        );
+    #[test]
+    fn fmod_lighting_specular_and_fog_are_independent() -> Result<()> {
+        use mhfz_resource::fmod::{LIGHTING_WORD, RENDERING_WORDS, SPECULAR_WORD};
+
+        for specular in [0, 1] {
+            for fog in [0, 1, 2] {
+                let mut words = [0; RENDERING_WORDS];
+                words[SPECULAR_WORD] = specular;
+                words[FOG_WORD] = fog;
+                assert_eq!(RenderWords::from_fmod(&words)?.constant_fog, fog == 0);
+            }
+        }
+        for (index, mode, field) in [
+            (COLOR_SOURCE_WORD, 2, "color source"),
+            (LIGHTING_WORD, 1, "lighting"),
+            (LIGHTING_WORD, 4, "lighting"),
+            (SPECULAR_WORD, 2, "specular"),
+            (SPECULAR_WORD, 3, "specular"),
+            (FOG_WORD, 3, "fog"),
+        ] {
+            let mut words = [0; RENDERING_WORDS];
+            words[index] = mode;
+            let error = RenderWords::from_fmod(&words).unwrap_err().to_string();
+            assert!(error.contains(&format!("{field} mode {mode}")), "{error}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn constant_stage_surfaces_keep_fog_depth_and_cutout_separate() -> Result<()> {
+        let key = |constant_fog, flags, cutout| {
+            let rw = RenderWords { constant_fog, ..RenderWords::default() };
+            let sub = dummy_sub(flags, 64);
+            let blend = classify_blend(&sub, rw, cutout, false, false, false, false);
+            MatKey::for_strip(0x0635, 33, &sub, rw, blend, false, StageUvAnim::None)
+        };
+        let keys = [
+            key(true, 0, false),
+            key(false, 0, false),
+            key(false, 4, false),
+            key(false, 4, true),
+        ];
+        let unique: std::collections::BTreeSet<_> = keys.iter().collect();
+        assert_eq!(unique.len(), keys.len());
+        let surfaces: Vec<_> = keys
+            .iter()
+            .enumerate()
+            .map(|(i, key)| key.surface(format!("stage_m{i}"), 0))
+            .collect();
+        for s in &surfaces {
+            assert!(s.material.unlit);
+            assert_eq!(s.constant, [1.; 3]);
+            assert_eq!(s.specular, [0.; 3]);
+            assert_eq!(s.reflect, [0.; 3]);
+        }
+        let data = mrl::encode_lit_stage(&["stage_t0".into()], &surfaces, &BTreeMap::new())?;
+        let word = |p: usize| u32::from_le_bytes(data[p..p + 4].try_into().unwrap());
+        assert_eq!(word(12), 1); // Only the source albedo.
+        for i in 0..keys.len() {
+            let row = word(24) as usize + 60 * i;
+            assert_eq!(word(row), if i == 0 { 0x3c89_94e1 } else { 0x2382_3d1b });
+            assert_eq!(word(row + 16), if i < 2 { 0xb813_91b9 } else { 0x7d2f_61bb });
+            assert_eq!(word(row + 28), if i == 3 { 0x8d90_8000 } else { 0x8c80_0000 });
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn sky_water_foliage_and_additive_draws_keep_their_passes() {
+        let rw = RenderWords::default();
+        let key = |sub: NsoSubObject, rw, [cutout, soft, foam]: [bool; 3], fade, sky| {
+            let blend = classify_blend(&sub, rw, cutout, soft, foam, fade, sky);
+            MatKey::for_strip(0x0634, 0, &sub, rw, blend, sky, StageUvAnim::None)
+        };
+        let sky_rw = RenderWords { constant_fog: false, dest_blend: 1, ..rw };
+        let sky = key(dummy_sub(0, 0), sky_rw, [true; 3], false, true);
+        assert_eq!(sky.blend, StageBlendMode::Opaque);
+        assert!(sky.depth_write && sky.two_sided && !sky.wrap_uv && !sky.constant_fog);
+
+        let foam = key(dummy_sub(0x204, 0), rw, [false, false, true], true, false);
+        assert_eq!(foam.blend, StageBlendMode::AlphaBlend);
+        assert!(foam.constant_fog && foam.two_sided && foam.wrap_uv && !foam.depth_write);
+        let bed = key(dummy_sub(0x80, 128), rw, [false; 3], false, false);
+        assert_eq!(bed.blend, StageBlendMode::Opaque);
+        assert!(bed.depth_write && !bed.two_sided && bed.wrap_uv);
+
+        let leaf = key(dummy_sub(0, 0), rw, [true, false, true], false, false);
+        assert_eq!(leaf.blend, StageBlendMode::Cutout);
+        assert!(leaf.depth_write && leaf.two_sided);
+
+        let add_rw = RenderWords { dest_blend: 1, ..rw };
+        let add = key(dummy_sub(0, 0), add_rw, [false; 3], false, false);
+        assert_eq!(add.blend, StageBlendMode::Additive);
+        assert!(!add.depth_write && add.two_sided && add.wrap_uv);
     }
 
     #[test]
@@ -3052,19 +3125,20 @@ mod tests {
         );
 
         // MatKey must separate identical FMOD materials that have different animations (`st461 m28`).
-        let k0 = MatKey {
-            nso_id: 0x0635,
-            fmod_mat: 28,
-            blend: StageBlendMode::AlphaBlend,
-            unlit: false,
-            two_sided: true,
-            wrap_uv: true,
-            uv_anim: StageUvAnim::Scroll {
+        let k0 = MatKey::for_strip(
+            0x0635,
+            28,
+            &dummy_sub(0x204, 0),
+            RenderWords { address: 1, ..rw },
+            StageBlendMode::AlphaBlend,
+            false,
+            StageUvAnim::Scroll {
                 duration: 10000,
                 delta_u: 1,
                 delta_v: 1,
             },
-        };
+        );
+        assert!(k0.wrap_uv);
         let k1 = MatKey {
             uv_anim: StageUvAnim::Scroll {
                 duration: 3800,

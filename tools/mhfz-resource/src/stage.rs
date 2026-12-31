@@ -16,6 +16,9 @@
 use crate::{Error, Result, hits::Hits, pac, read_u32};
 use std::collections::BTreeMap;
 
+mod environment;
+pub use environment::{StageEnvironment, StageLight};
+
 pub const STAGE_TABLE_RECORD_LEN: usize = 40;
 pub const NSO_SUB_OBJECT_LEN: usize = 68;
 pub const NSO_PLACEMENT_LEN: usize = 60;
@@ -210,8 +213,9 @@ impl NsoSubObject {
         (self.flags & 0xc000) != 0
     }
 
-    /// Lighting disabled (`sub_8100A2D8(108, 0)` when `flags & 4 != 0`).
-    pub const fn is_unlit(&self) -> bool {
+    /// Disable depth writes. Vita `81F60B18` sets state 108 to zero via `8100A2D8`.
+    /// `81009D2A` clears bit 15 and `81008F70` submits render state 14 (ZWRITEENABLE).
+    pub const fn disables_depth_write(&self) -> bool {
         (self.flags & 0x4) != 0
     }
 
@@ -795,7 +799,9 @@ mod tests {
         assert_eq!(sub.unk_24, [111, 16816]);
         assert_eq!(sub.uv_period, [-2000, 5000]);
         assert_eq!(sub.uv_seed, 6);
-        assert!(sub.is_unlit());
+        assert!(sub.disables_depth_write());
+        obj[48] &= !4;
+        assert!(!NsoSubObject::parse(&obj, 0).unwrap().disables_depth_write());
         assert!(sub.has_uv_scroll_u());
         assert!(sub.has_uv_scroll_v());
         assert!(!sub.is_uv_flipbook());

@@ -12,6 +12,7 @@ pub struct StageSurface {
     pub emission: [f32; 3],
     pub constant: [f32; 3],
     pub constant_fog: bool,
+    pub shadow_scale: f32,
 }
 
 fn commands(m: &StageMaterial, normal: Option<usize>) -> Vec<[u32; 3]> {
@@ -144,6 +145,7 @@ pub fn encode_lit_stage(
                 .chain(&l.specular)
                 .chain(&l.emission)
                 .chain(&l.constant)
+                .chain([&l.shadow_scale])
                 .all(|v| v.is_finite()),
             "invalid lighting for {}",
             m.name
@@ -192,7 +194,7 @@ pub fn encode_lit_stage(
         // MaterialConstant uses fConstantColor instead of the lighting pass.
         out.floats(l.constant);
         out.floats([l.albedo[3]]);
-        out.floats([1.]); // shadow scale
+        out.floats([l.shadow_scale]); // $Globals.fShadowScale
         out.resize(base + 320, 0);
         Ok(l.pass)
     })

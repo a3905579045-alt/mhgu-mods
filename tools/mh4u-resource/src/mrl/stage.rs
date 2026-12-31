@@ -138,6 +138,7 @@ impl MrlMaterial {
                     s.emission
                 },
                 constant_fog,
+                shadow_scale: 1.,
             })
         } else if let Some(color) = self.constant_color {
             Ok(StageSurface {
@@ -151,6 +152,7 @@ impl MrlMaterial {
                 emission: [0.; 3],
                 constant: color[..3].try_into()?,
                 constant_fog: self.class_hash == 0x3c89_94e1,
+                shadow_scale: 1.,
             })
         } else {
             bail!("missing stage material constants")

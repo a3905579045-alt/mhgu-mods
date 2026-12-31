@@ -8,7 +8,7 @@
 | 模型、骨骼与动作 | [fmod](src/fmod.rs)、[fskl](src/fskl.rs)、[rig](src/rig.rs)、[motion](src/motion.rs) |
 | 网格和动作转换 | [model](src/model.rs)、[lmt](src/lmt.rs) |
 | 粒子、材质和音库 | [effects](src/effects.rs)、[sound](src/sound/mod.rs) |
-| 场地表、NSO 场景包与碰撞 | [stage](src/stage.rs)、[hits](src/hits.rs) |
+| 场地表、NSO 场景包与碰撞 | [stage](src/stage.rs)、[静态环境事件](src/stage/environment.rs)、[hits](src/hits.rs) |
 
 ```sh
 cargo test --release --manifest-path tools/mhfz-resource/Cargo.toml

@@ -639,7 +639,8 @@ pub fn particle_mesh(
     particle_parts(&o.vertices, &single_group(o), names, colors)
 }
 
-/// The particle shader decodes UNORM8 x as x / (1.001 - x) for RGB.
+/// The particle and 24-byte colored terrain shaders decode UNORM8 x as
+/// x / (1.001 - x) for RGB.
 /// Invert that operation for linear colors and pass alpha through unchanged.
 pub fn particle_rgba([r, g, b, a]: [f32; 4]) -> [u8; 4] {
     let [r, g, b] = [r, g, b].map(|c| {
@@ -648,6 +649,9 @@ pub fn particle_rgba([r, g, b, a]: [f32; 4]) -> [u8; 4] {
     });
     [r, g, b, (255. * a.clamp(0., 1.)).round() as u8]
 }
+
+/// Use the same inverse for linear vertex light on stage models.
+pub use particle_rgba as stage_rgba;
 
 /// Each static draw has an independent group ID and material slot. GU model
 /// emitters look up the first draw with the requested group (0xB49090).
@@ -702,13 +706,15 @@ pub struct StageVertex {
     pub position: Vec3,
     pub normal: Vec3,
     pub uv: Vec2,
-    /// GU stage vertex color (`[0x7f, 0x7f, 0x7f, 0xff]` = neutral 1.0x white).
+    /// Packed GU vertex color. Use `stage_rgba` for linear stage lighting.
     pub color: [u8; 4],
 }
 
 impl StageVertex {
     pub const NEUTRAL_COLOR: [u8; 4] = [0x7f, 0x7f, 0x7f, 0xff];
 
+    /// Half-range intensity for legacy overlays. This does not invert the
+    /// nonlinear RGB decode used for stage lighting.
     pub fn encode_rgba(rgba: [f32; 4]) -> [u8; 4] {
         [
             (127.0 * rgba[0].clamp(0.0, 1.0)).round() as u8,
@@ -1105,7 +1111,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn particle_rgb_inverts_shader_decode_without_changing_alpha() {
+    fn stage_and_particle_rgb_invert_shader_decode_without_changing_alpha() {
+        assert_eq!(stage_rgba([0.25, 0.5, 0.75, 0.5]), [51, 85, 109, 128]);
         assert_eq!(
             particle_rgba([1., 109. / 255., 25. / 255., 0.5]),
             [128, 76, 23, 128]

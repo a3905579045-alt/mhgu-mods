@@ -74,7 +74,9 @@ pub enum Value {
     Byte(u8),
     Enum(u32),
     Float(f32),
+    Color([f32; 4]),
     Vector([f32; 4]),
+    Vector4([f32; 4]),
     Object(u32),
 }
 
@@ -106,7 +108,14 @@ impl Scene {
             Byte(v) => (6, 4, u32::from(v).to_le_bytes().to_vec()),
             Enum(v) => (6, 10, v.to_le_bytes().to_vec()),
             Float(v) => (9, 12, v.to_le_bytes().to_vec()),
-            Vector(v) => (8, 20, v.into_iter().flat_map(f32::to_le_bytes).collect()),
+            Color(v) | Vector(v) | Vector4(v) => {
+                let ty = match value {
+                    Color(_) => 15,
+                    Vector4(_) => 21,
+                    _ => 20,
+                };
+                (8, ty, v.into_iter().flat_map(f32::to_le_bytes).collect())
+            }
             Object(v) => (12, 2, v.to_le_bytes().to_vec()),
         };
         self.push(Node {
@@ -115,7 +124,7 @@ impl Scene {
             ty,
             parent,
             class: 0,
-            times: vec![if matches!(value, Float(_) | Vector(_)) {
+            times: vec![if matches!(kind, 8 | 9) {
                 0x0300_0000
             } else {
                 0
@@ -195,6 +204,32 @@ impl Scene {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn filter_and_light_tracks_keep_their_native_types() -> Result<()> {
+        let mut scene = Scene {
+            hash: 0,
+            duration: 1,
+            flags: 0,
+            nodes: vec![],
+        };
+        let id = scene.object("light", 16, 42);
+        let rgba = [0.25, 0.5, 0.75, 1.];
+        scene.set(id, "Top Front", Value::Color(rgba));
+        scene.set(id, "mDir", Value::Vector(rgba));
+        scene.set(id, "mColor", Value::Vector4(rgba));
+        let data = scene.encode()?;
+        let word = |at: usize| u32::from_le_bytes(data[at..at + 4].try_into().unwrap());
+        for (row, ty) in data[56..152].chunks_exact(32).zip([15, 20, 21]) {
+            assert_eq!(row[..4], [8, ty, 1, 0]);
+            let offset = |i| u32::from_le_bytes(row[i..i + 4].try_into().unwrap()) as usize;
+            assert_eq!(word(offset(24)), 0x0300_0000);
+            for (i, v) in rgba.iter().enumerate() {
+                assert_eq!(word(offset(28) + i * 4), v.to_bits());
+            }
+        }
+        Ok(())
+    }
 
     #[test]
     fn validates_key_widths_and_preserves_typed_string_prefixes() -> Result<()> {
