@@ -1307,17 +1307,20 @@ static DESTROY_SERVICE: DestroyService = DestroyService {
 pub(super) fn install(base: u32) {
     use mhgu_sdk::monster::{
         direction,
-        services::{MonsterBehaviorV3, MonsterCombatV2},
+        services::{MonsterBehaviorV3, MonsterCombatV2, MonsterCombatV3},
     };
     damage::publish();
     network::install();
     unsafe {
-        static COMBAT: MonsterCombatV2 = MonsterCombatV2 {
-            hit: &HIT_SERVICE,
-            damage: &DAMAGE_SERVICE,
-            ailments: &crate::monster_ailments::SERVICE,
-            directions: &direction::API,
-            register: crate::species::response::register_combat,
+        static COMBAT: MonsterCombatV3 = MonsterCombatV3 {
+            base: MonsterCombatV2 {
+                hit: &HIT_SERVICE,
+                damage: &DAMAGE_SERVICE,
+                ailments: &crate::monster_ailments::SERVICE,
+                directions: &direction::API,
+                register: crate::species::response::register_combat,
+            },
+            once_per_hunter: mhgu_sdk::monster::world::once::register,
         };
         COMBAT.publish();
         static BEHAVIOR: MonsterBehaviorV3 = MonsterBehaviorV3 {

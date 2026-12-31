@@ -6,7 +6,7 @@ use mhfz_sdk::effects::ChildClock;
 use mhgu_sdk::{
     geometry::{Angle, Bearing},
     hunter::party::Roster,
-    monster::world::WorldAttack,
+    monster::{context::AttackChannel::Primary, world::WorldAttack},
     particle::Anchor,
     stage::trace_segment,
 };
@@ -64,8 +64,11 @@ fn markers(clip:u16)->&'static [(u16,u16)]{
 type Point = [f32; 3];
 #[derive(Default)]
 pub struct Combat {
-    pub cursor: f32,
+    first: f32,
+    cursor: f32,
     attached: Vec<(u32, f32)>,
+    sustained: Option<u16>,
+    trail_origin: Point,
     tail_effects: Vec<(Effect, f32)>,
     shells: Vec<Shell>,
     flames: crate::flames::Flames,
@@ -86,12 +89,44 @@ struct Shell {
     fx: usize,
     age: f32,
     life: f32,
-    vent_start: f32,
+    delay: f32,
+    first_step: Option<f32>,
+    expires: Option<f32>,
     yaw: u16,
     children: ChildClock,
 }
 
-pub fn interrupt(ctx: &MonsterContext<'_>, dead: bool) {
+// 81DF0F2E sets both action and clip gates (81EC71DA).
+pub fn begin_clip(ctx: &mut MonsterContext<'_>, clip: u16, first: u32) {
+    let root = matches!(clip, 127..=129).then(|| point(ctx, 0));
+    let expired = with_state(ctx, |s| {
+        let c = &mut s.combat;
+        if let Some(pos) = root {
+            c.trail_origin = pos;
+        }
+        c.first = first as f32;
+        let expired = if s.motion.clip == clip && first != 0 {
+            // A MOT loop changes the sample origin, not the attack's
+            // remaining lifetime or its hit history.
+            for (_, end) in &mut c.attached {
+                *end -= c.cursor - c.first;
+            }
+            Vec::new()
+        } else {
+            core::mem::take(&mut c.attached)
+        };
+        c.cursor = c.first - 1.;
+        expired
+    });
+    for (handle, _) in expired {
+        ctx.cancel_world_attack(handle);
+    }
+}
+
+pub fn interrupt(ctx: &mut MonsterContext<'_>, dead: bool) {
+    if with_state(ctx, |s| s.combat.sustained.take().is_some()) {
+        ctx.close_attack_channel(Primary);
+    }
     drop(with_state(ctx, |s| {
         core::mem::take(&mut s.combat.tail_effects)
     }));
@@ -110,12 +145,13 @@ pub fn interrupt(ctx: &MonsterContext<'_>, dead: bool) {
             ctx.cancel_world_attack(id);
         }
     }
-    for shell in shells {
-        if dead || matches!(shell.id, 36 | 37 | 39 | 92 | 93) {
+    for mut shell in shells {
+        if dead || shell.id == 4 || shell.clip_bound() {
             if let Some(id) = shell.contact {
                 ctx.cancel_world_attack(id);
             }
         } else {
+            shell.end_spin(shell.age);
             with_state(ctx, |s| s.combat.shells.push(shell));
         }
     }
@@ -159,6 +195,13 @@ struct Launch {
     gravity: f32,
     target: Option<u8>,
     elapsed: f32,
+    first_step: Option<f32>,
+}
+
+// 8183F4DE converts each SDT field to 30 Hz ticks. 81EC6EC2
+// truncates each live counter separately at the owner's current speed.
+fn scaled_ticks(ticks: u32, speed: f32) -> u32 {
+    (ticks as f32 * (1. / speed)) as u32
 }
 
 // Radii set by the SDT initializers at 8271B2D8[row]. The unscaled
@@ -169,29 +212,43 @@ fn shell(ctx: &mut MonsterContext<'_>, id: u16, pos: Point, yaw: u16, launch: La
         gravity,
         target,
         elapsed,
+        first_step,
     } = launch;
+    let speed = with_state(ctx, |s| s.motion.speed).max(1.);
+    let (row, len) = strike(id);
+    let raw_delay = shell_delay(id);
+    let wait = (raw_delay * 0.5) as u32;
+    // 92 inserts a ring at the head of the live list. The first
+    // callback runs one tick later, unlike a direct MOT dispatch.
+    let delay = 2. * scaled_ticks(wait, speed) as f32 + if id == 38 { 2. } else { 0. };
     let (scale, route, life) = match id {
-        4 => (1., FX_1142_3, 104.),
+        // 81DEEC6C mode 3 inherits the owner's scale (81EC6FD4).
+        4 => (ctx.character().scale()[0], FX_1142_3, 104.),
         36 => (0., FX_1140_3, 180.),
-        37 => (0., FX_1140_1, 180.),
-        38 => (2.2, FX_1140_0, 162.),
+        37 => (1., FX_1140_1, 180.),
+        38 => (2.2, FX_1140_0, delay + 2. * scaled_ticks(len, speed) as f32),
         39 => (4., FX_1140_16, 100.),
         40 => (8.4, FX_1140_17, 60.),
-        41 => (1.6, FX_1140_10, 400.),
+        41 => (1.6, FX_1140_10, f32::INFINITY),
         42 => (9., FX_1141_0, 40.),
         43 => (3., FX_1141_2, 530.),
         44 => (1., FX_1140_7, 204.),
-        45 => (0., usize::MAX, 104.),
+        // 135 runs at 1x. 81DF3DAC locks after 24 ticks, then warns
+        // at 25/30/35 and spawns the vent at tick 51.
+        45 => (0., usize::MAX, 102.),
         46 => (0., FX_1141_5, 250.),
         47 => (7., FX_1141_10, 40.),
         48 => (12., FX_1141_8, 40.),
-        // 81DF1B08 removes 0..19 frames from each mine. Index the
-        // action seed by the authored angle, independently of visual RNG.
-        49 => (
-            1.,
-            FX_1142_7,
-            802. - (ctx.action_roll(0x490000 + u32::from(yaw.wrapping_sub(ctx.yaw()))) % 20) as f32,
-        ),
+        // 81DF1B08 subtracts 0..19 ticks before scaling. 81DF41E4
+        // triggers the explosion with two ticks left on the active timer.
+        49 => {
+            let roll = ctx.action_roll(0x490000 + u32::from(yaw.wrapping_sub(ctx.yaw()))) % 20;
+            (
+                1.,
+                FX_1142_7,
+                delay + 2. * scaled_ticks(len - roll, speed).saturating_sub(1) as f32,
+            )
+        }
         50 => (2., FX_1140_18, 40.),
         51 => (1., FX_1142_2, 40.),
         54 => (6., FX_1142_1, 40.),
@@ -211,15 +268,15 @@ fn shell(ctx: &mut MonsterContext<'_>, id: u16, pos: Point, yaw: u16, launch: La
         117 => (0., FX_1141_13, 36.),
         _ => return,
     };
-    let (row, len) = strike(id);
-    // SDT 43 loads 30 frames as 15 ticks (8183F4DE), then 81EC6EC2
-    // divides by the owner's speed, truncating to a whole tick. Freeze
-    // that delay when the crack opens, even if the next action changes speed.
-    let vent_start = if id == 43 {
-        let speed = with_state(ctx, |s| s.motion.speed).max(1.);
-        2. * (15. * (1. / speed)) as u16 as f32
-    } else {
-        0.
+    let expires = match id {
+        // 81DF342E leaves the two independently scaled counters alone.
+        38 => Some(life),
+        // 81DF2DA6 copies the remaining *total* (+148) to +106. The
+        // initialization tick has already consumed one count.
+        40 | 42 | 47 | 48 | 50 | 51 | 54 | 80 | 87 | 94 | 98 | 103 | 104 | 106 | 108 => {
+            Some(2. * scaled_ticks(wait + len, speed).saturating_sub(1) as f32)
+        }
+        _ => None,
     };
     // These are SDT initializers in 8271B2D8, independent of MOT sounds.
     match id {
@@ -227,7 +284,7 @@ fn shell(ctx: &mut MonsterContext<'_>, id: u16, pos: Point, yaw: u16, launch: La
         98 => BASE.play_monster_at(ctx, 64, pos), // 81DF2536
         _ => {}
     }
-    let contact = if scale > 0. && len > 0 {
+    let contact = if scale > 0. && len > 0 && expires.is_none() {
         let pitch = if id == 44 {
             let horizontal = Bearing::between_xz((0., 0.), (velocity[0], velocity[2])).distance;
             Bearing::between_xz((0., 0.), (-velocity[1], horizontal))
@@ -242,8 +299,9 @@ fn shell(ctx: &mut MonsterContext<'_>, id: u16, pos: Point, yaw: u16, launch: La
                 position: pos,
                 yaw,
                 scale: scale * shell_scale((row, len)),
-                delay: 0.,
-                elapsed: elapsed + if id == 43 { 30. - vent_start } else { 0. },
+                // SDT 43 is a child of 96, also inserted mid-pass.
+                delay: if id == 43 { 4. } else { 2. },
+                elapsed: elapsed + (raw_delay - delay),
                 damage_flags: 0,
             },
             pitch,
@@ -274,7 +332,9 @@ fn shell(ctx: &mut MonsterContext<'_>, id: u16, pos: Point, yaw: u16, launch: La
             fx: route,
             age: elapsed,
             life,
-            vent_start,
+            delay,
+            first_step,
+            expires,
             yaw,
             children: ChildClock::default(),
         })
@@ -298,18 +358,22 @@ pub(crate) fn seed_attack(ctx: &mut MonsterContext<'_>, pos: Point, elapsed: f32
     );
 }
 
-fn event(ctx: &mut MonsterContext<'_>, clip: u16, frame: u16, id: u16) {
-    if matches!(id,5..=35|52..=53|55..=79|81..=83|97|102|107|110|116|118..=120) {
-        let (row, ticks) = strike(id);
-        if let Some(handle) = ctx.spawn_attached_attack_with_handle(row, 0.) {
-            with_state(ctx, |s| {
-                let end = ((ticks as f32 / s.motion.speed) as u32).saturating_sub(2);
-                s.combat.attached.push((handle, 2. * (end + 1) as f32));
-            });
-        }
-        return;
-    }
+fn event(ctx: &mut MonsterContext<'_>, clip: u16, frame: u16, id: u16, late: f32) {
     let yaw = ctx.yaw();
+    // Static bursts crossed during a long update already have different
+    // ages on the first collision pass. Their clocks then run independently.
+    let impact = |ctx: &mut MonsterContext<'_>, pos| {
+        shell(
+            ctx,
+            id,
+            pos,
+            yaw,
+            Launch {
+                first_step: Some(late),
+                ..Launch::default()
+            },
+        );
+    };
     let origin = ctx.simulation_position();
     let ground = |joint| ground_point(ctx, point(ctx, joint), 300.);
     let root = ground(0);
@@ -353,7 +417,7 @@ fn event(ctx: &mut MonsterContext<'_>, clip: u16, frame: u16, id: u16) {
                 return;
             };
             let source =
-                joint_world_offset(ctx, 43, [0., 0., 100.]).unwrap_or_else(|| point(ctx, 43));
+                joint_world_offset(ctx, 43, [0., 100., 0.]).unwrap_or_else(|| point(ctx, 43));
             let delta = [
                 target[0] - source[0],
                 target[1] + 100. - source[1],
@@ -394,11 +458,6 @@ fn event(ctx: &mut MonsterContext<'_>, clip: u16, frame: u16, id: u16) {
                 }
             }
         }
-        41 => {
-            if !ctx.tail_detached() {
-                burst(ctx, id, root);
-            }
-        }
         36 | 37 => burst(ctx, id, point(ctx, 35)),
         // 81DF0284/03D4/052E use the same joint with three offsets.
         // All three are refreshed until motion 134 ends.
@@ -411,14 +470,17 @@ fn event(ctx: &mut MonsterContext<'_>, clip: u16, frame: u16, id: u16) {
                 if frame == 264 {
                     emit_world(ctx, FX_1140_23, center, yaw);
                 }
-                burst(ctx, id, center);
+                impact(ctx, center);
             }
         }
-        39 | 40 => burst(ctx, id, ground(43)),
-        42 => burst(ctx, id, ground(28)),
-        47 | 48 => burst(ctx, id, root),
-        54 => burst(ctx, id, offset(point(ctx, 0), yaw, [0., 500., 600.])),
-        80 | 87 | 88 | 117 => burst(ctx, id, floor),
+        39 => burst(ctx, id, tail_slam(ctx, clip)),
+        40 => impact(ctx, ground(43)),
+        42 => impact(ctx, ground(28)),
+        47 | 48 => impact(ctx, root),
+        54 => impact(ctx, offset(point(ctx, 0), yaw, [0., 500., 600.])),
+        80 | 87 => impact(ctx, floor),
+        88 | 117 => burst(ctx, id, floor),
+        94 => impact(ctx, point(ctx, 0)),
         92 => burst(
             ctx,
             id,
@@ -436,18 +498,18 @@ fn event(ctx: &mut MonsterContext<'_>, clip: u16, frame: u16, id: u16) {
                 }
                 pos[1] = y;
                 if !blocked(ctx, origin, pos) {
-                    burst(ctx, id, pos);
+                    impact(ctx, pos);
                 }
             }
         }
         103 | 104 | 106 => {
             let center = match clip {
-                125 | 126 => ground(43),
+                125 | 126 => tail_slam(ctx, clip),
                 133 => ground(28),
                 137 | 139 | 149 => floor,
                 _ => root,
             };
-            burst(ctx, id, center);
+            impact(ctx, center);
             ctx.shake_camera_at(if id == 106 { 3 } else { 2 }, center);
         }
         _ => burst(ctx, id, root),
@@ -463,12 +525,20 @@ pub(crate) fn offset(origin: Point, yaw: u16, [x, y, z]: Point) -> Point {
     ]
 }
 
-fn distance_sq(a: Point, b: Point) -> f32 {
-    let mut n = 0.;
-    for i in 0..3 {
-        n += (a[i] - b[i]) * (a[i] - b[i]);
+// 81AC15FC / 81AC18BC only displace the initial slam and tremor.
+fn tail_slam(ctx: &MonsterContext<'_>, clip: u16) -> Point {
+    let mut pos = point(ctx, 43);
+    if with_state(ctx, |s| s.motion.speed > 1.1) {
+        let d = 100. * ctx.character().scale()[0];
+        pos = offset(pos, ctx.yaw(), [if clip == 125 { d } else { -d }, 0., d]);
     }
-    n
+    ground_point(ctx, pos, 300.)
+}
+
+// 8171B126 zeroes the vertical component before comparing distances.
+fn distance_sq(a: Point, b: Point) -> f32 {
+    let (x, z) = (a[0] - b[0], a[2] - b[2]);
+    x * x + z * z
 }
 
 // m16's perimeter is in w00 (2), not w00-shell (32). Mask 64
@@ -483,19 +553,79 @@ fn blocked(ctx: &MonsterContext<'_>, mut start: Point, mut end: Point) -> bool {
     arena_hit(ctx, start, end).is_some()
 }
 
+// 81733142 tests current <= marker < next. At marker 2 it substitutes
+// the actual MOT step. Clip 127 starts at sample 4 instead of 0.
+fn melee(
+    ctx: &mut MonsterContext<'_>,
+    id: u16,
+    frame: u16,
+    first: f32,
+    speed: f32,
+    prev: f32,
+    now: f32,
+) {
+    let marker = f32::from(frame);
+    // 8173233C accumulates the single-precision MOT step. Division
+    // rounds 48/2.4 to 20 even though the 20th sample already exceeds 48.
+    let step = 2. * speed;
+    let gate = if frame == 2 { step } else { marker };
+    if marker < first || now < marker || speed <= 0. || prev >= gate + step {
+        return;
+    }
+    let mut open = first + step;
+    while open <= gate {
+        open += step;
+    }
+    if !(prev < open && open <= now) {
+        return;
+    }
+    let (row, ticks) = strike(id);
+    if matches!(id, 61 | 102) {
+        ctx.open_attack_channel_scene_clock(Primary, row, 0, 0.);
+        with_state(ctx, |s| s.combat.sustained = Some(id));
+        return;
+    }
+    // 81EC6EC2 truncates after multiplying by the reciprocal. 817006A6
+    // and 81DF2DA6 expose ages 1..=N-2. Trim the HDE to the remaining
+    // scene frames, including when a single update crosses both boundaries.
+    let lifetime = scaled_ticks(ticks, speed);
+    let end = open + lifetime.saturating_sub(2) as f32 * step;
+    if now < end {
+        let elapsed = 2. * ticks as f32 - (end - now) / speed;
+        if let Some(handle) = ctx.spawn_attached_attack_with_handle(row, elapsed) {
+            with_state(ctx, |s| s.combat.attached.push((handle, end)));
+        }
+    }
+}
+
 pub fn sample(ctx: &mut MonsterContext<'_>, sample: f32) {
-    let (clip, prev) = with_state(ctx, |s| {
+    let (clip, speed, first, prev) = with_state(ctx, |s| {
         let old = s.combat.cursor;
         s.combat.cursor = old.max(sample);
-        (s.motion.clip, old)
+        (s.motion.clip, s.motion.speed, s.combat.first, old)
     });
     if sample <= prev {
         return;
     }
     let crossed = |frame: u16| f32::from(frame) > prev && f32::from(frame) <= sample;
+    let trail = (matches!(clip, 127..=129) && !ctx.tail_detached()).then(|| {
+        let to = point(ctx, 0);
+        let from = with_state(ctx, |s| core::mem::replace(&mut s.combat.trail_origin, to));
+        (from, to)
+    });
     for &(frame, id) in markers(clip) {
-        if crossed(frame) {
-            event(ctx, clip, frame, id);
+        if matches!(id, 5..=35 | 52..=53 | 55..=79 | 81..=83 | 97 | 102 | 107 | 110 | 116 | 118..=120)
+        {
+            melee(ctx, id, frame, first, speed, prev, sample);
+        } else if id == 41 && crossed(frame) {
+            if let Some((from, to)) = trail {
+                // Distribute skipped trail markers along the travelled leg.
+                let t = (f32::from(frame) - prev) / (sample - prev);
+                let p = core::array::from_fn(|i| from[i] + (to[i] - from[i]) * t);
+                burst(ctx, id, ground_point(ctx, p, 300.));
+            }
+        } else if crossed(frame) {
+            event(ctx, clip, frame, id, (sample - f32::from(frame)) / speed);
         }
     }
     for row in motion_effects(clip).iter().filter(|r| crossed(r.frame)) {
@@ -542,6 +672,18 @@ pub fn sample(ctx: &mut MonsterContext<'_>, sample: f32) {
 // 81EC71DA updates the shell independently of the current MOT. Keep one
 // contact serial while sweeping each 30 Hz step, including skipped samples.
 impl Shell {
+    // GU keeps the port's 100-frame damaging trail. Do not renew it on
+    // re-entry, including a transition directly into another spin.
+    fn end_spin(&mut self, at: f32) {
+        if self.id == 41 && self.life.is_infinite() {
+            self.life = at + 100.;
+        }
+    }
+
+    fn clip_bound(&self) -> bool {
+        matches!(self.id, 36 | 37 | 39 | 40 | 42 | 92 | 93 | 96)
+    }
+
     // SDT 44 checks the projectile's own height (81DF3D50), not the
     // elevated probe used by the rocks. On m16 a wall can cut through a
     // 200-unit step. Keep the explosion, sound and contact at the same hit.
@@ -551,7 +693,7 @@ impl Shell {
             self.landed = true;
         }
         // 81DF3CB0 retires the shot on a seedling without spawning SDT 98.
-        if crate::cactus::hit_seed(ctx, self.pos) {
+        if crate::cactus::hit_seed(ctx, self.pos, 500.) {
             return false;
         }
         if !self.landed {
@@ -578,15 +720,26 @@ impl Shell {
     }
 
     fn tick(&mut self, ctx: &mut MonsterContext<'_>, frames: f32) -> bool {
+        let frames = self.first_step.take().unwrap_or(frames);
         let before = self.age;
         self.age += frames;
         let age = self.age;
         let crossed = |frame: f32| before < frame && age >= frame;
-        let clip = with_state(ctx, |s| s.motion.clip);
+        let (clip, finished) = with_state(ctx, |s| (s.motion.clip, s.motion.finished));
         let active_sample = ctx.character().motion_sample();
+        if self.id == 40 && !matches!(clip, 125 | 126)
+            || matches!(self.id, 42 | 96) && clip != 133
+            || finished && self.clip_bound()
+        {
+            if let Some(h) = self.contact.take() {
+                ctx.cancel_world_attack(h);
+            }
+            return false;
+        }
         let mut swept = false;
         match self.id {
             4 | 44 | 49 => {
+                let was_landed = self.landed;
                 for _ in (before * 0.5) as u32..(self.age.min(self.life) * 0.5) as u32 {
                     if self.landed {
                         break;
@@ -604,7 +757,15 @@ impl Shell {
                     } else {
                         let y =
                             ground_y(ctx, self.pos, 3000.) + if self.id == 49 { 10. } else { 0. };
-                        if self.pos[1] <= y && self.velocity[1] <= 0. {
+                        if self.id == 4 && crate::cactus::hit_seed(ctx, self.pos, 100. * self.scale)
+                        {
+                            self.life = self.age;
+                            break;
+                        }
+                        if self.pos[1] <= y
+                            && self.velocity[1] <= 0.
+                            && (self.id != 49 || y - ctx.simulation_position()[1] < 300.)
+                        {
                             self.pos[1] = y;
                             self.landed = true;
                         }
@@ -641,18 +802,18 @@ impl Shell {
                     }
                 }
                 if self.id == 49 {
-                    let close = self.landed
-                        && self.life - self.age > 16.
+                    let close = was_landed
+                        && self.life - self.age > 28.
                         && ctx
                             .hunters_in_area()
                             .iter()
                             .flatten()
                             .any(|&p| distance_sq(p, self.pos) <= 40000.);
-                    if (close && self.life - self.age >= 152.) || crossed(self.life - 152.) {
+                    if (close && self.life - self.age >= 300.) || crossed(self.life - 300.) {
                         emit_world(ctx, FX_1142_8, self.pos, self.yaw);
                     }
                     if close {
-                        self.life = self.age + 16.;
+                        self.life = self.age + 28.;
                     }
                     if self.age >= self.life {
                         burst(ctx, 50, self.pos);
@@ -661,14 +822,22 @@ impl Shell {
                 }
             }
             36 | 37 => {
-                if clip != 123 || active_sample >= 250. {
+                let step = with_state(ctx, |s| 2. * s.motion.speed);
+                if clip != 123 || active_sample >= 250. + step {
                     self.life = self.age;
                 }
-                self.pos = point(ctx, 35);
+                self.pos = if self.id == 37 {
+                    joint_world_offset(ctx, 35, [0., 0., 100.]).unwrap_or_else(|| point(ctx, 35))
+                } else {
+                    point(ctx, 35)
+                };
+                if let Some(h) = self.contact {
+                    ctx.sustain_world_attack(h, self.pos);
+                }
             }
             38 => {
                 // 81DF342E increments a single world sphere. Keep its hit history.
-                let from = ((before * 0.5) as u32).max(6);
+                let from = ((before * 0.5) as u32).max((self.delay * 0.5) as u32 - 1);
                 let end = (self.age.min(self.life) * 0.5) as u32;
                 if end > from {
                     for tick in from..end {
@@ -700,12 +869,8 @@ impl Shell {
                 if before == 0. || (before / 120.) as u32 != (self.age / 120.) as u32 {
                     BASE.play_monster_at(ctx, 58, self.pos);
                 }
-                if self.life - before > 100. {
-                    if matches!(clip, 127 | 128) || clip == 129 && active_sample < 270. {
-                        self.life = self.age + 200.;
-                    } else {
-                        self.life = before + 100.;
-                    }
+                if finished || !(matches!(clip, 127 | 128) || clip == 129 && active_sample < 270.) {
+                    self.end_spin(before);
                 }
                 if self.age < self.life {
                     if let Some(h) = self.contact {
@@ -728,10 +893,10 @@ impl Shell {
                     BASE.play_monster_at(ctx, 61, self.pos);
                 }
                 // At +104 == 2, one more tick follows this callback.
-                if crossed(self.vent_start - 2.) {
+                if crossed(self.delay - 2.) {
                     BASE.play_monster_at(ctx, 62, self.pos);
                 }
-                if crossed(140.)
+                if crossed(142.)
                     && let Some(h) = self.contact.take()
                 {
                     ctx.cancel_world_attack(h);
@@ -749,7 +914,7 @@ impl Shell {
             45 => {
                 // Follow a secondary hunter up to the warning. Then fix the
                 // ground point even when the hunter changes direction.
-                if before < 60.
+                if before < 48.
                     && let Some(slot) = self.target
                 {
                     let Some(p) = ctx.hunters_in_area()[usize::from(slot)] else {
@@ -757,7 +922,7 @@ impl Shell {
                     };
                     self.pos = ground_point(ctx, p, 300.);
                 }
-                for frame in [60., 65., 70.] {
+                for frame in [50., 60., 70.] {
                     if crossed(frame) {
                         self.warning(ctx);
                     }
@@ -805,6 +970,25 @@ impl Shell {
                 }
             }
             _ => {}
+        }
+        if let Some(end) = self.expires {
+            if age >= end {
+                if let Some(handle) = self.contact.take() {
+                    ctx.cancel_world_attack(handle);
+                }
+            } else if crossed(self.delay + 2.) {
+                let (row, ticks) = strike(self.id);
+                let attack = WorldAttack {
+                    row,
+                    position: self.pos,
+                    yaw: self.yaw,
+                    scale: self.scale,
+                    delay: 0.,
+                    elapsed: shell_delay(self.id) + (2. * ticks as f32 - (end - age)).max(0.),
+                    damage_flags: 0,
+                };
+                self.contact = ctx.spawn_world_attack_at_pose(&attack, 0, self.yaw);
+            }
         }
         if let Some(fx) = &self.effect
             && fx.is_alive()
@@ -888,15 +1072,33 @@ pub fn update(ctx: &mut MonsterContext<'_>, frames: f32) {
             visible && *remaining > 0. && fx.is_alive()
         });
     }
-    combat.attached.retain_mut(|(handle, left)| {
-        *left -= frames;
-        if *left <= 0. {
-            ctx.cancel_world_attack(*handle);
+    let finished = with_state(ctx, |s| s.motion.finished);
+    combat.attached.retain(|&(handle, end)| {
+        if finished || combat.cursor >= end {
+            ctx.cancel_world_attack(handle);
             false
         } else {
             true
         }
     });
+    if let Some(id) = combat.sustained {
+        let (clip, speed) = with_state(ctx, |s| (s.motion.clip, s.motion.speed));
+        // 81DF446E / 81DF5384 set state 9 on the first tick at or
+        // beyond the gate. The following tick removes the contact.
+        let keep = !finished
+            && match (id, clip) {
+                (61, 127 | 128) | (102, 131) => true,
+                (61, 129) => combat.cursor < 86. + 2. * speed,
+                (102, 132) => combat.cursor < 28. + 2. * speed,
+                _ => false,
+            };
+        if keep {
+            ctx.extend_attack_channel(Primary, 60.);
+        } else {
+            ctx.close_attack_channel(Primary);
+            combat.sustained = None;
+        }
+    }
     combat.shells.retain_mut(|shell| shell.tick(ctx, frames));
     scorched(ctx, &combat.shells, frames);
     combat.flames.tick(ctx, frames);

@@ -26,6 +26,76 @@ fn half(d: &[u8], p: usize) -> u16 {
 }
 
 #[test]
+fn mot_loop_points_match_the_replayed_headers() {
+    use mhfz_resource::{motion::MotionArchive, pac};
+
+    let dat = PathBuf::from(env::var_os("MHFZ_DAT").expect("set MHFZ_DAT"));
+    let package = pac::decode(fs::read(dat.join("emmodel/em130.pac")).unwrap()).unwrap();
+    let mot = pac::member(&package, 2).unwrap();
+    let bank = MotionArchive::from_directory(&mot).unwrap();
+    for (clip, first) in [(3, 10.), (17, 114.), (51, 0.), (145, 122.)] {
+        let motion = bank.motion_by_native_id(clip).unwrap().unwrap();
+        assert_eq!(motion.metadata_present, u32::from(first != 0.), "{clip}");
+        assert_eq!(f32::from_bits(motion.metadata), first, "{clip}");
+    }
+}
+
+#[test]
+fn tail_shot_keeps_the_rotated_sphere_without_extending_to_the_origin() {
+    use mhfz_resource::pac;
+    use mhgu_resource::{arc, hts::ShapeGroups};
+
+    let dat = PathBuf::from(env::var_os("MHFZ_DAT").expect("set MHFZ_DAT"));
+    let sdt = pac::decode(fs::read(dat.join("mhfsdt.bin")).unwrap()).unwrap();
+    let family = sdt.chunks_exact(28).find(|d| half(d, 2) == 130).unwrap();
+    let row = &sdt[word(family, 8) + 44 * 40..];
+    assert_eq!(half(row, 16), 17);
+    let shape = &sdt[word(&sdt, word(family, 16) + 17 * 32)..];
+    assert_eq!((half(shape, 0), half(shape, 2)), (121, 0));
+    assert_eq!(
+        &shape[12..28],
+        &[500f32, 0., 0., -500.].map(f32::to_le_bytes).concat()
+    );
+    assert_eq!(&shape[28..40], &[0; 12]);
+
+    let bindings = fs::read_to_string(plugin().join("target/assets/bindings.rs")).unwrap();
+    let raw =
+        fs::read(plugin().join("dist/em007_11-varusaburosu/romfs/nativeNX/arc/enemy/em007_11.arc"))
+            .unwrap();
+    let members = arc::entries(&raw).unwrap();
+    let unpack = |name: &str| {
+        members
+            .iter()
+            .find(|m| m.name == name)
+            .unwrap()
+            .unpack()
+            .unwrap()
+    };
+    let hde = unpack(r"enemy\hit_data\em007_11_attackdata");
+    let hts = ShapeGroups::read(&unpack(r"enemy\hit_data\em007_11_hitsize")).unwrap();
+    let volume = |name: &str| {
+        let (_, value) = bindings
+            .split_once(&format!("pub const ATTACK_{name}: (u16, u32) = ("))
+            .unwrap();
+        let index: usize = value.split_once(',').unwrap().0.parse().unwrap();
+        let attack = &hde[16 + 32 * index..][..32];
+        let group = &hts.groups[usize::from(attack[25])];
+        assert_eq!(group.len(), 1);
+        (attack, &group[0])
+    };
+    let (hit, ball) = volume("S44");
+    assert_eq!(&hit[..6], &row[..6]); // delay, duration and power
+    assert_eq!((hit[6], hit[11], word(hit, 12)), (2, 40, 4));
+    assert_eq!((half(ball, 0), half(ball, 4)), (0xfffe, 0));
+    assert_eq!(&ball[12..28], &shape[12..28]);
+    // The expanding ring still needs a centred sphere for GU's radius update.
+    let (_, ring) = volume("S38");
+    assert_eq!((half(ring, 0), half(ring, 4)), (0xffff, 0));
+    assert_eq!(&ring[12..16], &100f32.to_le_bytes());
+    assert_eq!(&ring[16..28], &[0; 12]);
+}
+
+#[test]
 fn materials_match_dat_and_overlay() {
     let dir = PathBuf::from(env::var_os("MHFZ_DAT").expect("set MHFZ_DAT to the local game data"));
     let d = mhfz_resource::pac::decode(fs::read(dir.join("mhfdat.bin")).unwrap()).unwrap();

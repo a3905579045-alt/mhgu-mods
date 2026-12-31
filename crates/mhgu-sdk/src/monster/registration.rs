@@ -10,7 +10,7 @@ use super::{
     network::{self, CheckedCodec, Codec},
     policy::BehaviorProfile,
     program::BehaviorProgram,
-    services::{MonsterBehaviorV3, MonsterCombatV2, MonsterNetworkV1},
+    services::{MonsterBehaviorV3, MonsterCombatV2, MonsterCombatV3, MonsterNetworkV1},
     species::{self, MonsterBase, SpeciesDefinition, SpeciesManager, notes::MonsterNote},
 };
 use crate::service;
@@ -43,6 +43,8 @@ pub struct MonsterEntity {
     pub emc: Option<&'static EmcOverlay>,
     pub emc_query: Option<EmcQueryFn>,
     pub directions: Option<&'static [AttackDirection]>,
+    /// Keep each HDE strike's settled hunters until retirement, even after GU history wraps.
+    pub once_per_hunter: bool,
     pub on_hunter_hit: Option<HunterHitFn>,
     pub on_damage_queued: Option<DamageQueuedFn>,
     pub on_damage_credit: Option<DamageCreditFn>,
@@ -65,6 +67,7 @@ impl MonsterEntity {
             emc: None,
             emc_query: None,
             directions: None,
+            once_per_hunter: false,
             on_hunter_hit: None,
             on_damage_queued: None,
             on_damage_credit: None,
@@ -112,6 +115,9 @@ impl MonsterEntity {
         }
         if self.combat.is_some() && MonsterCombatV2::register().is_none() {
             return Err(RegisterError::Unavailable("combat"));
+        }
+        if self.once_per_hunter && MonsterCombatV3::current().is_none() {
+            return Err(RegisterError::Unavailable("once_per_hunter"));
         }
         if self.emc_query.is_some() && MonsterBehaviorV3::query().is_none() {
             return Err(RegisterError::Unavailable("emc_query"));
@@ -188,6 +194,10 @@ impl MonsterEntity {
         }
         if let Some(rows) = self.directions {
             check("directions", direction::bind(id, rows))?;
+        }
+        if self.once_per_hunter {
+            let api = MonsterCombatV3::current().ok_or(RegisterError::Unavailable("once_per_hunter"))?;
+            check("once_per_hunter", (api.once_per_hunter)(id))?;
         }
         if let Some(hit) = self.on_hunter_hit {
             check("hunter_hit", hit::bind(id, hit))?;

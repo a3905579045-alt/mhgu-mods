@@ -76,16 +76,25 @@ unsafe extern "C" fn register_rows(
     len: usize,
 ) -> bool {
     let activate = DIRECTIONS.with(|state| {
-        if state.rules.iter().any(|&(registered, _)| registered == kind) {
+        if state
+            .rules
+            .iter()
+            .any(|&(registered, _)| registered == kind)
+        {
             return Err(());
         }
         let rows = unsafe { core::slice::from_raw_parts(rows, len) };
         state.rules.push((kind, rows));
-        Ok(if rows.iter().any(|row| !matches!(row, AttackDirection::Native)) {
-            state.activate.take()
-        } else {
-            None
-        })
+        Ok(
+            if rows
+                .iter()
+                .any(|row| !matches!(row, AttackDirection::Native))
+            {
+                state.activate.take()
+            } else {
+                None
+            },
+        )
     });
     match activate {
         Ok(Some(activate)) => activate(),
@@ -96,6 +105,8 @@ unsafe extern "C" fn register_rows(
 }
 
 unsafe extern "C" fn record_channel_raw(owner: u32, row: u16, raw: u32) {
+    // The existing channel-open service runs even without a direction override.
+    super::world::once::reopen(owner, raw);
     if let Some(ctx) = unsafe { MonsterContext::from_raw(owner) }
         && let Some(hit) = unsafe { Contact::from_raw(raw) }
     {

@@ -410,7 +410,7 @@ def verify(
     game.grid_hooks |= {0x3D7E90, 0x3C47A0}
     game.grid_hooks |= REWARD_HOOKS
     game.inline_hooks |= ITEM_HOOKS
-    game.inline_hooks |= game.grid_hooks | set(classify.values()) | {0x16B15C}
+    game.inline_hooks |= game.grid_hooks | set(classify.values()) | {0x16B15C, 0x16BB38}
     cpu = game.cpu
 
     def write(address, fmt, *values):
@@ -1261,14 +1261,14 @@ def verify(
         sample(126)
         for actor_h in (hunters[0], hunters[2]):
             write(actor_h + 64, "3f", 250.0, 0.0, 1250.0)
-        elapse(58)
+        elapse(48)
         assert cues.count(60) == start
         tick()
         assert cues.count(60) == start + 2, cues[start:]
         write(h + 64, "3f", 1930.0, 0.0, -1400.0)
-        elapse(10)
+        elapse(20)
         assert cues.count(60) == start + 6
-        elapse(34)
+        elapse(32)
         assert units("1141_5")
         elapse(51)
         assert not hits
@@ -1959,57 +1959,94 @@ def verify(
     assert len(units("1142_37")) == 8 * len(routes["1142_37"])
     flame_transforms(game, pel, emitted, routes, 14)
     assert 66 in cues, cues
+    sample(205)
+    assert not shapes(100)
+    sample(206)
+    (charge,) = shapes(100)
+    assert shapes(100)[charge][:5] == (1, 100., 0., 120., 100.), shapes(100)
+    sample(250)
+    assert charge in shapes(100)
+    sample(253)
+    assert charge not in shapes(100)
     sample(263)
     assert not shapes(150)
     sample(264)
+    elapse(13)
+    assert not shapes(150)
+    elapse(1)
     (ring,) = shapes(150)
     serial = game.half(ring + 52)
-    assert shapes(150)[ring][1] == 220.0
-    elapse(11)
-    assert shapes(150)[ring][1] == 220.0
-    elapse(2)
-    assert math.isclose(shapes(150)[ring][1], 237.6, rel_tol=1e-6), shapes(150)
+    assert math.isclose(shapes(150)[ring][1], 220. * 1.08**2, rel_tol=1e-6)
+    # Three crossed births have different ages. The last is still waiting.
     sample(384)
+    assert len(shapes(150)) == 3
+    elapse(14)
     rings = shapes(150)
     assert len(rings) == 4 and game.half(ring + 52) == serial
+    assert len({game.half(node + 52) for node in rings}) == 4
+    assert len({shape[1] for shape in rings.values()}) == 4
     sample(384)
     assert shapes(150).keys() == rings.keys()
-    elapse(148)
+    # Age 134 is the last 30 Hz scan. Age 136 is already inactive.
+    elapse(104)
     outer = shapes(150)
-    assert len(outer) == 3 and ring not in outer
-    assert all(
-        math.isclose(shape[1], 220.0 * 1.08**33 * 1.02**36, rel_tol=2e-6)
-        for shape in outer.values()
-    )
-    elapse(8)
-    assert [shape[1] for shape in shapes(150).values()] == [6000.0] * 3
-    elapse(10)
+    assert len(outer) == 2 and ring in outer
+    assert math.isclose(outer[ring][1], 220.0 * 1.08**33 * 1.02**29, rel_tol=2e-6)
+    elapse(2)
+    assert ring not in shapes(150) and len(shapes(150)) == 1
+    elapse(15)
     assert not shapes(150)
+    reset_contacts()
+    enter(51)
+    sample(320)
+    begin(10, 167)
+    elapse(75)
+    assert not shapes(75), "an interrupted fissure warning must not erupt"
     reset_contacts()
     enter(51)
     sample(319)
     assert not shapes(75)
     sample(320)
-    elapse(30)
+    elapse(31)
     assert not shapes(75)
     elapse(1)
     vents = shapes(75)
     assert len(vents) == 12 and len({v[2:5] for v in vents.values()}) == 12, vents
     assert {struct.unpack("<f", cpu.mem_read(node + 92, 4))[0] for node in vents} == {
-        24.0
+        28.0
     }
+    # Once the fissures have formed, changing action cannot spawn a
+    # second set or clear the existing ground effects prematurely.
+    begin(10, 167)
+    assert shapes(75).keys() == vents.keys()
     fissure = len(cues)
-    elapse(2)
+    tick()
     assert cues[fissure:].count(61) == 12, cues[fissure:]
     elapse(19)
     assert 62 not in cues[fissure:]
     tick()
     assert cues[fissure:].count(62) == 12, cues[fissure:]
     elapse(118)
+    assert shapes(75).keys() == vents.keys()
+    elapse(2)
     assert not shapes(75)
-    elapse(20)
+    elapse(18)
     assert cues[fissure:].count(51) == 12, cues[fissure:]
     reset_contacts()
+    # SDT 42 is also interrupted before its delayed active window.
+    for interrupted in (True, False):
+        enter(51)
+        sample(154)
+        elapse(11)
+        assert not shapes(80)
+        if interrupted:
+            begin(10, 167)
+        else:
+            tick()
+        assert bool(shapes(80)) != interrupted
+        elapse(4)
+        assert not shapes(80)
+        reset_contacts()
     # m16 uses separate wall and projectile layers. The outer ring
     # returns kind 2 only when included and not excluded by mask 64.
     wall, height = False, 0.0
@@ -2033,6 +2070,8 @@ def verify(
         return 0
 
     patch(0x1838FC, shot_terrain)
+    tip = bones + 160 * 43 + 64
+    write(tip, "3f", 0., 20., 100.)
     enter(52)
     previous = units("1140_22")
     write(status + 564, "B", 0)
@@ -2042,7 +2081,7 @@ def verify(
     assert not shapes(85)
     sample(260)
     (ball,) = shapes(85)
-    assert shapes(85)[ball][:2] == (2, 500.0)
+    assert shapes(85)[ball][:2] == (1, 500.0)
     tail_sound = cues.count(64)
     elapse(2)
     assert abs(shapes(85)[ball][4]) > 0.0
@@ -2064,6 +2103,8 @@ def verify(
         sample(259)
         count = len(tail_impacts)
         sample(260)
+        (sphere,) = shapes(85).values()
+        assert sphere[:5] == (1, 500., 0., 120., -400.), sphere
         elapse(4)
         expected = count + (impact is not None)
         assert len(tail_impacts) == expected, tail_impacts
@@ -2071,6 +2112,7 @@ def verify(
             assert math.dist(tail_impacts[-1], impact) < 1.0, tail_impacts
         elapse(100)
         assert len(tail_impacts) == expected and not shapes(85)
+    write(tip, "3f", 0., 120., 0.)
     patch(0x1838FC, lambda *_: 0)
     print(
         "GU SDT 44: cue 64 at floor, wall and arena edge, 250-unit cutoff and no repeated impacts verified"
@@ -2083,6 +2125,14 @@ def verify(
     game.put(0x2126554, game.alloc(256))
     rolls = iter(range(10000))
     patch(0xB91E68, lambda *_: next(rolls))
+    sample(218)
+    assert len(shapes(65)) == 20
+    begin(10, 167)
+    assert not shapes(65)
+    elapse(120)
+    assert not shapes(65)
+    reset_contacts()
+    enter(46)
     first_rock = len(cues)
     sample(218)
     assert len(shapes(65)) == 20
@@ -2096,7 +2146,7 @@ def verify(
         impacts.update(
             game.half(node + 52)
             for node in shapes(65)
-            if struct.unpack("<f", cpu.mem_read(node + 92, 4))[0] == 8.0
+            if struct.unpack("<f", cpu.mem_read(node + 92, 4))[0] == 0.0
         )
         finish_pass()
     assert len(impacts) == 20, impacts
@@ -2123,15 +2173,33 @@ def verify(
         elapse(4)
         finish_pass()
     assert not shapes(35)
-    elapse(600)
+    elapse(440)
     assert not shapes(50)
-    elapse(40)
-    mines = shapes(50)
-    assert len(mines) == 20 and all(v[1] == 200.0 for v in mines.values()), mines
+    mines = set()
+    for _ in range(36):
+        elapse(2)
+        for node, shape in shapes(50).items():
+            assert shape[1] == 200.0
+            mines.add(game.half(node + 52))
+    assert len(mines) == 20, mines
     assert units("1142_8") and units("1140_18")
     elapse(44)
     assert not shapes(50)
     reset_contacts()
+    # The delayed tail blast (SDT 40) and the following tremor are
+    # separate from the early ground hit. Interrupting cancels the fuse.
+    for interrupted in (True, False):
+        enter(47)
+        sample(190)
+        elapse(41)
+        assert not shapes(80)
+        if interrupted:
+            begin(3, 129)
+        tick()
+        assert bool(shapes(80)) != interrupted
+        elapse(2)
+        assert not shapes(80)
+        reset_contacts()
     print(
         "GU mine flight, both ten-shot salvos and twenty separate delayed explosions verified"
     )
@@ -2141,33 +2209,138 @@ def verify(
     assert draw_mask() & (1 << 7) and not draw_mask() & (1 << 8)
     sample(45)
     assert not world_contacts()
-    sample(46)
+    sample(47.9)
+    assert not world_contacts()
+    sample(48.01)
     assert [v[1] for v in world_contacts()] == [10]
-    sample(46)
+    sample(48.01)
     assert len(world_contacts()) == 1
-    sample(50)
+    sample(51)
     assert sorted(v[1] for v in world_contacts()) == [10, 50]
+    sample(60.1)
+    assert [v[1] for v in world_contacts()] == [50]
+    sample(86.5)
+    assert not world_contacts()
+    enter(0)
+    sample(100)
+    assert not world_contacts(), "skipped both windows"
+    enter(0)
+    sample(51)
     enter(55)
     assert not world_contacts()
     sample(128)
     assert clips[-2:] == [137, 149]
     sample(256)
     assert clips[-3:] == [137, 149, 139]
+    assert not any(power in (35, 40) for _, power, *_ in world_contacts())
+    reset_contacts()
+    # At the cut from 51 to 127 the 166-sample body check must leave
+    # immediately, even though GU is still in the same action.
     enter(49)
+    sample(10)
+    assert [v[1] for v in world_contacts()] == [10]
     previous = units("1140_22")
     sample(90)
+    assert not world_contacts()
     assert clips[-1] == 127 and start_frames[-1] == 4
     fire = check_tail_fire(previous, 44, [-150.0, -300.0])
+    primary = status + 2456
+
+    # GU 16B15C checks the hunter's hit history before 16BB38 tests
+    # the live bones. Force the hunter out of hit stun between passes.
+    hunter, vt, noop, active = (game.alloc(n) for n in (16000, 2600, 4, 4))
+    game.put(0x18581C8, game.alloc(88))  # 1913D0 records damage received.
+    game.put(hunter, vt)
+    game.put(hunter + 5060, game.alloc(1024))
+    game.put(hunter + 5068, 1)
+    write(hunter + 5078, "3H", 150, 150, 150)
+    write(hunter + 4180, "B", cpu.mem_read(actor + 4180, 1)[0])
+    cpu.mem_write(hunter + 12778, b"\xff" * 40)
+    game.put(vt + 136, active)
+    game.put(vt + 1264, game.get(0x174A354 + 1264))
+    patch(active, lambda *_: 1)
+    patch(noop, lambda *_: 0)
+    for field in (148, 152, 176, 360, 432, 440, 520, 624, 1704):
+        game.put(vt + field, noop)
+    for pc in (0x258FFC, 0x5CEB4, 0x2A67F4, 0x2F0B08, 0x2F2BA0, 0x2F0998,
+               0x17FC78, 0x2F331C, 0x2864C4, 0x2864D4, 0x2864E0, 0x5CF90):
+        patch(pc, lambda *_: 0)
+    game.put(parent + 16, 0x1898670)
+    write(status + 428, "2f", 1., 1.)
+
+    def scan(hit, distance=0.):
+        game.put(manager + 10288, 0)
+        count = game.run(game.hooks[0x1696FC], hit)
+        assert count > 0, (hit, struct.unpack("<4f", cpu.mem_read(hit + 92, 16)))
+        kind, radius, x, y, z = struct.unpack("<B3x4f", cpu.mem_read(manager + 8240, 20))
+        assert kind in (1, 2) and radius > 0
+        write(manager + 28, "B3x7f", 2, 2., x + distance, y - 3., z, x + distance, y + 3., z)
+        write(hunter + 12768, "B", 0)
+        write(hunter + 12828, "H", 0)
+        game.put(manager + 8224, hit)
+        game.put(hit + 44, 0)
+        patch(0x276748, lambda _, i, *_args: hunter if i == 0 else 0)
+        game.run(0x16B15C, manager)
+        patch(0x276748, lambda *_: 0)
+        game.put(manager + 8224, 0)
+        return game.half(hunter + 12828)
+
+    def held(power):
+        active = cpu.mem_read(primary + 5, 1)[0]
+        assert bool(active) == bool(power), (clips[-1], active, power)
+        if active:
+            assert game.half(primary + 56) == power
+            return game.half(primary + 52)
+
+    sample(49)
+    held(0)
+    sample(50)
+    spin = held(75)
+    assert not scan(primary, 5000.)
+    # Normalize the quest roll to avoid a lethal hit in this fixture.
+    write(status + 900, "f", 1.)
+    damage = scan(primary)
+    write(status + 900, "f", warm_rate)
+    assert damage == 75 and game.run(0x16BA4C, manager, hunter + 12772, spin), damage
+    game.run(0x2F0F04, hunter, damage, game.alloc(4))
+    assert game.half(hunter + 5078) == 150 - damage
+
+    # Replace all 20 GU history slots. A still-live HDE must not be
+    # allowed to damage this hunter again when the native ring wraps.
+    def roll_history(serial):
+        for j in range(20):
+            game.run(0x170758, manager, hunter + 12772, (serial + 1000 + j) & 0xFFFF)
+        assert not game.run(0x16BA4C, manager, hunter + 12772, serial)
+
+    roll_history(spin)
+    sample(50)
+    assert held(75) == spin and not scan(primary)
     tick(True)
+    assert held(75) == spin and not scan(primary)
     check_tail_fire(previous | fire, 44, [-150.0, -300.0])
     previous = units("1140_22")
     tick(True)
     last = check_tail_fire(previous, 44, [-150.0, -300.0])
     assert clips[-4:] == [51, 127, 128, 129], clips
+    assert held(75) == spin and not scan(primary)
     sample(4)
     (trail,) = shapes(60)
+    for _ in range(4):
+        game.run(0x16919C, trail)
+    write(status + 900, "f", 1.)
+    assert scan(trail) == 60
+    roll_history(game.half(trail + 52))
     elapse(150)
-    assert trail in shapes(60)
+    assert trail in shapes(60) and not scan(trail)
+    write(status + 900, "f", warm_rate)
+    root = bones + 64
+    write(root, "3f", 820., 120., 0.)
+    sample(86)
+    assert len({shape[2] for shape in shapes(60).values()}) == 13
+    write(root, "3f", 0., 120., 0.)
+    assert held(75) == spin
+    sample(89)
+    held(0)
     assert not last.intersection(stopped)
     begin(3, 129)
     assert last.issubset(stopped)
@@ -2176,6 +2349,80 @@ def verify(
     tick()
     assert trail not in shapes(60)
     assert units("1140_11") and units("1140_12")
+    enter(66)
+    sample(100)
+    held(0)
+    sample(101)
+    seed = held(70)
+    tick(True)
+    assert clips[-1] == 132 and held(70) == seed
+    sample(28)
+    assert held(70) == seed
+    sample(31)
+    held(0)
+    enter(66)
+    sample(101)
+    held(70)
+    begin(3, 129)
+    held(0)
+    reset_contacts()
+    with MonsterLink(game, actor):
+        write(status + 564, "B", 0)
+        write(status + 464, "3f", 0., 0., 6000.)
+        write(status + 900, "f", 1.)
+        charges = set()
+        for step in (1, 2):
+            enter(15)
+            assert clips[-1] == 17
+            write(hunter + 5078, "3H", 150, 150, 150)
+            cpu.mem_write(hunter + 12778, b"\xff" * 40)
+            frame, laps, serial = 0., 0, None
+            losses = []
+            write(clock + 104, "f", float(step))
+            for elapsed in range(step, 300 + step, step):
+                frame += 1.2 * step
+                write(actor + 1280, "f", min(frame, 166.))
+                ended = frame >= 166
+                tick(ended)
+                if ended and clips[-1] == 17:
+                    frame = start_frames[-1]
+                    assert frame == 114
+                    laps += 1
+                contacts = world_contacts()
+                assert len(contacts) <= 1, (elapsed, contacts)
+                if not contacts:
+                    assert elapsed <= 92 or elapsed >= 242, (step, elapsed)
+                    continue
+                ((hit, power, *_),) = contacts
+                assert power == 65 and elapsed < 260
+                game.run(0x16919C, hit)
+                if not cpu.mem_read(hit + 5, 1)[0]:
+                    assert elapsed >= 248, (step, elapsed)
+                    continue
+                if serial is None:
+                    serial = game.half(hit + 52)
+                    assert serial not in charges
+                    charges.add(serial)
+                assert game.half(hit + 52) == serial
+                damage = scan(hit)
+                if damage:
+                    losses.append(damage)
+                    game.run(0x2F0F04, hunter, damage, game.alloc(4))
+                    roll_history(serial)
+            write(clock + 104, "f", 1.)
+            assert laps >= 3 and losses == [65], (step, laps, losses)
+            assert clips[-1] == 100 and game.half(hunter + 5078) == 85
+            assert not world_contacts()
+        for slot, end in ((15, 100), (16, 106), (17, 107)):
+            enter(slot)
+            sample(110)
+            assert [power for _, power, *_ in world_contacts()] == [65]
+            elapse(600)
+            assert clips[-1] == end and not world_contacts(), (slot, clips[-1], world_contacts())
+        write(status + 564, "B", 255)
+        write(status + 900, "f", warm_rate)
+    print("GU charge repeated laps, natural expiry, fresh runs and 20-slot history wrap verified")
+    print("GU pose windows, skipped strikes, clip cuts and single spin/plant serials verified")
     mask = game.half(status + 948)
     write(status + 948, "H", mask | 1)
     previous = units("1140_22")

@@ -234,18 +234,31 @@ fn combat(_: &Vita<'_>, out: &mut String) -> Result<Combat> {
         writeln!(out, "{row}=>ATTACK_M{row},")?;
     }
     // 81DEEC6C dispatches these through a shell class, not the SDT scale bank.
-    for row in [
+    let shells = [
         4, 38, 39, 40, 41, 42, 43, 44, 47, 48, 49, 50, 51, 54, 80, 85, 87, 92, 94, 98, 103, 104,
-        106, 108,
-    ] {
-        attacks.push(
-            Attack::sdt(format!("S{row}"), row)
-                .with_radius_scale(1.)
-                .with_world_endpoints(),
-        );
+        106, 108, 37,
+    ];
+    for row in shells {
+        let attack = Attack::sdt(format!("S{row}"), row).with_radius_scale(1.);
+        attacks.push(if row == 44 {
+            // 816FE058 -> 8183AFA2: anchor 121, kind 0 rotates only the
+            // first point (Z -500). The zero second point is unused.
+            attack
+        } else {
+            // Anchor 127 has coincident capsule ends. GU needs a sphere
+            // for moving projectiles and the expanding ring.
+            attack.with_world_endpoints()
+        });
         writeln!(out, "{row}=>ATTACK_S{row},")?;
     }
     out.push_str("_=>(0,0),}}\n");
+    out.push_str("pub fn shell_delay(row:u16)->f32 {match row {\n");
+    for row in shells {
+        if !matches!(row, 37 | 94 | 98) {
+            writeln!(out, "{row}=>DELAY_S{row},")?;
+        }
+    }
+    out.push_str("_=>0.,}}\n");
     Ok(Combat {
         hitzones: [0, 1],
         area_priority: 3,

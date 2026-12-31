@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[3]
 
 def verify(elf):
     g = Game(elf)
-    g.inline_hooks = g.inline_hooks | {0x16B15C}
+    g.inline_hooks = g.inline_hooks | {0x16B15C, 0x16BB38}
     install_fake_heap(g)
     g.put(0x188A12C, g.run(0x7AA47C, 0))  # Shell base destructor's allocator.
     ex = g.load(SDK_NRO, 0x6000000)
@@ -196,8 +196,8 @@ def verify(elf):
     for leg in (first, middle, last):
         write(leg + 6, "<B", 255)  # 16919C reset omitted by the collect fixture
         assert g.run(g.hooks[0x1696FC], leg) == 1
-    # The preceding HDS scan marked this hunter already hit. Reset its
-    # per-pass flag and history, as 17260C normally does.
+    # Start an independent case. GU 17260C clears the per-pass flag,
+    # but the 20-entry history normally survives into the next pass.
     write(target + 12768, "<164s", bytes(164))
     scan(used=3, reset_list=False)
     assert [byte(leg + 6) for leg in (first, middle, last)] == [255, 2, 255]
@@ -254,6 +254,119 @@ def verify(elf):
     assert g.run(contact, owner, shot) == 0xffffffff
     assert not collect_head()
     print("SDK only: HDE contact on a middle segment, subsequent miss and cancellation OK")
+
+    # Exercise 16B15C -> 16BB38 -> GU history, retaining it across passes.
+    combat = find_service(g, b"mhgu::MonsterCombatV3", b"MCB3")
+    enable = g.get(combat + 20)
+    assert not g.run(enable, 0) and not g.run(enable, 0x1107)
+    assert g.run(enable, 0x107)
+    write(owner + 46576, "<H", 7)
+
+    def evict(raw):
+        serial = g.half(raw + 52)
+        history = target + 12772
+        assert g.run(0x16BA4C, manager, history, serial)
+        for i in range(20):
+            g.run(0x170758, manager, history, 30000 + i)
+            assert bool(g.run(0x16BA4C, manager, history, serial)) == (i < 19)
+
+    def hit_pass(raw, expected, distance=0.):
+        write(target + 12768, "<B", 0)
+        write(target + 12820, "<72s", bytes(72))
+        cursor = byte(target + 12776)
+        write(raw + 6, "<B", 255)
+        g.put(manager + 8224, raw)
+        scan(distance, used=1, reset_list=False)
+        assert byte(target + 12776) == (cursor + expected) % 20, (hex(raw), cursor, expected)
+        assert byte(raw + 6) == (2 if expected else 255)
+
+    def expand_one():
+        raw = collect_head()
+        g.put(manager + 10288, 0)
+        assert raw and g.run(g.hooks[0x1696FC], raw) == 1
+        return raw
+
+    def sphere():
+        write(arg, "<HH3ffffI", 0, 0, 0., 0., 0., 1., 0., 0., 0)
+        handle = g.run(create, owner, arg)
+        assert handle
+        return handle
+
+    handle = sphere()
+    raw = expand_one()
+    hit_pass(raw, True)
+    evict(raw)
+    hit_pass(expand_one(), True)  # Same base ID, unregistered variant.
+    g.run(cancel, owner, handle)
+    write(owner + 46576, "<H", 0x107)
+    handle = sphere()
+    raw = expand_one()
+    hit_pass(raw, False, 150.)
+    g.put(vtable + 176, ready)  # GU invulnerability predicate.
+    hit_pass(expand_one(), False)
+    g.put(vtable + 176, noop)
+    hit_pass(expand_one(), True)
+    evict(raw)
+    hit_pass(expand_one(), False)
+    # The 276748 fixture returns the current target. The same strike may
+    # hit a second hunter without forgetting the first one's acceptance.
+    original = target
+    target = g.alloc(16000)
+    g.cpu.mem_write(target, bytes(g.cpu.mem_read(original, 16000)))
+    hit_pass(expand_one(), True)
+    evict(raw)
+    hit_pass(expand_one(), False)
+    target = original
+    hit_pass(expand_one(), False)
+    serial = g.half(raw + 52)
+    g.run(cancel, owner, handle)
+    handle = sphere()
+    assert expand_one() == raw
+    write(raw + 52, "<H", serial)  # Force reuse of both address and serial.
+    hit_pass(raw, True)
+    evict(raw)
+    # All legs use the main slot even when the strike first connects on a
+    # transient leg. Finish the scan, move back and try the main slot again.
+    g.run(cancel, owner, handle)
+    handle = sphere()
+    for x in (100., 200.):
+        write(arg, "<3f", x, 0., 0.)
+        assert g.run(move, owner, handle, arg)
+    first = expand_one()
+    main = g.get(first + 44)
+    assert main and main != first and g.half(main + 52) == g.half(first + 52)
+    assert g.run(g.hooks[0x1696FC], main) == 1
+    hit_pass(first, True)
+    evict(main)
+    write(arg, "<3f", 0., 0., 0.)
+    assert g.run(move, owner, handle, arg)
+    assert expand_one() == main
+    hit_pass(main, False)
+    # Reuse the resolved sphere as a native channel fixture. Each channel
+    # is a separate lifetime, even with the same serial and same owner.
+    record = g.get(g.get(combat + 12) + 4)
+    for raw in (status + 2456, status + 2640):
+        g.cpu.mem_write(raw, bytes(g.cpu.mem_read(main, 184)))
+        hit_pass(raw, True)
+        evict(raw)
+        hit_pass(raw, False)
+        g.run(record, owner, 0, raw)
+        hit_pass(raw, True)
+        evict(raw)
+        write(raw + 5, "<B", 0)
+    g.run(cancel, owner, handle)
+    handle = g.run(tracked, owner, 0, 0)
+    raw = collect_head()
+    assert handle and raw
+    # Provide a resolved HTS sphere. Keep the real independent HDE and GU dispatch.
+    g.put(raw + 28, 0)
+    write(manager + 8240, "<B3x7f", 1, 20., 0., 0., 0., 0., 0., 0.)
+    hit_pass(raw, True)
+    evict(raw)
+    hit_pass(raw, False)
+    g.run(cancel, owner, handle)
+    print("SDK only: shared sweep lifetime, both native channels, reopens and attached HDE OK")
+    print("SDK only: MCB3 exact species, miss, invulnerability, eviction, two hunters and slot reuse OK")
     write(cfg, "<HHH", 2, 24, 40)
     write(shape, "<H", 0)
     g.cpu.reg_write(arm.UC_ARM_REG_S0, 0)

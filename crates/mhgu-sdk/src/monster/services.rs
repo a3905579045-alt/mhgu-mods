@@ -3,7 +3,7 @@ use super::{MonsterKind, ailments, behavior, direction, hit, network, species};
 use crate::service::Endpoint;
 
 macro_rules! group {
-    ($name:ident, $key:literal, $tag:literal, { $($field:ident: $ty:ty),+ $(,)? }) => {
+    ($name:ident, $key:literal, $tag:literal, { $($field:ident: $ty:ty),+ $(,)? } $(, $fallback:expr)?) => {
         #[repr(C)]
         pub struct $name {
             $(pub $field: $ty,)+
@@ -19,7 +19,7 @@ macro_rules! group {
             }
 
             fn current() -> Option<&'static Self> {
-                unsafe { Self::ENDPOINT.find_on_game_thread() }
+                unsafe { Self::ENDPOINT.find_on_game_thread() }$(.or_else($fallback))?
             }
 
             $(pub(super) fn $field() -> Option<$ty> {
@@ -93,7 +93,28 @@ group!(MonsterCombatV2, c"mhgu::MonsterCombatV2", b"MCB2", {
     ailments: &'static ailments::Service,
     directions: &'static direction::Service,
     register: extern "C" fn(MonsterKind, &'static hit::CombatHooks) -> bool,
-});
+}, || MonsterCombatV3::current().map(|api| &api.base));
+
+/// MCB2 is the frozen prefix. Only clients opting into lifetime hit tracking need MCB3.
+#[repr(C)]
+pub struct MonsterCombatV3 {
+    pub base: MonsterCombatV2,
+    pub once_per_hunter: extern "C" fn(MonsterKind) -> bool,
+}
+
+impl MonsterCombatV3 {
+    const ENDPOINT: Endpoint<Self> = Endpoint::new(c"mhgu::MonsterCombatV3", *b"MCB3");
+
+    /// # Safety
+    /// Publish once from the resident runtime on the serialized init thread.
+    pub unsafe fn publish(&'static self) -> bool {
+        unsafe { self.base.publish() && Self::ENDPOINT.publish(self) }
+    }
+
+    pub(super) fn current() -> Option<&'static Self> {
+        unsafe { Self::ENDPOINT.find_on_game_thread() }
+    }
+}
 
 group!(MonsterNetworkV1, c"mhgu::MonsterNetworkV1", b"MNW1", {
     replication: &'static network::Service,

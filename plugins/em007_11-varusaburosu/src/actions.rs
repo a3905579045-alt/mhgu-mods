@@ -44,6 +44,7 @@ pub struct Motion {
 
 pub fn start(ctx: &mut MonsterContext<'_>, clip: u16, first: u32) {
     ctx.take_action_entry();
+    combat::begin_clip(ctx, clip, first);
     let pos = ctx.simulation_position();
     let facing = ctx.yaw();
     let action = ctx.current_action();
@@ -93,7 +94,6 @@ pub fn start(ctx: &mut MonsterContext<'_>, clip: u16, first: u32) {
             2. * f32::from(raw / 2 + 1)
         };
         s.audio.begin(clip, port::motion_sounds(clip), first, None);
-        s.combat.cursor = first as f32 - 1.;
         (
             blend,
             s.audio.sample(port::motion_sounds(clip), first as f32),
@@ -391,7 +391,9 @@ pub fn tick_motion(ctx: &mut MonsterContext<'_>, action: ActionId, frames: f32, 
                 Angle::from_units(ctx.yaw()).step_toward(target.yaw, (frames * 32.) as u16),
             );
             if ended {
-                start(ctx, clip, 0);
+                // em130 MOT 17 wraps 166 -> 114 (8173233C). Its SDT 7
+                // marker at 106 belongs only to the opening of the run.
+                start(ctx, clip, 114);
             }
             return;
         }

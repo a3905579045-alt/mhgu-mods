@@ -194,7 +194,12 @@ unsafe fn hunter_collision(manager: u32, hit: u32, actor: u32) -> u32 {
     };
     let previous = INCOMING.swap(&mut context, Relaxed);
     let value = unsafe {
-        mhgu_sdk::monster::world::resolve_hunter(manager, hit, || original!(manager, hit, actor))
+        mhgu_sdk::monster::world::once::resolve(
+            hit,
+            actor,
+            || crate::weapon::party::find(actor).map_or(0, |m| m.generation),
+            || mhgu_sdk::monster::world::resolve_hunter(manager, hit, || original!(manager, hit, actor)),
+        )
     };
     INCOMING.store(previous, Relaxed);
     value

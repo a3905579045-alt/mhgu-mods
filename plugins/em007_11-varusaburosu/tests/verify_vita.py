@@ -9,6 +9,8 @@ import sys
 from pathlib import Path
 
 from unicorn import UC_HOOK_BLOCK, UC_HOOK_CODE, UcError, arm_const as arm
+from vita_loops import verify_loops
+from vita_shells import verify_world
 
 PLUGIN = Path(__file__).resolve().parents[1]
 ROOT = PLUGIN.parents[1]
@@ -232,8 +234,12 @@ def verify(emd: bytes, sdt: bytes | None = None):
         verify_patrol(cpu, run, hook, ret)
         verify_race(cpu, run, emd)
         verify_shells(cpu, run, sdt)
+        verify_world(cpu, run, sdt, emd)
         verify_attacks(cpu, run, sdt, emd, bindings)
+        # Recompile the shared frame gates with the chain replay's block hook.
+        cpu.ctl_flush_tb()
         verify_chains(cpu, run)
+        verify_loops(cpu, run)
     return results
 
 
@@ -590,19 +596,27 @@ def verify_shells(cpu, run, sdt):
     store(0x83AC1AA8, "I", shell)
     rows = ACTOR + 0x18000
     cpu.mem_write(rows, sdt[table : table + 40 * 121])
-    for speed, marker in ((1.0, 28), (1.1, 24), (1.2, 22)):
-        setup(43)
+    def load_row(index, clip, speed=1.2):
+        setup(index)
         store(shell, "H2xH", 1, 130)
         store(shell + 168, "I", rows - 4)
         store(rows - 4, "I", rows)
-        put(arm.UC_ARM_REG_R2, 43)
+        put(arm.UC_ARM_REG_R2, index)
         run(0x8183F4DE, shell, ACTOR)
-        assert (word(shell + 104) & 65535) == 15
+        store(shell + 8, "B", 1)
         store(shell + 344, "I", 4)
+        store(shell + 352, "H", 1000 + clip)
+        cpu.mem_write(shell + 354, bytes(cpu.mem_read(ACTOR + 20, 2)))
+        store(ACTOR + 812, "H", 1000 + clip)
+        store(ACTOR + 516, "I", 0)
+        store(shell + 236, "f", 1.0)
         store(shell + 292, "f", 1.0)
         store(ACTOR + 2848, "f", speed)
-        run(callback(43), shell)
+        run(callback(index), shell)
         run(0x81EC6EC2, shell)
+
+    for speed, marker in ((1.0, 28), (1.1, 24), (1.2, 22)):
+        load_row(43, 133, speed)
         assert (word(shell + 104) & 65535) == marker // 2 + 1
         for age in range(2, 162, 2):
             run(callback(43, True), shell)
@@ -613,7 +627,37 @@ def verify_shells(cpu, run, sdt):
             ]
             assert sounds == expect, (speed, age, sounds)
             run(0x817006A6)
+    # Preserve the real clip/action gates and the shell's state byte +15.
+    hooks.append(cpu.hook_add(UC_HOOK_CODE, stub, begin=0x81F1A0E4, end=0x81F1A0E4))
+
+    def contacts(index, poses):
+        load_row(index, poses[0][0])
+        live = []
+        for i, (clip, sample) in enumerate(poses):
+            if i:
+                run(0x817006A6)
+            store(ACTOR + 812, "H", 1000 + clip)
+            store(ACTOR + 476, "f", sample)
+            run(0x81EC71DA, shell, 0x8271B8A0)
+            if cpu.mem_read(shell + 15, 1)[0] == 2:
+                live.append(i)
+        return live
+
+    assert contacts(6, [(36, 46)] * 7) == list(range(1, 6))
+    assert contacts(57, [(125, 110)] * 3) == [1]
+    assert contacts(7, [(17, 106), (17, 109), (100, 0)]) == [1]
+    assert contacts(7, [(17, 114)] * 83) == list(range(1, 82))
+    assert contacts(61, [(127, 48), (127, 51), (128, 0), (129, 85), (129, 86), (129, 89)]) == [1, 2, 3, 4]
+    assert contacts(102, [(131, 100), (131, 102), (132, 27), (132, 28), (132, 31)]) == [1, 2, 3]
+    # Rotate the joint independently of the monster's yaw. SDT 37
+    # moves by +100 on the joint's Z axis, then expires after sample 250.
+    store(ACTOR + 1656, "I", 0)
+    store(ACTOR + 164, "I", 0)
+    store(ACTOR + 96, "16f", 0,0,-1,0, 0,1,0,0, 1,0,0,0, 100,200,300,1)
+    assert contacts(37, [(123, x) for x in (206, 209, 250, 253)]) == [1, 2]
+    assert struct.unpack("<3f", cpu.mem_read(shell + 56, 12)) == (200., 200., 300.)
     store(0x83AC1AA8, "I", saved)
+    print("Vita SDT 6/7/37/57/61/102 active windows, charge, clip cuts and joint offset verified")
     assert callback(86, True) == 0x81DF46FE
     for state in (0, 1, 12):
         setup(86, plant)
@@ -743,7 +787,7 @@ def verify_attacks(cpu, run, sdt, emd, bindings):
     rows = re.findall(
         r"pub const ATTACK_([MS])(\d+): \(u16, u32\) = \((\d+), (\d+)\);", bindings
     )
-    assert len(rows) == 93
+    assert len(rows) == 94
     for i, (_, source, index, duration) in enumerate(rows):
         assert int(index) == i
         assert (

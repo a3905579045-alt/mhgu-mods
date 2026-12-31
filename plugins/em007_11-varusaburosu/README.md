@@ -35,6 +35,10 @@
 - **部位与异常**。双角分两次破坏，第二次给一次[破角报酬](rewards.json)。体力降至 30% 或以下时，可在可切断的动作中用切断伤害断尾。麻痹和气绝在燃烧、炽热时较短。陷阱和闪光无效。
 - **剥取**。[本体三次、断尾一次](gathering.json)。下位与上位获得 `31183–31188`，G 位获得 `31189–31194`。本体和尾部采用对应的 MHF-Z 剥取表。三档主报酬、破角掉落和基础体力按 GU 任务配置。
 
+### 哪些攻击可以再次命中
+
+同一趟龙车循环跑动只会撞中每名猎人一次，冲刺结束会撤掉撞击判定。再次起跑可以重新命中。连续旋尾的身体判定跨三个动作片段沿用同一记录，播种时的身体判定也跨段保留。尾巴横扫、不同位置的火迹、四道扩散火圈以及落地爆炸各自判定。旋尾收招后火迹最多再伤人 100 个 GU 帧，转成烟雾后无伤。地裂留下的灼热地面按猎人的环境热计时扣血，多处重叠共用一份计时。
+
 ## 构建与安装
 
 从仓库根目录按[构建说明](../../docs/build.md#本地输入和构建)准备本地游戏数据、Vita 可执行文件、Forge、Rust 和 Python。先构建 SDK，再构建怪物。
@@ -44,7 +48,7 @@ python3 plugins/mhgu-sdk-runtime/package.py
 python3 plugins/em007_11-varusaburosu/package.py "$MHGU_ROMFS" --dat "$MHFZ_DAT"
 ```
 
-开发版同时启用 `plugins/mhgu-sdk-runtime/dist/mhgu-sdk/` 和 `plugins/em007_11-varusaburosu/dist/em007_11-varusaburosu/`。整合包的[打包和检查](../../docs/build.md#整合包与归档)命令都加 `--include-varusaburosu`。SDK 位于 `0-mhgu-sdk`，怪物、任务和清单位于 `2-frontier-monsters`。使用原生熔岩岛，无需加装古迹。SDK 与炎角龙插件请同时更新，动态火圈半径和[远端搬运识别](../../crates/mhgu-sdk/docs/scene.md#猎人交互)需要相应的 SDK 服务。联机各端使用同版。
+开发版同时启用 `plugins/mhgu-sdk-runtime/dist/mhgu-sdk/` 和 `plugins/em007_11-varusaburosu/dist/em007_11-varusaburosu/`。整合包的[打包和检查](../../docs/build.md#整合包与归档)命令都加 `--include-varusaburosu`。SDK 位于 `0-mhgu-sdk`，怪物、任务和清单位于 `2-frontier-monsters`。使用原生熔岩岛，无需加装古迹。请同时更新 SDK、炎角龙插件和怪物 ARC。每次攻击按猎人记录命中需要 [MonsterCombatV3](../../crates/mhgu-sdk/docs/monsters.md#受击与承载)，旧版 SDK 无法登记新版炎角龙。动态火圈半径和[远端搬运识别](../../crates/mhgu-sdk/docs/scene.md#猎人交互)需要相应的 SDK 服务。联机各端使用同版。
 
 ## 验证
 
@@ -57,6 +61,7 @@ cargo test --manifest-path "$p/assets/Cargo.toml" -- --include-ignored
 python3 "$p/tests/verify_vita.py" "$MHFZ_DECODED_EMD" "$MHFZ_DECODED_SDT"
 python3 "$p/tests/verify_port.py" "$MHGU_ROMFS"
 python3 "$p/tests/verify_tail.py"
+python3 plugins/mhgu-sdk-runtime/tests/verify_monster_services.py
 python3 plugins/mhgu-sdk-runtime/tests/verify_world_sweep.py
 python3 plugins/mhgu-sdk-runtime/tests/verify_hunter_party.py
 ```
@@ -66,8 +71,10 @@ python3 plugins/mhgu-sdk-runtime/tests/verify_hunter_party.py
 | 回放 | 核对内容 |
 | --- | --- |
 | [未接战脚本](tests/verify_vita.py) 与 [GU 巡逻](tests/verify_port.py) | 普通停留、路线请求、左右转向、步行片段与计时、无路点回退、跨路点续行、客机姿态、背后三维近距和非 0 号猎人首击接战 |
-| [原表与地图](assets/tests/source.rs) | 12 项日文原文、价格、堆叠、剥取权重、三阶段 491,520 组选招条件，旧场地 m16 的出生点、两处果实、破土点、场地外墙与投射物地面 |
-| [Vita ARM](tests/verify_vita.py) | 36 个动作宏、2,976 组首招、四个猎人位和 13 种果实状态、50 刻滚动和停球后的倒地收果、刺伤、12 处辉光倍率、地裂倒计时及独立音效、43 个片段的 174 个不同帧事件、93 条 SDT 时长、37 个攻击入口、旋尾六次尾焰和播种 |
+| [原表与地图](assets/tests/source.rs) | 动作循环点、尾弹与火圈的成品形状、12 项日文原文、价格、堆叠、剥取权重、三阶段 491,520 组选招条件，旧场地 m16 的出生点、两处果实、破土点、场地外墙与投射物地面 |
+| [Vita ARM](tests/verify_vita.py) | 36 个动作宏、2,976 组首招、四个猎人位和 13 种果实状态、50 刻滚动和停球后的倒地收果、刺伤、12 处辉光倍率、地裂倒计时及独立音效、43 个片段的 174 个不同帧事件、94 条 SDT 时长、37 个攻击入口、旋尾六次尾焰和播种 |
+| [原版循环](tests/vita_loops.py) 与 [弹体](tests/vita_shells.py) | 龙车三种速度的循环点与触发次数，尾砸、飞石、地裂、火圈、火迹、延时爆炸和潜地预警的生效区间与中断 |
+| [GU 攻击回放](tests/verify_port.py) | 1 帧和 2 帧步长的 300 帧龙车、原生扣血、20 条命中记录覆盖、跳帧与跨段、火圈大小、飞石和地裂中断、尾弹球心和地形边界 |
 | [GU ARM](tests/verify_port.py) | 同族隔离、两种加载顺序、任务与七种语言委托、猎人笔记九个语言槽、手动搬运、跨坎、迎面滚传、撞墙、接力、冲刺转向、倒地收果、失温与重燃。另查三套肉质与材质、80% 和 120% 体型下的火焰姿态、吼声触发帧和头部挂点、原生音效并发限制、攻击体、异常、双角报酬、本体剥取、乱序包与换主控 |
 | [切断与剥取](tests/verify_tail.py) | 30% 边界、伤害类别、释放和落地、分级 PSB 的 600 次抽取及入袋次数 |
 
@@ -81,4 +88,4 @@ python3 plugins/mhgu-sdk-runtime/tests/verify_hunter_party.py
 
 [开场与重燃](docs/research.md#开场与重燃)按正常速度追踪至声部释放。三档任务的开场主吼都播满约 7.77 秒，期间脚步、火焰可同时播放。重燃的两段动作各自保留两次头部发声。
 
-仍需人工确认柜台接取、正常难度下的手感和实际音量。联机包回放核对归属和顺序，双机还需在同版下交换持果者和主控，检查延迟、离区、破角和断尾。
+仍需人工确认柜台接取、正常难度下的手感和实际音量。巡逻仅做了离线回放，实机还需核对熔岩岛上的行走路线、坡面与背后首击反应。联机包回放核对归属和顺序，双机还需在同版下交换持果者和主控，检查延迟、离区、破角和断尾。

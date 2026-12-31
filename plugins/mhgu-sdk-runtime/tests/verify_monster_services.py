@@ -15,7 +15,7 @@ from monster_replay import bind_atan2, patrol_route
 GROUPS = {
     ("MonsterRegistryV2", "MGR2"): 3,
     ("MonsterBehaviorV3", "MHB3"): 4,
-    ("MonsterCombatV2", "MCB2"): 5,
+    ("MonsterCombatV3", "MCB3"): 6,
     ("MonsterNetworkV1", "MNW1"): 2,
     ("MonsterWorldV1", "MWD1"): 6,
     ("MonsterWorldTraceV1", "MWT1"): 3,
@@ -35,6 +35,7 @@ REMOVED_LEGACY = [
 
 # The new ABI is the old table prefix followed by one registration slot.
 UPGRADES = {
+    ("MonsterCombatV3", "MCB3"): (("MonsterCombatV2", "MCB2"), 5),
     ("MonsterRegistryV2", "MGR2"): (("MonsterRegistryV1", "MGR1"), 2),
     ("QuestV5", "QST5"): (("Quest", "QST4"), 4),
 }
@@ -101,6 +102,23 @@ fn start() {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn probe_status() -> u32 { STATUS.load(Ordering::Relaxed) }
+
+#[unsafe(no_mangle)]
+pub extern "C" fn probe_once() -> u32 {
+    static FIRST: SpeciesDefinition = species_def(206);
+    static LAST: SpeciesDefinition = species_def(207);
+    static DEF: MonsterDefinition = MonsterDefinition {
+        entities: &[MonsterEntity::new(&FIRST),
+            MonsterEntity { once_per_hunter: true, ..MonsterEntity::new(&LAST) }],
+        ..MonsterDefinition::DEFAULT
+    };
+    let Some(manager) = SpeciesManager::current() else { return 0 };
+    match (monster::register(&DEF), manager.is_registered(FIRST.id), manager.is_registered(LAST.id)) {
+        (Ok(()), true, true) => 1,
+        (Err(RegisterError::Unavailable("once_per_hunter")), false, false) => 2,
+        _ => 0,
+    }
+}
 
 // A bad note on the last entity must not publish the first species or
 // block a corrected registration. Test through the public SDK, not raw MGR calls.
@@ -533,7 +551,7 @@ def verify(sdk, probe, mode):
         address = game.get(extended + 36)
         assert address == game.get(old + 36) and game.get(address + count * 4)
         upgrades[key[1]] = extended
-        if mode == "latest":
+        if mode == "latest" or mode == prefix[1]:
             game.put(old + 32, 0)
     descriptor(game, ("HunterInteractionV1", "HIN1"))
     assert not find(game, "HunterGroundV1") and not find(game, "FieldCarryV1")
@@ -551,7 +569,7 @@ def verify(sdk, probe, mode):
         if (mode == "missing" and key[1] == "MNW1") or mode == key[1]:
             game.put(group + 32, 0)
     for tag, entry in upgrades.items():
-        if mode in ("missing", tag):
+        if mode in ("missing", tag) or (tag == "MCB3" and mode == "MCB2"):
             game.put(entry + 32, 0)
     for key in [
         ("MonsterWorldAttack::Radius", "MWR1"),
@@ -567,6 +585,7 @@ def verify(sdk, probe, mode):
     assert status == expected_status, (mode, status)
     expected = 2 if mode == "MCB2" else 3 if mode == "MHB3" else 1
     assert game.run(client["probe_extensions"]) == expected, mode
+    assert game.run(client["probe_once"]) == (2 if mode in ("missing", "MCB2", "MCB3") else 1), mode
     if mode in ("early", "latest", "MGR2"):
         assert game.run(client["probe_notes"], int(mode != "MGR2")) == 1, mode
     old_quest = mode in ("missing", "QST5")
@@ -585,5 +604,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
     with TemporaryDirectory() as directory:
         probe = build_probe(Path(directory), "monster-services-probe", PROBE)
-        for mode in ("early", "latest", "missing", "MCB2", "MHB3", "QST5", "MGR2"):
+        for mode in ("early", "latest", "missing", "MCB2", "MCB3", "MHB3", "QST5", "MGR2"):
             verify(args.sdk, probe, mode)

@@ -272,15 +272,15 @@ pub fn sow(ctx: &mut MonsterContext<'_>) {
     }
 }
 
-// 81DF3CA6: the revolving shot can uproot a small cactus on its path.
-pub fn hit_seed(ctx: &MonsterContext<'_>, pos: Point) -> bool {
+// 81DF3024 / 81DF3CA6: rocks and tail shots can uproot a small cactus.
+pub fn hit_seed(ctx: &MonsterContext<'_>, pos: Point, radius: f32) -> bool {
     let hit = with_state(ctx, |s| {
         let seed = s
             .synced
             .plant
             .seeds
             .iter_mut()
-            .find(|v| v.remaining > 0. && near(v.pos, pos, 500.))?;
+            .find(|v| v.remaining > 0. && near(v.pos, pos, radius))?;
         seed.remaining = 0.;
         Some(seed.pos)
     });

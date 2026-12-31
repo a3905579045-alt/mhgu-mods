@@ -148,6 +148,7 @@ static DEFINITION: MonsterDefinition = MonsterDefinition {
         ailments: Some(&AILMENTS),
         hooks: Some(&HOOKS),
         combat: Some(&COMBAT),
+        once_per_hunter: true,
         directions: Some(&port::ATTACK_DIRECTIONS),
         note: Some(&NOTE),
         replication: Some(Replication::Checked(&network::CODEC)),
@@ -295,8 +296,10 @@ fn body(ctx: &mut MonsterContext<'_>) {
 }
 
 fn advance(ctx: &mut MonsterContext<'_>) {
+    // Retire clip-bound attacks even if a peer or EMC will supply the
+    // next action on a later update. A fresh enter resets Motion.
+    with_state(ctx, |s| s.motion.finished = true);
     if !ctx.locally_owned() {
-        with_state(ctx, |s| s.motion.finished = true);
         return;
     }
     if with_state(ctx, |s| s.synced.boundary()) {
@@ -310,6 +313,7 @@ fn advance(ctx: &mut MonsterContext<'_>) {
     }
     if let Some(next) = ai::resume(ctx) {
         if next == ctx.current_action() {
+            combat::interrupt(ctx, false);
             enter(ctx, next);
         } else {
             request(ctx, next);

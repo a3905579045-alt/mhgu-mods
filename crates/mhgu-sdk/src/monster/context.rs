@@ -1176,7 +1176,7 @@ impl<'a> MonsterContext<'a> {
         }
     }
 
-    fn live_attack_channel(&self, channel: AttackChannel) -> Option<Object<'_>> {
+    pub(super) fn live_attack_channel(&self, channel: AttackChannel) -> Option<Object<'_>> {
         // AttackChannel only indexes GU's two embedded status contacts.
         let hit = unsafe { self.status.embedded(2456 + 184 * channel as usize) };
         (hit.get::<u8>(Field::at(5)) != 0).then_some(hit)

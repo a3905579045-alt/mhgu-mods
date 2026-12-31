@@ -10,6 +10,8 @@ use crate::{
 use alloc::vec::Vec;
 
 mod dynamic_collision;
+#[doc(hidden)]
+pub mod once;
 mod sweep;
 pub use dynamic_collision::{CollisionResource, DynamicCollisionHandle, DynamicCollisionKind};
 pub use sweep::{WorldCapsuleSweep, WorldShellAttack};
@@ -287,6 +289,7 @@ impl Geometry {
 }
 struct Slot {
     id: u32,
+    receivers: once::Receivers,
     storage: ContactPool,
     spawn: MonsterSpawn,
     area: u8,
@@ -485,6 +488,7 @@ fn allocate_slot(
     {
         let s = &mut slots[i];
         s.id = id;
+        s.receivers.reset();
         s.spawn = spawn;
         s.area = area;
         s.geometry = geometry;
@@ -495,6 +499,7 @@ fn allocate_slot(
     }
     slots.push(Slot {
         id,
+        receivers: Default::default(),
         storage: unsafe { ContactPool::new(1) },
         spawn,
         area,
@@ -531,6 +536,7 @@ pub unsafe fn retire(actor: u32) {
         }
     });
     sweep::retire(actor);
+    once::retire(actor);
     super::direction::retire(actor);
 }
 
