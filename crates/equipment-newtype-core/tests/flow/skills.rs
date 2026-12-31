@@ -57,7 +57,7 @@ fn all_production_recipes_charge_once_and_only_grant_the_matching_jewel() {
     let c = &pack().definitions;
     assert_eq!(
         (c.skills.len(), c.decorations.len(), c.recipes.len()),
-        (118, 360, 360)
+        (118, 361, 361)
     );
     assert!(c.series.is_empty() && c.equipment.is_empty());
     for (id, skill) in &c.skills {
@@ -119,12 +119,32 @@ fn all_production_recipes_charge_once_and_only_grant_the_matching_jewel() {
         assert_eq!(w.money, 0);
         assert!(w.items.values().all(|n| *n == 0));
     }
-    assert_eq!(tiers, [97, 61, 202]);
-    assert_eq!(slots, [53, 30, 14, 263]);
+    assert_eq!(tiers, [98, 61, 202]);
+    assert_eq!(slots, [53, 31, 14, 263]);
     assert_eq!(materials.len(), 263);
-    assert_eq!((covered.len(), w.debits), (97, 360));
-    assert_eq!(s.saved().unwrap().decorations.len(), 360);
+    assert_eq!((covered.len(), w.debits), (98, 361));
+    assert_eq!(s.saved().unwrap().decorations.len(), 361);
     assert!(s.snapshot().unwrap().skills.is_empty());
+}
+
+#[test]
+fn bludgeoner_jewel_grants_the_native_skill_in_a_level_two_socket() {
+    let key = "bludgeoner";
+    let jewel = &pack().definitions.decorations[key];
+    assert_eq!(jewel.category, "输出与控制");
+    let (mut s, mut w) = start_with("", "{sockets: {1: 1, 2: 2}}");
+    w.items = [(342, 1), (1301, 2), (425, 2)].into();
+    w.money = 1200;
+    make(&mut s, &mut w, key);
+    let head = s.snapshot().unwrap().outfit.equipped[&Slot::Head];
+    assert!(s.preview(socket(head, 1, Some(key)), &w).is_err());
+    run(&mut s, &mut w, socket(head, 2, Some(key)));
+    let snap = s.snapshot().unwrap();
+    assert_eq!(snap.level(key), 1);
+    assert!(snap.native_skills.contains(&90));
+    run(&mut s, &mut w, socket(head, 2, None));
+    assert!(!s.snapshot().unwrap().native_skills.contains(&90));
+    assert_eq!(s.saved().unwrap().decorations[key], 1);
 }
 
 #[test]

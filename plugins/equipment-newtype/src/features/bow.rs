@@ -27,10 +27,14 @@ const COATINGS: [&str; 12] = [
     "炼金狩技瓶",
 ];
 
-fn shot(id: u8) -> Option<String> {
+fn arrow(id: u8) -> Option<(&'static str, usize)> {
     let n = usize::from(id.checked_sub(1)?);
-    let family = ["连射", "扩散", "贯穿", "重射"].get(n / 5)?;
-    Some(format!("{family} Lv.{}", n % 5 + 1))
+    let family = *["连射", "扩散", "贯穿", "重射"].get(n / 5)?;
+    Some((family, n % 5 + 1))
+}
+
+fn shot(id: u8) -> Option<String> {
+    arrow(id).map(|(family, level)| format!("{family} Lv.{level}"))
 }
 
 pub(super) fn rows(out: &mut Vec<Row>, id: &str, bow: &Bow, old: Option<&WeaponKind>) {
@@ -58,7 +62,7 @@ pub(super) fn rows(out: &mut Vec<Row>, id: &str, bow: &Bow, old: Option<&WeaponK
     }
 }
 
-fn available(bow: &Bow) -> usize {
+pub(super) fn available(bow: &Bow) -> usize {
     bow.coatings.iter().filter(|&&n| n != 0).count()
 }
 
@@ -85,62 +89,118 @@ pub(super) fn summary(c: &mut Canvas, Rect(x, mut y, w, h): Rect, bow: &Bow, ful
     y
 }
 
-pub(super) fn pages(bow: &Bow) -> usize {
-    1 + usize::from(available(bow) != 0)
-}
-
-pub(super) fn page(c: &mut Canvas, r: Rect, bow: &Bow, page: usize, counter: &str) {
-    if page == 0 {
-        let r = page_body(c, r, "蓄力箭种", counter);
-        arrows(c, r, bow);
-    } else {
-        let r = page_body(c, r, "可用瓶种", counter);
-        coatings(c, r, bow);
-    }
-}
-
-fn arrows(c: &mut Canvas, Rect(x, y, w, _): Rect, bow: &Bow) {
-    field(c, Rect(x, y, w, 46), "曲射", arc(bow.arc), WHITE);
+pub(super) fn compact(c: &mut Canvas, Rect(x, y, w, _): Rect, bow: &Bow) -> i32 {
+    let cell = (w + 4) / 4;
     for (i, &id) in bow.shots.iter().enumerate() {
-        if id == 0 {
-            continue;
-        }
-        let top = y + 62 + i as i32 * 85;
         let unlocked = i < usize::from(bow.charges);
-        if i % 2 == 1 {
-            c.fill(Rect(x - 4, top, w + 8, 77), ROW_ALT);
-        }
-        let tint = if unlocked { WHITE } else { DIM };
+        let left = x + cell * i as i32;
+        let (title, text, tint) = match arrow(id) {
+            Some((family, level)) => (
+                if unlocked {
+                    format!("{}段", i + 1)
+                } else {
+                    format!("{}段 锁", i + 1)
+                },
+                format!("{family}{level}"),
+                if unlocked { WHITE } else { DIM },
+            ),
+            None => (format!("{}段", i + 1), "—".into(), DIM),
+        };
+        let rect = Rect(left, y + 4, cell - 4, 51);
+        well(c, rect);
         c.label(
-            Rect(x, top, 128, 78),
-            20,
+            Rect(left, y + 6, cell - 4, 21),
+            15,
+            if unlocked { GOLD } else { DIM },
+            Center,
+            &title,
+        );
+        c.label(Rect(left, y + 26, cell - 4, 26), 17, tint, Center, &text);
+    }
+    y + 58
+}
+
+pub(super) fn page(c: &mut Canvas, r: Rect, bow: &Bow, counter: &str) {
+    let Rect(x, y, w, _) = page_body(c, r, "蓄力箭种", counter);
+    c.label(Rect(x, y, 66, 32), 18, GOLD, Left, "曲射");
+    c.label(Rect(x + 66, y, 100, 32), 19, WHITE, Left, arc(bow.arc));
+    c.label(
+        Rect(x + 166, y, w - 166, 32),
+        18,
+        MINT,
+        Right,
+        &format!("可用蓄力  {} 段", bow.charges),
+    );
+    rule(c, x, y + 35, w);
+    for (i, &id) in bow.shots.iter().enumerate() {
+        let top = y + 39 + i as i32 * 47;
+        let unlocked = i < usize::from(bow.charges);
+        let highest = i + 1 == usize::from(bow.charges);
+        let tint = if !unlocked {
+            DIM
+        } else if highest {
+            GOLD_MAX
+        } else {
+            WHITE
+        };
+        if highest {
+            c.gradient(Rect(x - 4, top, w + 8, 46), 0x6053411b, 0x2253411b);
+            c.fill(Rect(x - 4, top, 3, 46), GOLD_MAX);
+        } else if i % 2 == 1 {
+            c.fill(Rect(x - 4, top, w + 8, 46), ROW_ALT);
+        }
+        c.label(
+            Rect(x + 8, top, 95, 46),
+            19,
             tint,
             Left,
             &format!("蓄力 {}", i + 1),
         );
         for j in 0..4 {
-            let pr = Rect(x + 138 + j * 30, top + 32, 23, 13);
-            if j <= i as i32 {
-                c.fill(pr, if unlocked { GOLD_MAX } else { DIM });
-                if unlocked {
-                    c.fill(Rect(pr.0 + 1, pr.1 + 1, pr.2 - 2, 2), 0x70ffffff);
-                }
-                c.border(pr, if unlocked { 0xffb89238 } else { PIP_EDGE }, 1.);
-            } else {
-                c.fill(pr, PIP_EMPTY);
-                c.border(pr, PIP_EDGE, 1.);
-            }
+            let pr = Rect(x + 102 + j * 22, top + 17, 17, 12);
+            let filled = j <= i as i32;
+            c.fill(
+                pr,
+                if !filled {
+                    PIP_EMPTY
+                } else if unlocked {
+                    GOLD_MAX
+                } else {
+                    DIM
+                },
+            );
+            c.border(pr, PIP_EDGE, 1.);
         }
-        let Some(name) = shot(id) else {
-            continue;
+        let name = shot(id);
+        c.label(
+            Rect(x + 215, top, w - 345, 46),
+            21,
+            tint,
+            Left,
+            name.as_deref().unwrap_or("—"),
+        );
+        let state = if name.is_none() {
+            "无此段"
+        } else if !unlocked {
+            "未解锁"
+        } else if highest {
+            "最高蓄力"
+        } else {
+            "可用"
         };
-        c.label(Rect(x + w - 180, top, 180, 78), 22, tint, Right, &name);
-        rule(c, x, top + 78, w);
+        c.label(Rect(x + w - 125, top, 117, 46), 17, tint, Right, state);
+        rule(c, x, top + 46, w);
     }
-}
-
-fn coatings(c: &mut Canvas, Rect(x, y, w, _): Rect, bow: &Bow) {
-    let width = (w - 22) / 2;
+    let top = y + 239;
+    heading(c, x, top, w, "可用瓶种");
+    c.label(
+        Rect(x + w - 120, top, 120, 30),
+        17,
+        PALE,
+        Right,
+        &format!("{} 种", available(bow)),
+    );
+    let width = (w - 16) / 3;
     for (i, (slot, &state)) in bow
         .coatings
         .iter()
@@ -148,21 +208,26 @@ fn coatings(c: &mut Canvas, Rect(x, y, w, _): Rect, bow: &Bow) {
         .filter(|(_, v)| **v != 0)
         .enumerate()
     {
-        let left = x + i as i32 % 2 * (width + 22);
-        let top = y + i as i32 / 2 * 66;
-        let card = Rect(left, top + 4, width, 56);
+        let left = x + i as i32 % 3 * (width + 8);
+        let top = top + 36 + i as i32 / 3 * 53;
+        let card = Rect(left, top, width, 45);
         well(c, card);
-        if state == 2 {
+        let enhanced = state == 2;
+        let color = if enhanced { MINT } else { WHITE };
+        marker(c, left + 13, top + 22, if enhanced { MINT } else { GOLD });
+        let reserved = if enhanced { 52 } else { 0 };
+        c.label(
+            Rect(left + 26, top, width - 31 - reserved, 45),
+            18,
+            color,
+            Left,
+            COATINGS[slot],
+        );
+        if enhanced {
             c.border(card, 0x906ed6bc, 1.1);
-        }
-        let color = if state == 2 { MINT } else { WHITE };
-        let name = COATINGS[slot];
-        marker(c, left + 18, top + 32, if state == 2 { MINT } else { GOLD });
-        c.label(Rect(left + 36, top + 4, width - 102, 56), 19, color, Left, name);
-        if state == 2 {
             pill(
                 c,
-                Rect(left + width - 62, top + 19, 50, 26),
+                Rect(left + width - 52, top + 10, 45, 25),
                 "强化",
                 MINT,
                 0xd0182b24,

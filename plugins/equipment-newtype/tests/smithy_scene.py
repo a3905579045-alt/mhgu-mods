@@ -417,7 +417,26 @@ def verify_categories(image, replay, player, file, unpack, capture=None):
                 for r in g.ui.commands
             )
             assert "查看" in go(B)
-            assert "火龙胸甲α" in go(ZL, B, DOWN, A, RIGHT)
+            go(ZL)
+            # With no money, X must still show the selected bow, not the
+            # equipped melee weapon. Viewing a page never authorizes a sale.
+            focus_cat("弓")
+            g.put(player + 36, 0)
+            blocked = go(A)
+            assert "金钱或素材不足" in blocked and any(s.startswith("蓄力箭种  ") for s in blocked), blocked
+            shot("shop-bow")
+            assert {"蓄力箭种", "可用瓶种"} <= set(go(X, RIGHT))
+            assert "操作未完成" in go(B, A)
+            go(B, B)
+            g.put(player + 36, money)
+            focus_cat("轻弩")
+            gun = go(A)
+            assert any(s.startswith("弹种表  ") for s in gun), gun
+            assert not any("通常弹" in s or "速射" in s for s in gun), gun
+            assert {"可用弹药", "速射"} <= set(go(X, RIGHT))
+            assert go(B) == gun
+            go(B)
+            assert "火龙胸甲α" in go(B, DOWN, A, RIGHT)
             assert "火龙胸甲β" in go(DOWN)
             check_icon(g, 250, 242, 46, dark=False)
             # No material: inspect the candidate without granting it or paying.

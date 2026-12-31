@@ -66,6 +66,38 @@ pub(crate) fn summary(c: &mut Canvas, weapon: &Weapon, position: u32, r: Rect) -
     }
 }
 
+pub(crate) fn ranged_title(weapon: &Weapon) -> Option<&'static str> {
+    match &weapon.kind {
+        WeaponKind::Bow(_) => Some("蓄力箭种"),
+        WeaponKind::Bowgun(_) => Some("弹种表"),
+        _ => None,
+    }
+}
+
+pub(crate) fn ranged_summary(
+    c: &mut Canvas,
+    weapon: &Weapon,
+    r: Rect,
+    tree: bool,
+) -> Option<(i32, String)> {
+    match &weapon.kind {
+        WeaponKind::Bow(bow) => {
+            let top = if tree { r.1 } else { bow::compact(c, r, bow) };
+            Some((top, format!("蓄力箭种  ·  {} 种瓶", bow::available(bow))))
+        }
+        WeaponKind::Bowgun(gun) => {
+            let (regular, internal) = bowgun::counts(gun);
+            let label = if internal == 0 {
+                format!("弹种表  {regular}种")
+            } else {
+                format!("弹种表  {regular}种 · 内藏{internal}种")
+            };
+            Some((r.1, label))
+        }
+        _ => None,
+    }
+}
+
 // Keep the native melody lookup for the selected page and its page count together.
 pub(crate) enum Pages<'a> {
     None,
@@ -89,9 +121,7 @@ impl<'a> Pages<'a> {
     pub(crate) fn len(&self) -> usize {
         match self {
             Self::None => 0,
-            Self::Bow(bow) => bow::pages(bow),
-            Self::Bowgun(gun) => bowgun::pages(gun),
-            Self::Kinsect(_) => 1,
+            Self::Bow(_) | Self::Bowgun(_) | Self::Kinsect(_) => 1,
             Self::Melody(score) => score.pages(),
         }
     }
@@ -99,8 +129,8 @@ impl<'a> Pages<'a> {
     pub(crate) fn draw(&self, c: &mut Canvas, r: Rect, n: usize, counter: &str) {
         match self {
             Self::None => {}
-            Self::Bow(bow) => bow::page(c, r, bow, n, counter),
-            Self::Bowgun(gun) => bowgun::page(c, r, gun, n, counter),
+            Self::Bow(bow) => bow::page(c, r, bow, counter),
+            Self::Bowgun(gun) => bowgun::page(c, r, gun, counter),
             Self::Kinsect(insect) => kinsect::page(c, r, insect, counter),
             Self::Melody(score) => score.draw(c, r, n, counter),
         }

@@ -39,7 +39,10 @@ impl Panels {
             );
             return;
         }
-        let tuning = matches!(self.view(), Modify(_, Operation::Augment));
+        let tuning = matches!(
+            self.view(),
+            Modify(_, Operation::Augment) | AugmentGroups(_)
+        );
         let line = if tuning { 53 } else { (h - 62) / PAGE as i32 };
         let first = index / PAGE * PAGE;
         let scrollable = rows.len() > PAGE;
@@ -140,6 +143,12 @@ impl Panels {
                     (row.badge.as_str(), PALE)
                 };
                 c.label(Rect(right, y + 35, width, 29), 17, tint, Right, badge);
+                continue;
+            }
+            if matches!(self.view(), AugmentGroups(_)) {
+                c.label(Rect(tx, y, w - 196, line), 20, color, Left, &row.label);
+                c.label(Rect(x + w - 171, y, 120, line), 18, MINT, Right, &row.badge);
+                c.label(Rect(x + w - 48, y, 26, line), 18, GOLD, Center, "→");
                 continue;
             }
             let price;

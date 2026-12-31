@@ -636,7 +636,7 @@ def verify_trade_save(image, g):
     assert "火龙胸甲α #07" in g.draw_ui()
     assert "是否立即穿戴？" not in step(g, B) and g.snapshot()[5] == 3
     assert g.ruby() == 5 and g.get(PLAYER + 36) == 4700
-    g.check([B, R, R, DOWN, DOWN, A], "初始胸甲")
+    g.check([B, R, R, DOWN, DOWN, RIGHT], "初始胸甲")
     assert "装备详情" in choose(g, "#07")
     assert g.snapshot()[5] == 7 and g.snapshot()[-2] == 68, g.snapshot()
     g.check([L], "切换装备系统")
@@ -1131,7 +1131,7 @@ def verify_extra_styles(image, capture):
         capture("hunting_weapon", g.ui.commands)
     assert "选择风格" in step(g, A)
     assert "极之型大剑" in step(g, B, B)
-    assert "风格与狩技" not in step(g, DOWN, RIGHT)
+    assert "风格与狩技" not in step(g, DOWN, A)
     assert "更换防具" in g.draw_ui()
     step(g, B, UP, R, R, A, A)
     g.save()
@@ -1469,7 +1469,7 @@ def verify_wardrobe(image, capture=None):
     step(g, RIGHT, A, A, B, A, A, B, B)
     choose(g, "生产装饰品", "痛击珠")
     step(g, A, A, A)
-    g.check([B, R, R, DOWN, DOWN, A], "更换装备")
+    g.check([B, R, R, DOWN, DOWN, RIGHT], "更换装备")
     choose(g, "#08")
     assert g.snapshot()[5] == 8
 
@@ -1867,6 +1867,102 @@ def verify_sale_cap(image):
     print("Equipment and jewel sales: exact cap, partial credit, cancel and sell-all at cap passed")
 
 
+def verify_unequip(image, capture=None):
+    from mouse_cases import Mouse
+    from panel_cases import ZR
+
+    mouse = Mouse()
+    g = Replay(image, ["sdk", "plugin"], mouse=mouse)
+    start_ui(g)
+    extra = [
+        dict(id=2, equipment="rathalos_head", armor_level=1, sockets={"1": "attack"}),
+        dict(id=3, equipment="rathalos_chest", armor_level=1),
+        dict(id=4, equipment="starter_arms", armor_level=1),
+        dict(id=5, equipment="starter_waist", armor_level=1),
+        dict(id=6, equipment="starter_legs", armor_level=1),
+        dict(id=7, equipment="attack_charm"),
+        dict(id=8, equipment="starter_head", armor_level=1),
+    ]
+    g.equip_file("starter_blade", extra=extra,
+                 armor=dict(head=2, chest=3, arms=4, waist=5, legs=6, charm=7))
+    step(g, 0)
+    before = g.snapshot()
+    assert before[3:10] == tuple(range(1, 8))
+    assert "卸下防具" not in step(g, RIGHT)
+    assert "卸下防具" not in step(g, B, A)
+    root = step(g, B, DOWN)
+    assert {"操作", "更换", "装备详情"} <= set(root), root
+    assert not {"卸下预览", "卸下", "卸下防具"}.intersection(root), root
+    if capture:
+        capture("unequip-detail", g.ui.commands)
+    actions = step(g, A)
+    assert {"头部操作", "更换防具", "卸下防具", "选择"} <= set(actions), actions
+    assert "卸下预览" not in actions and g.snapshot() == before
+    if capture:
+        capture("unequip-actions", g.ui.commands)
+    choices = step(g, A)
+    assert {"当前", "#02", "#08", "穿戴"} <= set(choices), choices
+    assert "卸下防具" not in choices and g.snapshot() == before
+    assert step(g, B) == actions
+    rows = step(g, DOWN)
+    assert {"卸下预览", "防御力", "选择"} <= set(rows), rows
+    redundant = {"保留镶嵌", "1 颗", "装备留在箱内", "已登记的组合不变"}
+    assert rows.count("卸下防具") == 1 and not redundant.intersection(rows), rows
+    assert g.snapshot() == before, (before, g.snapshot())
+    if capture:
+        capture("unequip-helmet", g.ui.commands)
+    assert "防御力" in step(g, X)
+    assert step(g, B) == rows
+    assert step(g, B) == root
+    assert step(g, RIGHT) == choices
+    sorted_rows = step(g, Y)
+    assert "穿戴" in sorted_rows and "卸下防具" not in sorted_rows, sorted_rows
+    assert step(g, B, A, DOWN) == rows
+    assert g.snapshot() == before
+    rows = step(g, A)
+    assert {"未装备", "操作"} <= set(rows), rows
+    assert g.snapshot()[4] == 0 and g.snapshot()[-2] == before[-2] - 40
+    assert "卸下防具" not in step(g, A)
+    choose(g, "更换防具", "#02")
+    assert g.snapshot()[3:] == before[3:]
+    # Pointer navigation uses the same operation menu as the pad.
+    step(g, A)
+    x, y = next(r[2:4] for r in g.ui.commands if r[0] == "text" and r[-1] == "卸下防具")
+    mouse.x, mouse.y = x + 3, y + 3
+    assert "卸下预览" in step(g, 0) and g.snapshot()[4] == 2
+    mouse.buttons = 1
+    assert "未装备" in step(g, 0)
+    mouse.buttons = 0
+    assert g.snapshot()[4] == 0
+    rows = step(g, 0, R, ZR, ZR, ZR, ZR, ZR, ZR, ZR, A)
+    assert {"卸下护石", "卸下预览"} <= set(rows), rows
+    assert rows.count("卸下护石") == 1 and not redundant.intersection(rows), rows
+    assert g.snapshot()[9] == 7
+    if capture:
+        capture("unequip-charm", g.ui.commands)
+    assert "未装备" in step(g, A)
+    assert g.snapshot()[9] == 0
+    assert "卸下护石" not in step(g, A)
+    assert "正在穿戴" in choose(g, "穿戴")
+    assert "操作" in step(g, L, UP)
+    rows = step(g, A)
+    assert {"更换护石", "卸下护石"} <= set(rows) and "卸下预览" not in rows
+    choose(g, "卸下护石")
+    assert g.snapshot()[9] == 0
+    for i in [5, 4, 3, 2]:
+        assert "卸下防具" in step(g, UP, A)
+        step(g, DOWN, A)
+        assert g.snapshot()[3 + i] == 0
+    assert g.snapshot()[3:10] == (1, 0, 0, 0, 0, 0, 0)
+    g.save()
+    data = unpack(g.files[FILE])
+    assert data["equipped"] == {"weapon": 1}
+    assert data["instances"][1:] == extra and not data["decorations"]
+    g.select()
+    assert g.snapshot()[3:10] == (1, 0, 0, 0, 0, 0, 0)
+    print("Armor and charm unequip: pad, pointer, rollback, box, empty slots and mounted jewel reload passed")
+
+
 def verify_ammo(image):
     g = Replay(image, ["plugin", "sdk"])
     start_ui(g)
@@ -1976,9 +2072,11 @@ if __name__ == "__main__":
             "armor",
             "g-armor",
             "ammo",
+            "unequip",
             "sale-cap",
             "weapons",
             "weapon-pages",
+            "ranged",
             "extended",
             "registration",
         ],
@@ -1993,6 +2091,9 @@ if __name__ == "__main__":
     if case in (None, "sale-cap"):
         verify_sale_cap(image)
 
+    if case in (None, "unequip"):
+        verify_unequip(image, capture if case == "unequip" else None)
+
     if case in (None, "status"):
         from status_scene import verify_quest_status
 
@@ -2002,6 +2103,11 @@ if __name__ == "__main__":
         from details_scene import verify_details
 
         verify_details(image, Replay, capture if case == "details" else None)
+
+    if case in (None, "ranged"):
+        from weapon_pages import verify_ranged
+
+        verify_ranged(image, Replay, capture if case == "ranged" else None)
 
     if case in (None, "weapon-pages"):
         from weapon_pages import verify_weapon_pages

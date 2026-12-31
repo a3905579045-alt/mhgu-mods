@@ -50,6 +50,7 @@ definitions:
 
 | 操作 | 保存与读取 |
 | --- | --- |
+| `Command::Unequip(id)` | 只移除当前穿戴中与实例 ID 匹配的防具或护石。保留实例、镶嵌、部位幻化与已登记组合。武器和未穿戴的实例不能卸下 |
 | `Command::ArmorAppearances(looks)` | 一次替换 `Save.armor_appearances`。键限头、身、腕、腰、脚，值为同部位装备定义 ID。省略部位显示本体，空表全部还原。换装、强化或暂时空出部位时保留选择 |
 | `Command::WeaponAppearance { item, definition }` | 按实例 ID 写入 `Instance.weapon_appearance`。仅接受同类外观，`None` 还原本体。可单独设置备用武器 |
 | `Command::Appearance { slot, definition }` | 单部位入口。防具修改角色对应部位，武器修改当前穿戴的实例。护石不接受外观 |
@@ -116,7 +117,7 @@ definitions:
 
 ## 离线验收
 
-从仓库根目录运行核心测试，或用 `nt03` 等编号筛选[流程用例](tests/flow.rs)。默认测试直接检查[贝鲁纳赠装与客制](tests/flow/starter.rs)、[264 款护石与分支成本](tests/flow/charms.rs)、[正式技能、360 条制珠配方和镶嵌](tests/flow/skills.rs)。独立的[测试清单](../../plugins/equipment-newtype/tests/fixtures/)保留测试专用初始装备、装备树和外部特性样例。
+从仓库根目录运行核心测试，或用 `nt03` 等编号筛选[流程用例](tests/flow.rs)。默认测试直接检查[贝鲁纳赠装与客制](tests/flow/starter.rs)、[264 款护石与分支成本](tests/flow/charms.rs)、[正式技能、361 条制珠配方和镶嵌](tests/flow/skills.rs)。独立的[测试清单](../../plugins/equipment-newtype/tests/fixtures/)保留测试专用初始装备、装备树和外部特性样例。
 
 ```sh
 cargo test --offline --manifest-path crates/equipment-newtype-core/Cargo.toml

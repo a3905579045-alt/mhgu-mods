@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT / "plugins/equipment-newtype/tests"))
 from verify_newtype import FILE, PLAYER, Replay, enter_quest, unpack
 from inspect_room_profile import Endpoint, departure, roster
 from pack_source import read_pack
-from panel_cases import A, B, DOWN, L, LEFT, RIGHT, X, Y, choose, install_localized_tables, step
+from panel_cases import A, B, DOWN, L, LEFT, RIGHT, X, Y, choose, focus, install_localized_tables, step
 from verify_hunter_party import replace
 from verify_style import CHANGE_ACTION, api_for
 import hit_lifecycle
@@ -69,13 +69,26 @@ def workshop(image):
             step(g, LEFT, A, B, B)
             assert g.snapshot()[-3] == attack
             rows = choose(g, "装备客制", "褪色者", "#02")
-            assert {"战灰 · 狮子斩", "质变 · 厚重", "质变 · 优质"} <= set(rows)
+            assert {"战灰", "无", "质变", "标准"} <= set(rows), rows
+            assert not {"狮子斩", "厚重", "优质", "费用"}.intersection(rows), rows
             traits = step(g, Y)
             assert {"出血 开", "战灰 无", "质变 标准"} <= set(traits), traits
             assert not any("tarnished:" in text for text in traits)
-            step(g, B)
-            assert {"质变 · 毒", "质变 · 爆破"} <= set(step(g, RIGHT))
-            step(g, LEFT, A, A, DOWN, A, A, B, B, B)
+            assert step(g, B) == rows
+            ash = choose(g, "战灰")
+            assert {"装备客制 · 战灰", "狮子斩"} <= set(ash) and "厚重" not in ash, ash
+            assert step(g, A, B) == ash and params(g, g.actor)[:4] == (0, 0, 0, 1)
+            assert "撤销" in step(g, A, A)
+            assert "狮子斩" in step(g, B)
+            infusions = choose(g, "质变")
+            assert {"装备客制 · 质变", "厚重", "优质"} <= set(infusions), infusions
+            assert "狮子斩" not in infusions
+            assert {"毒", "爆破"} <= set(step(g, RIGHT))
+            step(g, LEFT, A, A)
+            assert {"狮子斩", "厚重"} <= set(step(g, B))
+            # Return to the selected group and active infusion, not the first group.
+            assert {"装备客制 · 质变", "撤销"} <= set(step(g, A))
+            step(g, B, B, B, B)
         assert g.snapshot()[-3] == (115 if i == 1 else attack)
         assert params(g, g.actor) == (1, 0, 1, 1, 0, 0, 0, 0)
     g.save()
@@ -149,8 +162,9 @@ def mixed_party(image):
     labels = step(g, 0, X)
     assert "324" in labels and any("出血 31" in t for t in labels), labels
     step(g, B, L, L)
-    choose(g, "装备客制", "褪色者", "#01")
-    step(g, DOWN, A, B)
+    choose(g, "装备客制", "褪色者", "#01", "质变")
+    focus(g, "厚重")
+    step(g, A, B)
     assert g.snapshot()[-3] == 324
     step(g, A, A)
     assert g.snapshot()[-3] == 390
@@ -160,6 +174,12 @@ def mixed_party(image):
     assert data["instances"][0] == dict(id=1, equipment="er_40002_8", tuning=tuning(1))
     step(g, A, A)
     assert params(g, g.actor)[:4] == (1, 0, 0, 1)
+    step(g, B, B, B, B, L, L, L, L, A)
+    rows = choose(g, "装备客制")
+    assert {"战灰", "狮子斩", "质变", "标准"} <= set(rows), rows
+    assert "撤销" in choose(g, "战灰")
+    step(g, A, A)
+    assert params(g, g.actor)[:4] == (0, 0, 0, 1)
     print("Single-piece bleed, socket loss, cancellation, refund and independent removal passed")
 
 

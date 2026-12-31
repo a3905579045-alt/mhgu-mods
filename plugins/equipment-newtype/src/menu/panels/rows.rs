@@ -7,6 +7,15 @@ use equipment_newtype_core::character::Instance;
 use equipment_newtype_core::content::{Equipment as Definition, Panel};
 use equipment_newtype_core::stat::Stats;
 
+fn unequip(slot: Slot, id: Id) -> Entry {
+    let label = if slot == Slot::Charm {
+        "卸下护石"
+    } else {
+        "卸下防具"
+    };
+    Entry::plan(label, Command::Unequip(id))
+}
+
 fn socket_summary(stats: &Stats) -> (i32, String) {
     let mut levels: Vec<u16> = stats
         .iter()
@@ -519,6 +528,7 @@ impl Panels {
         if self.view() != ForgeArmor {
             self.armor_grid = workshop::ArmorGrid::default();
         }
+        self.augment_title = None;
         let mut rows = Vec::new();
         match self.view() {
             Equipment => {
@@ -535,15 +545,14 @@ impl Panels {
             Box => rows = self.box_rows(session, catalog)?,
             BoxMenu => {
                 let id = self.box_item.ok_or("找不到这件装备")?;
-                let (is_equipped, has_mounted, is_weapon, is_armor, sell_price, can_use) = {
+                let (is_equipped, has_mounted, slot, sell_price, can_use) = {
                     let save = save.ok_or("装备不可用")?;
                     let item = save.instances.get(&id).ok_or("找不到这件装备")?;
                     let piece = catalog.definition(item)?;
                     (
                         save.outfit.equipped.get(&piece.slot) == Some(&id),
                         !item.sockets.is_empty(),
-                        piece.slot == Slot::Weapon,
-                        piece.slot.is_armor(),
+                        piece.slot,
                         catalog.equipment_sell_price(&item.equipment),
                         available(piece),
                     )
@@ -556,10 +565,15 @@ impl Panels {
                         disabled: !can_use,
                         ..Entry::plan("穿戴", Command::Equip(id))
                     });
-                } else if has_holes {
-                    rows.push(Entry::go("编辑装饰品", Slots));
+                } else {
+                    if slot != Slot::Weapon {
+                        rows.push(unequip(slot, id));
+                    }
+                    if has_holes {
+                        rows.push(Entry::go("编辑装饰品", Slots));
+                    }
                 }
-                if is_weapon {
+                if slot == Slot::Weapon {
                     rows.push(Entry {
                         disabled: !can_use,
                         ..Entry::go("武器外观", WeaponLook)
@@ -568,7 +582,7 @@ impl Panels {
                 if has_mounted {
                     rows.push(Entry::plan("卸下装饰品", Command::ClearSockets(Some(id))));
                 }
-                if is_armor
+                if slot.is_armor()
                     && workshop::offers(session, catalog, id, Operation::UpgradeArmor)
                         .is_ok_and(|list| !list.is_empty())
                 {
@@ -607,6 +621,11 @@ impl Panels {
                     rows.push(Entry::go("武器外观", WeaponLook));
                 }
                 rows.push(Entry::go(label, Replace));
+                if self.slot() != Slot::Weapon
+                    && let Some(id) = worn
+                {
+                    rows.push(unequip(self.slot(), id));
+                }
                 if let Some(id) = worn
                     && sockets(session.panel(id)?.as_ref()).next().is_some()
                 {
@@ -794,6 +813,33 @@ impl Panels {
                     .collect();
             }
             MakeJewels(index) => rows = workshop::jewels(catalog, index),
+            Modify(id, Operation::Augment) | AugmentGroups(id) => {
+                rows = workshop::offers(session, catalog, id, Operation::Augment)?;
+                let parent = self.parents.last().filter(|p| p.view == AugmentGroups(id));
+                if let Some(groups) = workshop::augment_groups(session, catalog, id, &rows) {
+                    if let Some(parent) = parent {
+                        let group = groups
+                            .into_iter()
+                            .nth(parent.index)
+                            .ok_or("客制分组已失效")?;
+                        self.augment_title = Some(group.label);
+                        rows = group.options;
+                    } else {
+                        self.current.view = AugmentGroups(id);
+                        rows = groups
+                            .into_iter()
+                            .map(|group| Entry {
+                                badge: group.value,
+                                ..Entry::go(group.label, Modify(id, Operation::Augment))
+                            })
+                            .collect();
+                    }
+                } else if parent.is_some() {
+                    return Err("客制分组已失效".into());
+                } else {
+                    self.current.view = Modify(id, Operation::Augment);
+                }
+            }
             Modify(id, operation) => rows = workshop::offers(session, catalog, id, operation)?,
             Traits(id) => rows = workshop::traits(session, catalog, id)?,
             Style => {

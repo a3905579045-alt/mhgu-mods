@@ -289,7 +289,7 @@ impl Panels {
                 .unwrap_or_default(),
             Equipment | Status | Replace | Slots | Jewels | Actions | Sets | SetMenu | Record
             | System => {
-                let before = matches!(view, Replace | Jewels)
+                let before = (matches!(view, Replace | Jewels) || self.removing().is_some())
                     .then(|| session.snapshot())
                     .flatten();
                 self.snapshot(session)

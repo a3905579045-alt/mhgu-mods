@@ -47,6 +47,16 @@ impl<'a> Draft<'a> {
                 self.outfit
                     .equip(id, def, self.previous.as_deref(), world)?;
             }
+            Command::Unequip(id) => {
+                let slot = self.catalog.definition(self.item(id)?)?.slot;
+                if slot == Slot::Weapon {
+                    return Err("武器只能更换".into());
+                }
+                if self.outfit.equipped.get(&slot) != Some(&id) {
+                    return Err("未穿戴这件装备".into());
+                }
+                self.outfit.equipped.remove(&slot);
+            }
             Command::Forge { recipe, target } => self.forge(&recipe, target, world)?,
             Command::Socket {
                 item,

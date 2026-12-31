@@ -1,7 +1,7 @@
 """Read skill and series cards from local, fitting and remote Newtype draw lists."""
 
 from inspect_room_profile import ROOT, Endpoint, roster
-from panel_cases import DOWN, ZL, ZR, A, B, step
+from panel_cases import DOWN, RIGHT, ZL, ZR, A, B, step
 from world_series import SLOTS, armor
 
 
@@ -61,7 +61,7 @@ def verify(image):
         step(g, A, ZL)
         if preview:
             before = g.snapshot()
-            lines = step(g, *([DOWN] * (count + 1)), A, ZR, DOWN)
+            lines = step(g, *([DOWN] * (count + 1)), RIGHT, ZR, DOWN)
             card(lines, level, *preview)
             card(step(g, ZL, B), level, effect, trigger)
             assert g.snapshot() == before
@@ -78,7 +78,7 @@ def verify(image):
                 assert "保留黄金织甲" in "".join(lines), lines
         if count in (2, 4):
             before = g.snapshot()
-            lines = step(g, *([DOWN] * (count + 1)), A)
+            lines = step(g, *([DOWN] * (count + 1)), RIGHT)
             expected = "黄金织甲" if count == 2 else "墟城"
             assert expected in lines, lines
             assert expected not in step(g, B)

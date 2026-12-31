@@ -90,7 +90,17 @@ impl Panels {
                     self.root(Equipment, part, session, catalog)?;
                 }
             }
-            Actions | BoxMenu | Jewels | Sale | SetMenu | PickStyle | Arts(_) => {
+            BoxMenu => {
+                // Equipped items sort first. Keep the same copy under the
+                // cursor if changing its status moved it within the grid.
+                self.back(session, catalog)?;
+                if let Some(id) = self.box_item
+                    && let Some(index) = self.rows.iter().position(|row| row.gear == Some(id))
+                {
+                    self.select_row(index, session, catalog);
+                }
+            }
+            Actions | Jewels | Sale | SetMenu | PickStyle | Arts(_) => {
                 self.back(session, catalog)?
             }
             ArmorMenu(i) => {
@@ -145,15 +155,9 @@ impl Panels {
             return Ok(host::OVERLAY);
         }
         let label = if matches!(self.view(), Modify(_, Operation::Augment)) {
-            format!(
-                "{}  {}",
-                if row.current {
-                    "撤销客制"
-                } else {
-                    "客制"
-                },
-                row.label
-            )
+            let group = self.augment_title.as_deref().unwrap_or("客制");
+            let action = if row.current { "撤销" } else { "" };
+            format!("{action}{group}  {}", row.label)
         } else {
             row.label.clone()
         };
@@ -209,7 +213,8 @@ impl Panels {
                 self.push(Sale, session, catalog)?;
             }
             Intent::None => match self.view() {
-                Equipment => self.push(Replace, session, catalog)?,
+                Equipment if self.slot() == Slot::Weapon => self.push(Replace, session, catalog)?,
+                Equipment => self.push(Actions, session, catalog)?,
                 Box => {
                     self.box_item = gear;
                     self.push(BoxMenu, session, catalog)?;

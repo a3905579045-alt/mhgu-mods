@@ -270,6 +270,7 @@ fn draw_key(c: &mut Canvas, x: i32, y: i32, key: u32, focused: bool) {
         R => ("R", PALE, false),
         ZL => ("ZL", PALE, false),
         ZR => ("ZR", PALE, false),
+        LEFT => ("←", PALE, false),
         RIGHT => ("→", PALE, false),
         PAGE_KEYS => ("←→", PALE, false),
         _ => return,
@@ -513,7 +514,7 @@ impl Panels {
         if let Some(id) = self.box_item {
             ids.push(id);
         }
-        if let Modify(id, _) | Traits(id) = self.view() {
+        if let Modify(id, _) | AugmentGroups(id) | Traits(id) = self.view() {
             ids.push(id);
         }
         for id in ids {

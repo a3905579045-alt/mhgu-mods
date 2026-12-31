@@ -1,5 +1,72 @@
 use super::*;
 
+#[test]
+fn unequip_keeps_the_instance_jewels_looks_and_presets() {
+    let (mut s, mut w) = (start(None), Gu::new());
+    run(&mut s, &mut w, Switch(System::Newtype));
+    let helm = make(&mut s, &mut w, "rathalos_head");
+    let chest = make(&mut s, &mut w, "rathalos_chest");
+    let charm = make(&mut s, &mut w, "attack_charm");
+    for id in [helm, chest, charm] {
+        run(&mut s, &mut w, Equip(id));
+    }
+    make(&mut s, &mut w, "attack");
+    run(&mut s, &mut w, socket(helm, 1, Some("attack")));
+    run(
+        &mut s,
+        &mut w,
+        Appearance {
+            slot: Slot::Head,
+            definition: Some("starter_head".into()),
+        },
+    );
+    run(&mut s, &mut w, Remember("整套".into()));
+    let original = s.saved().unwrap().clone();
+    let equipped = s.snapshot().unwrap().clone();
+    let debits = w.debits;
+    assert!(s.preview(Unequip(1), &w).is_err()); // weapon
+    assert!(s.preview(Unequip(2), &w).is_err()); // spare helmet
+    assert!(s.preview(Unequip(999), &w).is_err());
+    let p = s.preview(Unequip(helm), &w).unwrap();
+    let shown = p.snapshot().unwrap();
+    assert!(!shown.models.contains_key(&Slot::Head));
+    assert_eq!(shown.level("attack_boost"), 1);
+    assert!(p.returned().is_empty());
+    assert_eq!(s.snapshot(), Some(&equipped));
+    s.cancel();
+    assert!(s.confirm(&p, &mut w).is_err());
+    let p = s.preview(Unequip(helm), &w).unwrap();
+    w.fail = Some("bind");
+    assert!(s.confirm(&p, &mut w).is_err());
+    assert_eq!(w.active.as_ref(), Some(&equipped));
+    assert_eq!(s.saved(), Some(&original));
+    w.fail = None;
+    let p = s.preview(Unequip(charm), &w).unwrap();
+    s.set_place(Place::Quest);
+    assert!(s.confirm(&p, &mut w).is_err());
+    assert!(s.preview(Unequip(charm), &w).is_err());
+    s.set_place(Place::OnlineHub);
+    for (&slot, &id) in &original.outfit.equipped {
+        if slot != Slot::Weapon {
+            run(&mut s, &mut w, Unequip(id));
+            assert!(s.preview(Unequip(id), &w).is_err());
+        }
+    }
+    assert_eq!(w.debits, debits);
+    let bare = s.pending_save().unwrap().unwrap();
+    assert_eq!(bare.outfit.equipped, [(Slot::Weapon, 1)].into());
+    assert_eq!(bare.instances, original.instances);
+    assert_eq!(bare.armor_appearances, original.armor_appearances);
+    assert_eq!(bare.decorations, original.decorations);
+    assert_eq!(bare.loadouts, original.loadouts);
+    let mut s = start(Some(
+        save::decode(&save::encode(&bare).unwrap(), 123456).unwrap(),
+    ));
+    assert_eq!(s.snapshot().unwrap().level("attack_boost"), 0);
+    run(&mut s, &mut w, Apply(0));
+    assert_eq!(s.snapshot(), Some(&equipped));
+}
+
 fn old_outfit() -> (Save, u64, u64) {
     let (mut s, mut w) = (start(None), Gu::new());
     run(&mut s, &mut w, Switch(System::Newtype));

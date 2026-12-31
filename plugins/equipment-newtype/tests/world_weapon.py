@@ -91,7 +91,7 @@ class Hunt(Replay):
     def __init__(self, image, weapon, order=("sdk", "plugin"), **skills):
         super().__init__(image, order, fixtures=False, weapons=False, before_select=equipment_pack())
         # Passive skills without jewels are granted by the equipment instance.
-        passive = ("razor_sharp", "bludgeoner")
+        passive = ("razor_sharp",)
         jewels = [
             name for name, n in skills.items() if name not in passive for _ in range(n)
         ]

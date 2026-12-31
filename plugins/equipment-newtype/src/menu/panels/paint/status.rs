@@ -32,7 +32,9 @@ impl Panels {
             && d.live.is_none()
             && matches!(
                 self.view(),
-                Box | Replace
+                Box | Actions
+                    | Replace
+                    | AugmentGroups(_)
                     | Jewels
                     | ForgeArmor
                     | Tree(_)
@@ -63,7 +65,11 @@ impl Panels {
             },
         );
         self.draw_vitals(c, area, d);
-        let Rect(x, y, w, _) = body;
+        let Rect(x, y, w, h) = body;
+        if let Some(name) = self.ranged_title(d.session) {
+            let (hint, key) = if self.stats { ("→", RIGHT) } else { ("X", X) };
+            weapon::ranged_link(c, Rect(x, y + h - 186, w / 2 - 14, 30), hint, name, key);
+        }
         let label = Rect(x + 100, y, w / 2 - 114, 30);
         let Some(s) = d.snapshot else {
             c.label(label, 17, WHITE, Right, self.native_weapon());
@@ -105,7 +111,14 @@ impl Panels {
         });
         for (i, key, n, max, left_c, right_c) in [
             (0, "体力", health, 150 + bonus, 0xff3fb88c, MINT),
-            (1, "耐力", self.vitals.map(|pair| pair.1), 150, 0xffd49a38, GOLD_MAX),
+            (
+                1,
+                "耐力",
+                self.vitals.map(|pair| pair.1),
+                150,
+                0xffd49a38,
+                GOLD_MAX,
+            ),
         ] {
             let x = x + 138 + i * (width + 16);
             c.label(Rect(x, y + 8, 38, 36), 17, WHITE, Left, key);
@@ -140,6 +153,7 @@ impl Panels {
             || matches!(
                 self.view(),
                 Box | BoxMenu
+                    | AugmentGroups(_)
                     | Forge
                     | Workshop(..)
                     | Modify(..)
@@ -149,7 +163,7 @@ impl Panels {
                     | Traits(_)
             );
         match self.view() {
-            Equipment | Status | Slots => self.equipment(c, d),
+            Equipment | Actions | Status | Slots => self.equipment(c, d),
             Box | BoxMenu => {
                 if let Some(id) = self.selected().and_then(|r| r.gear).or(self.box_item) {
                     self.detail(c, d, id, None, None, Rect(24, 74, 430, 570));

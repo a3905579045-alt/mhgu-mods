@@ -205,6 +205,68 @@ impl Panels {
         self.branch_detail(c, d, Rect(845, 74, 411, 570));
     }
 
+    // The shop and tree must use the same fitted weapon, including when
+    // the recipe is unaffordable. Only the tree has a source selector.
+    pub(super) fn forge_weapon_detail(
+        &self,
+        c: &mut Canvas,
+        d: &Data,
+        piece: &Definition,
+        s: &Snapshot,
+        compare_stats: Option<&Stats>,
+        Rect(x, _, w, _): Rect,
+    ) -> i32 {
+        let (x, w) = (x + 19, w - 38);
+        let y = details::attack_compare(
+            c,
+            &s.weapon_stats,
+            compare_stats,
+            s.weapon.offhand.as_ref(),
+            Rect(x, 133, w, 28),
+        );
+        let y = sharpness::draw(c, s, Rect(x, y, w, 29));
+        let y = self.weapon_summary(c, s, equipment_newtype_api::panel::TREE, Rect(x, y, w, 28));
+        let item = self
+            .preview
+            .as_ref()
+            .and_then(|p| p.edited(p.item()?.0))
+            .or_else(|| d.save()?.instances.get(&self.inspected_copy()?));
+        let mut holes = s
+            .weapon_stats
+            .iter()
+            .filter_map(|(key, &cap)| match key {
+                Stat::SocketLevel(id) if cap > 0 => Some((*id, cap as u16)),
+                _ => None,
+            })
+            .peekable();
+        if holes.peek().is_some() {
+            c.label(Rect(x, y + 2, 100, 43), 19, PALE, Left, "镶嵌槽");
+            for (j, (id, cap)) in holes.take(3).enumerate() {
+                let stone = item
+                    .and_then(|it| it.sockets.get(&id))
+                    .and_then(|key| d.jewel(key))
+                    .filter(|gem| piece.accepts_jewel(id, cap, gem));
+                icons::socket(c, x + w - 121 + j as i32 * 49, y + 23, 43, cap, stone);
+            }
+            rule(c, x, y + 46, w);
+        }
+        if let Some((id, n)) = s.weapon_stats.iter().find_map(|(stat, &n)| match stat {
+            Stat::Skill(id) if n != 0 => Some((id, n)),
+            _ => None,
+        }) {
+            field(
+                c,
+                Rect(x, y + 49, w, 28),
+                skill_name(d.catalog, id),
+                &format!("{n:+}"),
+                MINT,
+            );
+            y + 80
+        } else {
+            y + 49
+        }
+    }
+
     pub(super) fn branch_detail(&self, c: &mut Canvas, d: &Data, r: Rect) {
         let tree = &self.tree;
         let i = self.current.index;
@@ -242,55 +304,7 @@ impl Panels {
                     }
                 })
                 .or_else(|| d.session.snapshot().map(|snap| &snap.weapon_stats));
-            let y = details::attack_compare(
-                c,
-                &s.weapon_stats,
-                compare_stats,
-                s.weapon.offhand.as_ref(),
-                Rect(x, 133, w, 28),
-            );
-            let y = sharpness::draw(c, s, Rect(x, y, w, 29));
-            let y =
-                self.weapon_summary(c, s, equipment_newtype_api::panel::TREE, Rect(x, y, w, 28));
-            let item = self
-                .preview
-                .as_ref()
-                .and_then(|p| p.edited(p.item()?.0))
-                .or_else(|| d.save()?.instances.get(&self.inspected_copy()?));
-            let mut holes = s
-                .weapon_stats
-                .iter()
-                .filter_map(|(key, &cap)| match key {
-                    Stat::SocketLevel(id) if cap > 0 => Some((*id, cap as u16)),
-                    _ => None,
-                })
-                .peekable();
-            if holes.peek().is_some() {
-                c.label(Rect(x, y + 2, 100, 43), 19, PALE, Left, "镶嵌槽");
-                for (j, (id, cap)) in holes.take(3).enumerate() {
-                    let stone = item
-                        .and_then(|it| it.sockets.get(&id))
-                        .and_then(|key| d.jewel(key))
-                        .filter(|gem| piece.accepts_jewel(id, cap, gem));
-                    icons::socket(c, x + w - 121 + j as i32 * 49, y + 23, 43, cap, stone);
-                }
-                rule(c, x, y + 46, w);
-            }
-            if let Some((id, n)) = s.weapon_stats.iter().find_map(|(stat, &n)| match stat {
-                Stat::Skill(id) if n != 0 => Some((id, n)),
-                _ => None,
-            }) {
-                field(
-                    c,
-                    Rect(x, y + 49, w, 28),
-                    skill_name(d.catalog, id),
-                    &format!("{n:+}"),
-                    MINT,
-                );
-                source_y = source_y.max(y + 80);
-            } else {
-                source_y = source_y.max(y + 49);
-            }
+            source_y = source_y.max(self.forge_weapon_detail(c, d, piece, s, compare_stats, r));
         }
         let selected = tree.selected(node);
         let (label, color) = match selected {

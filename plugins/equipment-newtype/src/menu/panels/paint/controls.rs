@@ -10,7 +10,15 @@ impl Panels {
             hints.extend([(A, "确认"), (B, "取消")]);
         } else if self.stats {
             if self.stats_pages(session) > 1 {
-                hints.push((PAGE_KEYS, "翻页"));
+                let next = self
+                    .ranged_title(session)
+                    .filter(|_| !self.status_overview());
+                let hint = match (next, self.stats_page) {
+                    (Some(name), 0) => name,
+                    (Some(_), _) => "能力值",
+                    _ => "翻页",
+                };
+                hints.push((PAGE_KEYS, hint));
             }
             hints.extend([(X, "关闭"), (B, "返回")]);
         } else if self.limited && self.origin != host::STATUS {
@@ -43,7 +51,7 @@ impl Panels {
                     hints.push((
                         X,
                         if self.status_overview() {
-                            "武器专页"
+                            self.ranged_title(session).unwrap_or("武器专页")
                         } else {
                             "能力值"
                         },
@@ -76,8 +84,8 @@ impl Panels {
 
     fn primary_keys(&self, session: &Session, hints: &mut Vec<(u32, &'static str)>) {
         let a = match self.view() {
-            Equipment => "更换装备",
-            Box => "操作",
+            Equipment if self.slot() == Slot::Weapon => "更换装备",
+            Equipment | Box => "操作",
             BoxMenu => "选择",
             Modify(_, Operation::Augment) if self.selected().is_some_and(|r| r.current) => "撤销",
             Modify(_, Operation::Augment) => "客制",
@@ -86,7 +94,8 @@ impl Panels {
             {
                 "强化"
             }
-            Actions | SetMenu | System | Forge | Categories(_) | Workshop(..) => "选择",
+            Actions | SetMenu | System | Forge | Categories(_) | Workshop(..)
+            | AugmentGroups(_) => "选择",
             Slots => "镶嵌",
             Replace => "穿戴",
             WeaponLook => "应用",
@@ -150,12 +159,17 @@ impl Panels {
             if self.has_sockets {
                 hints.push((Y, "装饰品"));
             }
+            if self.slot() == Slot::Weapon
+                && let Some(name) = self.ranged_title(session)
+            {
+                hints.push((LEFT, name));
+            }
             hints.push((
                 RIGHT,
-                if self.part_index() == 0 {
+                if self.slot() == Slot::Weapon {
                     "风格/外观"
                 } else {
-                    "更多"
+                    "更换"
                 },
             ));
         }
@@ -263,6 +277,7 @@ impl Panels {
                         | ForgeArmor
                         | Tree(_)
                         | Workshop(..)
+                        | AugmentGroups(_)
                         | MakeJewels(_)
                         | Modify(..)
                         | Traits(_)

@@ -20,7 +20,29 @@ impl Panels {
         position: u32,
         r: Rect,
     ) -> i32 {
-        WeaponView::local(s, &self.extensions).map_or(r.1, |view| view.summary(c, position, r))
+        let Some(view) = WeaponView::local(s, &self.extensions) else {
+            return r.1;
+        };
+        let Rect(x, _, w, h) = r;
+        let top = view.summary(c, position, r);
+        if !matches!(position, region::DETAIL | region::TREE) || self.stats {
+            return top;
+        }
+        let Some((y, title)) =
+            features::ranged_summary(c, view.weapon, Rect(x, top, w, h), position == region::TREE)
+        else {
+            return top;
+        };
+        if matches!(self.view(), Actions | BoxMenu | Traits(_)) {
+            return y;
+        }
+        let key = if self.view() == Equipment && !self.current.on_right {
+            "←"
+        } else {
+            "X →"
+        };
+        ranged_link(c, Rect(x, y + 3, w, 31), key, &title, DIRECT_RANGED);
+        y + 37
     }
 
     pub(super) fn weapon_page(&self, c: &mut Canvas, d: &Data, r: Rect) {
@@ -47,6 +69,21 @@ impl Panels {
             None => self.status(c, d, r, &counter),
         }
     }
+}
+
+pub(super) fn ranged_link(
+    c: &mut Canvas,
+    r @ Rect(x, y, w, h): Rect,
+    hint: &str,
+    title: &str,
+    key: u32,
+) {
+    c.gradient(r, 0xe019332c, 0xc0111f1a);
+    c.border(r, 0x906ed6bc, 1.);
+    c.label(Rect(x + 2, y, 43, h), 16, MINT, Center, hint);
+    c.fill(Rect(x + 46, y + 6, 1, h - 12), 0x906ed6bc);
+    c.label(Rect(x + 55, y, w - 62, h), 17, MINT, Left, title);
+    key_target(c, r, key);
 }
 
 impl<'a> WeaponView<'a> {

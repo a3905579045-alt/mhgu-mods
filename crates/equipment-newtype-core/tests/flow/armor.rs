@@ -77,7 +77,7 @@ fn all_rows(c: &Arc<Catalog>, starter: &Save, routes: &Routes) {
             missing.remove(id);
         }
     }
-    assert_eq!(missing.len(), 21);
+    assert_eq!(missing.len(), 20);
     let mut groups = BTreeMap::<_, BTreeMap<_, _>>::new();
     let mut holes = [0; 4];
     for name in routes.keys() {

@@ -195,7 +195,7 @@ impl Panels {
     }
 
     pub(super) fn workshop(&self, c: &mut Canvas, d: &Data) {
-        if let Modify(id, Operation::Augment) = self.view() {
+        if let Modify(id, Operation::Augment) | AugmentGroups(id) = self.view() {
             self.augment(c, d, id);
             return;
         }
@@ -271,6 +271,18 @@ impl Panels {
         let w = 373;
         let mut y = 135;
         let changes = &self.changes;
+        if let Product::Craft { equipment } = &offer.product
+            && let Some(s) = self.display.as_ref()
+            && crate::features::ranged_title(&s.weapon).is_some()
+            && matches!(self.view(), Craft(Category::Weapon { .. }))
+        {
+            header(c, right, &name, "");
+            let before = d.session.snapshot().map(|snap| &snap.weapon_stats);
+            let bottom =
+                self.forge_weapon_detail(c, d, &d.catalog.equipment[equipment], s, before, right);
+            self.price(c, x, bottom + 12, w, cost);
+            return;
+        }
         if let Product::Decorate { jewel } = &offer.product
             && let Some(gem) = d.jewel(jewel)
         {

@@ -488,10 +488,10 @@ def showcase(image, replay, capture=None):
     assert "收起来源" in step(g, ZL, ZR)
     round_trip("装备箱", rows)
     # Confirming a replacement returns to that part. Changing tabs resets it.
-    step(g, DOWN, A)
+    step(g, DOWN, RIGHT)
     assert "装备详情" in choose(g, "#10") and active()[1] == 10
-    assert "更换防具" in step(g, RIGHT)
-    step(g, B, A)
+    assert "更换防具" in step(g, A)
+    step(g, A)
     choose(g, "#02")
     assert active() == first
     round_trip("装备箱", rows)
@@ -756,13 +756,13 @@ def showcase(image, replay, capture=None):
     assert "铁矿石" in rows, rows
     assert "通常弹2 6 → 8" in " ".join(rows) and "4 → 4" not in " ".join(rows), rows
     values = take("bowgun", X)
-    assert "火龙轻弩 #16" in values and "瞄准镜" in values and "< 1/3 >" in values, (
+    assert "火龙轻弩 #16" in values and "瞄准镜" in values and "< 1/2 >" in values, (
         values
     )
     shells = take("bowgun-shells", RIGHT)
     i = shells.index("通常弹2")
     assert shells[i + 1 : i + 3] == ["8发", "×3"], shells
-    assert "内藏弹" in take("bowgun-internal", RIGHT)
+    assert "内藏弹" in shells and step(g, RIGHT) == values
     cost = g.get(PLAYER + 36)
     ore = g.half(g.chest + 32)
     step(g, B, A, B)

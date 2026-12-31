@@ -121,6 +121,11 @@ impl Panels {
         }
         Ok(())
     }
+    fn apply_sort(&mut self, session: &mut Session, catalog: &Catalog) -> Result<()> {
+        self.current.on_right = false;
+        self.current.index = 0;
+        self.populate(session, catalog, false)
+    }
     pub(super) fn tab_by(
         &mut self,
         step: isize,
@@ -216,11 +221,19 @@ impl Panels {
         } else if key == X && self.stats_allowed(session) {
             self.stats_page = 0;
             self.stats = true;
+        } else if (key == DIRECT_RANGED
+            || key == LEFT
+                && self.view() == Equipment
+                && !self.current.on_right
+                && self.slot() == Slot::Weapon)
+            && self.ranged_title(session).is_some()
+            && self.stats_allowed(session)
+        {
+            self.stats_page = usize::from(!self.status_overview());
+            self.stats = true;
         } else if key == Y && matches!(self.view(), Box | Replace | Stock) {
             if self.next_sort() {
-                self.current.on_right = false;
-                self.current.index = 0;
-                self.populate(session, catalog, false)?;
+                self.apply_sort(session, catalog)?;
             }
         } else if self.view() == Box
             && (BOX_FILTER_BASE..BOX_FILTER_BASE + paint::box_page::BOX_FILTERS.len() as u32)
@@ -233,20 +246,15 @@ impl Panels {
             && (STOCK_FILTER_BASE..STOCK_FILTER_BASE + self.sort_modes().len() as u32)
                 .contains(&key)
         {
-            self.current.on_right = false;
             self.current.sort = (key - STOCK_FILTER_BASE) as u8;
-            self.current.index = 0;
-            self.populate(session, catalog, false)?;
+            self.apply_sort(session, catalog)?;
         } else if self.view() == Replace
             && (REPLACE_SORT_BASE..REPLACE_SORT_BASE + self.sort_modes().len() as u32)
                 .contains(&key)
         {
-            self.current.on_right = false;
             self.current.sort = (key - REPLACE_SORT_BASE) as u8;
-            self.current.index = 0;
-            self.populate(session, catalog, false)?;
-        } else if self.view() == Jewels
-            && (JEWEL_FILTER_BASE..JEWEL_FILTER_BASE + 5).contains(&key)
+            self.apply_sort(session, catalog)?;
+        } else if self.view() == Jewels && (JEWEL_FILTER_BASE..JEWEL_FILTER_BASE + 5).contains(&key)
         {
             self.current.on_right = false;
             self.jewel_filter = (key - JEWEL_FILTER_BASE) as u8;
@@ -308,7 +316,10 @@ impl Panels {
             return self.confirm(session, catalog);
         } else {
             match (self.view(), key) {
-                (Equipment, RIGHT) => self.push(Actions, session, catalog)?,
+                (Equipment, RIGHT) if self.slot() == Slot::Weapon => {
+                    self.push(Actions, session, catalog)?
+                }
+                (Equipment, RIGHT) => self.push(Replace, session, catalog)?,
                 (Equipment, Y) if self.has_sockets => self.push(Slots, session, catalog)?,
                 (Slots, Y) => {
                     if let Some(row) = self.selected()

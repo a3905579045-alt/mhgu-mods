@@ -34,6 +34,8 @@ impl Place {
 pub enum Command {
     Switch(System),
     Equip(Id),
+    /// Clear only the slot occupied by this armor piece or charm.
+    Unequip(Id),
     Socket {
         item: Id,
         socket: u16,

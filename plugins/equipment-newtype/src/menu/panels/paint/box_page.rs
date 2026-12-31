@@ -174,7 +174,11 @@ impl Panels {
                 .and_then(|s| save.outfit.equipped.get(&s).copied())
                 .filter(|&worn| worn != id)
                 .and_then(|worn| d.panel(worn));
-            self.detail(c, d, id, None, compare, right);
+            if self.removing() == Some(id) {
+                self.removal_detail(c, d, id, right);
+            } else {
+                self.detail(c, d, id, None, compare, right);
+            }
             let strip = Rect(855, 586, 391, 48);
             c.fill(strip, 0xe8100f0b);
             c.gradient(Rect(855, 586, 391, 1), 0xb8c5a866, 0x48887448);

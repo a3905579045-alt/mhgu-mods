@@ -1,18 +1,26 @@
-//! One list for every equipment type. A fitted option previews its reset.
+//! The group picker shows the saved item. A fitted option previews its reset.
 use super::*;
 use equipment_newtype_core::view::Row;
 
 impl Panels {
     pub(super) fn augment(&self, c: &mut Canvas, d: &Data, id: Id) {
         let rows = self.rows.len().clamp(1, PAGE) as i32;
+        let title = self
+            .augment_title
+            .as_ref()
+            .map(|label| format!("装备客制 · {label}"));
         self.list(
             c,
             d,
             Rect(24, 74, 370, 74 + 53 * rows),
-            "装备客制",
+            title.as_deref().unwrap_or("装备客制"),
             List::Main,
         );
         if self.stats {
+            return;
+        }
+        if matches!(self.view(), AugmentGroups(_)) {
+            self.detail(c, d, id, None, None, Rect(884, 74, 372, 570));
             return;
         }
         let Some(item) = d.save().and_then(|s| s.instances.get(&id)) else {

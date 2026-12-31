@@ -132,20 +132,22 @@ def verify_mouse(image, replay, plugin, player):
     assert g.snapshot()[1] == 0
     assert "装备详情" in click(507, 418)
     assert g.snapshot()[1] == 1
-    assert "穿戴" not in move(110, 184)
-    assert "穿戴" in click(110, 184)
-    assert "穿戴" in move(395, 185, 1)  # dragging across an open list
-    assert "穿戴" not in back()
+    assert "操作" in move(110, 184)
+    assert "头部操作" in click(110, 184)
+    assert "头部操作" in move(395, 185, 1)  # dragging across an open menu
+    assert "头部操作" not in back()
     move(115, 120)
     assert "初始胸甲" in move(115, 120, pad=DOWN)
-    assert "穿戴" in step(g, A)
+    assert "更换防具" in step(g, A)
     back()
     # An outside-window press cannot confirm when it re-enters.
     m.inside = False
     move(120, 118, 1)
     m.inside = True
-    assert "穿戴" not in move(120, 118, 1)
-    assert "攻击状态" in click(240, 690)
+    assert "更换防具" not in move(120, 118, 1)
+    # The preceding operation hint depends on the selected slot.
+    x, y = next(r[2:4] for r in g.ui.commands if r[0] == "text" and r[-1] == "X" and r[3] > 660)
+    assert "攻击状态" in click(x + 3, y + 4)
     assert "攻击状态" in click(861, 26)
     assert "攻击状态" not in back()
     # On a wider screen the host already reports centred HUD coordinates.
@@ -195,13 +197,19 @@ def verify_mouse(image, replay, plugin, player):
     assert "头部外观" in move(100, 170)
     # Keep the fitting and the worn item separate while looking at a skill.
     assert "装备详情" in click(270, 28)
-    assert "穿戴" in click(125, 281)
-    assert "弱点特效" in move(485, 236)
+    assert "更换防具" in click(125, 281)
+    assert "卸下防具" in g.draw_ui() and "卸下预览" not in g.draw_ui()
+    x, y = next(r[2:4] for r in g.ui.commands if r[0] == "text" and r[-1] == "更换防具")
+    assert "穿戴" in click(x + 5, y + 5)
+    assert "卸下防具" not in g.draw_ui()
+    ry = next(r[3] for r in g.ui.commands if r[0] == "text" and 354 < r[2] < 646 and r[-1] == "火龙胸甲β")
+    assert "弱点特效" in move(485, ry + 5)
     assert "技能来源" in move(1050, 152)
     assert "收起来源" in click(1050, 152)
-    assert "穿戴" in move(455, 238)
+    assert "穿戴" in move(455, ry + 5)
     assert g.snapshot()[5] == 3
-    assert "装备详情" in back() and "穿戴" not in g.draw_ui()
+    assert "更换防具" in back() and "穿戴" not in g.draw_ui()
+    assert "装备详情" in back() and "操作" in g.draw_ui()
     assert not back()
     assert m.capture == [1, 0] and not g.get(g.pad + 27644)
     assert g.get(g.owner + 88) == 0

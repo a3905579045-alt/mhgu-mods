@@ -43,7 +43,7 @@ impl Panels {
         };
         let focus = if inspecting {
             self.current.right_index
-        } else if matches!(self.view(), Jewels | Replace) {
+        } else if matches!(self.view(), Jewels | Replace) || self.removing().is_some() {
             rows.iter()
                 .position(|r| r.changed)
                 .unwrap_or(self.current.right_index)
@@ -333,6 +333,7 @@ impl Panels {
                     Left,
                     PARTS[i],
                 );
+                c.label(Rect(x + w - 106, y, 82, CELL), 17, DIM, Right, "未装备");
                 rule(c, x + 12, y + CELL, w - 24);
                 continue;
             };
@@ -455,13 +456,60 @@ impl Panels {
             None
         };
         let hole = active_socket.and_then(|(gear_id, n)| (gear_id == id).then_some(n));
-        if let Some(id) = id {
+        if let Some(removed) = self.removing() {
+            self.removal_detail(c, d, removed, DETAIL);
+        } else if let Some(id) = id {
             self.detail(c, d, id, hole, compare, DETAIL);
         }
         match self.view() {
             Actions | Jewels => self.popover(c, d, part),
             Replace => self.replace_list(c, d, Rect(354, 74, 292, 570)),
             _ => {}
+        }
+    }
+
+    pub(super) fn removal_detail(&self, c: &mut Canvas, d: &Data, id: Id, r: Rect) {
+        let Some(piece) = d.equipment(id) else {
+            return;
+        };
+        let Rect(x, y, w, _) = r;
+        panel(c, r);
+        header(c, r, "卸下预览", PARTS[piece.slot as usize]);
+        let (x, w) = (x + 17, w - 34);
+        self.icons.item(
+            c,
+            piece,
+            Rect(x + (w - 56) / 2, y + 76, 56, 56),
+            false,
+            true,
+        );
+        c.label(Rect(x, y + 141, w, 34), 20, WHITE, Center, &piece.name);
+        c.label(
+            Rect(x, y + 177, w, 30),
+            17,
+            PALE,
+            Center,
+            &format!("#{id:02}  →  未装备"),
+        );
+        rule(c, x, y + 222, w);
+        let mut top = y + 234;
+        if let (Some(old), Some(next)) = (d.session.snapshot(), d.snapshot) {
+            for stat in [Stat::Defense, Stat::Attack, Stat::Affinity] {
+                let before = old.stats.get(&stat).copied().unwrap_or_default();
+                let after = next.stats.get(&stat).copied().unwrap_or_default();
+                if before != after {
+                    let unit = if stat == Stat::Affinity { "%" } else { "" };
+                    diff_field(
+                        c,
+                        Rect(x, top, w, 38),
+                        &stat_name(&stat),
+                        Some(before),
+                        after,
+                        unit,
+                    );
+                    top += 38;
+                }
+            }
         }
     }
 

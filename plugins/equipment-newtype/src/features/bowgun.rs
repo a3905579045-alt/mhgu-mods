@@ -5,9 +5,6 @@ use weapon::bowgun::{
     AMMO, Barrel, Bowgun, INTERNAL, MODS, RAPID, SHELL_KEYS, SIEGE, internal_item_id, shell_id,
 };
 
-const PER_COLUMN: usize = 8;
-const PER_PAGE: usize = 2 * PER_COLUMN;
-
 pub(super) fn project(gun: &Bowgun, w: &mut host::WeaponData) {
     let barrel = match gun.barrel {
         Barrel::Standard => 0,
@@ -282,109 +279,139 @@ fn standard(gun: &Bowgun) -> impl Iterator<Item = (usize, u8)> + '_ {
         .filter_map(|(i, slot)| slot.filter(|a| a.enabled).map(|a| (i, a.capacity)))
 }
 
-fn standard_pages(gun: &Bowgun) -> usize {
-    standard(gun).count().div_ceil(PER_PAGE)
+pub(super) fn counts(gun: &Bowgun) -> (usize, usize) {
+    (standard(gun).count(), gun.internal.iter().flatten().count())
 }
 
-pub(super) fn pages(gun: &Bowgun) -> usize {
-    standard_pages(gun) + usize::from(gun.internal.iter().any(Option::is_some))
-}
-
-pub(super) fn page(c: &mut Canvas, r: Rect, gun: &Bowgun, page: usize, counter: &str) {
-    let inside = page >= standard_pages(gun);
-    let title = if inside { "内藏弹" } else { "弹种表" };
-    let Rect(x, y, w, _) = page_body(c, r, title, counter);
-    let special = special(gun);
-    let rows: Vec<_> = if inside {
-        gun.internal
-            .iter()
-            .flatten()
-            .map(|a| (usize::from(a.shell), a.capacity, Some(a.carry)))
-            .collect()
-    } else {
-        standard(gun)
-            .skip(page * PER_PAGE)
-            .take(PER_PAGE)
-            .map(|(id, cap)| (id, cap, None))
-            .collect()
+// Standard cartridges use up to three columns. The five longer internal
+// names share a full-width section below them, including the carry limit.
+pub(super) fn page(c: &mut Canvas, r: Rect, gun: &Bowgun, counter: &str) {
+    let Rect(x, y, w, h) = page_body(c, r, "弹种表", counter);
+    let (regular, internal) = counts(gun);
+    let cols = match regular {
+        0..=7 => 1,
+        8..=22 => 2,
+        _ => 3,
     };
-    let cols = if rows.len() > PER_COLUMN { 2 } else { 1 };
-    let width = (w + 20) / cols - 20;
-    for col in 0..cols {
-        let x = x + col * (width + 20);
-        let extra = if inside { 90 } else { 0 };
-        let mag = x + width - 151 - extra;
-        let last = x + width - 79;
-        for (x, w, align, title) in [
-            (x, mag - x, Left, "弹种"),
-            (mag, 70, Right, "装填"),
-            (last, 79, Right, if gun.heavy { "蹲射" } else { "速射" }),
-        ] {
-            c.label(Rect(x, y, w, 36), 17, GOLD, align, title);
-        }
+    let rows = regular.div_ceil(cols);
+    let width = (w + 12) / cols as i32 - 12;
+    let heads = if internal == 0 { 31 } else { 70 };
+    let height = ((h - heads) / (rows + internal) as i32).min(50);
+    let counts = special(gun);
+    let burst = |id: usize| {
+        let count = counts[id];
+        (count != 0).then(|| shot_count(gun.heavy, count))
+    };
+    let heading = |c: &mut Canvas, left, top, span, inside| {
+        let rect = Rect(left, top, span, 30);
+        c.gradient(rect, 0x603f341d, 0x243f341d);
+        c.fill(Rect(left, top, 2, 30), GOLD);
+        let (mag, last) = columns(rect, inside);
+        c.label(
+            Rect(left + 8, top, mag - left - 8, 30),
+            16,
+            GOLD,
+            Left,
+            if inside { "内藏弹" } else { "可用弹药" },
+        );
+        c.label(Rect(mag, top, last - mag, 30), 16, GOLD, Center, "装填");
         if inside {
-            c.label(Rect(mag + 79, y, 80, 36), 17, GOLD, Right, "携带");
+            c.label(Rect(mag - 80, top, 80, 30), 16, GOLD, Center, "携带");
         }
-        rule(c, x, y + 38, width);
-        for (j, &(shell, capacity, carry)) in rows
-            .iter()
-            .skip(col as usize * PER_COLUMN)
-            .take(PER_COLUMN)
-            .enumerate()
-        {
-            let top = y + 43 + 53 * j as i32;
-            if j % 2 == 1 {
-                c.fill(Rect(x - 4, top, width + 8, 51), ROW_ALT);
-            }
-            if let Some(carry) = carry {
-                c.label(
-                    Rect(mag + 79, top, 80, 52),
-                    20,
-                    WHITE,
-                    Right,
-                    &carry.to_string(),
-                );
-            }
-            let name = shell_name(shell);
-            let burst = special[shell];
-            c.label(
-                Rect(x, top, mag - x + 15, 52),
-                if cols == 1 { 20 } else { 17 },
-                WHITE,
-                Left,
-                &name,
+        c.label(
+            Rect(last, top, left + span - last, 30),
+            16,
+            GOLD,
+            Center,
+            if gun.heavy { "蹲射" } else { "速射" },
+        );
+    };
+    for col in 0..cols {
+        heading(c, x + col as i32 * (width + 12), y, width, false);
+    }
+    for (i, (id, capacity)) in standard(gun).enumerate() {
+        let left = x + (i / rows) as i32 * (width + 12);
+        let line = i % rows;
+        let rect = Rect(left, y + 31 + line as i32 * height, width, height);
+        ammo_row(c, rect, line, NAMES[id], capacity, None, burst(id));
+    }
+    if internal > 0 {
+        let top = y + 39 + rows as i32 * height;
+        heading(c, x, top, w, true);
+        for (i, ammo) in gun.internal.iter().flatten().enumerate() {
+            let id = usize::from(ammo.shell);
+            let rect = Rect(x, top + 31 + i as i32 * height, w, height);
+            ammo_row(
+                c,
+                rect,
+                i,
+                &shell_name(id),
+                ammo.capacity,
+                Some(ammo.carry),
+                burst(id),
             );
-            if cols == 1 && i32::from(capacity) * 16 <= mag - x - 163 {
-                icons::rounds(
-                    c,
-                    x + 151,
-                    top + 8,
-                    mag - x - 158,
-                    capacity as usize,
-                    capacity as usize,
-                );
-            }
-            c.label(
-                Rect(mag, top, 70, 52),
-                20,
-                WHITE,
-                Right,
-                &format!("{capacity}发"),
-            );
-            let shot = shot_count(gun.heavy, burst);
-            if burst != 0 {
-                pill(
-                    c,
-                    Rect(last + 14, top + 12, 65, 28),
-                    &shot,
-                    MINT,
-                    0xd0182b24,
-                    0x906ed6bc,
-                );
-            } else {
-                c.label(Rect(last, top, 79, 52), 20, DIM, Right, &shot);
-            }
-            rule(c, x, top + 52, width);
         }
     }
+}
+
+fn columns(Rect(x, _, w, _): Rect, inside: bool) -> (i32, i32) {
+    let size = if inside || w > 360 {
+        80
+    } else if w > 220 {
+        54
+    } else {
+        41
+    };
+    (x + w - 2 * size, x + w - size)
+}
+
+fn ammo_row(
+    c: &mut Canvas,
+    r @ Rect(x, y, w, h): Rect,
+    line: usize,
+    name: &str,
+    capacity: u8,
+    carry: Option<u8>,
+    burst: Option<String>,
+) {
+    if line % 2 == 1 {
+        c.fill(r, ROW_ALT);
+    }
+    let size = if w < 220 { 16 } else { 18 };
+    let (mag, last) = columns(r, carry.is_some());
+    let span = last - mag;
+    let end = mag - if carry.is_some() { 80 } else { 0 };
+    let color = if burst.is_some() { MINT } else { WHITE };
+    if burst.is_some() {
+        c.fill(Rect(x, y + 3, 2, h - 6), MINT);
+    }
+    c.label(Rect(x + 6, y, end - x - 6, h), size, color, Left, name);
+    if h >= 37 && i32::from(capacity) * 16 <= end - x - 185 {
+        icons::rounds(
+            c,
+            x + 175,
+            y + (h - 30) / 2,
+            end - x - 185,
+            capacity.into(),
+            capacity.into(),
+        );
+    }
+    c.label(
+        Rect(mag, y, span, h),
+        size,
+        WHITE,
+        Center,
+        &format!("{capacity}发"),
+    );
+    if let Some(n) = carry {
+        c.label(Rect(end, y, 80, h), size, PALE, Center, &n.to_string());
+    }
+    c.label(
+        Rect(last, y, span, h),
+        size,
+        if burst.is_some() { MINT } else { DIM },
+        Center,
+        burst.as_deref().unwrap_or("—"),
+    );
+    rule(c, x, y + h - 1, w);
 }

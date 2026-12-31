@@ -596,3 +596,78 @@ pub(super) fn traits(session: &mut Session, catalog: &Catalog, id: Id) -> Result
         .map(|row| Entry::new(row.to_string(), Intent::None))
         .collect())
 }
+
+pub(super) struct AugmentGroup {
+    pub label: String,
+    pub value: String,
+    pub options: Vec<Entry>,
+}
+
+/// Only split registrations whose groups each control a single named enum.
+/// Mixed or obsolete recipes must still work in the original flat list.
+pub(super) fn augment_groups(
+    session: &mut Session,
+    catalog: &Catalog,
+    id: Id,
+    rows: &[Entry],
+) -> Option<Vec<AugmentGroup>> {
+    use equipment_newtype_core::{feature::FieldKind, stat::Operation::Override};
+    let item = session.saved()?.instances.get(&id)?;
+    if !catalog.definition(item).ok()?.model?.registered {
+        return None;
+    }
+    let panel = session.panel(id).ok()?;
+    let item = session.saved()?.instances.get(&id)?;
+    let mut groups = BTreeMap::new();
+    for row in rows {
+        let Product::Augment {
+            group, modifiers, ..
+        } = &catalog.recipes.get(row.recipe()?)?.product
+        else {
+            return None;
+        };
+        // The action for the fitted choice is a reset, so read its original
+        // modifier from the instance rather than the empty reset recipe.
+        let mods = if row.current {
+            item.tuning.get(group)?
+        } else {
+            modifiers
+        };
+        let [modifier] = mods.as_slice() else {
+            return None;
+        };
+        let (Stat::Feature(path), [Override(index)]) =
+            (&modifier.stat, modifier.operations.as_slice())
+        else {
+            return None;
+        };
+        let [key] = path.path.as_slice() else {
+            return None;
+        };
+        let field = catalog.templates.get(&path.feature)?.fields.get(key)?;
+        let FieldKind::Enum { values } = &field.kind else {
+            return None;
+        };
+        let name = values.get(*index as usize)?;
+        let label = field.label.as_deref()?;
+        let value = panel.features.get(&path.feature)?.data.get(key)?.as_str()?;
+        let (source, section) = groups.entry(group).or_insert_with(|| {
+            (
+                path,
+                AugmentGroup {
+                    label: label.into(),
+                    value: value.into(),
+                    options: Vec::new(),
+                },
+            )
+        });
+        if *source != path {
+            return None;
+        }
+        section.options.push(Entry {
+            current: row.current,
+            ..Entry::new(name, row.intent.clone())
+        });
+    }
+    (groups.len() >= 2).then(|| groups.into_values().map(|(_, section)| section).collect())
+}

@@ -119,6 +119,14 @@ decorations:
     sell_price: 240
     stats: {skills: {non_elemental_boost: 1}}
 
+  bludgeoner:
+    name: 钝器珠
+    level: 2
+    category: 输出与控制
+    color: [243, 132, 115]
+    sell_price: 240
+    stats: {skills: {bludgeoner: 1}}
+
   fire_attack:
     name: 火炎珠
     level: 1
@@ -397,6 +405,9 @@ recipes:
   make_non_elemental_boost:
     cost: {money: 1200, materials: {342: 1, 1426: 2, 425: 2}}
     product: {kind: decorate, jewel: non_elemental_boost}
+  make_bludgeoner:
+    cost: {money: 1200, materials: {342: 1, 1301: 2, 425: 2}}
+    product: {kind: decorate, jewel: bludgeoner}
   make_fire_attack:
     cost: {money: 300, materials: {340: 1, 1172: 2}}
     product: {kind: decorate, jewel: fire_attack}

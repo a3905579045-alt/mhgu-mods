@@ -70,6 +70,7 @@ enum View {
     Tree(Category),
     MakeJewels(usize),
     Workshop(Category, Operation),
+    AugmentGroups(Id),
     Modify(Id, Operation),
     Traits(Id),
     Style,
@@ -110,6 +111,7 @@ const REPLACE_SORT_BASE: u32 = 0x0300_0000;
 const JEWEL_FILTER_BASE: u32 = 0x0400_0000;
 const DIRECT_SOCKET_BASE: u32 = 0x0500_0000;
 const SALE_STEP_BASE: u32 = 0x0600_0000;
+const DIRECT_RANGED: u32 = 0x0700_0000;
 
 #[derive(Clone, Default)]
 enum Intent {
@@ -227,6 +229,7 @@ pub(crate) struct Panels {
     rename: bool,
     editor: Option<mhgu_sdk::keyboard::Inline>,
     detail_page: usize,
+    augment_title: Option<String>,
     changes: Vec<equipment_newtype_core::view::Row>,
     saved_revision: u64,
     limited: bool,
@@ -279,12 +282,25 @@ impl Panels {
     fn selected(&self) -> Option<&Entry> {
         self.rows.get(self.current.index)
     }
+    fn removing(&self) -> Option<Id> {
+        match self.selected()?.intent {
+            Intent::Commit(Command::Unequip(id)) => Some(id),
+            _ => None,
+        }
+    }
     fn tuning_weapon(&self) -> Option<Id> {
+        if let AugmentGroups(id) = self.view() {
+            return Some(id);
+        }
         let Modify(id, Operation::Augment) = self.view() else {
             return None;
         };
         let parent = self.parents.last()?.view;
-        (matches!(parent, Workshop(Category::Weapon { .. }, _)) || parent == BoxMenu).then_some(id)
+        matches!(
+            parent,
+            Workshop(Category::Weapon { .. }, _) | BoxMenu | AugmentGroups(_)
+        )
+        .then_some(id)
     }
     fn parent(&self, view: View) -> usize {
         if self.view() == view {
@@ -384,6 +400,9 @@ impl Panels {
     fn status_overview(&self) -> bool {
         self.view() == Status && self.current.on_right
     }
+    fn ranged_title(&self, session: &Session) -> Option<&'static str> {
+        crate::features::ranged_title(&self.snapshot(session)?.weapon)
+    }
     fn stats_allowed(&self, session: &Session) -> bool {
         if self.status_overview() {
             return self.stats_pages(session) != 0;
@@ -391,11 +410,17 @@ impl Panels {
         if self.native.is_some() {
             return true;
         }
-        if matches!(self.view(), ForgeArmor | Tree(_)) {
+        if matches!(
+            self.view(),
+            ForgeArmor | Tree(_) | Craft(Category::Weapon { .. })
+        ) {
             return self.display.is_some();
         }
         if self.snapshot(session).is_none() {
             return false;
+        }
+        if self.view() == Actions {
+            return self.removing().is_some();
         }
         matches!(
             self.view(),
@@ -409,6 +434,7 @@ impl Panels {
                 | Status
                 | Forge
                 | Workshop(..)
+                | AugmentGroups(_)
                 | Modify(..)
                 | Craft(_)
                 | System
@@ -574,6 +600,7 @@ impl Panels {
                 | Replace
                 | Sets
                 | SetMenu
+                | AugmentGroups(_)
                 | Modify(..)
                 | Workshop(..)
                 | Craft(_)
@@ -581,7 +608,7 @@ impl Panels {
                 | Tree(_)
                 | Traits(_)
         );
-        crate::game::preview(if fitting {
+        crate::game::preview(if fitting || self.removing().is_some() {
             self.snapshot(session)
         } else {
             None

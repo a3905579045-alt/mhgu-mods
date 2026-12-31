@@ -51,7 +51,9 @@ impl Panels {
             Workshop(..) if self.selected()?.recipe().is_none() => {
                 Some(Command::Equip(self.selected()?.gear?))
             }
-            Traits(id) if !matches!(self.selected()?.intent, Intent::Commit(_)) => {
+            AugmentGroups(id) | Traits(id)
+                if !matches!(self.selected()?.intent, Intent::Commit(_)) =>
+            {
                 Some(Command::Equip(id))
             }
             Armor => Some(Command::ArmorAppearances(self.draft.clone())),
@@ -70,7 +72,7 @@ impl Panels {
         }
     }
     pub(super) fn refresh(&mut self, session: &mut Session, catalog: &Catalog) {
-        self.refresh_preview(session);
+        self.refresh_preview(session, catalog);
         self.changes = self.preview_changes(session, catalog);
         self.refresh_skills(session, catalog);
     }
@@ -112,7 +114,7 @@ impl Panels {
         rows
     }
 
-    fn refresh_preview(&mut self, session: &mut Session) {
+    fn refresh_preview(&mut self, session: &mut Session, catalog: &Catalog) {
         self.preview = None;
         self.display = None;
         self.problem = None;
@@ -196,13 +198,29 @@ impl Panels {
                 }
             }
         }
-        if matches!(self.view(), Tree(_))
-            && self.display.is_none()
-            && let Some(node) = self.tree.graph.nodes.get(self.current.index)
-        {
-            self.display = session
-                .inspect_node(&node.equipment, self.inspected_copy(), &self.game)
-                .ok();
+        if self.display.is_none() {
+            let weapon = match self.view() {
+                Tree(_) => self
+                    .tree
+                    .graph
+                    .nodes
+                    .get(self.current.index)
+                    .map(|node| &node.equipment),
+                Craft(Category::Weapon { .. }) => {
+                    self.selected().and_then(Entry::recipe).and_then(|key| {
+                        match &catalog.recipes.get(key)?.product {
+                            Product::Craft { equipment } => Some(equipment),
+                            _ => None,
+                        }
+                    })
+                }
+                _ => None,
+            };
+            if let Some(key) = weapon {
+                self.display = session
+                    .inspect_node(key, self.inspected_copy(), &self.game)
+                    .ok();
+            }
         }
     }
 }
