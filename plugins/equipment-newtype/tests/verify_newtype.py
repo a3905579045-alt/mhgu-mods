@@ -1828,6 +1828,45 @@ def verify_battle(image, files=None, level=1):
     )
 
 
+def verify_sale_cap(image):
+    cap = 9_999_999
+    g = Replay(image, ["sdk", "plugin"])
+    start_ui(g)
+    helmets = [dict(id=i, equipment="rathalos_head", armor_level=1, sockets={"1": "attack"})
+               for i in range(2, 5)]
+    g.equip_file("starter_blade", extra=helmets)
+    step(g, 0, R, RIGHT)
+    for room in (80, 1, 0):
+        g.put(PLAYER + 36, cap - room)
+        step(g, A)
+        rows = choose(g, "出售装备")
+        assert "退还 1 颗装饰品" in rows, rows
+        assert not any("上限" in text or "实收" in text or "丢失" in text for text in rows)
+        if room:
+            assert f"收入 +{room} z    售后余额 {cap} z" in rows, rows
+        step(g, A)
+        assert g.get(PLAYER + 36) == cap
+    g.save()
+    state = unpack(g.files[FILE])
+    assert [item["id"] for item in state["instances"]] == [1]
+    assert state["decorations"] == {"attack": 3}
+    # Sell the returned jewels through the same wallet, then sell all at the cap.
+    g.put(PLAYER + 36, cap - 1)
+    rows = step(g, R, R, R, A)
+    assert {"出售装饰品", "+1 z", f"{cap} z"} <= set(rows), rows
+    step(g, A)
+    assert g.get(PLAYER + 36) == cap
+    rows = step(g, A, X)
+    assert {"<   2 / 2   >", "+0 z", f"{cap} z"} <= set(rows), rows
+    step(g, B)
+    g.save()
+    assert unpack(g.files[FILE])["decorations"] == {"attack": 2}
+    step(g, A, X, A)
+    g.save()
+    assert g.get(PLAYER + 36) == cap and not unpack(g.files[FILE])["decorations"]
+    print("Equipment and jewel sales: exact cap, partial credit, cancel and sell-all at cap passed")
+
+
 def verify_ammo(image):
     g = Replay(image, ["plugin", "sdk"])
     start_ui(g)
@@ -1937,6 +1976,7 @@ if __name__ == "__main__":
             "armor",
             "g-armor",
             "ammo",
+            "sale-cap",
             "weapons",
             "weapon-pages",
             "extended",
@@ -1949,6 +1989,9 @@ if __name__ == "__main__":
         output = ROOT / "dist/newtype-replay"
         output.mkdir(exist_ok=True, parents=True)
         (output / (name + ".json")).write_text(json.dumps(commands, ensure_ascii=False))
+
+    if case in (None, "sale-cap"):
+        verify_sale_cap(image)
 
     if case in (None, "status"):
         from status_scene import verify_quest_status

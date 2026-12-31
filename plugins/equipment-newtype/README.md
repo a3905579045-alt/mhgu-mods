@@ -40,6 +40,8 @@
 | 铁匠工房 | 工房首页带服务图标与底部当前项指引。 「生产武器」以单屏双列网格列出全部武器分类（当前穿戴武器类带青色标记）。武器树与护石树带垂直分列参考与暗描边连线，节点以锤标提示可直接生产，E 标提示已穿戴，青色菱形提示持有，多路线显示 `当前/总数`，按 Y 跳至下一个可制作或派生节点，右侧显示红绿属性对比。「生产防具」带当前列高亮，上下换组、左右换部位、Y 切换整套试穿，右侧以分格卡片对比防御与五耐性。「生产装饰品」显示空闲/已镶持有数与技能说明。另有「防具强化」和「装备客制」。装备商店另提供「出售装备」与「出售装饰品」入口 |
 | 切换系统 | 选择目标系统，左侧附共用/独立规则说明，核对预览后按 A 提交。首次确认启用 Newtype 才会发放贝鲁纳赠装。按 Y 查看双列排版[操作说明](src/manual.txt)，Y 或 B 关闭并回到原选项 |
 
+**出售装备和装饰品**　金钱最多增加到 9,999,999 z，已满也能出售。批量出售装饰品时按所选数量扣除。
+
 在「更换装备」选中武器栏，按 → 打开操作菜单，选择**风格与狩技**。左侧选风格或狩技栏，按 ZR 或 A 进入候选列表，左右翻页，A 应用，B 取消。用 ZL 回到左栏，按 ZR 可继续查看刚才的候选。左侧选中已装备的狩技，X 切换 SP，Y 卸下。
 
 **人物状态**从「能力值」进入，默认聚焦技能栏。与装备箱和[队友装备](#联机与队友装备)共用「能力值」面板。左列显示攻击状态和武器特性，右列显示防御力与火、水、雷、冰、龙五项耐性。下方显示狩猎风格、狩技和 SP，空槽保留原位。有武器专页时，按 X 直接打开。
@@ -271,6 +273,7 @@ python3 plugins/equipment-newtype/tests/verify_newtype.py --case styles
 python3 plugins/equipment-newtype/tests/verify_newtype.py --case shortcuts
 python3 plugins/equipment-newtype/tests/verify_newtype.py --case draw
 python3 plugins/equipment-newtype/tests/verify_newtype.py --case showcase
+python3 plugins/equipment-newtype/tests/verify_newtype.py --case sale-cap
 python3 plugins/equipment-newtype/tests/verify_newtype.py --case weapon-pages
 python3 plugins/equipment-newtype/tests/verify_newtype.py --case smithy
 python3 plugins/equipment-newtype/tests/verify_newtype.py --case free-crafting
@@ -316,6 +319,7 @@ swift plugins/equipment-newtype/tests/render_panels.swift
 | `armor` | 读取 GU 防具表，混穿 α、β 后依次切换大剑、轻弩、重弩和弓。通过 `0x287454` 核对五部位模型请求，检查幻化组合的命名保存、改名、覆盖、删除、选用与应用，核对系列奖励和读档 |
 | `socket-update` | 模拟旧档孔位减少和降级，核对自动恢复、从 Classic 切换、备用装备退珠、多个组合引用、取消、保存备份与重复读取 |
 | `wardrobe` | 同款两件、强化、两孔客制、技能封顶与来源、幻化、取消、降级退珠、跳过不适配的珠子与恢复孔级后重新套用 |
+| [`sale-cap`](tests/verify_newtype.py) | 出售带珠头盔和退回的装饰品，覆盖恰好到上限、仅剩 1 z 空间、满钱全卖、取消和存档库存 |
 | [`weapon-pages`](tests/weapon_pages.py) | 武器词条合并、替换和独立撤销，双剑两行属性图标与短名对齐、副手客制与主手隔离，炮击、笛音色与旋律、猎虫、斧瓶、弩改造、速射与蹲射、33 格弹表续页、内藏弹、弓箭种与瓶、注册武器与弓的分类隔离、外观隔离与手柄和鼠标翻页 |
 | `ammo` | 两把同款轻弩的装填数隔离。三连发改四连发再撤销，核对客制预览、X 弹种表、Y 武器特性与两张 GU 弹表。重读保留与缺包回退 |
 | [`weapons`](tests/weapon_cases.py) | 14 类原版武器跨型号外观，GU 实际取模型、读取私有武器表行和计算最终属性。自定义色界、匠、双会心、两种斧瓶、炮击、属性、笛谱、猎虫、内藏弹、四种枪械改造、弓的四段箭种与瓶位，枪管加成只计算一次 |

@@ -102,6 +102,10 @@ pub trait World {
     fn activate(&mut self, next: Option<&Snapshot>) -> Result<()>;
     fn restore(&mut self, previous: Option<&Snapshot>);
     fn debit(&mut self, cost: &Cost) -> Result<()>;
+    /// Remaining wallet space for equipment and decoration sales.
+    fn sale_capacity(&self) -> Result<u32> {
+        Ok(u32::MAX)
+    }
     /// Check that the full amount fits in the current hunter's GU wallet, without writing.
     fn check_credit(&self, _money: u32) -> Result<()> {
         Err("无法出售装饰品".into())
@@ -213,6 +217,17 @@ impl Sale {
             Self::Decoration { proceeds, .. } | Self::Equipment { proceeds, .. } => *proceeds,
         }
     }
+}
+
+fn sale_proceeds(price: u32, world: &impl World) -> Result<u32> {
+    if price == 0 {
+        return Err("此装备不可出售".into());
+    }
+    let amount = price.min(world.sale_capacity()?);
+    if amount > 0 {
+        world.check_credit(amount)?;
+    }
+    Ok(amount)
 }
 
 fn sale_value(catalog: &Catalog, jewel: &str, quantity: u32, available: u32) -> Result<u32> {
@@ -530,13 +545,15 @@ impl Session {
                 } => {
                     let stock = &mut self.save.as_mut().ok_or("no inventory")?.decorations;
                     let available = stock.get_mut(jewel).ok_or("可出售数量不足")?;
-                    let total = sale_value(&self.catalog, jewel, *quantity, *available)?;
+                    let price = sale_value(&self.catalog, jewel, *quantity, *available)?;
+                    let total = sale_proceeds(price, world)?;
                     if total != *proceeds {
                         return Err("售价已变更".into());
                     }
                     let remaining = *available - *quantity;
-                    world.check_credit(total)?;
-                    world.credit(total)?;
+                    if total > 0 {
+                        world.credit(total)?;
+                    }
                     // No model changes, map allocations or fallible validation after the GU write.
                     if remaining == 0 {
                         stock.remove(jewel);
@@ -550,10 +567,8 @@ impl Session {
                         return Err("无法出售正在穿戴的装备".into());
                     }
                     let instance = save.instances.get(item).ok_or("找不到这件装备")?;
-                    let total = self.catalog.equipment_sell_price(&instance.equipment);
-                    if total == 0 {
-                        return Err("此装备不可出售".into());
-                    }
+                    let price = self.catalog.equipment_sell_price(&instance.equipment);
+                    let total = sale_proceeds(price, world)?;
                     if total != *proceeds {
                         return Err("售价已变更".into());
                     }
@@ -561,8 +576,9 @@ impl Session {
                     for jewel in instance.sockets.values() {
                         grant(&mut next_stock, jewel)?;
                     }
-                    world.check_credit(total)?;
-                    world.credit(total)?;
+                    if total > 0 {
+                        world.credit(total)?;
+                    }
                     let save = self.save.as_mut().expect("validated inventory");
                     save.instances.remove(item);
                     save.decorations = next_stock;

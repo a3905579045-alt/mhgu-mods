@@ -59,7 +59,7 @@ definitions:
 | `Command::RenamePreset { index, name }` | 仅修改指定装备组合的名称，不改变其配装与镶嵌 |
 | `Command::DeletePreset(index)` | 删除指定装备组合 |
 | `Command::ClearSockets(target)` | 卸下单件装备（`Some(id)`）或当前全部已穿戴装备（`None`）上的装饰品并退回库存 |
-| `Command::SellEquipment(id)` | 出售未穿戴的装备实例，自动退还其上镶嵌的装饰品至库存、同步更新或清理引用它的装备组合，并将卖价一次入账 GU 共用钱包 |
+| `Command::SellEquipment(id)` | 出售未穿戴的装备实例，退还镶珠并更新或清理引用该装备的组合。与装饰品共用钱包上限 |
 | `Command::Apply(index)` | 先按目标实例的当前面板跳过不适配的镶嵌，`Preview::skipped_decorations()` 给出数量。只允许调用空闲库存和这些目标实例上可卸下的珠子。仍缺珠时保持原状 |
 
 `Session::preset_snapshot(index)` 可查看缺珠方案，`Session::missing_decorations(index)` 返回各缺货 ID 和数量。两者只读，不产生或替换确认令牌。预览和套用均读取当前角色防具幻化和目标武器自己的最新外观。用 `Snapshot::appearance(slot)` 查询已穿戴部位的外观 ID，返回 `None` 表示显示本体。`Snapshot.definitions` 按部位记录候选装备定义 ID，包括试穿且尚未入库的装备。技能来源记录部位及孔位，界面根据同一份快照查名称和系列成员。实际型号取自 `equipment_models`，显示型号取自 `models`。
@@ -91,8 +91,8 @@ definitions:
 `Session::open` 在显式迁移后、恢复穿戴前，检查所有已镶珠的实例。按强化和客制后的面板退还不再适配的珠子，退珠只记入下一次正常保存。缺少定义时保留该件装备的全部镶嵌。组合的缺珠检查、预览和套用在实例副本上过滤同样的孔位，跳过的请求不增减库存。见[孔位更新回归](tests/flow/sockets.rs)。
 
 1. 库存页读取 `Decoration.name` 和单价 `sell_price`，单价为零或未配置时不能出售。用 `Command::SellDecoration { jewel, quantity }` 预览，确认框显示 `Preview::proceeds()`。金额为 `u32`，数量必须大于零且不得超过空闲库存，总价乘法溢出时拒绝。
-2. 预览和确认均调用 `World::check_credit(money)`，只检查当前猎人的共用钱包能否足额入账。确认时核心还会复核库存、单价与预览合计。
-3. `World::credit(money)` 须在写入前复核余额和 GU 上限，成功时一次足额入账，失败时保持原金额。两个方法默认拒绝出售。核心收到成功结果后原位扣珠，售完删除库存行。出售不调用 `debit` 或刷新模型。失败后旧令牌作废。
+2. 装备和装饰品共用 `World::sale_capacity()`。预览和确认都取售价与钱包剩余额度的较小值。确认时复核库存和入账金额。
+3. 入账金额大于零时先调用 `World::check_credit`，再由 `World::credit` 一次写入。钱包已满时跳过写入，确认后仍按所选数量扣珠。取消或失败时保留库存和金钱。
 
 ## 技能与系列说明
 

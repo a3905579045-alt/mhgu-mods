@@ -152,6 +152,9 @@ impl World for Gu {
         self.debits += 1;
         Ok(())
     }
+    fn sale_capacity(&self) -> Result<u32> {
+        Ok(u32::MAX - self.money)
+    }
     fn check_credit(&self, money: u32) -> Result<()> {
         self.money.checked_add(money).ok_or("wallet full")?;
         Ok(())
@@ -859,7 +862,7 @@ fn nt05_sales_recheck_wallet_and_never_commit_on_failure_or_stale_tickets() {
     w.money = u32::MAX - 59;
     assert!(s.confirm(&p, &mut w).is_err());
     assert_eq!(w.money, u32::MAX - 59);
-    assert!(s.preview(order.clone(), &w).is_err());
+    assert_eq!(s.preview(order.clone(), &w).unwrap().proceeds(), 59);
     w.money = u32::MAX - 60;
     let p = s.preview(order.clone(), &w).unwrap();
     w.fail = Some("credit");
@@ -2789,6 +2792,13 @@ fn presets_manage_lifecycle_clear_sockets_and_inspect_full_armor_set() {
     run(&mut s, &mut g, Remember("待售头盔".into()));
     run(&mut s, &mut g, Equip(head));
     let before_money = g.money;
+    for room in [0, 1] {
+        g.money = u32::MAX - room;
+        let p = s.preview(SellEquipment(spare_head), &g).unwrap();
+        assert_eq!(p.proceeds(), room);
+        s.cancel();
+    }
+    g.money = before_money;
     let sale = s.preview(SellEquipment(spare_head), &g).unwrap();
     assert!(sale.proceeds() >= 50);
     assert_eq!(sale.returned().len(), 1);

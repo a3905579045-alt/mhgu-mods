@@ -12,7 +12,7 @@ use mhgu_sdk::{
     equipment_session as host,
     weapon::{
         Element as GuElement,
-        trade::{Material, Recipe as GuRecipe},
+        trade::{MAX_ZENNY, Material, Recipe as GuRecipe},
     },
 };
 
@@ -358,6 +358,17 @@ impl World for Game {
     }
     fn debit(&mut self, cost: &Cost) -> Result<()> {
         transact(cost, true)
+    }
+    fn sale_capacity(&self) -> Result<u32> {
+        let room = MAX_ZENNY
+            .checked_sub(host::balance())
+            .ok_or("金钱数值异常")?;
+        // GU's credit service rejects zero. Still require a live hunter when
+        // no wallet write is needed, using the read-only cost check.
+        if room == 0 && !host::cost(0, GuRecipe::EMPTY, false) {
+            return Err("当前无法出售".into());
+        }
+        Ok(room)
     }
     fn check_credit(&self, money: u32) -> Result<()> {
         host::credit(money, false)

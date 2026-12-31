@@ -104,8 +104,8 @@ impl<'a> Draft<'a> {
             }
             Command::SellDecoration { jewel, quantity } => {
                 let available = self.save.decorations.get(&jewel).copied().unwrap_or(0);
-                let proceeds = sale_value(self.catalog, &jewel, quantity, available)?;
-                world.check_credit(proceeds)?;
+                let price = sale_value(self.catalog, &jewel, quantity, available)?;
+                let proceeds = sale_proceeds(price, world)?;
                 self.request.sale = Some(Sale::Decoration {
                     jewel,
                     quantity,
@@ -117,11 +117,8 @@ impl<'a> Draft<'a> {
                     return Err("无法出售正在穿戴的装备".into());
                 }
                 let instance = self.item(id)?;
-                let proceeds = self.catalog.equipment_sell_price(&instance.equipment);
-                if proceeds == 0 {
-                    return Err("此装备不可出售".into());
-                }
-                world.check_credit(proceeds)?;
+                let price = self.catalog.equipment_sell_price(&instance.equipment);
+                let proceeds = sale_proceeds(price, world)?;
                 let stock = self.request.patch.stock(self.save);
                 for (&hole, jewel) in &instance.sockets {
                     grant(stock, jewel)?;
