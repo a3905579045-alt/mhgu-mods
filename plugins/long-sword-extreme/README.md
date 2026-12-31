@@ -61,6 +61,8 @@ Newtype 回避性能 Lv.1～5 使回避斩的基础无敌时间从 18 个 GU 场
 
 [六种极型拔刀回放](../../docs/reference/weapon-runtime.md#拔刀挂点)检查普通拔刀和拔刀攻击的挂点。具体片段见[移植记录](docs/implementation.md#行为与回放)。
 
+站立按 Y 收刀时，刀身在挂背前逐渐对准刀鞘。人物动作和收刀时长保持不变。[站立收刀回放](docs/implementation.md#站立收刀)需要同时更新太刀和运行时，旧版运行时仍会直接切换挂点。
+
 [本插件的控制器](src/lib.rs)随[边境装备组](../../docs/porting/weapons.md#控制器组接入)登记。暂停时清除反击、蓄力和派生窗口，保留练气资源。变更控制器后请一并重建运行时，并运行[多组回放](../mhgu-sdk-runtime/tests/verify_controllers.py)。
 
 按[构建说明](../../docs/build.md#本地输入和构建)准备环境并构建运行时。在仓库根目录执行。
@@ -68,6 +70,7 @@ Newtype 回避性能 Lv.1～5 使回避斩的基础无敌时间从 18 个 GU 场
 ```sh
 python3 plugins/long-sword-extreme/package.py "$MHFZ_DAT" "$MHGU_ROMFS"
 python3 plugins/long-sword-extreme/tests/verify_port.py
+python3 plugins/long-sword-extreme/tests/verify_sheathe.py
 python3 plugins/long-sword-extreme/tests/verify_multiplayer.py
 ```
 

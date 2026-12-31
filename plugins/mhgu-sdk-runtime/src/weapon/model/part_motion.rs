@@ -21,6 +21,8 @@ static LOOPS: mhgu_sdk::sync::Shared<[Option<LoopSample>; 8]> =
     mhgu_sdk::sync::Shared::new([None; 8]);
 
 static SERVICE: part_motion::Service = part_motion::Service(bind, begin_motion);
+// Bit per primary GU part kind (277830). Unrelated weapons skip style resolution.
+static NATIVE_SOCKETS: AtomicU32 = AtomicU32::new(0);
 
 // 951A80 also runs on props. Match the recorded hunter before touching any hunter fields.
 static BLEND_OWNERS: [AtomicU32; 4] = [const { AtomicU32::new(0) }; 4];
@@ -98,13 +100,23 @@ unsafe fn advance_layer(model: u32) -> u32 {
 }
 
 unsafe extern "C" fn bind(id: u32, motions: *const Motions) -> bool {
-    let Some(entry) = style::registered_entry(id).filter(|entry| entry.kind.is_some()) else {
+    let Some(entry) = style::registered_entry(id) else {
         return false;
     };
     let Some(motions) = (unsafe { motions.as_ref() }) else {
         return false;
     };
-    if !(1..=8).contains(&motions.banks.len())
+    let mut socket_kind = 0;
+    if entry.kind.is_none() {
+        if !motions.banks.is_empty() || motions.socket.is_none() {
+            return false;
+        }
+        let kind = unsafe { gu!(0x277830, 0, entry.style.weapon, 0) };
+        let Some(bit) = 1u32.checked_shl(kind) else {
+            return false;
+        };
+        socket_kind = bit;
+    } else if !(1..=8).contains(&motions.banks.len())
         || motions
             .banks
             .iter()
@@ -115,6 +127,9 @@ unsafe extern "C" fn bind(id: u32, motions: *const Motions) -> bool {
     entry
         .part_motion
         .store(core::ptr::from_ref(motions).cast_mut(), Release);
+    if socket_kind != 0 {
+        NATIVE_SOCKETS.fetch_or(socket_kind, Release);
+    }
     true
 }
 
@@ -153,6 +168,9 @@ unsafe extern "C" {
 }
 
 unsafe fn attach(part: u32, actor: u32, socket: part_motion::Socket) {
+    if socket.joint == part_motion::Socket::NATIVE.joint {
+        return;
+    }
     unsafe {
         // 3078B8 attaches the part to the logical hunter joint through virtual +72.
         if read(part + 5068) != socket.joint {
@@ -192,6 +210,27 @@ unsafe fn part_bank(part: u32, motions: &Motions, clip: part_motion::Clip) -> Op
     }
 }
 
+unsafe fn native_socket(part: u32, actor: u32) -> Option<(&'static Motions, u32)> {
+    unsafe {
+        let kind = read(part + 5072);
+        let packed = u32::from(crate::gu::read::<u16>(actor, 1204));
+        if NATIVE_SOCKETS.load(Acquire) & 1u32.checked_shl(kind)? == 0
+            || read(actor + 5064) != 0
+            || !(8..16).contains(&(packed >> 8))
+        {
+            return None;
+        }
+        let entry = style::decoding_entry(actor)?;
+        if entry.kind.is_some() || gu!(0x277830, 0, entry.style.weapon, 0) != kind {
+            return None;
+        }
+        let motions = entry.part_motion.load(Acquire).as_ref()?;
+        // Another plugin can own a different clip in the same private bank range.
+        let motion = (entry.style.decode?)(actor, packed);
+        (motion != mhgu_sdk::weapon::style::PASS).then_some((motions, motion))
+    }
+}
+
 unsafe fn track(part: u32, actor: u32) -> Option<()> {
     unsafe {
         let manager = read(forge::mem::text_addr() + 0x1885b58);
@@ -210,14 +249,21 @@ unsafe fn track(part: u32, actor: u32) -> Option<()> {
         } else {
             return None;
         };
-        let equipment = equipment(manager, actor)?;
-        let motions = registered(equipment, index)?;
-        // The standalone shop and smithy viewer uses the display transforms
-        // at part +5132. Like GU 3078B8, leave wrist and back sockets to hunters.
-        if equipment.offhand.is_some() && read(actor + 5064) == 3 {
+        let equipment = equipment(manager, actor);
+        let offhand = equipment.and_then(|e| e.offhand);
+        let (motions, motion) = if let Some(motions) = equipment.and_then(|e| registered(e, index))
+        {
+            // The standalone shop and smithy viewer uses the display transforms at part +5132.
+            if offhand.is_some() && read(actor + 5064) == 3 {
+                return None;
+            }
+            (motions, gu!(0x53a058, actor))
+        } else if index == 0 {
+            // Native weapon parts keep GU's own tracks and gimmick controller.
+            native_socket(part, actor)?
+        } else {
             return None;
-        }
-        let motion = gu!(0x53a058, actor);
+        };
         // 2D6634 plays 5255 with the hunter sheathed. The retail LMT sets
         // equipment event 30 while the primary weapon is in the sharpening hand.
         let drawn = if motion == 5255 {
@@ -339,7 +385,7 @@ unsafe fn track(part: u32, actor: u32) -> Option<()> {
         if changed {
             mhgu_part_track(part, 0, packed, blend.to_bits(), frame.to_bits(), play);
         }
-        if let Some(select) = equipment.offhand.and_then(|part| part.overlay) {
+        if let Some(select) = offhand.and_then(|part| part.overlay) {
             let layer = select(pose, index == 1);
             if let Some((bank, row)) = part_bank(part, motions, layer.clip) {
                 let packed = (bank << 8) | u32::from(layer.clip.slot);

@@ -494,8 +494,8 @@ fn switch_axe_equipment(w: &mut Writer, slot: usize, clip: usize) -> Result<()> 
 fn long_sword_equipment(w: &mut Writer, slot: usize, clip: usize) -> Result<()> {
     let runs: &[(u32, u32)] = match clip {
         1002 => &[(4, 16), (1, 40), (2, 0)],
-        // Match GU w07 slot 3: release joint 12 before its sharp turn
-        // on frames 50–51. The FZ frame-52 switch carries the blade through it.
+        // Match GU w07 slot 3. Vita reads clock 52 after sampling pose 50,
+        // so copying 52 as a GU event would carry the blade through the wrist turn.
         1003 => &[(1, 49), (4, 0)],
         1005 => &[(1, 44), (4, 0)],
         1212 => &[(1, 94), (2, 0)],

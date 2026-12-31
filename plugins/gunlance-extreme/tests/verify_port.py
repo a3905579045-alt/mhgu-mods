@@ -16,6 +16,7 @@ from verify_style import (
     character_save,CHANGE_ACTION, COLLISION_PASS, INIT_HUNTER, DISPATCH, WEAPON_DISPATCH, api_for, boot,
                           guild_evade_table, hunters, load_registered_style, quest_arc, quest_entries, setup_controller)
 
+from gu_replay import motion_loader
 import hit_lifecycle as hits_api
 
 ADD_HEAT = 0x11AA480
@@ -252,32 +253,6 @@ def verify_heat():
     stock.put(actor + 10336, 0x1000)
     assert art_duration(stock, actor, 2) == (10800., 10800.)
     print("Extreme heat isolation, native cooldown and draw route passed")
-
-
-def motion_loader(g):
-    # Load each LMT with GU's rMotionList loader, including compressed key data.
-    heap = g.run(0x7AA47C, 0x2125210)
-    alloc = g.alloc(4)
-    g.put(g.get(heap) + 28, alloc)
-    g.stub(alloc, lambda _, size, *_args: g.alloc(size))
-
-    def load_bank(data):
-        bank, stream, vt = (g.alloc(n) for n in (176, 100, 92))
-        g.put(bank, vt)
-        g.put(stream, vt)
-        for offset, callback in (
-            (60, lambda *_: 0),
-            (52, lambda _, dest, count, __: g.cpu.mem_write(dest, data[:count])),
-            (76, lambda *_: len(data)),
-        ):
-            fn = g.alloc(4)
-            g.put(vt + offset, fn)
-            g.stub(fn, callback)
-        assert g.run(0xB49E78, bank, stream) == 1
-        g.put(bank + 80, 1)
-        return bank
-
-    return load_bank
 
 
 def verify_sheathe():

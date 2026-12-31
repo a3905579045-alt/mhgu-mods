@@ -47,6 +47,32 @@ mhgu-forge = "1.5.0"
     return directory / f"{crate_name.replace('-', '_')}.nro"
 
 
+def motion_loader(g):
+    # Load each LMT with GU's rMotionList loader, including compressed key data.
+    heap = g.run(0x7AA47C, 0x2125210)
+    alloc = g.alloc(4)
+    g.put(g.get(heap) + 28, alloc)
+    g.stub(alloc, lambda _, size, *_args: g.alloc(size))
+
+    def load_bank(data):
+        bank, stream, vt = (g.alloc(n) for n in (176, 100, 92))
+        g.put(bank, vt)
+        g.put(stream, vt)
+        for offset, callback in (
+            (60, lambda *_: 0),
+            (52, lambda _, dest, count, __: g.cpu.mem_write(dest, data[:count])),
+            (76, lambda *_: len(data)),
+        ):
+            fn = g.alloc(4)
+            g.put(vt + offset, fn)
+            g.stub(fn, callback)
+        assert g.run(0xB49E78, bank, stream) == 1
+        g.put(bank + 80, 1)
+        return bank
+
+    return load_bank
+
+
 class Game:
     strict_low_memory = False
 

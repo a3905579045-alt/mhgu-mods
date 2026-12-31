@@ -462,16 +462,19 @@ unsafe fn init_hunter(actor: u32) -> u32 {
 }
 
 unsafe fn playback_style(actor: u32) -> Option<&'static Style> {
+    Some(unsafe { playback_entry(actor) }?.style)
+}
+
+unsafe fn playback_entry(actor: u32) -> Option<&'static Entry> {
     if actor == 0 {
         return None;
     }
     unsafe {
-        controlled_style(actor).or_else(|| {
+        controlled_entry(actor).or_else(|| {
             let entry = multiplayer::peer_entry(actor)?;
-            let style = entry.style;
             let current = action::current(actor);
             if current.0 == 1 && entry.kind.is_some() {
-                return Some(style);
+                return Some(entry);
             }
             let (group, slot) = if current == Sheathe::ACTION {
                 // Common sheathe can bind a custom follow-up to the preceding action.
@@ -480,12 +483,12 @@ unsafe fn playback_style(actor: u32) -> Option<&'static Style> {
                 current
             };
             let id = action::custom_id(group, slot)?;
-            style.actions.contains(id).then_some(style)
+            entry.style.actions.contains(id).then_some(entry)
         })
     }
 }
 
-unsafe fn motion_style(actor: u32) -> Option<&'static Style> {
+unsafe fn motion_entry(actor: u32) -> Option<&'static Entry> {
     unsafe {
         if controller::owns_motion(actor) {
             return None;
@@ -496,19 +499,19 @@ unsafe fn motion_style(actor: u32) -> Option<&'static Style> {
             && party::controlled(actor).is_none()
             && let Some(entry) = multiplayer::advertised_entry(actor)
         {
-            return entry.multiplayer.playback().map(|_| entry.style);
+            return entry.multiplayer.playback().map(|_| entry);
         }
-        playback_style(actor)
+        playback_entry(actor)
     }
 }
 
-unsafe fn peer_sheathe(actor: u32) -> Option<(&'static Style, u32)> {
+unsafe fn peer_sheathe(actor: u32) -> Option<(&'static Entry, u32)> {
     unsafe {
         let entry = multiplayer::peer_entry(actor)?;
         if action::current(actor) != Sheathe::ACTION {
             return None;
         }
-        Some((entry.style, multiplayer::sheathe_request(actor, entry)?))
+        Some((entry, multiplayer::sheathe_request(actor, entry)?))
     }
 }
 
@@ -518,17 +521,17 @@ unsafe fn independent(actor: u32) -> bool {
 
 #[forge::hook(offset = 0x27c6a0)]
 unsafe fn encode(actor: u32, request: u32) -> u32 {
-    let (style, selected) = unsafe {
+    let (entry, selected) = unsafe {
         if request == Sheathe::MOTION
-            && let Some((style, selected)) = peer_sheathe(actor)
+            && let Some((entry, selected)) = peer_sheathe(actor)
         {
-            (Some(style), selected)
+            (Some(entry), selected)
         } else {
-            (motion_style(actor), request)
+            (motion_entry(actor), request)
         }
     };
-    if let Some(style) = style
-        && let Some(f) = style.encode
+    if let Some(entry) = entry
+        && let Some(f) = entry.style.encode
     {
         let out = unsafe { f(actor, selected) };
         if out != PASS {
@@ -538,7 +541,7 @@ unsafe fn encode(actor: u32, request: u32) -> u32 {
         // expanded weapons that map the common walk the same request on every
         // carrier, while honoring an explicit mapping for the variant first.
         if matches!(selected, 5024 | 5034 | 5042 | 5043)
-            && registered_entry(style.id).is_some_and(|entry| entry.kind.is_some())
+            && entry.kind.is_some()
             && matches!(unsafe { action::current(actor) }, (2, 0 | 16 | 30))
         {
             let walk = unsafe { f(actor, 5004) };
@@ -550,14 +553,17 @@ unsafe fn encode(actor: u32, request: u32) -> u32 {
     original!(actor, request)
 }
 
+pub(super) unsafe fn decoding_entry(actor: u32) -> Option<&'static Entry> {
+    unsafe {
+        peer_sheathe(actor)
+            .map(|(entry, _)| entry)
+            .or_else(|| motion_entry(actor))
+    }
+}
+
 #[forge::hook(offset = 0x27c6d4)]
 unsafe fn decode(actor: u32, packed: u32) -> u32 {
-    let style = unsafe {
-        peer_sheathe(actor)
-            .map(|(style, _)| style)
-            .or_else(|| motion_style(actor))
-    };
-    if let Some(f) = style.and_then(|style| style.decode) {
+    if let Some(f) = unsafe { decoding_entry(actor) }.and_then(|entry| entry.style.decode) {
         let out = unsafe { f(actor, packed) };
         if out != PASS {
             return out;
@@ -593,9 +599,9 @@ unsafe fn dispatch(actor: u32) -> u32 {
     if result != PASS {
         return result;
     }
-    if let Some((style, _)) = unsafe { peer_sheathe(actor) } {
+    if let Some((entry, _)) = unsafe { peer_sheathe(actor) } {
         unsafe {
-            routes::finish_ground_motion(actor, style, Sheathe::ACTION.1, finish_peer_sheathe)
+            routes::finish_ground_motion(actor, entry.style, Sheathe::ACTION.1, finish_peer_sheathe)
         };
     } else if let Some(entry) =
         unsafe { multiplayer::peer_entry(actor) }.filter(|e| e.kind.is_some())

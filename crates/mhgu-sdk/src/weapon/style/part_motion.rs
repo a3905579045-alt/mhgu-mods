@@ -1,6 +1,10 @@
 //! Select a registered weapon model's skeletal clip at GU's part update.
 
-use crate::service;
+use crate::{
+    hunter::Hunter,
+    memory::{Field, entry},
+    service,
+};
 use core::ffi::CStr;
 
 const SERVICE: service::Endpoint<Service> =
@@ -43,6 +47,46 @@ pub struct Socket {
     pub blend_motion: bool,
 }
 
+impl Socket {
+    /// Leave GU's attachment, including its cached transform, untouched.
+    pub const NATIVE: Self = Self {
+        joint: u32::MAX,
+        offset: [0.; 3],
+        rotation: [0., 0., 0., 1.],
+        scale: 1.,
+        blend_motion: true,
+    };
+}
+
+/// A GU weapon attachment row, relative to the joint selected by the grip.
+pub struct Mount {
+    pub offset: [f32; 3],
+    pub angles_degrees: [f32; 3],
+}
+
+/// Read the primary part's native mount, including its model-specific carry type.
+///
+/// # Safety
+/// Call during the part's socket callback with a grip supported by this weapon.
+pub unsafe fn primary_mount(hunter: Hunter<'_>, grip: u8) -> Option<Mount> {
+    let part = hunter.primary_weapon_part()?.object();
+    let actor = hunter.actor_address();
+    if part.get::<u32>(Field::at(48)) != actor {
+        return None;
+    }
+    let kind = part.get::<u32>(Field::at(5072));
+    let lookup: unsafe extern "C" fn(u32, u32, u32, u32) -> *const f32 =
+        unsafe { core::mem::transmute(entry(0x308334)) };
+    let row = unsafe { lookup(part.addr(), actor, kind, grip.into()) };
+    if row.is_null() {
+        return None;
+    }
+    Some(Mount {
+        offset: unsafe { row.cast::<[f32; 3]>().read() },
+        angles_degrees: unsafe { row.add(4).cast::<[f32; 3]>().read() },
+    })
+}
+
 pub struct Motions {
     /// Select the parent for the displayed part frame and the hunter blend
     /// remaining. Adjacent keys attached to different joints cannot be
@@ -50,6 +94,21 @@ pub struct Motions {
     pub socket: Option<extern "C" fn(Pose, f32, f32) -> Socket>,
     pub banks: &'static [&'static CStr],
     pub select: extern "C" fn(Pose) -> Clip,
+}
+
+impl Motions {
+    /// Adjust only the primary socket on a native weapon style's private hunter
+    /// clips. GU still owns both part animation layers and equipment events.
+    pub const fn native_socket(select: extern "C" fn(Pose, f32, f32) -> Socket) -> Self {
+        extern "C" fn no_clip(_: Pose) -> Clip {
+            Clip::NONE
+        }
+        Self {
+            banks: &[],
+            select: no_clip,
+            socket: Some(select),
+        }
+    }
 }
 
 #[doc(hidden)]
@@ -84,7 +143,7 @@ pub unsafe fn publish(api: &'static Service) -> bool {
     unsafe { SERVICE.publish(api) }
 }
 
-/// Install a static motion selector for a registered expansion weapon style.
+/// Install expansion part tracks or a native style's [`Motions::native_socket`].
 pub fn bind(id: u32, motions: &'static Motions) -> bool {
     unsafe { SERVICE.find_on_game_thread() }.is_some_and(|api| unsafe { (api.0)(id, motions) })
 }

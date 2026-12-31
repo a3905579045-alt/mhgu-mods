@@ -104,7 +104,7 @@ unsafe extern "C" fn expand_world_contact(owner: u32, hit: u32) -> u32 {
 mod entry {
     use super::{STYLE_ID, WEAPON, battle, motion};
     use mhgu_sdk::weapon::controller::HunterController;
-    use mhgu_sdk::weapon::style::{Style, StyleRegistry, rules::Rules};
+    use mhgu_sdk::weapon::style::{Style, StyleRegistry, part_motion, rules::Rules};
 
     static RULES: Rules = Rules {
         // FZ weapon row 7 uses 90°. GU 2F2BA0 rejects Guard Up hits for w07.
@@ -153,6 +153,9 @@ mod entry {
             return;
         }
         mhgu_sdk::weapon::style::skills::bind_evade_steps(EXTREME.id, |id| id == 32);
+        if !part_motion::bind(EXTREME.id, &motion::BLADE) {
+            forge::log::prelude::warn!("Extreme LS: using native sheathe sockets");
+        }
         let components = mhfz_sdk::weapon::Components {
             strike_weights: mhfz_sdk::weapon::fixed_weights::<{ super::program::HITZONE_WEIGHTS }>,
             rules: &RULES,

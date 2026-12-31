@@ -84,6 +84,8 @@ GU 从武器动作组派发已登记的招式编号（0–255）。`Input` 提�
 
 [archive::bind](../src/archive.rs) 为内容登记私有归档及可选依赖，由 GU 在首次匹配路径时加载。[part_motion::begin_motion](../src/weapon/style/part_motion.rs) 重播关联部件并沿用 GU 的混合推进。需要保持起播姿势的内容可显式指定恢复推进时剩余的 GU 场景帧数。
 
+原生武器风格可在注册成功后，用 [`part_motion::bind`](../src/weapon/style/part_motion.rs) 登记静态 `Motions::native_socket`，只调整主部件挂点。回调接收当前风格解码出的动作、显示帧和剩余混合时间，可用 `primary_mount` 读取本模型对应握持方式的位移和欧拉角（度）。返回的 `Socket` 使用所选关节的局部坐标，四元数为 XYZW。非目标动作、关节缺失或无需修正时返回 `Socket::NATIVE`。旧运行时拒绝该登记时，保留风格的其他功能和 GU 原有挂点。
+
 扩展武器风格可用 [`hud::bind_meter`](../src/weapon/style/hud.rs) 登记任务内分段槽。回调提供余量、每格容量、格数、可选距离提示及最多两条附加进度。SDK 在原生斩味指示旁绘制一至八格。提供 `MeterSprite` 时按武器图集绘制，可相对斩味指示或屏幕中心定位。1024 像素高的 `GaugePlate` 图集用 `with_cells` 指定可见裁片。行距取 32 像素与裁片高度中的较大值。可选的 `MeterOverlay` 可给槽首和各个已充满的格子提供贴图帧，用于消耗与回充提示。可选的 `MeterPanel` 用于显示武器临时状态，回调提供静态 UTF-8 标题和最多两条进度。武器插件管理动画时钟，SDK 通过 GU HUD 绘制帧。回调参数用于匹配当前状态的猎人，怪物位置及动作数据应在所属场景回调中采样。
 
 风格的动作编码器识别到自己负责的请求却无法播放时，可以返回 `action::NO_MOTION`。GU 的动作层据此返回失败。已进入私有状态的受控猎人可调用 `abort_weapon_motion`，按当前地面或空中状态交回 GU。
