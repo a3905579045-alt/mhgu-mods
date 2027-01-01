@@ -57,7 +57,7 @@ fn all_production_recipes_charge_once_and_only_grant_the_matching_jewel() {
     let c = &pack().definitions;
     assert_eq!(
         (c.skills.len(), c.decorations.len(), c.recipes.len()),
-        (119, 363, 363)
+        (122, 366, 366)
     );
     assert!(c.series.is_empty() && c.equipment.is_empty());
     for (id, skill) in &c.skills {
@@ -119,11 +119,11 @@ fn all_production_recipes_charge_once_and_only_grant_the_matching_jewel() {
         assert_eq!(w.money, 0);
         assert!(w.items.values().all(|n| *n == 0));
     }
-    assert_eq!(tiers, [99, 62, 202]);
-    assert_eq!(slots, [54, 31, 14, 264]);
-    assert_eq!(materials.len(), 268);
-    assert_eq!((covered.len(), w.debits), (99, 363));
-    assert_eq!(s.saved().unwrap().decorations.len(), 363);
+    assert_eq!(tiers, [102, 62, 202]);
+    assert_eq!(slots, [57, 31, 14, 264]);
+    assert_eq!(materials.len(), 270);
+    assert_eq!((covered.len(), w.debits), (102, 366));
+    assert_eq!(s.saved().unwrap().decorations.len(), 366);
     assert!(s.snapshot().unwrap().skills.is_empty());
 }
 
@@ -171,6 +171,58 @@ fn defiance_jewels_cost_gu_materials_and_only_grant_conditional_levels() {
     run(&mut s, &mut w, ClearSockets(None));
     assert_eq!(s.snapshot().unwrap().level(small), 0);
     assert_eq!(s.saved().unwrap().decorations[small], 3);
+}
+
+#[test]
+fn ranged_jewels_replace_native_tiers_and_respect_each_cap() {
+    // GU decoCreate rows 94, 97 and 100, with Newtype prices by base jewel.
+    for (key, tiers, price, materials) in [
+        (
+            "reload_speed",
+            &[98, 97, 96][..],
+            300,
+            BTreeMap::from([(340, 1), (325, 3)]),
+        ),
+        (
+            "recoil_down",
+            &[104, 103, 102],
+            300,
+            [(340, 1), (855, 2), (845, 1)].into(),
+        ),
+        ("steadiness", &[109, 108], 100, [(339, 1), (411, 2)].into()),
+    ] {
+        let jewel = &pack().definitions.decorations[key];
+        assert_eq!(jewel.category, "武器与弹药");
+        assert_eq!(jewel.level, 1);
+        let (mut s, mut w) = start_with("", "{sockets: {1: 1, 2: 1, 3: 1, 4: 2}}");
+        let head = s.snapshot().unwrap().outfit.equipped[&Slot::Head];
+        let cap = tiers.len() as u16;
+        for slot in 1..=cap + 1 {
+            w.items = materials.clone();
+            w.money = price;
+            make(&mut s, &mut w, key);
+            assert_eq!(w.money, 0);
+            assert!(w.items.values().all(|n| *n == 0));
+            run(&mut s, &mut w, socket(head, slot, Some(key)));
+            let snap = s.snapshot().unwrap();
+            let level = slot.min(cap);
+            assert_eq!(snap.level(key), level);
+            assert_eq!(
+                snap.native_skills,
+                BTreeSet::from([tiers[usize::from(level - 1)]])
+            );
+        }
+        assert_eq!(published(&mut s).skills[key], cap);
+        run(&mut s, &mut w, socket(head, 1, None));
+        run(&mut s, &mut w, socket(head, 2, None));
+        assert_eq!(
+            s.snapshot().unwrap().native_skills,
+            BTreeSet::from([tiers[tiers.len() - 2]])
+        );
+        run(&mut s, &mut w, ClearSockets(None));
+        assert!(s.snapshot().unwrap().native_skills.is_empty());
+        assert_eq!(s.saved().unwrap().decorations[key], u32::from(cap + 1));
+    }
 }
 
 #[test]

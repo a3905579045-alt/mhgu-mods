@@ -79,6 +79,30 @@ decorations:
     sell_price: 240
     stats: {skills: {ammo_up: 1}}
 
+  reload_speed:
+    name: 早填珠
+    level: 1
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 60
+    stats: {skills: {reload_speed: 1}}
+
+  recoil_down:
+    name: 抑反珠
+    level: 1
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 60
+    stats: {skills: {recoil_down: 1}}
+
+  steadiness:
+    name: 点射珠
+    level: 1
+    category: 武器与弹药
+    color: [251, 185, 109]
+    sell_price: 20
+    stats: {skills: {steadiness: 1}}
+
   normal_shots:
     name: 强弹珠
     level: 3
@@ -230,6 +254,15 @@ recipes:
   make_ammo_up:
     cost: {money: 1200, materials: {342: 1, 1517: 1, 335: 2}}
     product: {kind: decorate, jewel: ammo_up}
+  make_reload_speed:
+    cost: {money: 300, materials: {340: 1, 325: 3}}
+    product: {kind: decorate, jewel: reload_speed}
+  make_recoil_down:
+    cost: {money: 300, materials: {340: 1, 855: 2, 845: 1}}
+    product: {kind: decorate, jewel: recoil_down}
+  make_steadiness:
+    cost: {money: 100, materials: {339: 1, 411: 2}}
+    product: {kind: decorate, jewel: steadiness}
   make_normal_shots:
     cost: {money: 1200, materials: {342: 1, 1470: 3, 415: 2}}
     product: {kind: decorate, jewel: normal_shots}

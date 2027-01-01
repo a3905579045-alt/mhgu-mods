@@ -8,7 +8,7 @@
 
 **后台加载**需要配套更新 `mhgu-sdk.nro` 和 `equipment_newtype.nro`。游戏启动时会提前准备装备数据。跳过片头较快时，角色列表可能稍晚出现。打开列表后切换角色会复用同一份装备数据。
 
-随包提供[贝鲁纳赠装和 14 类 G 位武器](../../docs/design/newtype-weapons.md)，共 **1,588 条路线、4,502 个 G 位节点**。另有 [2,536 件 G 位防具](../../docs/design/newtype-armor.md)、[264 款护石](../../docs/design/newtype-charms.md)和[119 项技能与 363 颗装饰品](../../docs/design/newtype-world/README.md)。有孔的武器和防具都可以镶珠。工房可改装轻重弩、更换普通猎虫。
+随包提供[贝鲁纳赠装和 14 类 G 位武器](../../docs/design/newtype-weapons.md)，共 **1,588 条路线、4,502 个 G 位节点**。另有 [2,536 件 G 位防具](../../docs/design/newtype-armor.md)、[264 款护石](../../docs/design/newtype-charms.md)和[122 项技能与 366 颗装饰品](../../docs/design/newtype-world/README.md)。有孔的武器和防具都可以镶珠。工房可改装轻重弩、更换普通猎虫。
 
 [穿龙棍](../tonfa/README.md#newtype-生产与派生)和[磁斩锤](../magnet-spike/README.md#newtype-生产与派生)各自提供一条试作型路线。安装相应武器插件后，在「铁匠工房 → 生产武器」用下位素材制作 Ⅰ，沿树派生至 Ⅷ。死兆･加利、幻影神威和爆速斧仍只在 Classic 提供。
 
@@ -69,6 +69,16 @@
 在「铁匠工房 → 生产装饰品」按用途选择分类。按 ZR 浏览右栏，进入清单后按左右翻页。两处都会用暗色标出暂时无法生产的珠子，仍可选中查看技能、费用和所需素材。按 A 确认，每次生产一颗散珠。用料见[单技能珠](../../docs/design/newtype-world/single.md)和[复合珠](../../docs/design/newtype-world/compound.md)。不消耗成品珠或 Classic 装饰品。
 
 在「输出与控制」中可生产钝器珠【2】。一颗即可发动「钝器能手」，与骨制X腕甲α或银峰腕甲α合用时仍为 1 级。
+
+「武器与弹药」中的[三种弓弩珠](../../docs/design/newtype-world/single.md#弩与弓)均占 1 级孔，每颗提供 1 级技能。装填与反动按弹种分别结算，达到最快装填或最小硬直后，再加等级不会继续加快。
+
+| 装饰品 | 技能 | GU 原生效果 |
+| --- | --- | --- |
+| 早填珠【1】 | 装填速度 Lv.1–3 | 轻重弩每级提升一档装填速度。弓在 Lv.1 加快手动装瓶，Lv.2 起自动装瓶。炼金弓在 Lv.1 即可自动装瓶。 |
+| 抑反珠【1】 | 反动减轻 Lv.1–3 | 轻重弩每级降低一档反动，可与轻弩消音器叠加。影响普通射击硬直，轻弩速射硬直不变。 |
+| 点射珠【1】 | 抑制偏移 Lv.1–2 | 轻重弩每级减轻一档偏移。大偏移降为小偏移，再降为无。对弓无效。 |
+
+[极之型铳枪](../gunlance-extreme/README.md#连段防御与装填)在反动减轻 Lv.1 时可在普通炮击后更早跳步，Lv.2 起缩短龙击炮和爆龙轰炮的后坐。
 
 在「防御与耐性」中可生产[磐石珠【1】与磐石珠Ⅲ【4】](../../docs/design/newtype-world/single.md#体力与防御)，分别提供 1 级和 3 级「坚如磐石」。一颗磐石珠Ⅲ加两颗磐石珠即可达到 Lv.5。请同时更新 SDK 与 Newtype。
 
@@ -316,6 +326,8 @@ python3 -B plugins/equipment-newtype/tests/inspect_room_profile.py
 [风格技能回放](tests/verify_style_skills.py)需要上述十个武器成品。运行 `python3 plugins/equipment-newtype/tests/verify_style_skills.py`，核对实际任务绑定、各风格的水平位移和排除动作、穿龙棍跳步扣耐与普通格挡、磁斩锤及穿龙棍防御点、铳枪强防、利刃与炮术点火，以及爆速斧强霸体。另查穿龙棍、磁斩锤和爆速斧的飞燕判定，穿龙棍逐级核对击晕术的小数积累。爆速斧仅由回放临时提供装备定义。
 
 运行 `python3 plugins/equipment-newtype/tests/world_series.py throne` 用正式四包回放王座二至五件混穿，检查五项耐性以及普通、强防御力下降的计时。运行 `python3 plugins/equipment-newtype/tests/verify_world.py defiance`，用[坚如磐石回放](tests/world_defiance.py)检查两种珠子的工房扣料、等级说明、怒吼首帧、五级防御和三类干扰、龙风压、双怪、挑战者与常驻抗性、换区及离场。
+
+运行 `python3 plugins/equipment-newtype/tests/verify_ranged_skills.py`。[弓弩回放](tests/verify_ranged_skills.py)核对工房制珠、任务绑定、轻重弩普通装填与弹体偏移、弓的六种风格装瓶，以及普通射击硬直、消音器和速射。另备极之型铳枪成品后，加 `--gunlance` 核对炮击后跳步和后坐动作。原生入口见[装填速度与抑制偏移](../../docs/design/newtype-world/README.md#装填速度与抑制偏移的-gu-适配)和[反动减轻](../../docs/design/newtype-world/README.md#反动减轻的-gu-适配)。
 
 运行 `python3 plugins/equipment-newtype/tests/verify_world.py impact` 核对破坏王各级的直接伤害、已破坏部位与同帧混合命中。运行 `python3 plugins/equipment-newtype/tests/world_series.py peer_strikes` 核对 Classic 主机按队友的出发配装结算飞燕、击晕术和破坏王。
 

@@ -74,6 +74,29 @@ skills:
       2: {description: 弩已启用的 1–2 级普通弹仓装填数 +1，内藏弹除外。}
       3: {description: 已启用的 1–3 级弩弹和无等级辅助弹装填数 +1，内藏弹除外。}
 
+  reload_speed:
+    name: 装填速度
+    cap: 3
+    levels:
+      1: {description: 弩装填速度提升 1 档。弓装瓶加快，炼金风格的弓可自动装瓶。, native_skills: [98]}
+      2: {description: 弩装填速度提升 2 档。弓切换到可用的瓶时自动装瓶。, native_skills: [97]}
+      3: {description: 弩装填速度提升 3 档。弓切换到可用的瓶时自动装瓶。, native_skills: [96]}
+
+  recoil_down:
+    name: 反动减轻
+    cap: 3
+    levels:
+      1: {description: 弩反动降低 1 档，速射除外。极之型铳枪炮击后可更早跳步。, native_skills: [104]}
+      2: {description: 弩反动降低 2 档，速射除外。极之型铳枪炮击后可更早跳步，龙击炮和爆龙轰炮后坐缩短。, native_skills: [103]}
+      3: {description: 弩反动降低 3 档，速射除外。极之型铳枪炮击后可更早跳步，龙击炮和爆龙轰炮后坐缩短。, native_skills: [102]}
+
+  steadiness:
+    name: 抑制偏移
+    cap: 2
+    levels:
+      1: {description: 轻弩、重弩的弹道偏移减轻 1 档。, native_skills: [109]}
+      2: {description: 轻弩、重弩的弹道偏移减轻 2 档。, native_skills: [108]}
+
   normal_shots:
     name: 通常弹与通常箭强化
     cap: 2
